@@ -22,7 +22,7 @@ const ONTWERP = path.resolve(HIER, '../ontwerp/v1');
 const TURNSTILE = 'https://challenges.cloudflare.com';
 const EIGEN_SCRIPT = '<script src="/lanceringsmelding.js" defer>';
 const STATUS = {
-  beta: { tekst: 'Klaar voor de bèta', klasse: 'status-beta' },
+  beta: { tekst: 'Gebouwd, in test', klasse: 'status-beta' },
   ontwikkeling: { tekst: 'In ontwikkeling', klasse: 'status-ontwikkeling' },
   later: { tekst: 'Later', klasse: 'status-later' },
 };

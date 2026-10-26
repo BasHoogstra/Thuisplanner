@@ -92,7 +92,7 @@ Een kleur staat altijd naast een naam of initiaal, dus de betekenis hangt nooit 
   - tekstknop;
   - gevaar met een rode rand.
   - Eén primaire knop per scherm.
-- **Labels:** "Klaar voor de bèta" (salie), "In ontwikkeling" (koraal-zacht), "Later" (neutraal).
+- **Labels:** "Gebouwd, in test" (salie), "In ontwikkeling" (koraal-zacht), "Later" (neutraal).
 - **Kaarten en lijsten:** vlak met een dunne lijn. Alleen de nadrukkaart ("Straks") krijgt een schaduw.
 - **Velden:** 50 px hoog, rand van 1,5 px. Bij focus een groene rand plus een zachte ring, zodat focus niet alleen met kleur
   wordt getoond.

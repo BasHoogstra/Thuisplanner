@@ -70,7 +70,7 @@ thuisplanner/
 | --- | --- | --- |
 | 1 | Opening | Label "In ontwikkeling · bèta op uitnodiging", de belofte en een uitleg. Knoppen "Meedoen met de bèta" en "Zo werkt het". Een getekend telefoonbeeld met fictieve inhoud en het label **"Conceptweergave · fictief gezin"** (geen screenshot). |
 | 2 | Zo werkt het (`#zo-werkt-het`) | De samenhang. "vrijdag schoolreis Daan" in de + wordt een afspraak in de agenda, op Vandaag en bij de partner. Daarna drie principes: één keer vertellen, iedereen ziet hetzelfde, Vandaag kiest. |
-| 3 | Voorbeelden (`#voorbeelden`) | De drukke schoolweek (klaar voor de bèta); op vakantie (**in ontwikkeling**); taken verdelen (klaar voor de bèta; herhalende klusjes **later**). |
+| 3 | Voorbeelden (`#voorbeelden`) | De drukke schoolweek (gebouwd, in test); op vakantie (**in ontwikkeling**); taken verdelen (gebouwd, in test; herhalende klusjes **later**). |
 | 4 | Mogelijkheden (`#mogelijkheden`) | Uit `gegevens.json`, met een label per onderdeel en een uitleg van de labels. |
 | 5 | Meedoen met de bèta (`#meedoen`) | Op uitnodiging. Nu: besloten bèta; daarna: officiële lancering, nog zonder datum. |
 | 6 | Lanceringsmelding (`#lancering`) | "Thuisplanner komt eraan! Laat je e-mailadres achter en hoor als eerste wanneer we live gaan." Precies één e-mail, geen nieuwsbrief. **Uit:** "Aanmelden kan binnenkort", zonder invoervelden. **Aan:** het formulier (§7). |
@@ -78,11 +78,11 @@ thuisplanner/
 | 8 | Privacy en vragen | De bestaande punten, plus "Wanneer gaat Thuisplanner live?" ("nog geen datum"). |
 | 9 | Voet | Contact, privacyverklaring, voorwaarden, welke mails, bedrijfsgegevens. |
 
-**De statuslabels** komen uit `gegevens.json` en zijn bepaald aan de hand van de code op `thuisplanner-deel2` (26 oktober 2026):
+**De statuslabels** (aangescherpt op 26 oktober 2026: het label "Klaar voor de bèta" werd "Gebouwd, in test", zodat het niet suggereert dat de geïntegreerde app al klaar is; de koptekst werd "Wat we bouwen, en hoe ver het is" en de opening zegt "Thuisplanner **wordt** de gezinsplanner") komen uit `gegevens.json` en zijn bepaald aan de hand van de code op `thuisplanner-deel2` (26 oktober 2026):
 
 | Status | Onderdelen |
 | --- | --- |
-| **Klaar voor de bèta** | Vandaag, de gezinsagenda (met herhalende afspraken), taken (voor één persoon), boodschappen, de slimme + en privé als "bezet" |
+| **Gebouwd, in test** | Vandaag, de gezinsagenda (met herhalende afspraken), taken (voor één persoon), boodschappen, de slimme + en privé als "bezet" |
 | **In ontwikkeling** | Vakanties en paklijsten: gebouwd op branch `thuisplanner-vakanties`, nog niet samengevoegd |
 | **Later** | Herhalende taken (besluit 15; de app zegt nu zelf "Herhalende taken kunnen nog niet") en herinneringen (besluit 16) |
 
@@ -224,5 +224,11 @@ deze tabel aftekenen vóór publicatie**, en werk haar bij als er iets wordt sam
 - een volledige Lighthouse- of axe-meting (er is geen extra gereedschap geïnstalleerd; de controles hierboven dekken
   contrast, structuur, focus en grootte).
 
-Screenshots: `docs/afbeeldingen/website-v1/` (desktop, tablet en mobiel, licht en donker, en de lanceringsmelding in
-beide standen; de stand "aan" alleen als voorbeeld, met een verzonnen sleutel).
+Screenshots: `docs/afbeeldingen/website-v1/`:
+- `site-desktop-*-volledig`: de hele homepage;
+- `deel-*`: de onderdelen, licht en donker;
+- `mob-*`: telefoon;
+- `app-vandaag-*`: het Vandaag-scherm van de app met de huidige stijl en met de waarden van v1. Die zijn alleen in de
+  browser geladen; de app-code is ongewijzigd.
+
+De stand "aan" van de lanceringsmelding is alleen een voorbeeld, met een verzonnen sleutel.

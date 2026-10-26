@@ -73,7 +73,7 @@ test('mogelijkheden: elk onderdeel met een eerlijk statuslabel; wat nog niet geb
   expect(await functies.count()).toBeGreaterThan(5);
   await expect(functie('Herhalende taken')).toHaveText('Later');
   await expect(functie('Vakanties en paklijsten')).toHaveText('In ontwikkeling');
-  await expect(functie('Boodschappen')).toHaveText('Klaar voor de bèta');
+  await expect(functie('Boodschappen')).toHaveText('Gebouwd, in test');
   // Het productbeeld is herkenbaar als concept.
   await expect(page.getByText('Conceptweergave · fictief gezin')).toBeVisible();
 });

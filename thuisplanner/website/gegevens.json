@@ -22,7 +22,7 @@
     "toestemmingVersie": "2026-10-26"
   },
   "functies": {
-    "_uitleg": "De mogelijkheden op de homepage. status: 'beta' (gebouwd en getest voor de bèta), 'ontwikkeling' (wordt nu gebouwd, nog niet in de bèta), 'later' (besloten, nog niet gebouwd). Laat de eigenaar deze lijst aftekenen vóór publicatie; beloof niets wat er niet is.",
+    "_uitleg": "De mogelijkheden op de homepage. status: 'beta' (label 'Gebouwd, in test': gebouwd in een testversie en wordt nu getest; zegt niet dat de app klaar is), 'ontwikkeling' (wordt nu gebouwd), 'later' (besloten, nog niet gebouwd). Laat de eigenaar deze lijst aftekenen vóór publicatie; beloof niets wat er niet is.",
     "lijst": [
       { "naam": "Vandaag", "status": "beta", "tekst": "Wat er nu toe doet: de eerstvolgende afspraak, wat er vandaag te doen is en wat er op de lijst staat. Een rustige dag ziet er rustig uit." },
       { "naam": "Gezinsagenda", "status": "beta", "tekst": "Afspraken voor één persoon of het hele gezin, per dag, week of maand. Een wekelijkse les zet je één keer in de agenda." },

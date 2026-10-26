@@ -108,7 +108,7 @@ test('de mogelijkheden komen uit gegevens.json, met het juiste statuslabel en on
   const lijst = ECHT.functies.lijst;
   assert.equal((html.match(/<li class="functie">/g) ?? []).length, lijst.length);
   for (const x of lijst) {
-    const label = { beta: 'Klaar voor de bèta', ontwikkeling: 'In ontwikkeling', later: 'Later' }[x.status];
+    const label = { beta: 'Gebouwd, in test', ontwikkeling: 'In ontwikkeling', later: 'Later' }[x.status];
     assert.match(html, new RegExp(`${label}</span>\\s*<h3>${x.naam.replace(/[+]/g, '\\+')}</h3>`), x.naam);
   }
   // Wat nog niet gebouwd is, staat er niet als beschikbaar.
