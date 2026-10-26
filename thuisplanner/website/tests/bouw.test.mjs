@@ -53,7 +53,7 @@ test('publicatiebouw met volledige gegevens: vindbaar, geen plaatshouders, geen 
   assert.match(lees(uit, 'bedrijfsgegevens.html'), /Niet van toepassing/);
   const sitemap = lees(uit, 'sitemap.xml');
   assert.deepEqual([...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]).sort(),
-    ['https://mijnthuisplanner.nl/', 'https://mijnthuisplanner.nl/bedrijfsgegevens', 'https://mijnthuisplanner.nl/mails', 'https://mijnthuisplanner.nl/privacy', 'https://mijnthuisplanner.nl/voorwaarden']);
+    ['https://mijnthuisplanner.nl/', 'https://mijnthuisplanner.nl/bedrijfsgegevens', 'https://mijnthuisplanner.nl/mails', 'https://mijnthuisplanner.nl/privacy', 'https://mijnthuisplanner.nl/toekomst', 'https://mijnthuisplanner.nl/voorwaarden']);
 });
 
 test('SEO: titel, beschrijving, canonieke link, Open Graph, één h1 en gestructureerde gegevens op de homepage', () => {
@@ -91,29 +91,119 @@ test('ongeldige instellingen worden geweigerd', () => {
   assert.match(instellingFouten(met({ functies: { lijst: [{ naam: '<b>X</b>', status: 'beta', tekst: 'Y' }] } }), { publicatie: false }).join(), /< of >/);
 });
 
-test('de knop: nu naar "meedoen met de bèta", later met één instelling naar de app', () => {
+test('de knoppen: de lanceringsmelding is de hoofdactie en zegt eerlijk "binnenkort" zolang ze uit staat; de bèta is op uitnodiging', () => {
   const nu = tijdelijk();
   bouw({ uit: nu });
-  assert.match(lees(nu, 'index.html'), /<a class="knop knop-groot" href="\/#meedoen">Meedoen met de bèta<\/a>/);
-  assert.match(lees(nu, 'index.html'), /id="meedoen"[\s\S]*voorlopig op uitnodiging/);
+  const html = lees(nu, 'index.html');
+  // Hoofdactie in de kop en in de opening: koraal, naar #lancering, met "binnenkort" zolang de melding uit staat.
+  assert.equal((html.match(/<a class="knop[^"]*knop-koraal[^"]*" href="\/?#lancering">Lanceringsmail · binnenkort<\/a>/g) ?? []).length, 3);
+  assert.doesNotMatch(html, /Hoor als eerste wanneer we live gaan<\/a>/);
+  assert.match(html, /<a class="knop knop-groot knop-tweede" href="\/#meedoen">Bèta op uitnodiging<\/a>/);
+  assert.match(html, /Zelf een account maken kan nog niet/);
+  assert.match(html, /id="meedoen"[\s\S]*De bèta is op uitnodiging/);
+  assert.doesNotMatch(html, /Meedoen met de bèta/);
+  // Met de melding aan wordt de knop een uitnodiging om je aan te melden.
+  const aan = tijdelijk();
+  bouw({ uit: aan, gegevens: MET_MELDING });
+  assert.match(lees(aan, 'index.html'), /knop-koraal" href="#lancering">Hoor als eerste wanneer we live gaan<\/a>/);
+  assert.doesNotMatch(lees(aan, 'index.html'), /binnenkort<\/a>/);
+  // Later met één instelling naar de app.
   const later = tijdelijk();
   bouw({ uit: later, gegevens: { ...PROEF, start: { modus: 'app', appUrl: 'https://app.mijnthuisplanner.nl' } } });
-  assert.match(lees(later, 'index.html'), /<a class="knop knop-groot" href="https:\/\/app\.mijnthuisplanner\.nl">Naar de app<\/a>/);
+  assert.match(lees(later, 'index.html'), /<a class="knop knop-groot knop-tweede" href="https:\/\/app\.mijnthuisplanner\.nl">Naar de app<\/a>/);
 });
 
-test('de mogelijkheden komen uit gegevens.json, met het juiste statuslabel en ontsnapt', () => {
+test('statusoverzicht op de toekomstpagina: uit gegevens.json, drie kolommen, eerlijke labels; niet meer op de homepage', () => {
+  const uit = tijdelijk();
+  bouw({ uit });
+  const toekomst = lees(uit, 'toekomst.html');
+  const lijst = ECHT.functies.lijst;
+  const kolommen = [...toekomst.matchAll(/<div class="status-kolom">\s*<span class="status ([a-z-]+)">([^<]+)<\/span>([\s\S]*?)<\/ul>/g)];
+  assert.deepEqual(kolommen.map(k => k[2]), ['Gebouwd, in test', 'In ontwikkeling', 'Toekomstplan']);
+  const naam = s => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+  for (const x of lijst) {
+    const k = kolommen[{ beta: 0, ontwikkeling: 1, toekomst: 2 }[x.status]];
+    assert.ok(k[3].includes(`<strong>${naam(x.naam)}</strong>`), x.naam);
+  }
+  // Wat nog niet gebouwd is, staat er niet als gebouwd.
+  for (const n of ['Terugkerende taken', 'Herinneringen', 'Slimme projecten', 'Samen met een tweede huishouden', 'Huishoudkennis, contacten en verjaardagen']) {
+    assert.equal(lijst.find(x => x.naam === n).status, 'toekomst', n);
+  }
+  assert.equal(lijst.find(x => x.naam === 'Vakanties en paklijsten').status, 'ontwikkeling');
+  assert.doesNotMatch(lees(uit, 'index.html'), /status-kolom|>Later</);
+  assert.doesNotMatch(toekomst, />Later</);
+});
+
+test('de homepage: kernzin, de slimme + als kernverhaal, momenten met labels; AI alleen bij de vragen', () => {
   const uit = tijdelijk();
   bouw({ uit });
   const html = lees(uit, 'index.html');
-  const lijst = ECHT.functies.lijst;
-  assert.equal((html.match(/<li class="functie">/g) ?? []).length, lijst.length);
-  for (const x of lijst) {
-    const label = { beta: 'Gebouwd, in test', ontwikkeling: 'In ontwikkeling', later: 'Later' }[x.status];
-    assert.match(html, new RegExp(`${label}</span>\\s*<h3>${x.naam.replace(/[+]/g, '\\+')}</h3>`), x.naam);
+  assert.match(html, /<h1 id="h-opening">Minder onthouden\.<br><span class="accent">Meer geregeld\.<\/span><\/h1>/);
+  assert.match(html, /Thuisplanner wordt de slimme gezinsassistent die met jullie meedenkt\./);
+  assert.match(html, /<p class="oog">Eén huishouden\. Alles hangt samen\.<\/p>\s*<h2 id="h-zo">Eén keer vertellen\. Samen geregeld\.<\/h2>/);
+  // Elk moment draagt een label; de toekomstige momenten als toekomstplan.
+  const momenten = [...html.matchAll(/<li class="moment[^"]*">([\s\S]*?)<\/li>/g)].map(m => m[1]);
+  assert.equal(momenten.length, 5);
+  for (const m of momenten) assert.match(m, /<span class="status status-(beta|ontwikkeling|toekomst)">/);
+  assert.match(momenten.find(m => m.includes('vaatwasser')), /status-toekomst/);
+  assert.match(momenten.find(m => m.includes('vakantie')), /status-ontwikkeling/);
+  // AI: op de homepage alleen in de vragen.
+  const zonderVragen = html.replace(/<section class="blok" id="vragen"[\s\S]*?<\/section>/, '');
+  assert.doesNotMatch(zonderVragen, /\bAI\b/);
+  assert.match(html, /Gebruikt Thuisplanner AI\?[\s\S]*Nu niet\./);
+});
+
+test('de interactieve demo: de slimme + centraal, Vandaag als persoonlijk overzicht, elke uitkomst met een eerlijk label', () => {
+  const uit = tijdelijk();
+  bouw({ uit });
+  const html = lees(uit, 'index.html');
+  const demo = html.slice(html.indexOf('<section class="blok blok-salie" id="zo-werkt-het"'), html.indexOf('<section class="blok" id="momenten"'));
+  assert.match(demo, /<h2 id="h-zo">Eén keer vertellen\. Samen geregeld\.<\/h2>/);
+  assert.match(demo, /Eén huishouden\. Alles hangt samen\./);
+  // Drie keuzes, de eerste standaard gekozen; geen formulier.
+  assert.equal((demo.match(/<input class="demo-keuze-veld" type="radio" name="demo-zin"/g) ?? []).length, 3);
+  assert.match(demo, /id="demo-a" checked>/);
+  assert.doesNotMatch(demo, /<form/);
+  for (const [id, zin] of [['demo-a', 'vrijdag schoolreis Daan'], ['demo-b', 'Zonnebrand kopen voor Frankrijk'], ['demo-c', 'elke vrijdag stofzuigen']]) {
+    assert.match(demo, new RegExp(`<label for="${id}">${zin}</label>`));
   }
-  // Wat nog niet gebouwd is, staat er niet als beschikbaar.
-  assert.equal(lijst.find(x => x.naam === 'Herhalende taken').status, 'later');
-  assert.equal(lijst.find(x => x.naam === 'Vakanties en paklijsten').status, 'ontwikkeling');
+  const uitkomst = id => demo.slice(demo.indexOf(`<div class="demo-uitkomst ${id}">`), demo.indexOf('</ul>', demo.indexOf(`<div class="demo-uitkomst ${id}">`)));
+  // Elke uitkomst: de + (stap 1), Vandaag (stap 2) en de andere plekken (stap 3), met alleen het label dat erbij hoort.
+  for (const [id, label, ander] of [['demo-a', 'status-beta', /status-(ontwikkeling|toekomst)/], ['demo-b', 'status-ontwikkeling', /status-(beta|toekomst)/], ['demo-c', 'status-toekomst', /status-(beta|ontwikkeling)/]]) {
+    const u = uitkomst(id);
+    assert.match(u, /1 · De slimme \+[\s\S]*class="invoer-zin"[\s\S]*class="herkend/, id);
+    assert.match(u, /2 · Vandaag van Eva[\s\S]*class="vandaag-mini/, id);
+    assert.match(u, /3 · Ook bijgewerkt/, id);
+    assert.match(u, new RegExp(label), id);
+    assert.doesNotMatch(u, ander, id);
+  }
+  // Vandaag is meer dan een lijst afspraken: ook te doen en boodschappen.
+  assert.match(uitkomst('demo-a'), /Te doen[\s\S]*Boodschappen/);
+  // De toekomstige uitkomst zegt eerlijk wat de testversie nu doet.
+  assert.match(uitkomst('demo-c'), /Herhalende taken kunnen nog niet/);
+  // Geen vakantie aanmaken uit één zin: de vakantie bestaat al.
+  assert.match(uitkomst('demo-b'), /De vakantie "Frankrijk" staat al in Thuisplanner/);
+  assert.match(demo, /Interactieve voorbeeldweergave · fictief gezin · niet verbonden met de app/);
+});
+
+test('de toekomstpagina: plannen als plannen, AI-hulp alleen na een kwaliteitsproef, gescheiden ouders als toekomstplan, geen datums', () => {
+  const uit = tijdelijk();
+  bouw({ uit });
+  const t = lees(uit, 'toekomst.html');
+  assert.match(t, /<title>De toekomst van Thuisplanner<\/title>/);
+  assert.match(t, /Op deze pagina staan ook plannen/);
+  assert.match(t, /Toekomstplan · AI-hulp pas na een kwaliteitsproef<\/span>\s*<h3>Slimme projecten<\/h3>/);
+  assert.match(t, /status-toekomst">Toekomstplan<\/span>\s*<h3>Samen met een tweede huishouden<\/h3>[\s\S]*gescheiden ouders/);
+  assert.match(t, /groei-nu"><span class="groei-hier">Hier staan we<\/span><h3>Gebruiken<\/h3>/);
+  // Maaltijden & Recepten (roadmap 2.11): toekomstplan; Instagram-import niet als zeker gepresenteerd; niet op de homepage.
+  const maaltijden = t.match(/<li class="bouwsteen bouwsteen-toekomst">\s*<span class="status status-toekomst">Toekomstplan<\/span>\s*<h3>Maaltijden &amp; Recepten<\/h3>\s*<p>([^<]+)<\/p>/);
+  assert.ok(maaltijden, 'bouwsteen Maaltijden & Recepten');
+  assert.match(maaltijden[1], /of dat ook vanaf Instagram kan, onderzoeken we nog/);
+  assert.match(maaltijden[1], /nadat jij ze hebt gecontroleerd/);
+  assert.doesNotMatch(lees(uit, 'index.html'), /recept|maaltijd|instagram/i);
+  const inhoud = t.slice(t.indexOf('<main'), t.indexOf('</main>'));
+  assert.doesNotMatch(inhoud, /\b20(2[6-9]|3\d)\b|januari|februari|maart 20|kwartaal|Q[1-4]\b/i);
+  assert.match(t, /knop-koraal" href="\/#lancering">Lanceringsmail · binnenkort<\/a>/);
 });
 
 test('prijzen: alleen de afgesproken tekst, geen bedragen of abonnementsvormen', () => {
@@ -128,7 +218,9 @@ test('lanceringsmelding uit (standaard): geen formulier, geen invoerveld, geen s
   const uit = tijdelijk();
   bouw({ publicatie: true, gegevens: PROEF, uit });
   for (const p of paginas(uit)) {
-    const html = lees(uit, p).replace(/<script type="application\/ld\+json">[^<]*<\/script>/, '');
+    // Toegestaan: de gestructureerde gegevens, en op de homepage de drie keuzerondjes van de demo (zonder formulier).
+    const html = lees(uit, p).replace(/<script type="application\/ld\+json">[^<]*<\/script>/, '')
+      .replace(p === 'index.html' ? /<input class="demo-keuze-veld" type="radio" name="demo-zin" id="demo-[abc]"( checked)?>/g : /$^/, '');
     assert.doesNotMatch(html, /<script|<iframe|<form|<input|<button|\son[a-z]+=|javascript:|challenges\.cloudflare/i, p);
     for (const [, attr, url] of html.matchAll(/\s(src|href|content)="(https?:\/\/[^"]+)"/g)) {
       assert.match(url, /^https:\/\/(app\.)?mijnthuisplanner\.nl(\/|$)/, `${p}: ${attr}=${url}`);
@@ -203,6 +295,11 @@ test('de veiligheidscontrole van de bouw houdt scripts, formulieren en invoervel
   assert.throws(() => controleerVeilig('index.html', '<form action="https://elders.example/x" method="post">', { lancering: true }), /alleen naar/);
   assert.throws(() => controleerVeilig('privacy.html', '<script src="/lanceringsmelding.js" defer></script>', { lancering: true }), /script/);
   controleerVeilig('index.html', '<script type="application/ld+json">{}</script>', { lancering: false });
+  // De keuzerondjes van de demo: alleen precies deze, alleen op de homepage.
+  controleerVeilig('index.html', '<input class="demo-keuze-veld" type="radio" name="demo-zin" id="demo-a" checked>', { lancering: false });
+  assert.throws(() => controleerVeilig('privacy.html', '<input class="demo-keuze-veld" type="radio" name="demo-zin" id="demo-a">', { lancering: false }), /invoervelden/);
+  assert.throws(() => controleerVeilig('index.html', '<input class="demo-keuze-veld" type="radio" name="email" id="demo-a">', { lancering: false }), /invoervelden/);
+  assert.throws(() => controleerVeilig('index.html', '<input class="demo-keuze-veld" type="text" name="demo-zin" id="demo-a">', { lancering: false }), /invoervelden/);
   assert.equal(blokken('a<!-- als:x -->b<!-- /als:x -->c<!-- als:y -->d<!-- /als:y -->', new Set(['x'])), 'abc');
 });
 

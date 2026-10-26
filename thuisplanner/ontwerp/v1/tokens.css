@@ -48,6 +48,9 @@
   --koraal: #e9b79e;
   --koraal-zacht: #f8e8de;
   --koraal-inkt: #243532;
+  --koraal-op: #243532;
+  --band: #176b63;
+  --band-inkt: #ffffff;
   --fout: #a8432c;
   --demo: #7a5a16;
   --demo-zacht: #f3ead2;
@@ -77,6 +80,9 @@
     --koraal: #e9b79e;
     --koraal-zacht: #3a2a22;
     --koraal-inkt: #e9b79e;
+    --koraal-op: #243532;
+    --band: #12302c;
+    --band-inkt: #eef1ee;
     --fout: #f09a85;
     --demo: #e5c07e;
     --demo-zacht: #3a3020;
@@ -106,6 +112,9 @@
   --koraal: #e9b79e;
   --koraal-zacht: #3a2a22;
   --koraal-inkt: #e9b79e;
+  --koraal-op: #243532;
+  --band: #12302c;
+  --band-inkt: #eef1ee;
   --fout: #f09a85;
   --demo: #e5c07e;
   --demo-zacht: #3a3020;

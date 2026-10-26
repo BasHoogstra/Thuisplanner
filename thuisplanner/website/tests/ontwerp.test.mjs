@@ -45,6 +45,7 @@ const PAREN = [
   ['--accent', '--bg'], ['--accent', '--vlak'], ['--accent', '--vlak-2'], ['--accent', '--accent-zacht'],
   ['--accent-inkt', '--accent'], ['--accent-inkt', '--accent-sterk'],
   ['--koraal-inkt', '--koraal-zacht'], ['--demo', '--demo-zacht'], ['--fout', '--bg'], ['--fout', '--vlak'],
+  ['--band-inkt', '--band'], ['--koraal-op', '--koraal'],
 ];
 test('contrast van alle tekstkleuren, licht en donker, minstens 4,5:1 (WCAG AA)', () => {
   for (const [naam, k] of [['licht', LICHT], ['donker', DONKER]]) {

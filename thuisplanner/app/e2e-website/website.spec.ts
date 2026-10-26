@@ -3,7 +3,7 @@
 // online komt. Deze tests horen bij de website; ze staan hier alleen om Playwright van de app te lenen.
 import { expect, test, type Page } from '@playwright/test';
 
-const PAGINAS = ['/', '/privacy', '/mails', '/voorwaarden', '/bedrijfsgegevens'];
+const PAGINAS = ['/', '/toekomst', '/privacy', '/mails', '/voorwaarden', '/bedrijfsgegevens'];
 const PRIJSTEKST = 'Tijdens de bèta gebruik je Thuisplanner gratis. Over abonnementen en prijzen informeren we je ruim van tevoren.';
 
 /** Houdt bij of de pagina iets van buiten probeert te laden, of de CSP iets tegenhoudt. */
@@ -40,64 +40,114 @@ test('Manrope (zelf gehost) is geladen voor de koppen; de tekst gebruikt de syst
   expect(await page.locator('.inleiding').first().evaluate(e => getComputedStyle(e).fontFamily)).toMatch(/^ui-sans-serif/);
 });
 
-test('de knop gaat naar "Meedoen met de bèta", met de uitleg over de uitnodiging', async ({ page }) => {
+test('de hoofdactie is de lanceringsmelding (koraal, met "binnenkort"); de bèta is op uitnodiging', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('main').getByRole('link', { name: 'Meedoen met de bèta' }).first().click();
+  const hoofd = page.getByRole('main').getByRole('link', { name: 'Lanceringsmail · binnenkort' });
+  await expect(hoofd).toBeVisible();
+  expect(await hoofd.evaluate(e => getComputedStyle(e).backgroundColor)).toBe('rgb(233, 183, 158)');
+  await hoofd.click();
+  await expect(page).toHaveURL(/#lancering$/);
+  await expect(page.getByRole('heading', { name: 'Thuisplanner komt eraan. Hoor het als eerste.' })).toBeInViewport();
+  await page.goto('/');
+  await page.getByRole('main').getByRole('link', { name: 'Bèta op uitnodiging' }).first().click();
   await expect(page).toHaveURL(/#meedoen$/);
-  const blok = page.locator('#meedoen');
-  await expect(blok.getByRole('heading', { name: 'Meedoen met de bèta' })).toBeInViewport();
-  await expect(blok).toContainText('voorlopig op uitnodiging');
+  await expect(page.locator('#meedoen')).toContainText('Zelf een account maken kan nog niet');
 });
 
-test('navigatie: op telefoon en tablet een menu dat zonder JavaScript opent; breed (vanaf 1000 px) de links in de kop', async ({ page }) => {
+test('opening: het productbeeld staat in het eerste scherm, ook op de telefoon', async ({ page }) => {
   await page.goto('/');
-  if (page.viewportSize()!.width < 1000) {
+  const beeld = page.locator('.opening-beeld .telefoon');
+  await expect(beeld).toBeInViewport({ ratio: 0.3 });
+  await expect(page.getByText('Conceptweergave · fictief gezin')).toBeVisible();
+  await expect(page.getByRole('main').getByRole('link', { name: 'Lanceringsmail · binnenkort' })).toBeInViewport();
+});
+
+test('navigatie: op telefoon en tablet een menu dat zonder JavaScript opent; breed (vanaf 1040 px) de links in de kop', async ({ page }) => {
+  await page.goto('/');
+  if (page.viewportSize()!.width < 1040) {
     await expect(page.getByRole('navigation', { name: 'Hoofdmenu' })).toBeHidden();
     await page.locator('.menu summary').click();
     const menu = page.getByRole('navigation', { name: 'Menu' });
     await expect(menu).toBeVisible();
-    await menu.getByRole('link', { name: 'Mogelijkheden' }).click();
-    await expect(page).toHaveURL(/#mogelijkheden$/);
+    await menu.getByRole('link', { name: 'De toekomst van Thuisplanner' }).click();
+    await expect(page).toHaveURL(/\/toekomst$/);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('De toekomst van Thuisplanner');
   } else {
     const nav = page.getByRole('navigation', { name: 'Hoofdmenu' });
     await expect(nav).toBeVisible();
-    for (const naam of ['Zo werkt het', 'Voorbeelden', 'Mogelijkheden', 'Bèta', 'Prijzen']) await expect(nav.getByRole('link', { name: naam })).toBeVisible();
+    for (const naam of ['Zo werkt het', 'Een gewone week', 'De toekomst', 'Bèta', 'Vragen']) await expect(nav.getByRole('link', { name: naam })).toBeVisible();
     await expect(page.locator('.menu')).toBeHidden();
   }
 });
 
-test('mogelijkheden: elk onderdeel met een eerlijk statuslabel; wat nog niet gebouwd is, staat er als "Later"', async ({ page }) => {
+test('momenten: elk met een eerlijk label; op de telefoon schuifbaar zonder dat de pagina breder wordt', async ({ page }) => {
   await page.goto('/');
-  const functies = page.locator('#mogelijkheden .functie');
-  const functie = (naam: string) => functies.filter({ has: page.getByRole('heading', { name: naam, exact: true }) }).locator('.status');
-  expect(await functies.count()).toBeGreaterThan(5);
-  await expect(functie('Herhalende taken')).toHaveText('Later');
-  await expect(functie('Vakanties en paklijsten')).toHaveText('In ontwikkeling');
-  await expect(functie('Boodschappen')).toHaveText('Gebouwd, in test');
-  // Het productbeeld is herkenbaar als concept.
-  await expect(page.getByText('Conceptweergave · fictief gezin')).toBeVisible();
+  const moment = (tekst: string) => page.locator('.moment', { hasText: tekst }).locator('.status');
+  await expect(moment('Wie haalt Daan op?')).toHaveText('Gebouwd, in test');
+  await expect(moment('vakantie')).toHaveText('In ontwikkeling');
+  await expect(moment('De vaatwasser lekt')).toHaveText('Toekomstplan');
+  await expect(moment('Oma is jarig')).toHaveText('Toekomstplan');
+  const breed = await page.evaluate(w => document.documentElement.scrollWidth - w, page.viewportSize()!.width);
+  expect(breed).toBeLessThanOrEqual(0);
 });
 
-test('prijzen: alleen de afgesproken tekst, in het blok en bij de vragen', async ({ page }) => {
+test('toekomstpagina: statusoverzicht met drie labels; AI alleen na een kwaliteitsproef', async ({ page }) => {
+  await page.goto('/toekomst');
+  const kolommen = page.locator('.status-kolom > .status');
+  await expect(kolommen).toHaveText(['Gebouwd, in test', 'In ontwikkeling', 'Toekomstplan']);
+  await expect(page.locator('.status-kolom').nth(0)).toContainText('Boodschappen');
+  await expect(page.locator('.status-kolom').nth(2)).toContainText('Terugkerende taken');
+  await expect(page.locator('.bouwsteen', { hasText: 'Slimme projecten' }).locator('.status')).toHaveText('Toekomstplan · AI-hulp pas na een kwaliteitsproef');
+  await expect(page.locator('.bouwsteen', { hasText: 'tweede huishouden' }).locator('.status')).toHaveText('Toekomstplan');
+});
+
+test('prijzen: alleen de afgesproken tekst, bij de vragen', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('#prijzen')).toContainText(PRIJSTEKST);
-  await expect(page.locator('#prijzen')).not.toContainText('€');
   const vraag = page.locator('details', { hasText: 'Wat kost Thuisplanner?' });
   await expect(vraag.locator('p')).toBeHidden();
   await vraag.locator('summary').click();
   await expect(vraag.locator('p')).toHaveText(PRIJSTEKST);
+  await expect(page.getByRole('main')).not.toContainText('€');
 });
 
-test('lanceringsmelding uit: het blok staat er, maar zonder invoerveld, formulier of Turnstile', async ({ page }) => {
+test('lanceringsmelding uit: de band staat er, maar zonder invoerveld, formulier of Turnstile', async ({ page }) => {
   const b = bewaak(page);
   await page.goto('/#lancering');
-  const blok = page.locator('#lancering');
-  await expect(blok.getByRole('heading', { name: 'Thuisplanner komt eraan!' })).toBeVisible();
-  await expect(blok).toContainText('Laat je e-mailadres achter en hoor als eerste wanneer we live gaan.');
-  await expect(blok).toContainText('Geen nieuwsbrief');
-  await expect(blok).toContainText('Aanmelden kan binnenkort');
-  await expect(page.locator('form, input, textarea, button')).toHaveCount(0);
+  const band = page.locator('.blok-band');
+  await expect(band.getByRole('heading', { name: 'Thuisplanner komt eraan. Hoor het als eerste.' })).toBeVisible();
+  await expect(band).toContainText('Geen nieuwsbrief');
+  await expect(band).toContainText('Aanmelden kan binnenkort');
+  // Alleen de drie keuzerondjes van de demo; geen formulier, geen invoerveld, geen knop.
+  await expect(page.locator('form, textarea, button, input:not([name="demo-zin"])')).toHaveCount(0);
+  await expect(page.locator('input[name="demo-zin"]')).toHaveCount(3);
   expect(b.buiten).toEqual([]);
+});
+
+test('interactieve demo: een zin kiezen toont de +, Vandaag en de andere plekken; werkt met muis en toetsenbord, zonder JavaScript', async ({ page, isMobile }) => {
+  await page.goto('/#zo-werkt-het');
+  const demo = page.locator('.demo');
+  const zichtbaar = (cls: string) => demo.locator(`.demo-uitkomst.${cls}`);
+  await expect(zichtbaar('demo-a')).toBeVisible();
+  await expect(zichtbaar('demo-b')).toBeHidden();
+  await expect(zichtbaar('demo-a').locator('.vandaag-mini')).toContainText('Schoolreis');
+  await expect(zichtbaar('demo-a').locator('.demo-plus .status')).toHaveText('Gebouwd, in test');
+  await demo.locator('label[for="demo-b"]').click();
+  await expect(zichtbaar('demo-b')).toBeVisible();
+  await expect(zichtbaar('demo-a')).toBeHidden();
+  await expect(zichtbaar('demo-b').locator('.demo-plus .status')).toHaveText('In ontwikkeling');
+  await expect(zichtbaar('demo-b').locator('.vandaag-mini')).toContainText('Frankrijk · over 9 dagen');
+  if (!isMobile) {
+    // Toetsenbord: de keuzerondjes vormen een groep; met de pijltjes naar de volgende zin.
+    await page.locator('#demo-b').focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(zichtbaar('demo-c')).toBeVisible();
+    await expect(zichtbaar('demo-c').locator('.demo-plus .status')).toHaveText('Toekomstplan');
+    const rand = await demo.locator('label[for="demo-c"]').evaluate(e => getComputedStyle(e).outlineStyle);
+    expect(rand).toBe('solid');
+  }
+  const breed = await page.evaluate(w => document.documentElement.scrollWidth - w, page.viewportSize()!.width);
+  expect(breed).toBeLessThanOrEqual(0);
+  expect(await page.locator('script:not([type="application/ld+json"])').count()).toBe(0);
 });
 
 test('de voet linkt naar privacy, voorwaarden, mails en bedrijfsgegevens; lege bedrijfsgegevens staan zichtbaar als "nog in te vullen"', async ({ page }) => {

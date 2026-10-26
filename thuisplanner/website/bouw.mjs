@@ -24,7 +24,7 @@ const EIGEN_SCRIPT = '<script src="/lanceringsmelding.js" defer>';
 const STATUS = {
   beta: { tekst: 'Gebouwd, in test', klasse: 'status-beta' },
   ontwikkeling: { tekst: 'In ontwikkeling', klasse: 'status-ontwikkeling' },
-  later: { tekst: 'Later', klasse: 'status-later' },
+  toekomst: { tekst: 'Toekomstplan', klasse: 'status-toekomst' },
 };
 
 /** Controleert de instellingen. Geeft een lijst fouten (leeg = in orde). */
@@ -57,7 +57,7 @@ export function instellingFouten(g, { publicatie }) {
   const lijst = g.functies?.lijst;
   if (!Array.isArray(lijst) || !lijst.length) f.push('functies.lijst ontbreekt');
   else for (const [i, x] of lijst.entries()) {
-    if (!STATUS[x?.status]) f.push(`functies.lijst[${i}].status moet 'beta', 'ontwikkeling' of 'later' zijn`);
+    if (!STATUS[x?.status]) f.push(`functies.lijst[${i}].status moet 'beta', 'ontwikkeling' of 'toekomst' zijn`);
     if (leeg(x?.naam) || leeg(x?.tekst)) f.push(`functies.lijst[${i}] mist naam of tekst`);
     for (const v of [x?.naam, x?.tekst]) if (typeof v === 'string' && /[<>]/.test(v)) f.push(`functies.lijst[${i}] bevat < of >`);
   }
@@ -111,10 +111,12 @@ export function blokken(html, aan) {
   return html.replace(/<!--\s*als:([a-z-]+)\s*-->([\s\S]*?)<!--\s*\/als:\1\s*-->/g, (m, naam, inhoud) => (aan.has(naam) ? inhoud : ''));
 }
 
-function functiesHtml(lijst) {
-  return lijst.map(x => {
-    const s = STATUS[x.status];
-    return `          <li class="functie">\n            <span class="status ${s.klasse}">${s.tekst}</span>\n            <h3>${escape(x.naam)}</h3>\n            <p>${escape(x.tekst)}</p>\n          </li>`;
+/** Het statusoverzicht (toekomstpagina): per status een kolom met de onderdelen uit gegevens.json. */
+function statusoverzichtHtml(lijst) {
+  return Object.entries(STATUS).map(([sleutel, s]) => {
+    const items = lijst.filter(x => x.status === sleutel)
+      .map(x => `              <li><strong>${escape(x.naam)}</strong> <span>${escape(x.tekst)}</span></li>`).join('\n');
+    return `          <div class="status-kolom">\n            <span class="status ${s.klasse}">${s.tekst}</span>\n            <ul>\n${items}\n            </ul>\n          </div>`;
   }).join('\n');
 }
 
@@ -129,7 +131,9 @@ export function controleerVeilig(naam, html, { lancering }) {
     if (!lancering) throw new Error(`${naam}: geen formulier zolang de lanceringsmelding uit staat`);
     if (!/\saction="\/api\/lanceringsmelding(\/bevestig|\/afmelden)?"/.test(f) || !/\smethod="post"/.test(f)) throw new Error(`${naam}: formulier alleen naar /api/lanceringsmelding (${f})`);
   }
-  if (!lancering && /<input|<textarea|<select|<button/i.test(html)) throw new Error(`${naam}: geen invoervelden zolang de lanceringsmelding uit staat`);
+  // De interactieve demo (homepage) gebruikt drie keuzerondjes zonder formulier: alleen die zijn toegestaan.
+  const zonderDemo = naam === 'index.html' ? html.replace(/<input class="demo-keuze-veld" type="radio" name="demo-zin" id="demo-[abc]"( checked)?>/g, '') : html;
+  if (!lancering && /<input|<textarea|<select|<button/i.test(zonderDemo)) throw new Error(`${naam}: geen invoervelden zolang de lanceringsmelding uit staat`);
 }
 
 export function bouw({ publicatie = false, gegevens = JSON.parse(readFileSync(path.join(HIER, 'gegevens.json'), 'utf8')), uit = path.join(HIER, 'dist') } = {}) {
@@ -141,7 +145,7 @@ export function bouw({ publicatie = false, gegevens = JSON.parse(readFileSync(pa
   const mail = b.email ? `<a href="mailto:${escape(b.email)}">${escape(b.email)}</a>` : OPEN;
   const start = gegevens.start.modus === 'app'
     ? { href: gegevens.start.appUrl, tekst: 'Naar de app' }
-    : { href: '/#meedoen', tekst: 'Meedoen met de bèta' };
+    : { href: '/#meedoen', tekst: 'Bèta op uitnodiging' };
   const ld = JSON.stringify({
     '@context': 'https://schema.org',
     '@graph': [
@@ -160,7 +164,9 @@ export function bouw({ publicatie = false, gegevens = JSON.parse(readFileSync(pa
     BEDRIJF_ADRES: b.adresAfgeschermd ? 'Afgeschermd in het Handelsregister' : veld(b.adres),
     BEDRIJF_BTW: b.btw ? escape(b.btw) : (publicatie ? 'Niet van toepassing' : OPEN),
     CONTACT_MAIL: mail,
-    FUNCTIES: functiesHtml(gegevens.functies.lijst),
+    STATUSOVERZICHT: statusoverzichtHtml(gegevens.functies.lijst),
+    // De belangrijkste actie. Zolang de melding uit staat, zegt de knop eerlijk dat aanmelden binnenkort kan.
+    LANCERING_KNOP: lancering ? 'Hoor als eerste wanneer we live gaan' : 'Lanceringsmail · binnenkort',
     TURNSTILE_SITEKEY: escape(gegevens.lanceringsmelding.turnstileSitekey),
     TOESTEMMING_VERSIE: escape(gegevens.lanceringsmelding.toestemmingVersie),
   };
