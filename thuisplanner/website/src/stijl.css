@@ -22,6 +22,8 @@ h3 { font-size: var(--kop-3); font-weight: 700; letter-spacing: -.01em; line-hei
 p { margin: 0 0 1em; }
 ul, ol { margin: 0; padding: 0; }
 
+/* Besloten testversie: een vaste, rustige balk bovenaan (alleen in de testbouw). */
+.testbalk { margin: 0; padding: 8px max(20px, env(safe-area-inset-left, 0px)); background: var(--demo-zacht); color: var(--demo); font-size: var(--tekst-meta); font-weight: 600; text-align: center; }
 .naar-inhoud { position: absolute; left: -9999px; top: 0; }
 .naar-inhoud:focus { left: 16px; top: 12px; background: var(--vlak); color: var(--accent); padding: 8px 14px; border-radius: var(--radius-klein); box-shadow: var(--schaduw); z-index: 20; }
 .breedte {

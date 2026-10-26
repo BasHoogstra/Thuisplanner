@@ -7,6 +7,10 @@
 //                                vindbaar (noindex); alleen om lokaal te bekijken en te testen
 //   node bouw.mjs --publicatie   publicatiebouw: weigert bij lege of onvolledige bedrijfsgegevens of een ongeldige
 //                                instelling; alleen deze bouw mag online
+//   node bouw.mjs --test         besloten testbouw voor een afgeschermde testomgeving (pages.dev): geen bedrijfsgegevens
+//                                nodig (ontbrekende gegevens: "volgt vóór de openbare publicatie"), een balk "Besloten
+//                                testversie", niet vindbaar, lanceringsmelding uit
+//   De publicatiebouw vraagt daarnaast publicatieVrijgegeven: true in gegevens.json (pas na beoordeling door de eigenaar).
 //
 // De site heeft geen cookies, geen analyse en geen verzoeken naar andere sites; de CSP dwingt dat af. JavaScript en een
 // formulier zijn er alleen als de lanceringsmelding aan staat (gegevens.json, lanceringsmelding.modus 'aan', pas na
@@ -28,8 +32,11 @@ const STATUS = {
 };
 
 /** Controleert de instellingen. Geeft een lijst fouten (leeg = in orde). */
-export function instellingFouten(g, { publicatie }) {
+export function instellingFouten(g, { publicatie, test = false }) {
   const f = [];
+  if (publicatie && test) f.push('kies een publicatiebouw of een besloten testbouw, niet allebei');
+  // De openbare publicatie heeft een eigen slot: pas als de eigenaar de juridische en contactgegevens heeft beoordeeld.
+  if (publicatie && g.publicatieVrijgegeven !== true) f.push('publicatieVrijgegeven staat niet op true: de juridische en contactgegevens zijn nog niet beoordeeld (publicatie geweigerd)');
   if (g.basisUrl !== 'https://mijnthuisplanner.nl') f.push('basisUrl moet https://mijnthuisplanner.nl zijn');
   if (!['beta', 'app'].includes(g.start?.modus)) f.push("start.modus moet 'beta' of 'app' zijn");
   if (g.start?.modus === 'app' && !/^https:\/\/app\.mijnthuisplanner\.nl\/?$/.test(g.start.appUrl ?? '')) f.push('start.appUrl moet https://app.mijnthuisplanner.nl zijn');
@@ -40,15 +47,22 @@ export function instellingFouten(g, { publicatie }) {
   if (!leeg(b.btw) && !/^NL[0-9A-Z]{9}B[0-9]{2}$/.test(b.btw)) f.push('bedrijf.btw is geen Nederlands btw-id (NL…B..)');
   if (b.adresAfgeschermd && !leeg(b.adres)) f.push('bedrijf.adres moet leeg zijn als het adres is afgeschermd');
   for (const [k, v] of Object.entries(b)) if (typeof v === 'string' && /[<>]/.test(v)) f.push(`bedrijf.${k} bevat < of >`);
+  if (typeof b.ingeschreven !== 'boolean') f.push('bedrijf.ingeschreven moet true of false zijn');
+  if (b.ingeschreven === false && (!leeg(b.kvk) || !leeg(b.btw))) f.push('bedrijf.kvk en bedrijf.btw horen leeg te zijn zolang bedrijf.ingeschreven false is');
   if (publicatie) {
-    if (leeg(b.naam)) f.push('bedrijf.naam is leeg (publicatie geweigerd)');
-    if (leeg(b.email)) f.push('bedrijf.email is leeg (publicatie geweigerd)');
-    if (leeg(b.kvk)) f.push('bedrijf.kvk is leeg (publicatie geweigerd)');
-    if (leeg(b.adres) && !b.adresAfgeschermd) f.push('bedrijf.adres is leeg en niet afgeschermd (publicatie geweigerd)');
+    // Altijd nodig, ook voor een aankondigingsversie zonder inschrijving: wie verantwoordelijk is en een contactadres.
+    if (leeg(b.naam)) f.push('bedrijf.naam (de verantwoordelijke) is leeg (publicatie geweigerd)');
+    if (leeg(b.email)) f.push('bedrijf.email (het contactadres) is leeg (publicatie geweigerd)');
+    // Alleen na inschrijving bij de KvK: KvK-nummer en vestigingsadres (of afgeschermd).
+    if (b.ingeschreven === true) {
+      if (leeg(b.kvk)) f.push('bedrijf.kvk is leeg (publicatie geweigerd)');
+      if (leeg(b.adres) && !b.adresAfgeschermd) f.push('bedrijf.adres is leeg en niet afgeschermd (publicatie geweigerd)');
+    }
   }
   const l = g.lanceringsmelding ?? {};
   if (!['uit', 'aan'].includes(l.modus)) f.push("lanceringsmelding.modus moet 'uit' of 'aan' zijn");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(l.toestemmingVersie ?? '')) f.push('lanceringsmelding.toestemmingVersie moet een datum zijn (JJJJ-MM-DD)');
+  if (test && l.modus === 'aan') f.push('in een besloten testbouw staat de lanceringsmelding uit');
   if (l.modus === 'aan') {
     // Geen formulier zonder spamcontrole of zonder contactadres: aanmeldingen mogen niet verloren gaan of vastlopen.
     if (!/^0x[0-9A-Za-z_-]{10,}$/.test(l.turnstileSitekey ?? '')) f.push('lanceringsmelding.turnstileSitekey ontbreekt of is ongeldig (verplicht als de melding aan staat)');
@@ -136,13 +150,15 @@ export function controleerVeilig(naam, html, { lancering }) {
   if (!lancering && /<input|<textarea|<select|<button/i.test(zonderDemo)) throw new Error(`${naam}: geen invoervelden zolang de lanceringsmelding uit staat`);
 }
 
-export function bouw({ publicatie = false, gegevens = JSON.parse(readFileSync(path.join(HIER, 'gegevens.json'), 'utf8')), uit = path.join(HIER, 'dist') } = {}) {
-  const fouten = instellingFouten(gegevens, { publicatie });
+export function bouw({ publicatie = false, test = false, gegevens = JSON.parse(readFileSync(path.join(HIER, 'gegevens.json'), 'utf8')), uit = path.join(HIER, 'dist') } = {}) {
+  const fouten = instellingFouten(gegevens, { publicatie, test });
   if (fouten.length) throw new Error('Website niet gebouwd:\n- ' + fouten.join('\n- '));
   const b = gegevens.bedrijf;
   const lancering = gegevens.lanceringsmelding.modus === 'aan';
-  const veld = v => (v && String(v).trim() ? escape(v) : OPEN);
-  const mail = b.email ? `<a href="mailto:${escape(b.email)}">${escape(b.email)}</a>` : OPEN;
+  // Een besloten testbouw toont ontbrekende gegevens als "volgt", niet als werk in uitvoering. Niets wordt verzonnen.
+  const leegTekst = test ? '<span class="nog-invullen">volgt vóór de openbare publicatie</span>' : OPEN;
+  const veld = v => (v && String(v).trim() ? escape(v) : leegTekst);
+  const mail = b.email ? `<a href="mailto:${escape(b.email)}">${escape(b.email)}</a>` : leegTekst;
   const start = gegevens.start.modus === 'app'
     ? { href: gegevens.start.appUrl, tekst: 'Naar de app' }
     : { href: '/#meedoen', tekst: 'Bèta op uitnodiging' };
@@ -162,7 +178,8 @@ export function bouw({ publicatie = false, gegevens = JSON.parse(readFileSync(pa
     BEDRIJF_NAAM_TEKST: b.naam ? escape(b.naam) : 'Thuisplanner',
     BEDRIJF_KVK: veld(b.kvk),
     BEDRIJF_ADRES: b.adresAfgeschermd ? 'Afgeschermd in het Handelsregister' : veld(b.adres),
-    BEDRIJF_BTW: b.btw ? escape(b.btw) : (publicatie ? 'Niet van toepassing' : OPEN),
+    BEDRIJF_BTW: b.btw ? escape(b.btw) : (publicatie ? 'Niet van toepassing' : leegTekst),
+    TESTBALK: test ? '\n  <p class="testbalk" role="note">Besloten testversie · niet openbaar · inhoud en gegevens kunnen nog veranderen</p>' : '',
     CONTACT_MAIL: mail,
     STATUSOVERZICHT: statusoverzichtHtml(gegevens.functies.lijst),
     // De belangrijkste actie. Zolang de melding uit staat, zegt de knop eerlijk dat aanmelden binnenkort kan.
@@ -177,7 +194,7 @@ export function bouw({ publicatie = false, gegevens = JSON.parse(readFileSync(pa
     if (v === undefined) throw new Error(`Onbekende plaatshouder ${m}`);
     return v;
   });
-  const aan = new Set([lancering ? 'lancering-aan' : 'lancering-uit']);
+  const aan = new Set([lancering ? 'lancering-aan' : 'lancering-uit', b.ingeschreven ? 'ingeschreven' : 'niet-ingeschreven']);
 
   // Design System v1 en de eigen stijl in één bestand, de tokens eerst (dezelfde basis die de app later laadt).
   const stijl = readFileSync(path.join(ONTWERP, 'tokens.css'), 'utf8') + '\n' + readFileSync(path.join(src, 'stijl.css'), 'utf8');
@@ -212,8 +229,9 @@ export function bouw({ publicatie = false, gegevens = JSON.parse(readFileSync(pa
   for (const f of ['pictogram.svg', 'logo.svg', 'logo-donker.svg']) copyFileSync(path.join(ONTWERP, f), path.join(uit, f));
   if (lancering) copyFileSync(path.join(src, 'lanceringsmelding.js'), path.join(uit, 'lanceringsmelding.js'));
   writeFileSync(path.join(uit, '_headers'), headers({ publicatie, lancering }));
-  // Een voorbeeldbouw is herkenbaar en hoort nooit online: het publicatiescript weigert een map met dit bestand.
-  if (!publicatie) writeFileSync(path.join(uit, 'VOORBEELD-NIET-PUBLICEREN.txt'), 'Voorbeeldbouw: bedrijfsgegevens kunnen ontbreken. Publiceer alleen een bouw met --publicatie.\n');
+  // Een voorbeeld- of testbouw is herkenbaar: een markeerbestand in dist/, en nooit vindbaar.
+  if (test) writeFileSync(path.join(uit, 'TESTVERSIE-NIET-OPENBAAR.txt'), 'Besloten testbouw: niet vindbaar, zonder bedrijfsgegevens, lanceringsmelding uit. Alleen voor een afgeschermde testomgeving (pages.dev).\n');
+  else if (!publicatie) writeFileSync(path.join(uit, 'VOORBEELD-NIET-PUBLICEREN.txt'), 'Voorbeeldbouw: bedrijfsgegevens kunnen ontbreken. Publiceer alleen een bouw met --publicatie.\n');
   writeFileSync(path.join(uit, 'robots.txt'), publicatie ? `User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: ${gegevens.basisUrl}/sitemap.xml\n` : 'User-agent: *\nDisallow: /\n');
   const urls = paginas.filter(p => p !== '404.html' && !p.startsWith('melding-')).map(p => `  <url><loc>${gegevens.basisUrl}/${p === 'index.html' ? '' : p.replace(/\.html$/, '')}</loc></url>`);
   writeFileSync(path.join(uit, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`);
@@ -222,9 +240,11 @@ export function bouw({ publicatie = false, gegevens = JSON.parse(readFileSync(pa
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const publicatie = process.argv.includes('--publicatie');
+  const test = process.argv.includes('--test');
   try {
-    const { uit, paginas } = bouw({ publicatie });
-    console.log(`${publicatie ? 'Publicatiebouw' : 'Voorbeeldbouw (niet publiceren)'}: ${paginas.length} pagina's in ${path.relative(process.cwd(), uit) || uit}`);
+    const { uit, paginas } = bouw({ publicatie, test });
+    const soort = test ? 'Besloten testbouw (niet vindbaar, zonder bedrijfsgegevens)' : publicatie ? 'Publicatiebouw' : 'Voorbeeldbouw (niet publiceren)';
+    console.log(`${soort}: ${paginas.length} pagina's in ${path.relative(process.cwd(), uit) || uit}`);
   } catch (e) {
     console.error(e.message);
     process.exit(1);

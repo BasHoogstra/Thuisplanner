@@ -13,15 +13,38 @@ const ECHT = JSON.parse(readFileSync(path.resolve(HIER, '../gegevens.json'), 'ut
 const TOKENS = readFileSync(path.resolve(HIER, '../../ontwerp/v1/tokens.css'), 'utf8');
 const STIJL = readFileSync(path.resolve(HIER, '../src/stijl.css'), 'utf8');
 // Alleen voor de test: duidelijk verzonnen gegevens, nooit in gegevens.json.
-const PROEF = { ...ECHT, bedrijf: { naam: 'Proefbedrijf & Zonen', kvk: '12345678', adres: 'Proefstraat 1, 1234 AB Proefstad', adresAfgeschermd: false, email: 'contact@test.invalid', btw: '' } };
+const PROEF = { ...ECHT, publicatieVrijgegeven: true, bedrijf: { ingeschreven: true, naam: 'Proefbedrijf & Zonen', kvk: '12345678', adres: 'Proefstraat 1, 1234 AB Proefstad', adresAfgeschermd: false, email: 'contact@test.invalid', btw: '' } };
 const MET_MELDING = { ...PROEF, lanceringsmelding: { ...PROEF.lanceringsmelding, modus: 'aan', turnstileSitekey: '0x4AAAAAAAproefsleutel' } };
 const tijdelijk = () => mkdtempSync(path.join(tmpdir(), 'tp-website-'));
 const lees = (map, f) => readFileSync(path.join(map, f), 'utf8');
 const paginas = map => readdirSync(map).filter(f => f.endsWith('.html'));
 
-test('de echte gegevens.json bevat nog geen bedrijfsgegevens, en de publicatiebouw weigert dat', () => {
-  assert.throws(() => bouw({ publicatie: true, uit: tijdelijk() }), /bedrijf\.naam is leeg[\s\S]*bedrijf\.email is leeg[\s\S]*bedrijf\.kvk is leeg/);
+test('de echte gegevens.json: nog niet ingeschreven, geen verzonnen gegevens, en de publicatiebouw weigert', () => {
+  assert.throws(() => bouw({ publicatie: true, uit: tijdelijk() }), /publicatieVrijgegeven[\s\S]*bedrijf\.naam \(de verantwoordelijke\) is leeg[\s\S]*bedrijf\.email \(het contactadres\) is leeg/);
+  assert.equal(ECHT.bedrijf.ingeschreven, false);
   for (const k of ['naam', 'kvk', 'adres', 'email', 'btw']) assert.equal(ECHT.bedrijf[k], '', k);
+});
+
+test('aankondigingsversie zonder KvK-inschrijving: alleen verantwoordelijke en contactadres verplicht, eerlijke tekst', () => {
+  // Alleen voor de test: duidelijk verzonnen naam en adres, nooit in gegevens.json.
+  const AANKONDIGING = { ...ECHT, publicatieVrijgegeven: true, bedrijf: { ingeschreven: false, naam: 'Proefpersoon', kvk: '', adres: '', adresAfgeschermd: false, email: 'contact@test.invalid', btw: '' } };
+  const uit = tijdelijk();
+  bouw({ publicatie: true, gegevens: AANKONDIGING, uit });
+  const b = lees(uit, 'bedrijfsgegevens.html');
+  assert.match(b, /nog niet ingeschreven bij de Kamer van Koophandel/);
+  assert.match(b, /Er wordt nog niets verkocht en er zijn geen betaalde abonnementen/);
+  assert.match(b, /<dt>Verantwoordelijk<\/dt><dd>Proefpersoon<\/dd>/);
+  assert.match(b, /contact@test\.invalid/);
+  assert.doesNotMatch(b, /KvK-nummer|Btw-id|Vestigingsadres|nog in te vullen/);
+  assert.match(lees(uit, 'privacy.html'), /Proefpersoon\. Contact: <a href="mailto:contact@test\.invalid">/);
+  assert.match(lees(uit, 'index.html'), /content="index, follow"/);
+  // Zonder contactadres of verantwoordelijke: geweigerd.
+  assert.throws(() => bouw({ publicatie: true, uit: tijdelijk(), gegevens: { ...AANKONDIGING, bedrijf: { ...AANKONDIGING.bedrijf, email: '' } } }), /contactadres/);
+  assert.throws(() => bouw({ publicatie: true, uit: tijdelijk(), gegevens: { ...AANKONDIGING, bedrijf: { ...AANKONDIGING.bedrijf, naam: '' } } }), /verantwoordelijke/);
+  // Niet ingeschreven met toch een KvK- of btw-nummer: tegenstrijdig, geweigerd.
+  assert.throws(() => bouw({ publicatie: true, uit: tijdelijk(), gegevens: { ...AANKONDIGING, bedrijf: { ...AANKONDIGING.bedrijf, kvk: '12345678' } } }), /horen leeg te zijn/);
+  // Na inschrijving zijn KvK-nummer en adres weer verplicht.
+  assert.throws(() => bouw({ publicatie: true, uit: tijdelijk(), gegevens: { ...AANKONDIGING, bedrijf: { ...AANKONDIGING.bedrijf, ingeschreven: true } } }), /bedrijf\.kvk is leeg[\s\S]*bedrijf\.adres is leeg/);
 });
 
 test('de lanceringsmelding staat in de repository uit, zonder sleutel', () => {
@@ -318,6 +341,38 @@ test('links en ankers: elke interne link en elk anker bestaat (met de melding ui
       }
     }
   }
+});
+
+test('besloten testbouw (--test): zonder bedrijfsgegevens, niets verzonnen, niet vindbaar, testbalk, lanceringsmelding uit', () => {
+  const uit = tijdelijk();
+  // Met de echte gegevens.json: lege bedrijfsgegevens, geen KvK-nummer.
+  bouw({ test: true, uit });
+  for (const p of paginas(uit)) {
+    const html = lees(uit, p);
+    assert.match(html, /<p class="testbalk" role="note">Besloten testversie · niet openbaar/, p);
+    assert.match(html, /<meta name="robots" content="noindex, nofollow">/, p);
+    assert.doesNotMatch(html, /nog in te vullen|12345678|test\.invalid|Proefbedrijf/, p);
+  }
+  assert.match(lees(uit, 'bedrijfsgegevens.html'), /<dd><span class="nog-invullen">volgt vóór de openbare publicatie<\/span><\/dd>/);
+  assert.match(lees(uit, 'privacy.html'), /volgt vóór de openbare publicatie/);
+  assert.match(lees(uit, '_headers'), /X-Robots-Tag: noindex/);
+  assert.match(lees(uit, 'robots.txt'), /Disallow: \//);
+  assert.ok(existsSync(path.join(uit, 'TESTVERSIE-NIET-OPENBAAR.txt')));
+  assert.ok(!existsSync(path.join(uit, 'VOORBEELD-NIET-PUBLICEREN.txt')));
+  assert.match(lees(uit, 'index.html'), /Lanceringsmail · binnenkort/);
+  assert.doesNotMatch(lees(uit, 'index.html'), /<form/);
+  // De lanceringsmelding kan in een testbouw niet aan.
+  assert.throws(() => bouw({ test: true, uit: tijdelijk(), gegevens: { ...MET_MELDING, publicatieVrijgegeven: false } }), /besloten testbouw staat de lanceringsmelding uit/);
+  // Een gewone voorbeeldbouw en de publicatiebouw hebben geen testbalk.
+  const v = tijdelijk(); bouw({ uit: v });
+  assert.doesNotMatch(lees(v, 'index.html'), /testbalk/);
+});
+
+test('openbare publicatie: geblokkeerd tot de eigenaar publicatieVrijgegeven op true zet, ook met volledige gegevens', () => {
+  assert.equal(ECHT.publicatieVrijgegeven, false);
+  assert.throws(() => bouw({ publicatie: true, uit: tijdelijk(), gegevens: { ...PROEF, publicatieVrijgegeven: false } }), /publicatieVrijgegeven staat niet op true/);
+  assert.throws(() => bouw({ publicatie: true, test: true, uit: tijdelijk(), gegevens: PROEF }), /niet allebei/);
+  bouw({ publicatie: true, uit: tijdelijk(), gegevens: PROEF });
 });
 
 test('prestaties: de homepage met stijl en lettertype blijft klein (zonder compressie)', () => {

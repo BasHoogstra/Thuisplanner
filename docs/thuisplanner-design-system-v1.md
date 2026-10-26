@@ -47,6 +47,13 @@ Koraal haalt op licht maar 1,7:1. Daarom is het nooit tekst in licht, nooit een 
 gebruikt voor het vinkje in het pictogram, de stip in het label "In ontwikkeling", en één cirkel als vorm op de website.
 De test controleert dat de stijl koraal niet als tekstkleur gebruikt.
 
+**Aanvulling (26 oktober 2026, akkoord):**
+- `--band` en `--band-inkt`: een diepgroen vlak met witte tekst, dat ook in donker diepgroen blijft (`#176b63` /
+  `#12302c`). Op de website gebruikt voor de lanceringsmelding.
+- `--koraal-op`: antraciet als tekst op koraal (7,2:1). Gebruikt voor de koraal knop, de hoofdactie.
+
+Er zijn geen nieuwe kleuren bijgekomen; de contrasttest dekt beide combinaties.
+
 ### 2.3 Gezinskleuren (voorwaarde bij besluit 1)
 
 | Token | Licht | Donker |

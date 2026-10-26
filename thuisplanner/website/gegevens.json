@@ -1,13 +1,16 @@
 {
-  "_uitleg": "Instellingen van de website (thuisplanner/website). Lege bedrijfsgegevens houden de publicatiebouw tegen (node bouw.mjs --publicatie). Vul nooit verzonnen gegevens in.",
+  "_uitleg": "Instellingen van de website (thuisplanner/website). Zonder verantwoordelijke en contactadres weigert de publicatiebouw (node bouw.mjs --publicatie). Vul nooit verzonnen gegevens in.",
   "basisUrl": "https://mijnthuisplanner.nl",
+  "_publicatieVrijgegeven": "Slot op de openbare publicatie (node bouw.mjs --publicatie). Alleen de eigenaar zet dit op true, nadat de juridische en contactgegevens hieronder zijn ingevuld en beoordeeld. Een besloten testversie (node bouw.mjs --test) heeft dit niet nodig.",
+  "publicatieVrijgegeven": false,
   "start": {
     "_uitleg": "modus 'beta': de knop gaat naar de uitleg over meedoen op uitnodiging. modus 'app': de knop gaat naar appUrl (https://app.mijnthuisplanner.nl).",
     "modus": "beta",
     "appUrl": "https://app.mijnthuisplanner.nl"
   },
   "bedrijf": {
-    "_uitleg": "Zoals ingeschreven bij de KvK. 'adresAfgeschermd': true als het adres in het Handelsregister is afgeschermd; dan blijft 'adres' leeg. 'btw' alleen als je een btw-id hebt.",
+    "_uitleg": "Nu een aankondigingsversie zonder verkoop: 'ingeschreven' is false. Dan zijn alleen 'naam' (wie verantwoordelijk is voor de site, zoals je eigen naam) en 'email' (een contactadres dat echt mail ontvangt) nodig; 'kvk' en 'btw' blijven leeg. Na inschrijving bij de KvK: 'ingeschreven' op true, 'naam' zoals ingeschreven, 'kvk' (8 cijfers) en 'adres' verplicht; 'adresAfgeschermd': true als het adres in het Handelsregister is afgeschermd (dan blijft 'adres' leeg); 'btw' alleen als je een btw-id hebt.",
+    "ingeschreven": false,
     "naam": "",
     "kvk": "",
     "adres": "",

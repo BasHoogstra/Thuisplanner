@@ -1,7 +1,15 @@
-<!-- titel: Bedrijfsgegevens · Thuisplanner | beschrijving: De bedrijfsgegevens van Thuisplanner. -->
+<!-- titel: Bedrijfsgegevens · Thuisplanner | beschrijving: Wie achter Thuisplanner zit en hoe je contact opneemt. -->
     <section class="blok">
       <div class="breedte smal tekst">
         <h1>Bedrijfsgegevens</h1>
+<!-- als:niet-ingeschreven -->
+        <p>Thuisplanner is een app in ontwikkeling en is nog niet ingeschreven bij de Kamer van Koophandel. Er wordt nog niets verkocht en er zijn geen betaalde abonnementen. Zodra Thuisplanner als onderneming is ingeschreven, staan de officiële gegevens op deze pagina.</p>
+        <dl class="gegevens">
+          <dt>Verantwoordelijk</dt><dd>{{BEDRIJF_NAAM}}</dd>
+          <dt>E-mail</dt><dd>{{CONTACT_MAIL}}</dd>
+        </dl>
+<!-- /als:niet-ingeschreven -->
+<!-- als:ingeschreven -->
         <dl class="gegevens">
           <dt>Naam</dt><dd>{{BEDRIJF_NAAM}}</dd>
           <dt>KvK-nummer</dt><dd>{{BEDRIJF_KVK}}</dd>
@@ -9,6 +17,7 @@
           <dt>Btw-id</dt><dd>{{BEDRIJF_BTW}}</dd>
           <dt>E-mail</dt><dd>{{CONTACT_MAIL}}</dd>
         </dl>
-        <p>Thuisplanner is in ontwikkeling. Zie ook de <a href="/privacy">privacyverklaring</a>.</p>
+<!-- /als:ingeschreven -->
+        <p>Zie ook de <a href="/privacy">privacyverklaring</a>.</p>
       </div>
     </section>
