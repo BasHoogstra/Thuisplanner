@@ -1,21 +1,31 @@
 #!/usr/bin/env node
 // Thuisplanner: de publieke website (mijnthuisplanner.nl) bouwen. Zonder afhankelijkheden: Node leest de pagina's in
-// src/, vult kop, voet en instellingen in (gegevens.json), kopieert de ontwerpbasis (thuisplanner/ontwerp) en schrijft
-// dist/ met de beveiligingsheaders voor Cloudflare Pages.
+// src/, vult kop, voet en instellingen in (gegevens.json), kopieert Design System v1 (thuisplanner/ontwerp/v1) en
+// schrijft dist/ met de beveiligingsheaders voor Cloudflare Pages.
 //
 //   node bouw.mjs                voorbeeldbouw: lege bedrijfsgegevens zichtbaar als "nog in te vullen", niet
 //                                vindbaar (noindex); alleen om lokaal te bekijken en te testen
 //   node bouw.mjs --publicatie   publicatiebouw: weigert bij lege of onvolledige bedrijfsgegevens of een ongeldige
 //                                instelling; alleen deze bouw mag online
 //
-// De site heeft geen JavaScript, geen cookies, geen formulieren en geen verzoeken naar andere sites. De CSP dwingt dat af.
+// De site heeft geen cookies, geen analyse en geen verzoeken naar andere sites; de CSP dwingt dat af. JavaScript en een
+// formulier zijn er alleen als de lanceringsmelding aan staat (gegevens.json, lanceringsmelding.modus 'aan', pas na
+// akkoord en met een aangesloten achterkant): dan één eigen script dat Turnstile pas laadt als iemand het formulier
+// gebruikt. Staat de melding uit (de standaard), dan is er geen script, geen formulier en geen invoerveld.
 import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HIER = path.dirname(fileURLToPath(import.meta.url));
-const ONTWERP = path.resolve(HIER, '../ontwerp');
+const ONTWERP = path.resolve(HIER, '../ontwerp/v1');
+const TURNSTILE = 'https://challenges.cloudflare.com';
+const EIGEN_SCRIPT = '<script src="/lanceringsmelding.js" defer>';
+const STATUS = {
+  beta: { tekst: 'Klaar voor de bèta', klasse: 'status-beta' },
+  ontwikkeling: { tekst: 'In ontwikkeling', klasse: 'status-ontwikkeling' },
+  later: { tekst: 'Later', klasse: 'status-later' },
+};
 
 /** Controleert de instellingen. Geeft een lijst fouten (leeg = in orde). */
 export function instellingFouten(g, { publicatie }) {
@@ -36,17 +46,38 @@ export function instellingFouten(g, { publicatie }) {
     if (leeg(b.kvk)) f.push('bedrijf.kvk is leeg (publicatie geweigerd)');
     if (leeg(b.adres) && !b.adresAfgeschermd) f.push('bedrijf.adres is leeg en niet afgeschermd (publicatie geweigerd)');
   }
+  const l = g.lanceringsmelding ?? {};
+  if (!['uit', 'aan'].includes(l.modus)) f.push("lanceringsmelding.modus moet 'uit' of 'aan' zijn");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(l.toestemmingVersie ?? '')) f.push('lanceringsmelding.toestemmingVersie moet een datum zijn (JJJJ-MM-DD)');
+  if (l.modus === 'aan') {
+    // Geen formulier zonder spamcontrole of zonder contactadres: aanmeldingen mogen niet verloren gaan of vastlopen.
+    if (!/^0x[0-9A-Za-z_-]{10,}$/.test(l.turnstileSitekey ?? '')) f.push('lanceringsmelding.turnstileSitekey ontbreekt of is ongeldig (verplicht als de melding aan staat)');
+    if (leeg(b.email)) f.push('bedrijf.email is verplicht als de lanceringsmelding aan staat (afmelden en vragen)');
+  }
+  const lijst = g.functies?.lijst;
+  if (!Array.isArray(lijst) || !lijst.length) f.push('functies.lijst ontbreekt');
+  else for (const [i, x] of lijst.entries()) {
+    if (!STATUS[x?.status]) f.push(`functies.lijst[${i}].status moet 'beta', 'ontwikkeling' of 'later' zijn`);
+    if (leeg(x?.naam) || leeg(x?.tekst)) f.push(`functies.lijst[${i}] mist naam of tekst`);
+    for (const v of [x?.naam, x?.tekst]) if (typeof v === 'string' && /[<>]/.test(v)) f.push(`functies.lijst[${i}] bevat < of >`);
+  }
   return f;
 }
 
 const escape = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const OPEN = '<span class="nog-invullen">nog in te vullen</span>';
 
-/** De beveiligingsheaders (Cloudflare Pages, _headers). Geen scripts, geen frames, niets van buiten. */
-export function headers({ publicatie }) {
-  return [
+/** De Content-Security-Policy. Standaard niets van buiten, geen scripts en geen formulieren. */
+export function csp({ turnstile = false, formulier = false } = {}) {
+  if (turnstile) return `default-src 'none'; script-src 'self' ${TURNSTILE}; frame-src ${TURNSTILE}; connect-src 'self' ${TURNSTILE}; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests`;
+  return `default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action ${formulier ? "'self'" : "'none'"}; frame-ancestors 'none'; upgrade-insecure-requests`;
+}
+
+/** De beveiligingsheaders (Cloudflare Pages, _headers). */
+export function headers({ publicatie, lancering = false }) {
+  const regels = [
     '/*',
-    "  Content-Security-Policy: default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests",
+    `  Content-Security-Policy: ${csp()}`,
     '  X-Content-Type-Options: nosniff',
     '  Referrer-Policy: strict-origin-when-cross-origin',
     '  Permissions-Policy: camera=(), microphone=(), geolocation=(), interest-cohort=(), browsing-topics=()',
@@ -59,18 +90,65 @@ export function headers({ publicatie }) {
     '/stijl.*.css',
     '  Cache-Control: public, max-age=31536000, immutable',
     '',
-  ].join('\n');
+    '/lettertypen/*',
+    '  Cache-Control: public, max-age=2592000',
+    '',
+  ];
+  if (lancering) {
+    // Alleen de homepage (met het formulier) mag Turnstile laden. "! Naam" haalt de header van /* eerst weg, zodat er
+    // niet twee CSP's tegelijk gelden. De pagina's voor bevestigen en afmelden posten alleen naar /api, zonder script.
+    for (const [pad, opties] of [['/', { turnstile: true }], ['/index.html', { turnstile: true }],
+      ['/melding-bevestigen', { formulier: true }], ['/melding-bevestigen.html', { formulier: true }],
+      ['/melding-afmelden', { formulier: true }], ['/melding-afmelden.html', { formulier: true }]]) {
+      regels.push(pad, '  ! Content-Security-Policy', `  Content-Security-Policy: ${csp(opties)}`, '');
+    }
+  }
+  return regels.join('\n');
+}
+
+/** Toont of verbergt de blokken <!-- als:NAAM -->…<!-- /als:NAAM --> in een pagina. */
+export function blokken(html, aan) {
+  return html.replace(/<!--\s*als:([a-z-]+)\s*-->([\s\S]*?)<!--\s*\/als:\1\s*-->/g, (m, naam, inhoud) => (aan.has(naam) ? inhoud : ''));
+}
+
+function functiesHtml(lijst) {
+  return lijst.map(x => {
+    const s = STATUS[x.status];
+    return `          <li class="functie">\n            <span class="status ${s.klasse}">${s.tekst}</span>\n            <h3>${escape(x.naam)}</h3>\n            <p>${escape(x.tekst)}</p>\n          </li>`;
+  }).join('\n');
+}
+
+/** Wat een pagina aan scripts en formulieren mag bevatten. Met de lanceringsmelding uit: niets. */
+export function controleerVeilig(naam, html, { lancering }) {
+  const zonderLd = html.replace(/<script type="application\/ld\+json">[^<]*<\/script>/g, '');
+  for (const [s] of zonderLd.matchAll(/<script\b[^>]*>/gi)) {
+    if (!(lancering && naam === 'index.html' && s === EIGEN_SCRIPT)) throw new Error(`${naam}: script niet toegestaan (${s})`);
+  }
+  if (/<iframe|javascript:|\son[a-z]+=/i.test(html)) throw new Error(`${naam}: geen frames of event-handlers toegestaan`);
+  for (const [f] of html.matchAll(/<form\b[^>]*>/gi)) {
+    if (!lancering) throw new Error(`${naam}: geen formulier zolang de lanceringsmelding uit staat`);
+    if (!/\saction="\/api\/lanceringsmelding(\/bevestig|\/afmelden)?"/.test(f) || !/\smethod="post"/.test(f)) throw new Error(`${naam}: formulier alleen naar /api/lanceringsmelding (${f})`);
+  }
+  if (!lancering && /<input|<textarea|<select|<button/i.test(html)) throw new Error(`${naam}: geen invoervelden zolang de lanceringsmelding uit staat`);
 }
 
 export function bouw({ publicatie = false, gegevens = JSON.parse(readFileSync(path.join(HIER, 'gegevens.json'), 'utf8')), uit = path.join(HIER, 'dist') } = {}) {
   const fouten = instellingFouten(gegevens, { publicatie });
   if (fouten.length) throw new Error('Website niet gebouwd:\n- ' + fouten.join('\n- '));
   const b = gegevens.bedrijf;
+  const lancering = gegevens.lanceringsmelding.modus === 'aan';
   const veld = v => (v && String(v).trim() ? escape(v) : OPEN);
   const mail = b.email ? `<a href="mailto:${escape(b.email)}">${escape(b.email)}</a>` : OPEN;
   const start = gegevens.start.modus === 'app'
     ? { href: gegevens.start.appUrl, tekst: 'Naar de app' }
     : { href: '/#meedoen', tekst: 'Meedoen met de bèta' };
+  const ld = JSON.stringify({
+    '@context': 'https://schema.org',
+    '@graph': [
+      { '@type': 'WebSite', name: 'Thuisplanner', url: gegevens.basisUrl + '/', inLanguage: 'nl-NL' },
+      { '@type': 'Organization', name: b.naam?.trim() || 'Thuisplanner', url: gegevens.basisUrl + '/', logo: gegevens.basisUrl + '/logo.svg' },
+    ],
+  }).replace(/</g, '\\u003c');
   const waarden = {
     START_HREF: escape(start.href),
     START_TEKST: escape(start.tekst),
@@ -82,7 +160,9 @@ export function bouw({ publicatie = false, gegevens = JSON.parse(readFileSync(pa
     BEDRIJF_ADRES: b.adresAfgeschermd ? 'Afgeschermd in het Handelsregister' : veld(b.adres),
     BEDRIJF_BTW: b.btw ? escape(b.btw) : (publicatie ? 'Niet van toepassing' : OPEN),
     CONTACT_MAIL: mail,
-    ROBOTS: publicatie ? 'index, follow' : 'noindex, nofollow',
+    FUNCTIES: functiesHtml(gegevens.functies.lijst),
+    TURNSTILE_SITEKEY: escape(gegevens.lanceringsmelding.turnstileSitekey),
+    TOESTEMMING_VERSIE: escape(gegevens.lanceringsmelding.toestemmingVersie),
   };
   const src = path.join(HIER, 'src');
   const deel = n => readFileSync(path.join(src, 'delen', n), 'utf8');
@@ -91,32 +171,45 @@ export function bouw({ publicatie = false, gegevens = JSON.parse(readFileSync(pa
     if (v === undefined) throw new Error(`Onbekende plaatshouder ${m}`);
     return v;
   });
+  const aan = new Set([lancering ? 'lancering-aan' : 'lancering-uit']);
 
-  // De ontwerpbasis en de eigen stijl in één bestand, de tokens eerst (zelfde kleuren als de app).
+  // Design System v1 en de eigen stijl in één bestand, de tokens eerst (dezelfde basis die de app later laadt).
   const stijl = readFileSync(path.join(ONTWERP, 'tokens.css'), 'utf8') + '\n' + readFileSync(path.join(src, 'stijl.css'), 'utf8');
   const stijlNaam = `stijl.${createHash('sha256').update(stijl).digest('hex').slice(0, 10)}.css`;
   waarden.STIJL = '/' + stijlNaam;
   if (existsSync(uit)) rmSync(uit, { recursive: true, force: true });
-  mkdirSync(uit, { recursive: true });
-  const paginas = readdirSync(src).filter(f => f.endsWith('.html')).sort();
+  mkdirSync(path.join(uit, 'lettertypen'), { recursive: true });
+  // melding-*.html zijn de pagina's van de lanceringsmelding (bevestigen, afmelden, uitkomsten): alleen als die aan staat.
+  const paginas = readdirSync(src).filter(f => f.endsWith('.html') && (lancering || !f.startsWith('melding-'))).sort();
   for (const p of paginas) {
     const bron = readFileSync(path.join(src, p), 'utf8');
     const [, titel = 'Thuisplanner', beschrijving = ''] = bron.match(/^<!--\s*titel:\s*(.*?)\s*\|\s*beschrijving:\s*(.*?)\s*-->/) ?? [];
     const pad = p === 'index.html' ? '' : p.replace(/\.html$/, '');
-    const html = vul(deel('kop.html'), { TITEL: escape(titel), BESCHRIJVING: escape(beschrijving), CANONIEK: `${gegevens.basisUrl}/${pad}` })
+    const vindbaar = publicatie && !p.startsWith('melding-') && p !== '404.html';
+    const html = blokken(
+      vul(deel('kop.html'), {
+        TITEL: escape(titel), BESCHRIJVING: escape(beschrijving), CANONIEK: `${gegevens.basisUrl}/${pad}`,
+        ROBOTS: vindbaar ? 'index, follow' : 'noindex, nofollow',
+        LD: p === 'index.html' ? `\n  <script type="application/ld+json">${ld}</script>` : '',
+        SCRIPT: lancering && p === 'index.html' ? `\n  ${EIGEN_SCRIPT}</script>` : '',
+      })
       + vul(bron.replace(/^<!--[\s\S]*?-->\s*/, ''))
-      + vul(deel('voet.html'));
-    if (/<script|javascript:|\son[a-z]+=/i.test(html)) throw new Error(`${p}: geen scripts of event-handlers toegestaan`);
+      + vul(deel('voet.html')),
+      aan);
+    if (/\{\{|<!--\s*\/?als:/.test(html)) throw new Error(`${p}: plaatshouder of blok niet verwerkt`);
+    controleerVeilig(p, html, { lancering });
     writeFileSync(path.join(uit, p), html);
   }
   writeFileSync(path.join(uit, stijlNaam), stijl);
-  copyFileSync(path.join(ONTWERP, 'pictogram.svg'), path.join(uit, 'pictogram.svg'));
-  copyFileSync(path.join(ONTWERP, 'logo.svg'), path.join(uit, 'logo.svg'));
-  writeFileSync(path.join(uit, '_headers'), headers({ publicatie }));
+  copyFileSync(path.join(ONTWERP, 'lettertypen', 'manrope-latin.woff2'), path.join(uit, 'lettertypen', 'manrope-latin.woff2'));
+  copyFileSync(path.join(ONTWERP, 'lettertypen', 'OFL.txt'), path.join(uit, 'lettertypen', 'OFL.txt'));
+  for (const f of ['pictogram.svg', 'logo.svg', 'logo-donker.svg']) copyFileSync(path.join(ONTWERP, f), path.join(uit, f));
+  if (lancering) copyFileSync(path.join(src, 'lanceringsmelding.js'), path.join(uit, 'lanceringsmelding.js'));
+  writeFileSync(path.join(uit, '_headers'), headers({ publicatie, lancering }));
   // Een voorbeeldbouw is herkenbaar en hoort nooit online: het publicatiescript weigert een map met dit bestand.
   if (!publicatie) writeFileSync(path.join(uit, 'VOORBEELD-NIET-PUBLICEREN.txt'), 'Voorbeeldbouw: bedrijfsgegevens kunnen ontbreken. Publiceer alleen een bouw met --publicatie.\n');
-  writeFileSync(path.join(uit, 'robots.txt'), publicatie ? `User-agent: *\nAllow: /\nSitemap: ${gegevens.basisUrl}/sitemap.xml\n` : 'User-agent: *\nDisallow: /\n');
-  const urls = paginas.filter(p => p !== '404.html').map(p => `  <url><loc>${gegevens.basisUrl}/${p === 'index.html' ? '' : p.replace(/\.html$/, '')}</loc></url>`);
+  writeFileSync(path.join(uit, 'robots.txt'), publicatie ? `User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: ${gegevens.basisUrl}/sitemap.xml\n` : 'User-agent: *\nDisallow: /\n');
+  const urls = paginas.filter(p => p !== '404.html' && !p.startsWith('melding-')).map(p => `  <url><loc>${gegevens.basisUrl}/${p === 'index.html' ? '' : p.replace(/\.html$/, '')}</loc></url>`);
   writeFileSync(path.join(uit, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`);
   return { uit, paginas };
 }

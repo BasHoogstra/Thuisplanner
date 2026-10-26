@@ -211,8 +211,16 @@ const checks = {
     const bestanden = [...fs.readdirSync(src).filter(f => f.endsWith('.html')).map(f => path.join(src, f)),
       ...fs.readdirSync(path.join(src, 'delen')).map(f => path.join(src, 'delen', f))];
     for (const f of bestanden) {
-      const html = fs.readFileSync(f, 'utf8');
-      assert(!/<script|<iframe|<form|\son[a-z]+=|javascript:/i.test(html), path.relative(ROOT, f) + ' bevat een script, frame, formulier of event-handler');
+      const bron = fs.readFileSync(f, 'utf8');
+      // Het formulier van de lanceringsmelding staat alleen in een blok voor "aan" (de bouw toont dat pas met akkoord en
+      // aangesloten achterkant) en in de melding-*.html-pagina's (alleen gebouwd als de melding aan staat).
+      const melding = /[\\/]melding-[a-z]+\.html$/.test(f);
+      const html = bron.replace(/<!--\s*als:lancering-aan\s*-->[\s\S]*?<!--\s*\/als:lancering-aan\s*-->/g, '');
+      assert(!/<script|<iframe|\son[a-z]+=|javascript:/i.test(html), path.relative(ROOT, f) + ' bevat een script, frame of event-handler');
+      for (const [form] of html.matchAll(/<form\b[^>]*>/gi)) {
+        assert(melding && /action="\/api\/lanceringsmelding\/(bevestig|afmelden)" method="post"/.test(form), path.relative(ROOT, f) + ' bevat een formulier buiten de lanceringsmelding');
+      }
+      assert(!/<script(?![^>]*src="\/lanceringsmelding\.js")/i.test(bron.replace(/\{\{[A-Z]+\}\}/g, '')), path.relative(ROOT, f) + ' bevat een onbekend script');
       for (const [, url] of html.matchAll(/\s(?:src|href)="(https?:\/\/[^"]+)"/g)) {
         assert(/^https:\/\/(app\.)?mijnthuisplanner\.nl(\/|$)/.test(url), path.relative(ROOT, f) + ' laadt of linkt naar ' + url);
       }
@@ -223,6 +231,10 @@ const checks = {
       if (typeof v === 'string') assert(!/test\.invalid|proef|voorbeeld|12345678|example/i.test(v), 'gegevens.json: bedrijf.' + k + ' lijkt een testwaarde');
     }
     assert(fs.readFileSync(path.join(map, '.gitignore'), 'utf8').includes('dist/'), 'website/dist hoort niet in git');
+    // De lanceringsmelding gaat alleen aan met een echte Turnstile-sleutel; een testsleutel hoort niet in de repository.
+    const l = g.lanceringsmelding;
+    assert(l && ['uit', 'aan'].includes(l.modus), 'gegevens.json: lanceringsmelding.modus ontbreekt');
+    assert(!/^[123]x0{20,}/.test(l.turnstileSitekey ?? ''), 'gegevens.json: Turnstile-testsleutel');
   },
 
   'bestaande Huisplan-bestanden ongewijzigd door deze branch'() {

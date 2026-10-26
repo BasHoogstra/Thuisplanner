@@ -14,5 +14,25 @@
     "adresAfgeschermd": false,
     "email": "",
     "btw": ""
+  },
+  "lanceringsmelding": {
+    "_uitleg": "modus 'uit': de site toont geen invoervelden, geen script en geen Turnstile (alleen 'kan binnenkort'). modus 'aan' ALLEEN na akkoord van de eigenaar, als de achterkant (D1, Turnstile, Lettermint, Pages Function) online is aangesloten en getest; dan is turnstileSitekey verplicht. toestemmingVersie verandert bij iedere wijziging van de toestemmingstekst en wordt per aanmelding opgeslagen. Zie docs/thuisplanner-website.md, sectie 7.",
+    "modus": "uit",
+    "turnstileSitekey": "",
+    "toestemmingVersie": "2026-10-26"
+  },
+  "functies": {
+    "_uitleg": "De mogelijkheden op de homepage. status: 'beta' (gebouwd en getest voor de bèta), 'ontwikkeling' (wordt nu gebouwd, nog niet in de bèta), 'later' (besloten, nog niet gebouwd). Laat de eigenaar deze lijst aftekenen vóór publicatie; beloof niets wat er niet is.",
+    "lijst": [
+      { "naam": "Vandaag", "status": "beta", "tekst": "Wat er nu toe doet: de eerstvolgende afspraak, wat er vandaag te doen is en wat er op de lijst staat. Een rustige dag ziet er rustig uit." },
+      { "naam": "Gezinsagenda", "status": "beta", "tekst": "Afspraken voor één persoon of het hele gezin, per dag, week of maand. Een wekelijkse les zet je één keer in de agenda." },
+      { "naam": "Taken", "status": "beta", "tekst": "Klusjes en dingen om te regelen, voor jezelf of voor iemand anders in huis. Afgevinkt is voor iedereen afgevinkt." },
+      { "naam": "Boodschappen", "status": "beta", "tekst": "Eén gedeelde lijst, op ieders telefoon. Wat de één afvinkt in de winkel, is thuis meteen bijgewerkt." },
+      { "naam": "De slimme +", "status": "beta", "tekst": "Typ gewoon wat er moet gebeuren, zoals \"vrijdag schoolreis Daan\". Thuisplanner maakt er een afspraak, taak of boodschap van, en jij bevestigt." },
+      { "naam": "Privé waar nodig", "status": "beta", "tekst": "Een privé-afspraak zien anderen alleen als \"bezet\". Het gezin weet dat je er niet bent, zonder dat iedereen alles ziet." },
+      { "naam": "Vakanties en paklijsten", "status": "ontwikkeling", "tekst": "Een vakantie met paklijsten per persoon, en wat je later nodig hebt alvast op de boodschappenlijst." },
+      { "naam": "Herhalende taken", "status": "later", "tekst": "Klusjes die terugkomen, zoals elke vrijdag stofzuigen of om de week de kliko aan de straat." },
+      { "naam": "Herinneringen", "status": "later", "tekst": "Een rustige herinnering vlak voor een afspraak of verjaardag, alleen als je die zelf aanzet." }
+    ]
   }
 }

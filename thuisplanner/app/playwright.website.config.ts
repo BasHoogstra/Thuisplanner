@@ -17,7 +17,9 @@ export default defineConfig({
     timeout: 60_000,
   },
   projects: [
+    { name: 'mobiel-360', use: { viewport: { width: 360, height: 760 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } },
     { name: 'mobiel-390', use: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } },
+    { name: 'tablet-768', use: { viewport: { width: 768, height: 1024 } } },
     { name: 'breed-1280', use: { viewport: { width: 1280, height: 800 } } },
   ],
 });

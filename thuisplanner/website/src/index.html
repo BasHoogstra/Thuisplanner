@@ -1,93 +1,250 @@
-<!-- titel: Thuisplanner · Minder onthouden. Meer geregeld. | beschrijving: Thuisplanner is een gezinsplanner voor het hele huishouden: één gedeelde agenda, taken en boodschappen, op ieders telefoon. Nu in ontwikkeling; meedoen met de bèta kan op uitnodiging. -->
-    <section class="opening">
+<!-- titel: Thuisplanner · Minder onthouden. Meer geregeld. | beschrijving: Thuisplanner is de gezinsplanner waarin agenda, Vandaag, taken en boodschappen samenwerken. Wat je één keer vertelt, staat overal waar het nodig is. Nu in ontwikkeling; meedoen met de bèta kan op uitnodiging. -->
+    <section class="opening" aria-labelledby="h-opening">
       <div class="breedte opening-rij">
         <div class="opening-tekst">
-          <p class="label">In ontwikkeling · bèta op uitnodiging</p>
-          <h1>Minder onthouden. Meer geregeld.</h1>
-          <p class="inleiding">Thuisplanner is de gezinsplanner voor het hele huishouden. Afspraken, taken en boodschappen staan op één plek, en iedereen ziet meteen wat er is veranderd.</p>
+          <p class="label label-koraal">In ontwikkeling · bèta op uitnodiging</p>
+          <h1 id="h-opening">Minder onthouden.<br><span class="accent">Meer geregeld.</span></h1>
+          <p class="inleiding">Thuisplanner is de gezinsplanner waarin de agenda, Vandaag, taken en boodschappen samenwerken. Wat je één keer vertelt, staat overal waar het nodig is, op de telefoon van iedereen in huis.</p>
           <div class="knoppen">
-            <a class="knop" href="{{START_HREF}}">{{START_TEKST}}</a>
-            <a class="knop knop-stil" href="#hoe-het-werkt">Hoe het werkt</a>
+            <a class="knop knop-groot" href="{{START_HREF}}">{{START_TEKST}}</a>
+            <a class="knop knop-groot knop-tweede" href="#zo-werkt-het">Zo werkt het</a>
           </div>
         </div>
-        <div class="opening-beeld" aria-hidden="true">
-          <div class="voorbeeld">
-            <p class="voorbeeld-dag">Vandaag</p>
-            <ul class="voorbeeld-lijst">
-              <li><span class="stip lid-1"></span><span class="tijd">08:15</span> Naar school</li>
-              <li><span class="stip lid-2"></span><span class="tijd">16:00</span> Zwemles</li>
-              <li><span class="stip lid-3"></span><span class="tijd">19:30</span> Bezet</li>
-            </ul>
-            <p class="voorbeeld-dag">Boodschappen</p>
-            <ul class="voorbeeld-lijst">
-              <li><span class="vink"></span> Brood</li>
-              <li><span class="vink gedaan"></span> <s>Melk</s></li>
-            </ul>
+        <figure class="opening-beeld">
+          <div class="telefoon" aria-hidden="true">
+            <div class="scherm">
+              <p class="scherm-datum">Dinsdag</p>
+              <p class="scherm-groet">Goedemorgen, Eva</p>
+              <div class="straks">
+                <p class="straks-label">Straks</p>
+                <p class="straks-tijd">15:30 – 16:15</p>
+                <p class="straks-titel">Zwemles</p>
+                <p class="rij-sub"><span class="stip lid-3"></span>Daan · Sportfondsenbad</p>
+              </div>
+              <p class="scherm-kop">Agenda vandaag</p>
+              <ul class="lijst">
+                <li><span class="lijst-tijd">08:15</span><span class="lijst-streep lid-1"></span><span><span class="lijst-titel">Naar school</span><span class="rij-sub">Lotte en Daan</span></span></li>
+                <li><span class="lijst-tijd">19:30</span><span class="lijst-streep lid-4"></span><span><span class="lijst-titel"><span class="slot"></span>Bezet</span><span class="rij-sub">Thomas</span></span></li>
+              </ul>
+              <p class="scherm-kop">Te doen</p>
+              <ul class="lijst">
+                <li class="taak"><span class="vink"></span><span class="lijst-titel">Formulier schoolreis</span></li>
+                <li class="taak"><span class="vink vink-aan"></span><span class="lijst-titel klaar">Gymtas inpakken</span></li>
+              </ul>
+            </div>
           </div>
-        </div>
+          <figcaption class="concept">Conceptweergave · fictief gezin</figcaption>
+        </figure>
       </div>
     </section>
 
-    <section class="blok" aria-labelledby="h-voordelen">
+    <section class="blok" id="zo-werkt-het" aria-labelledby="h-zo">
       <div class="breedte">
-        <h2 id="h-voordelen">Wat Thuisplanner voor je gezin doet</h2>
-        <ul class="kaarten">
+        <div class="sectie-kop">
+          <p class="oog">Zo werkt het</p>
+          <h2 id="h-zo">Eén huishouden. Alles hangt samen.</h2>
+          <p class="sectie-intro">De onderdelen van Thuisplanner zijn geen losse lijstjes. Ze delen hetzelfde huishouden: dezelfde mensen, dezelfde afspraken, dezelfde dag. Daardoor hoef je niets twee keer te vertellen.</p>
+        </div>
+        <div class="model">
+          <div class="model-invoer">
+            <p class="model-stap">Jij typt in de +</p>
+            <p class="invoer-zin">vrijdag schoolreis Daan</p>
+            <p class="model-uitleg">Thuisplanner herkent de dag en wie het betreft, en stelt een afspraak voor. Jij bevestigt.</p>
+          </div>
+          <div class="model-pijl" aria-hidden="true"><svg viewBox="0 0 48 24" width="48" height="24"><path d="M2 12h40m-9-9 9 9-9 9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+          <ul class="model-uitkomst">
+            <li>
+              <svg class="icoon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17"/></g></svg>
+              <span><strong>Agenda</strong> Vrijdag: schoolreis, in de kleur van Daan.</span>
+            </li>
+            <li>
+              <svg class="icoon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></g></svg>
+              <span><strong>Vandaag</strong> Op vrijdag staat het bovenaan, met wat er die dag nog meer is.</span>
+            </li>
+            <li>
+              <svg class="icoon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="9" r="3"/><circle cx="16.5" cy="10" r="2.5"/><path d="M3 19c.6-3 2.6-4.5 5-4.5s4.4 1.5 5 4.5M13.5 18.5c.4-2 1.6-3.2 3-3.2s2.6 1.2 3 3.2"/></g></svg>
+              <span><strong>Iedereen</strong> Je partner ziet het meteen op de eigen telefoon.</span>
+            </li>
+          </ul>
+        </div>
+        <ul class="drie">
           <li class="kaart">
-            <h3>Eén plek voor iedereen</h3>
-            <p>Een gedeelde agenda, taken en de boodschappenlijst, op de telefoon van iedereen in huis. Wat de één toevoegt, ziet de ander meteen.</p>
+            <h3>Eén keer vertellen is genoeg</h3>
+            <p>Wie er in je huishouden horen, vertel je één keer. Daarna weet de agenda, de takenlijst en Vandaag over wie het gaat.</p>
           </li>
           <li class="kaart">
-            <h3>Privé waar dat nodig is</h3>
-            <p>Een privé-afspraak zien anderen alleen als "bezet". Zo weet het gezin dat je er niet bent, zonder dat iedereen alles hoeft te zien.</p>
+            <h3>Iedereen ziet hetzelfde</h3>
+            <p>Een afspraak, taak of boodschap staat maar op één plek. Wat de één aanpast, is voor de ander meteen bijgewerkt.</p>
           </li>
           <li class="kaart">
-            <h3>Iedereen hoort erbij</h3>
-            <p>Ook kinderen staan in de planning, zonder dat ze een eigen account nodig hebben.</p>
-          </li>
-          <li class="kaart">
-            <h3>Rust op je scherm</h3>
-            <p>Vandaag laat zien wat er nu toe doet. Geen drukke overzichten, geen onnodige meldingen.</p>
-          </li>
-          <li class="kaart">
-            <h3>Inloggen zonder wachtwoord</h3>
-            <p>Je logt in met een code van zes cijfers die je per mail krijgt. Geen wachtwoord om te onthouden.</p>
-          </li>
-          <li class="kaart">
-            <h3>Afspraken die terugkomen</h3>
-            <p>Een wekelijkse sportles of een vaste oppasdag zet je één keer in de agenda. Eén keer anders? Dan pas je alleen die dag aan.</p>
+            <h3>Vandaag kiest wat ertoe doet</h3>
+            <p>Geen overvol dashboard. Vandaag laat zien wat er nu speelt, en een rustige dag ziet er ook rustig uit.</p>
           </li>
         </ul>
       </div>
     </section>
 
-    <section class="blok blok-zacht" id="hoe-het-werkt" aria-labelledby="h-hoe">
+    <section class="blok blok-zacht" id="voorbeelden" aria-labelledby="h-voorbeelden">
       <div class="breedte">
-        <h2 id="h-hoe">Hoe het werkt</h2>
-        <ol class="stappen">
-          <li><h3>Maak je huishouden aan</h3><p>Geef je huishouden een naam en zet de mensen erin die erbij horen, ook de kinderen.</p></li>
-          <li><h3>Nodig je huisgenoten uit</h3><p>Stuur een uitnodiging via een link of per mail. Wie meedoet, logt in met een code en staat er direct in.</p></li>
-          <li><h3>Plan samen</h3><p>Zet afspraken, taken en boodschappen erin. Wat je verandert, staat meteen bij de anderen.</p></li>
+        <div class="sectie-kop">
+          <p class="oog">Herkenbaar</p>
+          <h2 id="h-voorbeelden">Zo ziet een week eruit</h2>
+          <p class="sectie-intro">Drie situaties uit het dagelijks leven van een gezin, en wat Thuisplanner daarin doet. Bij elk voorbeeld staat of het al in de bèta zit.</p>
+        </div>
+        <ul class="verhalen">
+          <li class="verhaal">
+            <span class="status status-beta">Klaar voor de bèta</span>
+            <h3>De drukke schoolweek</h3>
+            <p>Gym op maandag, zwemles op dinsdag, ophalen op woensdag en vrijdag een schoolreis. Iedereen ziet wie waar moet zijn.</p>
+            <ol class="tijdlijn">
+              <li><span class="dag">ma</span><span>Gymtas mee voor Lotte, al afgevinkt door Thomas</span></li>
+              <li><span class="dag">wo</span><span>Eva heeft een privé-afspraak; Thomas ziet dat ze <em>bezet</em> is en haalt Daan op</span></li>
+              <li><span class="dag">vr</span><span>Het formulier voor de schoolreis staat sinds maandag op de takenlijst</span></li>
+            </ol>
+          </li>
+          <li class="verhaal">
+            <span class="status status-ontwikkeling">In ontwikkeling</span>
+            <h3>Op vakantie</h3>
+            <p>Een vakantie met een paklijst per persoon. Wat je onderweg nodig hebt, zet je alvast op de boodschappenlijst voor de week van vertrek.</p>
+            <ol class="tijdlijn">
+              <li><span class="dag">2 wk</span><span>Twee weken voor vertrek: vakantie aangemaakt, met z'n vieren naar Frankrijk</span></li>
+              <li><span class="dag">3 dg</span><span>Drie dagen ervoor: zonnebrand en snacks voor in de auto staan op de boodschappenlijst</span></li>
+              <li><span class="dag">1 dg</span><span>De avond ervoor vinkt iedereen de eigen paklijst af</span></li>
+            </ol>
+          </li>
+          <li class="verhaal">
+            <span class="status status-beta">Klaar voor de bèta</span>
+            <h3>Taken verdelen</h3>
+            <p>Wie doet wat deze week? Je zet een taak bij iemand neer, en iedereen ziet wat er nog openstaat. Thuisplanner houdt geen score bij: jullie verdelen, de app onthoudt.</p>
+            <ol class="tijdlijn">
+              <li><span class="dag">za</span><span>Klusjes van het weekend verdeeld: Lotte de plantenbak, Thomas de garage</span></li>
+              <li><span class="dag">zo</span><span>Afgevinkt is voor iedereen afgevinkt</span></li>
+              <li><span class="dag"><span class="status status-later status-mini">Later</span></span><span>Klusjes die elke week terugkomen, zoals stofzuigen op vrijdag</span></li>
+            </ol>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="blok" id="mogelijkheden" aria-labelledby="h-mogelijkheden">
+      <div class="breedte">
+        <div class="sectie-kop">
+          <p class="oog">Mogelijkheden</p>
+          <h2 id="h-mogelijkheden">Wat Thuisplanner kan, en wat eraan komt</h2>
+          <p class="sectie-intro">We beloven niets wat er nog niet is. Daarom staat bij elk onderdeel waar het staat. Wat testers het meest nodig hebben, bepaalt wat we daarna bouwen.</p>
+        </div>
+        <ul class="legenda" aria-label="Uitleg van de labels">
+          <li><span class="status status-beta">Klaar voor de bèta</span> gebouwd en getest</li>
+          <li><span class="status status-ontwikkeling">In ontwikkeling</span> wordt nu gebouwd</li>
+          <li><span class="status status-later">Later</span> gepland, nog niet gebouwd</li>
+        </ul>
+        <ul class="functies">
+{{FUNCTIES}}
+        </ul>
+      </div>
+    </section>
+
+    <section class="blok blok-zacht" id="meedoen" aria-labelledby="h-meedoen">
+      <div class="breedte meedoen-rij">
+        <div class="sectie-kop">
+          <p class="oog">Beschikbaarheid</p>
+          <h2 id="h-meedoen">Meedoen met de bèta</h2>
+          <p>Thuisplanner is in ontwikkeling. We testen het nu met een kleine groep huishoudens, en deelname is voorlopig op uitnodiging.</p>
+          <p>Ken je iemand die al meedoet? Vraag om een uitnodiging voor jullie huishouden. Wil je graag zelf meedoen? Mail ons op {{CONTACT_MAIL}}.</p>
+        </div>
+        <ol class="fasen">
+          <li class="fase fase-nu"><span class="fase-label">Nu</span><h3>Besloten bèta</h3><p>Een kleine groep gezinnen test Thuisplanner op hun eigen telefoon, op uitnodiging.</p></li>
+          <li class="fase"><span class="fase-label">Daarna</span><h3>Officiële lancering</h3><p>Thuisplanner gaat open voor iedereen. Een datum is er nog niet.</p></li>
         </ol>
+      </div>
+    </section>
+
+    <section class="blok" id="lancering" aria-labelledby="h-lancering">
+      <div class="breedte">
+        <div class="melding">
+          <div class="melding-tekst">
+            <p class="label label-koraal">Lanceringsmelding</p>
+            <h2 id="h-lancering">Thuisplanner komt eraan!</h2>
+            <p class="inleiding">Laat je e-mailadres achter en hoor als eerste wanneer we live gaan.</p>
+            <ul class="vinkjes">
+              <li>Je krijgt precies één e-mail: als Thuisplanner live gaat.</li>
+              <li>Geen nieuwsbrief, geen reclame, nooit doorverkocht.</li>
+              <li>Daarna verwijderen we je adres. Afmelden kan altijd eerder.</li>
+            </ul>
+          </div>
+<!-- als:lancering-uit -->
+          <div class="melding-vlak melding-binnenkort">
+            <h3>Aanmelden kan binnenkort</h3>
+            <p>We zetten de aanmelding pas open als alles veilig werkt, zodat geen enkele aanmelding verloren gaat. Kom binnenkort terug.</p>
+            <p class="klein">Wil je nu al meedoen met de bèta? Lees <a href="#meedoen">hoe dat werkt</a>.</p>
+          </div>
+<!-- /als:lancering-uit -->
+<!-- als:lancering-aan -->
+          <form class="melding-vlak" id="lanceringsformulier" action="/api/lanceringsmelding" method="post">
+            <div class="veld">
+              <label for="lm-email">E-mailadres</label>
+              <input id="lm-email" name="email" type="email" autocomplete="email" inputmode="email" required maxlength="254" aria-describedby="lm-email-hulp">
+              <p class="veld-hulp" id="lm-email-hulp">We sturen eerst een mail om je adres te bevestigen.</p>
+            </div>
+            <div class="toestemming">
+              <input id="lm-toestemming" name="toestemming" type="checkbox" value="ja" required>
+              <label for="lm-toestemming">Ja, stuur mij <strong>één e-mail</strong> wanneer Thuisplanner live gaat. Daarna wordt mijn adres verwijderd. Ik kan me altijd eerder afmelden.</label>
+            </div>
+            <input type="hidden" name="versie" value="{{TOESTEMMING_VERSIE}}">
+            <div class="verborgen-veld" aria-hidden="true">
+              <label for="lm-website">Laat dit veld leeg</label>
+              <input id="lm-website" name="website" type="text" tabindex="-1" autocomplete="off">
+            </div>
+            <div id="lm-turnstile" class="turnstile" data-sitekey="{{TURNSTILE_SITEKEY}}"></div>
+            <button class="knop knop-groot" type="submit">Houd mij op de hoogte</button>
+            <noscript><p class="veld-hulp">Voor de spamcontrole is JavaScript nodig. Lukt aanmelden niet? Mail ons op {{CONTACT_MAIL}}.</p></noscript>
+            <p class="klein">Lees in de <a href="/privacy#lanceringsmelding">privacyverklaring</a> wat we met je adres doen.</p>
+          </form>
+<!-- /als:lancering-aan -->
+        </div>
+      </div>
+    </section>
+
+    <section class="blok blok-zacht" id="prijzen" aria-labelledby="h-prijzen">
+      <div class="breedte prijzen-rij">
+        <div class="sectie-kop">
+          <p class="oog">Prijzen</p>
+          <h2 id="h-prijzen">Prijzen volgen</h2>
+          <p>Tijdens de bèta gebruik je Thuisplanner gratis. Over abonnementen en prijzen informeren we je ruim van tevoren.</p>
+        </div>
+        <div class="kaart prijs-kaart">
+          <h3>Wat al vaststaat</h3>
+          <ul class="vinkjes">
+            <li>Geen advertenties in Thuisplanner.</li>
+            <li>We verkopen geen gegevens van jullie huishouden.</li>
+            <li>Je hoort het ruim op tijd voordat er iets verandert.</li>
+          </ul>
+        </div>
       </div>
     </section>
 
     <section class="blok" aria-labelledby="h-privacy">
       <div class="breedte smal">
         <h2 id="h-privacy">Jullie gegevens zijn van jullie</h2>
-        <ul class="punten">
+        <ul class="vinkjes">
           <li>Geen advertenties, en we verkopen geen gegevens. Thuisplanner verdient aan wat het voor je huishouden doet, niet aan je gegevens.</li>
-          <li>We sturen alleen mails die nodig zijn: inlogcodes en uitnodigingen. Zie <a href="/mails">welke mails wij sturen</a>.</li>
+          <li>Privé blijft privé: een privé-afspraak zien anderen alleen als "bezet".</li>
+          <li>We sturen alleen mails die nodig zijn. Zie <a href="/mails">welke mails wij sturen</a>.</li>
           <li>Deze website gebruikt geen cookies en volgt je niet. Lees de <a href="/privacy">privacyverklaring</a>.</li>
         </ul>
       </div>
     </section>
 
-    <section class="blok blok-zacht" aria-labelledby="h-vragen">
+    <section class="blok blok-zacht" id="vragen" aria-labelledby="h-vragen">
       <div class="breedte smal">
         <h2 id="h-vragen">Veelgestelde vragen</h2>
         <details>
           <summary>Wat kost Thuisplanner?</summary>
           <p>Tijdens de bèta gebruik je Thuisplanner gratis. Over abonnementen en prijzen informeren we je ruim van tevoren.</p>
+        </details>
+        <details>
+          <summary>Wanneer gaat Thuisplanner live?</summary>
+          <p>Daar is nog geen datum voor. We testen eerst met een kleine groep gezinnen en gaan pas open als het goed werkt.</p>
         </details>
         <details>
           <summary>Hoe kan ik meedoen?</summary>
@@ -109,14 +266,5 @@
           <summary>Op welke apparaten werkt het?</summary>
           <p>Thuisplanner werkt in de browser van je telefoon, tablet of computer.</p>
         </details>
-      </div>
-    </section>
-
-    <section class="blok" id="meedoen" aria-labelledby="h-meedoen">
-      <div class="breedte smal meedoen">
-        <h2 id="h-meedoen">Meedoen met de bèta</h2>
-        <p>Thuisplanner is in ontwikkeling. We testen het nu met een kleine groep huishoudens, en deelname is voorlopig op uitnodiging.</p>
-        <p>Ken je iemand die al meedoet? Vraag om een uitnodiging voor jullie huishouden. Wil je graag zelf meedoen? Mail ons op {{CONTACT_MAIL}}.</p>
-        <p class="klein">Tijdens de bèta gebruik je Thuisplanner gratis. Over abonnementen en prijzen informeren we je ruim van tevoren.</p>
       </div>
     </section>

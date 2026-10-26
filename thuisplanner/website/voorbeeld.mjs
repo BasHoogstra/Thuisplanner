@@ -10,18 +10,33 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HIER = path.dirname(fileURLToPath(import.meta.url));
-const SOORT = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml' };
+const SOORT = {
+  '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.txt': 'text/plain; charset=utf-8',
+  '.xml': 'application/xml', '.woff2': 'font/woff2', '.js': 'text/javascript; charset=utf-8',
+};
 
-/** Leest een _headers-bestand: { '/*': { naam: waarde }, '/stijl.css': {...} }. */
+/** Leest een _headers-bestand: { '/*': { naam: waarde }, '/stijl.css': {...} }. "! Naam" (Cloudflare: header van een
+ *  eerdere regel weghalen) wordt { naam: null }. */
 export function leesHeaders(tekst) {
   const uit = {};
   let pad = null;
   for (const regel of tekst.split(/\r?\n/)) {
     if (!regel.trim()) continue;
-    if (!regel.startsWith(' ')) { pad = regel.trim(); uit[pad] = {}; continue; }
-    const i = regel.indexOf(':');
-    uit[pad][regel.slice(0, i).trim()] = regel.slice(i + 1).trim();
+    if (!regel.startsWith(' ')) { pad = regel.trim(); uit[pad] = uit[pad] ?? {}; continue; }
+    const r = regel.trim();
+    if (r.startsWith('!')) { uit[pad][r.slice(1).trim()] = null; continue; }
+    const i = r.indexOf(':');
+    uit[pad][r.slice(0, i).trim()] = r.slice(i + 1).trim();
   }
+  return uit;
+}
+
+/** De headers voor een pad, zoals Cloudflare Pages ze samenvoegt (alleen de vormen die deze site gebruikt). */
+export function headersVoor(kop, rel) {
+  const passend = Object.keys(kop).filter(p => p === rel || (p.endsWith('*') && rel.startsWith(p.slice(0, -1)))
+    || (p.includes('.*.') && new RegExp('^' + p.replace(/\./g, '\\.').replace('\\.*\\.', '\\.[^/]+\\.') + '$').test(rel)));
+  const uit = {};
+  for (const p of passend) for (const [k, v] of Object.entries(kop[p])) { if (v === null) delete uit[k]; else uit[k] = v; }
   return uit;
 }
 
@@ -35,7 +50,7 @@ export function startVoorbeeld(poort = 5184, map = path.join(HIER, 'dist')) {
     if (!existsSync(bestand) && existsSync(bestand + '.html')) bestand += '.html';
     let status = 200;
     if (!existsSync(bestand) || statSync(bestand).isDirectory()) { bestand = path.join(map, '404.html'); status = 404; }
-    const headers = { 'Content-Type': SOORT[path.extname(bestand)] ?? 'application/octet-stream', ...kop['/*'], ...(kop[rel] ?? {}) };
+    const headers = { 'Content-Type': SOORT[path.extname(bestand)] ?? 'application/octet-stream', ...headersVoor(kop, rel) };
     res.writeHead(status, headers);
     res.end(req.method === 'HEAD' ? undefined : readFileSync(bestand));
   });

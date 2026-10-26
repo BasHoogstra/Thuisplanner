@@ -13,20 +13,45 @@
   <meta property="og:description" content="{{BESCHRIJVING}}">
   <meta property="og:url" content="{{CANONIEK}}">
   <meta property="og:locale" content="nl_NL">
-  <meta name="theme-color" content="#f2f4f1" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#121614" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#faf8f4" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#141b19" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="/pictogram.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="{{STIJL}}">
+  <link rel="preload" href="/lettertypen/manrope-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{{STIJL}}">{{LD}}{{SCRIPT}}
 </head>
 <body>
   <a class="naar-inhoud" href="#inhoud">Naar de inhoud</a>
   <header class="kop">
     <div class="breedte kop-rij">
       <a class="merk" href="/" aria-label="Thuisplanner, naar de startpagina">
-        <img src="/pictogram.svg" alt="" width="36" height="36">
+        <img src="/pictogram.svg" alt="" width="34" height="34">
         <span>Thuisplanner</span>
       </a>
-      <a class="knop knop-klein" href="{{START_HREF}}">{{START_TEKST}}</a>
+      <nav class="kop-nav" aria-label="Hoofdmenu">
+        <ul>
+          <li><a href="/#zo-werkt-het">Zo werkt het</a></li>
+          <li><a href="/#voorbeelden">Voorbeelden</a></li>
+          <li><a href="/#mogelijkheden">Mogelijkheden</a></li>
+          <li><a href="/#meedoen">Bèta</a></li>
+          <li><a href="/#prijzen">Prijzen</a></li>
+        </ul>
+      </nav>
+      <a class="knop knop-klein kop-knop" href="{{START_HREF}}">{{START_TEKST}}</a>
+      <details class="menu">
+        <summary><span class="menu-streepjes" aria-hidden="true"></span><span>Menu</span></summary>
+        <nav class="menu-paneel" aria-label="Menu">
+          <ul>
+            <li><a href="/#zo-werkt-het">Zo werkt het</a></li>
+            <li><a href="/#voorbeelden">Voorbeelden</a></li>
+            <li><a href="/#mogelijkheden">Mogelijkheden</a></li>
+            <li><a href="/#meedoen">Bèta</a></li>
+            <li><a href="/#prijzen">Prijzen</a></li>
+            <li><a href="/#vragen">Vragen</a></li>
+          </ul>
+          <a class="knop" href="{{START_HREF}}">{{START_TEKST}}</a>
+        </nav>
+      </details>
     </div>
   </header>
   <main id="inhoud">

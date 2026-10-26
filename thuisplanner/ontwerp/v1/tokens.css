@@ -1,0 +1,129 @@
+/* Thuisplanner Design System v1 (Modern & Warm), vastgesteld op 26 oktober 2026.
+   Eén bron voor de website (nu) en de app (later; zie README.md in deze map). Dezelfde namen als ../tokens.css, zodat de
+   app kan overstappen door alleen dit bestand te laden. Licht is de standaard; donker volgt het systeem, of data-theme op
+   <html>. Geen kleurwaarden buiten dit bestand (uitzondering: de SVG-bestanden, die geen CSS-variabelen kunnen lezen). */
+
+/* Vorm, ruimte en typografie: gelijk in licht en donker. */
+:root {
+  --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-kop: "Manrope", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* Tekstschaal: label, meta, tekst, tekst groot, kop 3, kop 2, kop 1 (app), display (website). */
+  --tekst-label: 0.75rem;
+  --tekst-meta: 0.875rem;
+  --tekst: 1rem;
+  --tekst-groot: 1.0625rem;
+  --kop-3: 1.125rem;
+  --kop-2: 1.375rem;
+  --kop-1: 1.75rem;
+  --display: clamp(2.5rem, 7vw, 4rem);
+  /* Ruimte: een raster van 4 px. */
+  --ruimte-1: 4px; --ruimte-2: 8px; --ruimte-3: 12px; --ruimte-4: 16px; --ruimte-5: 20px;
+  --ruimte-6: 24px; --ruimte-8: 32px; --ruimte-10: 40px; --ruimte-14: 56px; --ruimte-20: 80px;
+  /* Afronding: tag en focus, veld en kleine kaart, kaart en lijst, venster en groot vlak, knop en chip. */
+  --radius-mini: 8px;
+  --radius-klein: 12px;
+  --radius: 18px;
+  --radius-groot: 24px;
+  --radius-pil: 999px;
+  /* Hoogte van bediening: klein, standaard (minimaal raakvlak), groot. */
+  --hoogte-klein: 36px;
+  --hoogte: 44px;
+  --hoogte-groot: 52px;
+}
+
+:root {
+  color-scheme: light;
+  --bg: #faf8f4;
+  --vlak: #ffffff;
+  --vlak-2: #f2efe8;
+  --inkt: #243532;
+  --inkt-2: #57645f;
+  --inkt-3: #66726d;
+  --lijn: #e7e2d9;
+  --lijn-sterk: #cfc9be;
+  --accent: #176b63;
+  --accent-sterk: #11564f;
+  --accent-inkt: #ffffff;
+  --accent-zacht: #e7efe9;
+  --koraal: #e9b79e;
+  --koraal-zacht: #f8e8de;
+  --koraal-inkt: #243532;
+  --fout: #a8432c;
+  --demo: #7a5a16;
+  --demo-zacht: #f3ead2;
+  --lid-1: #a87b12;
+  --lid-2: #2b4f8c;
+  --lid-3: #a57bd0;
+  --lid-4: #b4574a;
+  --laag: rgba(36, 53, 50, .42);
+  --schaduw-1: 0 1px 2px rgba(36, 53, 50, .05), 0 2px 8px rgba(36, 53, 50, .04);
+  --schaduw: 0 1px 2px rgba(36, 53, 50, .06), 0 12px 32px rgba(36, 53, 50, .09);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #141b19;
+    --vlak: #1c2422;
+    --vlak-2: #25302d;
+    --inkt: #eef1ee;
+    --inkt-2: #aeb8b3;
+    --inkt-3: #8e9893;
+    --lijn: #2c3633;
+    --lijn-sterk: #3f4b47;
+    --accent: #7cc4b6;
+    --accent-sterk: #9ad3c7;
+    --accent-inkt: #0e2420;
+    --accent-zacht: #1e3632;
+    --koraal: #e9b79e;
+    --koraal-zacht: #3a2a22;
+    --koraal-inkt: #e9b79e;
+    --fout: #f09a85;
+    --demo: #e5c07e;
+    --demo-zacht: #3a3020;
+    --lid-1: #d9b04a;
+    --lid-2: #81b5cf;
+    --lid-3: #9f70d0;
+    --lid-4: #e8857a;
+    --laag: rgba(0, 0, 0, .55);
+    --schaduw-1: 0 1px 2px rgba(0, 0, 0, .3);
+    --schaduw: 0 1px 2px rgba(0, 0, 0, .3), 0 12px 32px rgba(0, 0, 0, .32);
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #141b19;
+  --vlak: #1c2422;
+  --vlak-2: #25302d;
+  --inkt: #eef1ee;
+  --inkt-2: #aeb8b3;
+  --inkt-3: #8e9893;
+  --lijn: #2c3633;
+  --lijn-sterk: #3f4b47;
+  --accent: #7cc4b6;
+  --accent-sterk: #9ad3c7;
+  --accent-inkt: #0e2420;
+  --accent-zacht: #1e3632;
+  --koraal: #e9b79e;
+  --koraal-zacht: #3a2a22;
+  --koraal-inkt: #e9b79e;
+  --fout: #f09a85;
+  --demo: #e5c07e;
+  --demo-zacht: #3a3020;
+  --lid-1: #d9b04a;
+  --lid-2: #81b5cf;
+  --lid-3: #9f70d0;
+  --lid-4: #e8857a;
+  --laag: rgba(0, 0, 0, .55);
+  --schaduw-1: 0 1px 2px rgba(0, 0, 0, .3);
+  --schaduw: 0 1px 2px rgba(0, 0, 0, .3), 0 12px 32px rgba(0, 0, 0, .32);
+}
+
+/* Manrope (SIL Open Font License, zie lettertypen/OFL.txt), zelf gehost, alleen voor koppen. De afnemer zet het bestand op
+   /lettertypen/ (de website kopieert het bij het bouwen naar dist/lettertypen/; de app straks naar public/). */
+@font-face {
+  font-family: "Manrope";
+  src: url("/lettertypen/manrope-latin.woff2") format("woff2");
+  font-weight: 500 800;
+  font-style: normal;
+  font-display: swap;
+}
