@@ -189,6 +189,7 @@ export function bouw({ publicatie = false, test = false, gegevens = JSON.parse(r
     HOOFDACTIE_HREF: lancering ? '/#lancering' : '/#zo-werkt-het',
     HOOFDACTIE_TEKST: lancering ? 'Hoor als eerste wanneer we live gaan' : 'Bekijk hoe het werkt',
     HOOFDACTIE_KLASSE: lancering ? 'knop-koraal' : 'knop-hoofd',
+    BAND_KLASSE: lancering ? '' : ' blok-band-kort',
     TURNSTILE_SITEKEY: escape(gegevens.lanceringsmelding.turnstileSitekey),
     TOESTEMMING_VERSIE: escape(gegevens.lanceringsmelding.toestemmingVersie),
   };

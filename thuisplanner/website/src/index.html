@@ -197,9 +197,15 @@
       </div>
     </section>
 
-    <section class="blok blok-band" aria-labelledby="h-lancering">
+    <section class="blok blok-band{{BAND_KLASSE}}" aria-labelledby="h-lancering">
       <div class="breedte band-rij">
         <div class="band-tekst" id="lancering">
+<!-- als:lancering-uit -->
+          <p class="binnenkort-pil">Aanmelden kan binnenkort</p>
+          <h2 id="h-lancering">Thuisplanner komt eraan.</h2>
+          <p class="band-intro">Binnenkort kun je je aanmelden voor één e-mail op de dag dat Thuisplanner voor iedereen opengaat. Geen nieuwsbrief en geen reclame. We zetten de aanmelding pas open als alles veilig werkt; er is nog geen lanceringsdatum.</p>
+<!-- /als:lancering-uit -->
+<!-- als:lancering-aan -->
           <p class="oog">Lanceringsmelding</p>
           <h2 id="h-lancering">Thuisplanner komt eraan. Hoor het als eerste.</h2>
           <p class="band-intro">Laat je e-mailadres achter. Je krijgt precies één e-mail, op de dag dat Thuisplanner voor iedereen opengaat.</p>
@@ -208,15 +214,9 @@
             <li>Geen nieuwsbrief, geen reclame, nooit doorverkocht.</li>
             <li>Daarna verwijderen we je adres. Afmelden kan altijd eerder.</li>
           </ul>
+<!-- /als:lancering-aan -->
         </div>
         <div class="band-vak">
-<!-- als:lancering-uit -->
-          <div class="melding-vlak melding-binnenkort">
-            <p class="binnenkort-pil">Binnenkort</p>
-            <h3>Aanmelden kan binnenkort</h3>
-            <p>We zetten de aanmelding pas open als alles veilig werkt, zodat geen enkele aanmelding verloren gaat. Er is nog geen lanceringsdatum.</p>
-          </div>
-<!-- /als:lancering-uit -->
 <!-- als:lancering-aan -->
           <form class="melding-vlak" id="lanceringsformulier" action="/api/lanceringsmelding" method="post">
             <div class="veld">
@@ -252,7 +252,7 @@
         <h2 id="h-vragen">Vragen</h2>
         <details>
           <summary>Wanneer gaat Thuisplanner live?</summary>
-          <p>Er is nog geen datum. We gaan open als het goed werkt bij de testgezinnen. Met de <a href="#lancering">lanceringsmelding</a> hoor je het als eerste.</p>
+          <p>Er is nog geen datum. We gaan open als het goed werkt bij de testgezinnen. <!-- als:lancering-uit -->Binnenkort kun je je aanmelden voor de <a href="#lancering">lanceringsmelding</a>; dan hoor je het als eerste.<!-- /als:lancering-uit --><!-- als:lancering-aan -->Met de <a href="#lancering">lanceringsmelding</a> hoor je het als eerste.<!-- /als:lancering-aan --></p>
         </details>
         <details id="prijzen">
           <summary>Wat kost Thuisplanner?</summary>

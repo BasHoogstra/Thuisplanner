@@ -130,9 +130,13 @@ test('lanceringsmelding uit: de band staat er, maar zonder invoerveld, formulier
   const b = bewaak(page);
   await page.goto('/#lancering');
   const band = page.locator('.blok-band');
-  await expect(band.getByRole('heading', { name: 'Thuisplanner komt eraan. Hoor het als eerste.' })).toBeVisible();
+  await expect(band.getByRole('heading', { name: 'Thuisplanner komt eraan.', exact: true })).toBeVisible();
   await expect(band).toContainText('Geen nieuwsbrief');
   await expect(band).toContainText('Aanmelden kan binnenkort');
+  await expect(band).not.toContainText('Laat je e-mailadres achter');
+  // Compact zolang er geen formulier is: niet hoger dan het scherm.
+  const hoogte = await band.evaluate(el => el.getBoundingClientRect().height);
+  expect(hoogte).toBeLessThan(page.viewportSize()!.height);
   // Alleen de drie keuzerondjes van de demo; geen formulier, geen invoerveld, geen knop.
   await expect(page.locator('form, textarea, button, input:not([name="demo-zin"])')).toHaveCount(0);
   await expect(page.locator('input[name="demo-zin"]')).toHaveCount(3);

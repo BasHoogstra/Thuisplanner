@@ -262,6 +262,12 @@ test('lanceringsmelding uit (standaard): geen formulier, geen invoerveld, geen s
     }
   }
   assert.match(lees(uit, 'index.html'), /id="lancering"[\s\S]*Aanmelden kan binnenkort/);
+  // De band is compact en belooft geen aanmelding die nog niet kan.
+  const band = lees(uit, 'index.html').match(/<section class="blok blok-band[\s\S]*?<\/section>/)[0];
+  assert.match(band, /class="blok blok-band blok-band-kort"/);
+  assert.match(band, /<h2 id="h-lancering">Thuisplanner komt eraan\.<\/h2>/);
+  assert.match(band, /Binnenkort kun je je aanmelden/);
+  assert.doesNotMatch(band, /Laat je e-mailadres achter|class="vinkjes|melding-vlak/);
   assert.ok(!existsSync(path.join(uit, 'lanceringsmelding.js')));
   assert.ok(!paginas(uit).some(p => p.startsWith('melding-')));
   assert.doesNotMatch(lees(uit, 'privacy.html'), /id="lanceringsmelding"/);
@@ -273,6 +279,9 @@ test('lanceringsmelding aan: formulier zonder vooraf aangevinkte toestemming, Tu
   const uit = tijdelijk();
   bouw({ publicatie: true, gegevens: MET_MELDING, uit });
   const html = lees(uit, 'index.html');
+  // Met een werkend formulier is de band weer volledig.
+  assert.match(html, /<section class="blok blok-band" aria-labelledby="h-lancering">[\s\S]*Hoor het als eerste\.[\s\S]*Laat je e-mailadres achter/);
+  assert.doesNotMatch(html, /blok-band-kort|Binnenkort kun je je aanmelden/);
   assert.match(html, /<form class="melding-vlak" id="lanceringsformulier" action="\/api\/lanceringsmelding" method="post">/);
   assert.match(html, /<input id="lm-email" name="email" type="email"[^>]*required/);
   const vinkje = html.match(/<input id="lm-toestemming"[^>]*>/)[0];

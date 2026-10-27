@@ -222,6 +222,13 @@ ul, ol { margin: 0; padding: 0; }
 .blok-band::after { content: ""; position: absolute; width: 220px; height: 220px; right: -80px; top: -90px; border-radius: 50%; background: var(--koraal); opacity: .9; }
 .blok-band h2, .blok-band .oog, .blok-band p, .blok-band li { color: var(--band-inkt); }
 .blok-band a:not(.knop) { color: var(--band-inkt); text-decoration-thickness: 1.5px; }
+/* Zolang aanmelden nog niet kan: een compacte band, zonder kaart (met de melding aan weer volledig). */
+.blok-band-kort { padding: var(--ruimte-8) 0; }
+.blok-band-kort::after { width: 120px; height: 120px; right: -50px; top: -56px; }
+.blok-band-kort .band-rij { gap: var(--ruimte-5); }
+.blok-band-kort .band-tekst { display: grid; gap: var(--ruimte-3); }
+.blok-band-kort h2 { margin: 0; font-size: var(--kop-1); }
+.blok-band-kort .band-intro { margin: 0; font-size: var(--tekst); max-width: 36em; }
 .band-rij { position: relative; z-index: 1; display: grid; gap: var(--ruimte-8); align-items: start; }
 .band-intro { font-size: 1.12rem; opacity: .92; }
 .vinkjes-band li::before { background: color-mix(in srgb, var(--band-inkt) 16%, transparent) !important; }
@@ -346,6 +353,9 @@ details > p { padding: 0 20px 16px; margin: 0; color: var(--inkt-2); }
   .bouwstenen { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .groeipad { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .band-rij { grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); gap: var(--ruimte-14); align-items: center; }
+  .blok-band-kort { padding: var(--ruimte-14) 0; }
+  .blok-band-kort .band-rij { grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr); gap: var(--ruimte-14); }
+  .blok-band-kort .beta-regel { border-top: 0; padding-top: 0; border-left: 1px solid color-mix(in srgb, var(--band-inkt) 25%, transparent); padding-left: var(--ruimte-8); }
 }
 
 /* ===== PROTOTYPE: rustiger homepage (voorstel, niet in de worktree) ===== */
