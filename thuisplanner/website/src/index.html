@@ -1,54 +1,74 @@
-<!-- titel: Thuisplanner · Minder onthouden. Meer geregeld. | beschrijving: Thuisplanner wordt de slimme gezinsassistent die met jullie meedenkt. Je vertelt het één keer, Thuisplanner zet het op de goede plek, voor iedereen in huis. Nu in ontwikkeling; de bèta is op uitnodiging. -->
-    <section class="opening" aria-labelledby="h-opening">
-      <div class="breedte opening-rij">
-        <div class="opening-tekst">
-          <p class="label label-koraal opening-label">In ontwikkeling · bèta op uitnodiging</p>
+<!-- titel: Thuisplanner · Minder onthouden. Meer geregeld. | beschrijving: Zeg in gewone taal wat je wilt regelen. Thuisplanner herkent wat je bedoelt en zet het overal waar het hoort. Nu in ontwikkeling; de bèta is op uitnodiging. -->
+    <section class="opening rustig" aria-labelledby="h-opening">
+      <div class="breedte rust-rij">
+        <div class="rust-tekst">
+          <p class="label label-koraal">In ontwikkeling · bèta op uitnodiging</p>
           <h1 id="h-opening">Minder onthouden.<br><span class="accent">Meer geregeld.</span></h1>
-          <p class="inleiding">Thuisplanner wordt de slimme gezinsassistent die met jullie meedenkt. Je vertelt het één keer, Thuisplanner zet het op de goede plek, voor iedereen in huis.</p>
-          <ul class="voordelen">
-            <li><strong>Minder vergeten</strong> Vandaag laat zien wat er nu aandacht nodig heeft.</li>
-            <li><strong>Nooit dubbel invoeren</strong> Eén zin in de slimme +, en het staat op de goede plek.</li>
-            <li><strong>Samen geregeld</strong> Iedereen ziet dezelfde planning. Privé blijft privé.</li>
-          </ul>
+          <p class="inleiding">Zeg in gewone taal wat je wilt regelen. Thuisplanner herkent wat je bedoelt en zet het, na jouw ja, overal waar het hoort.</p>
           <div class="knoppen">
-            <a class="knop knop-groot knop-koraal" href="#lancering">{{LANCERING_KNOP}}</a>
+            <a class="knop knop-groot {{HOOFDACTIE_KLASSE}}" href="{{HOOFDACTIE_HREF}}">{{HOOFDACTIE_TEKST}}</a>
             <a class="knop knop-groot knop-tweede" href="{{START_HREF}}">{{START_TEKST}}</a>
           </div>
-          <p class="opening-noot">Een kleine groep gezinnen test Thuisplanner nu. Zelf een account maken kan nog niet.</p>
+          <p class="opening-noot">Een kleine groep gezinnen test Thuisplanner nu. Zelf een account maken kan nog niet.<!-- als:lancering-uit --> Wil je horen wanneer we live gaan? <a href="#lancering">Aanmelden kan binnenkort</a>.<!-- /als:lancering-uit --></p>
         </div>
-        <figure class="opening-beeld">
-          <div class="telefoon" aria-hidden="true">
+        <figure class="plus-stroom">
+          <div class="ps-invoer">
+            <p class="ps-label">De slimme +</p>
+            <p class="invoer-zin">zwemles Daan donderdag 16:00 elke week</p>
+            <p class="herkend"><span class="aanname">Afspraak</span><span>donderdag</span><span>16:00</span><span>Daan</span><span>elke week</span></p>
+          </div>
+          <div class="ps-lijn" aria-hidden="true"><span></span><span></span></div>
+          <div class="ps-doelen">
+            <div class="ps-doel">
+              <p class="ps-label">Agenda</p>
+              <p class="ps-titel">Elke donderdag, 16:00</p>
+              <p class="rij-sub"><span class="stip lid-3"></span>Zwemles · Daan</p>
+            </div>
+            <div class="ps-doel ps-vandaag">
+              <p class="ps-label">Vandaag · donderdag</p>
+              <p class="ps-titel">Straks 16:00 · Zwemles</p>
+              <p class="rij-sub">Ook nog: formulier schoolreis</p>
+            </div>
+          </div>
+          <figcaption class="ps-voet"><span class="status status-beta">Gebouwd, in test</span><span>Eén afspraak, op twee plekken · conceptweergave</span></figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="blok" id="vandaag" aria-labelledby="h-vandaag">
+      <div class="breedte vandaag-rij">
+        <div class="vandaag-tekst">
+          <p class="oog">Vandaag</p>
+          <h2 id="h-vandaag">Wat nú aandacht nodig heeft.</h2>
+          <p class="sectie-intro">Vandaag is geen tweede agenda. Het laat zien wat er voor jou op dit moment toe doet, en houdt de rest rustig.</p>
+          <ul class="rust-lijst">
+            <li><strong>Straks</strong> de eerstvolgende afspraak, met wie en waar</li>
+            <li><strong>Te doen</strong> ook wat is blijven liggen</li>
+            <li><strong>Meegedacht</strong> een voorbereiding voor morgen, zoals de gymtas</li>
+            <li><strong>Boodschappen</strong> wat er nog op de lijst staat</li>
+          </ul>
+          <p class="klein">Een rustige dag ziet er ook rustig uit. <span class="status status-beta">Gebouwd, in test</span></p>
+        </div>
+        <figure class="vandaag-beeld" aria-hidden="true">
+          <div class="telefoon">
             <div class="scherm">
-              <p class="scherm-datum">Dinsdag</p>
+              <p class="scherm-datum">Donderdag</p>
               <p class="scherm-groet">Goedemorgen, Eva</p>
               <div class="straks">
                 <p class="straks-label">Straks</p>
-                <p class="straks-tijd">15:30 – 16:15</p>
+                <p class="straks-tijd">16:00 – 16:45</p>
                 <p class="straks-titel">Zwemles</p>
                 <p class="rij-sub"><span class="stip lid-3"></span>Daan · Sportfondsenbad</p>
               </div>
-              <p class="scherm-kop">Agenda vandaag</p>
-              <ul class="lijst">
-                <li><span class="lijst-tijd">08:15</span><span class="lijst-streep lid-1"></span><span><span class="lijst-titel">Naar school</span><span class="rij-sub">Lotte en Daan</span></span></li>
-                <li><span class="lijst-tijd">19:30</span><span class="lijst-streep lid-4"></span><span><span class="lijst-titel"><span class="slot"></span>Bezet</span><span class="rij-sub">Thomas</span></span></li>
-              </ul>
               <p class="scherm-kop">Te doen</p>
               <ul class="lijst">
-                <li class="taak"><span class="vink"></span><span class="lijst-titel">Formulier schoolreis</span></li>
-                <li class="taak"><span class="vink vink-aan"></span><span class="lijst-titel klaar">Gymtas inpakken</span></li>
+                <li class="taak"><span class="vink"></span><span class="lijst-titel">Formulier schoolreis <em class="vm-rest">sinds gisteren</em></span></li>
               </ul>
+              <div class="meegedacht"><p class="straks-label">Meegedacht</p><p class="md-vraag">Morgen 08:30 gym · Lotte. Gymtas inpakken vanavond?</p></div>
+              <p class="scherm-kop">Boodschappen</p>
+              <p class="vm-rij vm-stil">Brood, melk en nog 2</p>
             </div>
           </div>
-          <div class="zweef zweef-plus" aria-hidden="true">
-            <p class="invoer-zin invoer-klein">vrijdag schoolreis Daan</p>
-            <p class="herkend"><span>Afspraak</span><span>vrijdag</span><span>Daan</span></p>
-          </div>
-          <div class="zweef zweef-straks" aria-hidden="true">
-            <p class="straks-label">Bij Thomas</p>
-            <p class="straks-titel">Schoolreis · Daan</p>
-            <p class="rij-sub">vrijdag, staat er meteen</p>
-          </div>
-          <figcaption class="concept">Conceptweergave · fictief gezin</figcaption>
         </figure>
       </div>
     </section>
@@ -56,17 +76,16 @@
     <section class="blok blok-salie" id="zo-werkt-het" aria-labelledby="h-zo">
       <div class="breedte">
         <div class="sectie-kop">
-          <p class="oog">Eén huishouden. Alles hangt samen.</p>
+          <p class="oog">Probeer de slimme +</p>
           <h2 id="h-zo">Eén keer vertellen. Samen geregeld.</h2>
-          <p class="sectie-intro">Probeer het zelf: kies een zin voor de slimme +. Zie waar hij terechtkomt, en wat Vandaag je daarna laat zien als het nú aandacht nodig heeft.</p>
         </div>
         <div class="demo">
           <input class="demo-keuze-veld" type="radio" name="demo-zin" id="demo-a" checked>
           <input class="demo-keuze-veld" type="radio" name="demo-zin" id="demo-b">
           <input class="demo-keuze-veld" type="radio" name="demo-zin" id="demo-c">
           <div class="demo-keuze">
-            <p class="demo-vraag" id="demo-vraag">Kies een zin:</p>
-            <label for="demo-a">vrijdag schoolreis Daan</label>
+            <p class="demo-vraag">Kies een zin:</p>
+            <label for="demo-a">melk, brood en eieren</label>
             <label for="demo-b">Zonnebrand kopen voor Frankrijk</label>
             <label for="demo-c">elke vrijdag stofzuigen</label>
           </div>
@@ -74,28 +93,23 @@
           <div class="demo-uitkomst demo-a">
             <div class="demo-plus">
               <p class="demo-stap">1 · De slimme +</p>
-              <p class="invoer-zin">vrijdag schoolreis Daan</p>
-              <p class="demo-sub">Thuisplanner herkent:</p>
-              <p class="herkend"><span>Afspraak</span><span>vrijdag</span><span>Daan</span></p>
-              <p class="demo-sub">Jij bevestigt. Klaar.</p>
+              <p class="invoer-zin">melk, brood en eieren</p>
+              <p class="herkend"><span>3 boodschappen</span><span>elk in de goede groep</span></p>
               <span class="status status-beta">Gebouwd, in test</span>
             </div>
             <div class="demo-vandaag">
-              <p class="demo-stap">2 · Vandaag van Eva, vrijdagochtend</p>
-              <div class="vandaag-mini" aria-label="Voorbeeld van Vandaag">
+              <p class="demo-stap">2 · Vandaag van Eva</p>
+              <div class="vandaag-mini">
                 <p class="vm-groet">Goedemorgen, Eva</p>
-                <p class="vm-samen">Vandaag: 2 afspraken en 1 taak.</p>
-                <div class="vm-straks vm-nieuw"><p class="vm-label">Straks</p><p class="vm-tijd">08:30</p><p class="vm-titel">Schoolreis</p><p class="vm-sub"><span class="stip lid-3"></span>Daan</p></div>
-                <p class="vm-kop">Te doen</p>
-                <p class="vm-rij"><span class="vink"></span>Formulier schoolreis <em>sinds gisteren</em></p>
+                <div class="vm-straks"><p class="vm-label">Straks</p><p class="vm-tijd">13:00</p><p class="vm-titel">Voetbal · Lotte</p></div>
                 <p class="vm-kop">Boodschappen</p>
-                <p class="vm-rij vm-stil">Brood, melk en nog 2</p>
+                <p class="vm-rij vm-nieuw-rij">Melk, brood en eieren</p>
               </div>
             </div>
             <ul class="demo-plekken">
               <li class="demo-stap">3 · Ook bijgewerkt</li>
-              <li><strong>Agenda</strong><span>Vrijdag, in de kleur van Daan.</span><span class="status status-beta">Gebouwd, in test</span></li>
-              <li><strong>Bij Thomas</strong><span>Meteen op zijn telefoon.</span><span class="status status-beta">Gebouwd, in test</span></li>
+              <li><strong>Boodschappen</strong><span>Op ieders telefoon. Afgevinkt is voor iedereen afgevinkt.</span></li>
+              <li><strong>Bij Thomas in de winkel</strong><span>Dezelfde lijst, meteen bijgewerkt.</span></li>
             </ul>
           </div>
 
@@ -104,26 +118,22 @@
               <p class="demo-stap">1 · De slimme +</p>
               <p class="demo-sub">De vakantie "Frankrijk" staat al in Thuisplanner.</p>
               <p class="invoer-zin">Zonnebrand kopen voor Frankrijk</p>
-              <p class="demo-sub">Thuisplanner herkent:</p>
               <p class="herkend"><span>Boodschap</span><span>voor Frankrijk</span><span>Later nodig</span></p>
               <span class="status status-ontwikkeling">In ontwikkeling</span>
             </div>
             <div class="demo-vandaag">
-              <p class="demo-stap">2 · Vandaag van Eva, negen dagen voor vertrek</p>
-              <div class="vandaag-mini" aria-label="Voorbeeld van Vandaag">
+              <p class="demo-stap">2 · Vandaag van Eva</p>
+              <div class="vandaag-mini">
                 <p class="vm-groet">Goedemorgen, Eva</p>
-                <p class="vm-samen">Vandaag: 1 afspraak en 2 taken.</p>
-                <div class="vm-straks vm-nieuw"><p class="vm-label">Vakantie</p><p class="vm-titel">Frankrijk · over 9 dagen</p><p class="vm-sub">3 voorbereidingen open · ingepakt 46 van 151</p></div>
-                <p class="vm-kop">Te doen</p>
-                <p class="vm-rij"><span class="vink"></span>Paspoorten controleren</p>
+                <div class="vm-straks vm-nieuw"><p class="vm-label">Vakantie</p><p class="vm-titel">Frankrijk · over 9 dagen</p><p class="vm-sub">3 voorbereidingen open</p></div>
                 <p class="vm-kop">Boodschappen</p>
-                <p class="vm-rij vm-stil">Nu: brood, melk. Zonnebrand staat bij Later nodig.</p>
+                <p class="vm-rij vm-stil">Zonnebrand staat bij Later nodig</p>
               </div>
             </div>
             <ul class="demo-plekken">
               <li class="demo-stap">3 · Ook bijgewerkt</li>
-              <li><strong>Boodschappen</strong><span>Zonnebrand bij Later nodig, niet op de lijst van deze week.</span><span class="status status-ontwikkeling">In ontwikkeling</span></li>
-              <li><strong>Vakanties</strong><span>De boodschap hoort bij Frankrijk, naast de paklijsten.</span><span class="status status-ontwikkeling">In ontwikkeling</span></li>
+              <li><strong>Boodschappen</strong><span>Bij Later nodig, niet op de lijst van deze week.</span></li>
+              <li><strong>Vakantie Frankrijk</strong><span>Dezelfde boodschap, naast de paklijsten.</span></li>
             </ul>
           </div>
 
@@ -131,111 +141,59 @@
             <div class="demo-plus">
               <p class="demo-stap">1 · De slimme +</p>
               <p class="invoer-zin">elke vrijdag stofzuigen</p>
-              <p class="demo-sub">Thuisplanner gaat herkennen:</p>
               <p class="herkend herkend-toekomst"><span>Taak</span><span>elke vrijdag</span></p>
               <p class="demo-sub">Nu zegt de testversie nog: "Herhalende taken kunnen nog niet."</p>
               <span class="status status-toekomst">Toekomstplan</span>
             </div>
             <div class="demo-vandaag">
-              <p class="demo-stap">2 · Vandaag van Eva, elke vrijdag</p>
-              <div class="vandaag-mini vandaag-toekomst" aria-label="Voorbeeld van Vandaag">
+              <p class="demo-stap">2 · Vandaag van Eva, op vrijdag</p>
+              <div class="vandaag-mini vandaag-toekomst">
                 <p class="vm-groet">Goedemorgen, Eva</p>
-                <p class="vm-samen">Vandaag: 1 afspraak en 2 taken.</p>
                 <p class="vm-kop">Te doen</p>
-                <p class="vm-rij vm-nieuw-rij"><span class="vink"></span>Stofzuigen <em>elke vrijdag</em></p>
-                <p class="vm-rij"><span class="vink"></span>Plantenbak water geven</p>
-                <p class="vm-kop">Binnenkort</p>
-                <p class="vm-rij vm-stil">Volgende week weer, vanzelf.</p>
+                <p class="vm-rij vm-nieuw-rij"><span class="vink"></span>Stofzuigen</p>
               </div>
             </div>
             <ul class="demo-plekken">
               <li class="demo-stap">3 · Ook bijgewerkt</li>
-              <li><strong>Taken</strong><span>Per keer afvinken; de volgende keer komt vanzelf.</span><span class="status status-toekomst">Toekomstplan</span></li>
-              <li><strong>Samen</strong><span>Voor wie jullie kiezen. Thuisplanner houdt geen score bij.</span><span class="status status-toekomst">Toekomstplan</span></li>
+              <li><strong>Taken</strong><span>Per keer afvinken; de volgende keer komt vanzelf.</span></li>
+              <li><strong>Samen</strong><span>Thuisplanner houdt geen score bij.</span></li>
             </ul>
           </div>
-
           <p class="demo-voet">Interactieve voorbeeldweergave · fictief gezin · niet verbonden met de app</p>
         </div>
       </div>
     </section>
 
-    <section class="blok" id="momenten" aria-labelledby="h-momenten">
+    <section class="blok" aria-labelledby="h-samen">
       <div class="breedte">
         <div class="sectie-kop">
-          <p class="oog">Een gewone week</p>
-          <h2 id="h-momenten">Herkenbaar? Zo helpt Thuisplanner.</h2>
-          <p class="sectie-intro">Vijf momenten uit het gezinsleven. Bij elk moment staat eerlijk of het al gebouwd is, nu wordt gebouwd of een toekomstplan is.</p>
+          <p class="oog">Samen</p>
+          <h2 id="h-samen">Eén huishouden, met privacy.</h2>
         </div>
-        <ul class="momenten">
-          <li class="moment">
-            <p class="moment-tijd">Maandag, 07:42</p>
-            <h3>"Wat moest er vandaag ook alweer mee?"</h3>
-            <p>Vandaag zet het belangrijkste bovenaan: gym voor Lotte, het formulier voor de schoolreis en om 15:30 zwemles. Een rustige dag ziet er ook rustig uit.</p>
-            <p class="samen"><span>Vandaag</span><span>Taken</span><span>Agenda</span></p>
-            <span class="status status-beta">Gebouwd, in test</span>
-          </li>
-          <li class="moment">
-            <p class="moment-tijd">Woensdag, 14:10</p>
-            <h3>"Wie haalt Daan op?"</h3>
-            <p>Eva heeft een privé-afspraak. Thomas ziet alleen dat ze bezet is, en weet dat hij aan de beurt is. Zonder appjes over en weer.</p>
-            <p class="samen"><span>Agenda</span><span>Privé</span><span>Samen</span></p>
-            <span class="status status-beta">Gebouwd, in test</span>
-          </li>
-          <li class="moment">
-            <p class="moment-tijd">Twee weken voor vertrek</p>
-            <h3>"Hebben we alles voor de vakantie?"</h3>
-            <p>Eén vakantie, met een paklijst per persoon en een gezamenlijke lijst. Voorbereidingen worden taken, en wat je onderweg nodig hebt, staat op tijd op de boodschappenlijst.</p>
-            <p class="samen"><span>Vakanties</span><span>Taken</span><span>Boodschappen</span></p>
-            <span class="status status-ontwikkeling">In ontwikkeling</span>
-          </li>
-          <li class="moment moment-toekomst">
-            <p class="moment-tijd">Zaterdag, de keuken staat blank</p>
-            <h3>"De vaatwasser lekt. Waar beginnen we?"</h3>
-            <p>Je beschrijft wat er aan de hand is. Thuisplanner gaat een plan voorstellen met stappen in een logische volgorde: verzekeraar bellen, foto's maken, monteur regelen. Jij past het aan en beslist.</p>
-            <p class="samen"><span>Slimme projecten</span><span>Huishoudkennis</span><span>Taken</span></p>
-            <span class="status status-toekomst">Toekomstplan</span>
-          </li>
-          <li class="moment moment-toekomst">
-            <p class="moment-tijd">Over drie dagen</p>
-            <h3>"Oma is jarig. En de kliko moet weer aan de straat."</h3>
-            <p>Verjaardagen van familie en vrienden staan bij je contacten, met een rustige herinnering als je die zelf aanzet. Terugkerende klusjes, zoals elke vrijdag stofzuigen, komen vanzelf terug.</p>
-            <p class="samen"><span>Contacten</span><span>Herinneringen</span><span>Terugkerende taken</span></p>
-            <span class="status status-toekomst">Toekomstplan</span>
-          </li>
+        <ul class="drie-zinnen">
+          <li><h3>Iedereen ziet hetzelfde</h3><p>Wat de één toevoegt of afvinkt, staat meteen bij de ander. Geen appjes over en weer.</p></li>
+          <li><h3>Privé blijft privé</h3><p>Een privé-afspraak zien anderen alleen als "bezet". Ze weten dat je er niet bent, niet waarom.</p></li>
+          <li><h3>Iedereen hoort erbij</h3><p>Ook kinderen staan in de planning, zonder eigen account.</p></li>
         </ul>
-        <p class="momenten-hint" aria-hidden="true">Schuif voor meer momenten</p>
+        <p class="klein samen-voet"><span class="status status-beta">Gebouwd, in test</span> Geen advertenties, en we verkopen geen gegevens.</p>
       </div>
     </section>
 
-    <section class="blok blok-zacht" aria-labelledby="h-anders">
-      <div class="breedte">
-        <div class="sectie-kop">
-          <p class="oog">Waarom het anders is</p>
-          <h2 id="h-anders">Geen app erbij. Eén plek waar alles samenkomt.</h2>
+    <section class="blok blok-zacht blok-kort" aria-labelledby="h-naartoe">
+      <div class="breedte naartoe-rij">
+        <div>
+          <p class="oog">Wat er nog komt</p>
+          <h2 id="h-naartoe">Thuisplanner groeit mee.</h2>
+          <p class="sectie-intro">Aan vakanties wordt nu gewerkt. Terugkerende taken, herinneringen, huishoudkennis en hulp bij grote gebeurtenissen zijn toekomstplannen.</p>
         </div>
-        <ul class="beloftes">
-          <li><h3>Eén keer vertellen is genoeg</h3><p>Wie er in jullie huis wonen, vertel je één keer. Daarna weet elk onderdeel over wie het gaat.</p></li>
-          <li><h3>Rust in plaats van ruis</h3><p>Thuisplanner laat zien wat nu aandacht nodig heeft. Geen overvol dashboard, geen onnodige meldingen.</p></li>
-          <li><h3>Samen, met privacy</h3><p>Gedeeld waar het logisch is, privé waar het nodig is. Een privé-afspraak zien anderen alleen als "bezet".</p></li>
-          <li><h3>Jullie gegevens blijven van jullie</h3><p>Geen advertenties, en we verkopen geen gegevens. Thuisplanner verdient aan wat het voor jullie doet.</p></li>
-        </ul>
-      </div>
-    </section>
-
-    <section class="blok" aria-labelledby="h-naartoe">
-      <div class="breedte">
-        <div class="sectie-kop">
-          <p class="oog">Waar we naartoe werken</p>
-          <h2 id="h-naartoe">Thuisplanner gaat jullie huishouden leren kennen.</h2>
-          <p class="sectie-intro">Andere planners bewaren wat jij plant. Thuisplanner gaat leren hoe jullie huishouden werkt, en neemt steeds meer uit handen, alleen als jullie dat willen.</p>
+        <div class="naartoe-chips">
+          <span class="status status-ontwikkeling">Vakanties · in ontwikkeling</span>
+          <span class="status status-toekomst">Terugkerende taken</span>
+          <span class="status status-toekomst">Herinneringen</span>
+          <span class="status status-toekomst">Huishoudkennis</span>
+          <span class="status status-toekomst">Slimme projecten</span>
+          <a class="knop knop-tweede" href="/toekomst">De toekomst van Thuisplanner</a>
         </div>
-        <ul class="vooruit">
-          <li><span class="status status-toekomst">Toekomstplan</span><h3>Slimme projecten</h3><p>Hulp bij grote gebeurtenissen, zoals een verhuizing of een lekkage.</p></li>
-          <li><span class="status status-toekomst">Toekomstplan</span><h3>Huishoudkennis</h3><p>Huisarts, school en verzekeraar, vanzelf bij de taak waar je ze nodig hebt.</p></li>
-          <li><span class="status status-toekomst">Toekomstplan</span><h3>Verjaardagen en terugkerende taken</h3><p>Rustig en op tijd, zonder dat je eraan hoeft te denken.</p></li>
-        </ul>
-        <p><a class="knop knop-tweede" href="/toekomst">Lees over de toekomst van Thuisplanner</a></p>
       </div>
     </section>
 

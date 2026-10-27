@@ -2,9 +2,11 @@
 
 **Status:**
 - **Gebouwd en getest:** lokaal, op branch `thuisplanner-website` (worktree `Thuisplanner-website`, afgesplitst van
-  `thuisplanner-deel2`). Laatste commit van de inhoud: `7345252` (26 oktober 2026).
-- **Niet gedaan:** niets gepubliceerd of gepusht. Er is geen Pages-project, geen domeinkoppeling, geen DNS-wijziging, geen
-  database en geen externe dienst.
+  `thuisplanner-deel2`). Homepage versie 2 op 27 oktober 2026.
+- **Online, besloten:** het Pages-project `thuisplanner-website` (klassiek Pages, productiebranch `main`, geen Git) met
+  een testbouw op de branch `test`, afgeschermd met Cloudflare Access. Het productieadres is leeg.
+- **Niet gedaan:** niets gepusht, geen productie-deployment, geen domeinkoppeling, geen DNS-wijziging, geen database en
+  geen externe dienst.
 - **De lanceringsmelding:** voorbereid, maar staat uit.
 - **Openbare publicatie:** geblokkeerd. Er ontbreken nog een verantwoordelijke en een contactadres, en het slot
   `publicatieVrijgegeven` staat op `false`.
@@ -27,8 +29,12 @@
   - gescheiden ouders en Maaltijden & Recepten als toekomstplan;
   - geen grotere beloftes over AI of automatisering dan de app nu kan;
   - een aankondigingsversie zonder KvK-inschrijving.
-- **Nog te beoordelen:** de nieuwe hero ("zin → één item → plekken") en het voorgestelde besluit 17, vóór de openbare
-  livegang.
+- **27 oktober 2026:**
+  - het ontwerpprincipe "Rust en overzicht" voor website en app: rust vóór informatiedichtheid, één focus per scherm,
+    minder kaarten, labels en herhaling;
+  - homepage versie 2 (§3), met "Bekijk hoe het werkt" als hoofdactie zolang de lanceringsmelding uit staat.
+- **Nog te beoordelen:** de online versie 2, en de voorgestelde besluiten 17 (slim en samenhangend) en 18 (rust en
+  overzicht), vóór de openbare livegang.
 
 ## 1. Productkompas-toets
 
@@ -59,18 +65,24 @@ thuisplanner/
 
 ## 3. Inhoud
 
-**Homepage:**
-1. **Opening:** de slogan, de kernzin, drie voordelen en het productbeeld.
-2. **Interactieve demo, "Eén keer vertellen. Samen geregeld.":** stap 1 de slimme +, stap 2 Vandaag als persoonlijk
-   overzicht, stap 3 de andere plekken. Drie zinnen:
-   - "vrijdag schoolreis Daan" (gebouwd, in test);
+**Homepage (versie 2, "Rust en overzicht"):** één focus per blok, wat gebouwd is vóór wat nog komt.
+1. **Opening:** de slogan, één zin ("Zeg in gewone taal wat je wilt regelen. Thuisplanner herkent wat je bedoelt en zet
+   het, na jouw ja, overal waar het hoort."), twee knoppen en één beeld: de slimme + met "zwemles Daan donderdag 16:00
+   elke week", wat erin herkend wordt, en dezelfde afspraak in Agenda en op Vandaag ("Gebouwd, in test").
+2. **Vandaag, "Wat nú aandacht nodig heeft.":** Straks, Te doen, Meegedacht en Boodschappen, met een telefoon.
+3. **Interactieve demo, "Eén keer vertellen. Samen geregeld.":** stap 1 de slimme +, stap 2 Vandaag van Eva, stap 3
+   wat ook bijgewerkt is. Drie zinnen, zonder herhaling van de opening:
+   - "melk, brood en eieren" (gebouwd, in test);
    - "Zonnebrand kopen voor Frankrijk" (in ontwikkeling; de vakantie bestaat al);
    - "elke vrijdag stofzuigen" (toekomstplan).
-3. **Vijf momenten** met labels.
-4. **"Waarom het anders is."**
-5. **Toekomstbeelden** met een link naar /toekomst.
+4. **Samen, "Eén huishouden, met privacy.":** iedereen ziet hetzelfde, privé blijft privé, iedereen hoort erbij.
+5. **Wat er nog komt:** kort, met een link naar /toekomst.
 6. **De lanceringsmelding** (diepgroene band) met de bèta op uitnodiging.
 7. **Vragen.**
+
+**Knoppen:** zolang de lanceringsmelding uit staat, is de hoofdactie in kop, menu en opening "Bekijk hoe het werkt"
+(naar de demo). De aanmelding heeft dan geen knop, alleen de zin "Aanmelden kan binnenkort". Met de melding aan wordt
+de hoofdactie de koraal knop "Hoor als eerste wanneer we live gaan" (`HOOFDACTIE_*` in `bouw.mjs`).
 
 **Toekomstpagina:** het groeipad ("Hier staan we: Gebruiken"), zeven bouwstenen (vakanties in ontwikkeling; terugkerende
 taken, verjaardagen en herinneringen, huishoudkennis, slimme projecten met AI-hulp pas na een kwaliteitsproef, Maaltijden
@@ -127,7 +139,7 @@ blijven; anders weigert de bouw.
 3. **Lanceringsmelding:** pas na een volledige proef op pages.dev (§7), met een eigen akkoord.
 4. **Openbare aankondigingsversie:** gegevens ingevuld, de eigenaar zet `publicatieVrijgegeven` op `true`, daarna
    `node bouw.mjs --publicatie`, uploaden en `controleer-online.mjs <url> --publicatie`.
-   - De nieuwe hero eerst laten beoordelen.
+   - Homepage versie 2 eerst online laten beoordelen.
 5. **DNS en domein:** de verhuizing naar Cloudflare (`docs/thuisplanner-dns-overstap.md`).
    - Alle records blijven behouden, ook die van Lettermint en de mail voor de inlogcodes.
    - DNSSEC staat op 26 oktober 2026 al uit (geen DS-record meer).
@@ -151,14 +163,17 @@ blijven; anders weigert de bouw.
    klik), opnieuw aanmelden binnen 10 minuten, en een mislukte mail.
 7. Pas dan `lanceringsmelding.modus` op `"aan"`. Een contactadres is daarvoor verplicht.
 
-## 8. Testresultaten (lokaal, 26 oktober 2026)
+## 8. Testresultaten (lokaal, 27 oktober 2026)
 
 | Testset | Uitkomst |
 | --- | --- |
 | Bouw, Design System v1, lanceringsmelding (`node --test`) | 41 van 41. Onder meer: de besloten testbouw, het publicatieslot, de aankondigingsversie zonder KvK, de demo, de eerlijke labels, AI alleen bij de vragen, geen datums, contrast, en de achterkant met een echte SQLite |
-| Browser (Playwright; 360, 390, 768 en 1280 px) | 62 geslaagd, 2 bewust overgeslagen |
+| Browser (Playwright; 360, 390, 768 en 1280 px) | 66 geslaagd, 2 bewust overgeslagen. Onder meer: de hoofdactie en de slimme + in het eerste scherm (ook 360 × 760), lettergrootte in de demo minstens 11 px, mobiel menu, donker |
 | Statische controles | geslaagd |
 | `controleer-online.mjs --test` tegen de lokale testbouw | 66 van 66 in orde |
 
-**Niet bewezen:** de site op Cloudflare Pages (de echte headers en `! Content-Security-Policy`), Access, de functies met
-D1, Turnstile en Lettermint, het domein, en echte telefoons.
+**Online (testbranch, achter Access):** `controleer-online.mjs --test` 66 van 66 in orde (27 oktober 2026, testbouw van
+`2d9e28f`).
+
+**Niet bewezen:** `! Content-Security-Policy` met de melding aan, de functies met D1, Turnstile en Lettermint, het
+domein, en echte telefoons.

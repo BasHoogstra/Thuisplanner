@@ -40,26 +40,42 @@ test('Manrope (zelf gehost) is geladen voor de koppen; de tekst gebruikt de syst
   expect(await page.locator('.inleiding').first().evaluate(e => getComputedStyle(e).fontFamily)).toMatch(/^ui-sans-serif/);
 });
 
-test('de hoofdactie is de lanceringsmelding (koraal, met "binnenkort"); de bèta is op uitnodiging', async ({ page }) => {
+test('de hoofdactie werkt: "Bekijk hoe het werkt" gaat naar de demo; geen knop voor de nog niet actieve aanmelding', async ({ page }) => {
   await page.goto('/');
-  const hoofd = page.getByRole('main').getByRole('link', { name: 'Lanceringsmail · binnenkort' });
+  const hoofd = page.getByRole('main').getByRole('link', { name: 'Bekijk hoe het werkt' });
   await expect(hoofd).toBeVisible();
-  expect(await hoofd.evaluate(e => getComputedStyle(e).backgroundColor)).toBe('rgb(233, 183, 158)');
   await hoofd.click();
+  await expect(page).toHaveURL(/#zo-werkt-het$/);
+  await expect(page.getByRole('heading', { name: 'Eén keer vertellen. Samen geregeld.' })).toBeInViewport();
+  await page.goto('/');
+  // De lanceringsmail is alleen een eerlijke verwijzing in tekst, geen knop.
+  await expect(page.locator('a.knop[href$="#lancering"]')).toHaveCount(0);
+  await page.getByRole('main').getByRole('link', { name: 'Aanmelden kan binnenkort' }).click();
   await expect(page).toHaveURL(/#lancering$/);
-  await expect(page.getByRole('heading', { name: 'Thuisplanner komt eraan. Hoor het als eerste.' })).toBeInViewport();
   await page.goto('/');
   await page.getByRole('main').getByRole('link', { name: 'Bèta op uitnodiging' }).first().click();
   await expect(page).toHaveURL(/#meedoen$/);
   await expect(page.locator('#meedoen')).toContainText('Zelf een account maken kan nog niet');
 });
 
-test('opening: het productbeeld staat in het eerste scherm, ook op de telefoon', async ({ page }) => {
+test('opening: de slimme + is het beeld van het eerste scherm, met de hoofdactie, ook op de telefoon', async ({ page }) => {
   await page.goto('/');
-  const beeld = page.locator('.opening-beeld .telefoon');
-  await expect(beeld).toBeInViewport({ ratio: 0.3 });
-  await expect(page.getByText('Conceptweergave · fictief gezin')).toBeVisible();
-  await expect(page.getByRole('main').getByRole('link', { name: 'Lanceringsmail · binnenkort' })).toBeInViewport();
+  const beeld = page.locator('.plus-stroom');
+  await expect(beeld).toBeInViewport({ ratio: 0.4 });
+  await expect(beeld.locator('.invoer-zin')).toHaveText('zwemles Daan donderdag 16:00 elke week');
+  await expect(beeld.locator('.ps-vandaag')).toContainText('Straks 16:00');
+  await expect(page.getByRole('main').getByRole('link', { name: 'Bekijk hoe het werkt' })).toBeInViewport();
+  // Leesbaar: de tekst in het voorbeeld is niet kleiner dan 11 px.
+  const kleinste = await beeld.evaluate(el => Math.min(...[...el.querySelectorAll('p, span')].filter(e => e.offsetParent).map(e => parseFloat(getComputedStyle(e).fontSize))));
+  expect(kleinste).toBeGreaterThanOrEqual(11);
+});
+
+test('Vandaag: het overzicht van wat nú aandacht nodig heeft, met wat gebouwd is', async ({ page }) => {
+  await page.goto('/#vandaag');
+  const v = page.locator('#vandaag');
+  await expect(v.getByRole('heading', { name: 'Wat nú aandacht nodig heeft.' })).toBeVisible();
+  for (const w of ['Straks', 'Te doen', 'Meegedacht', 'Boodschappen']) await expect(v.locator('.rust-lijst strong', { hasText: w })).toBeVisible();
+  await expect(v.locator('.status')).toHaveText('Gebouwd, in test');
 });
 
 test('navigatie: op telefoon en tablet een menu dat zonder JavaScript opent; breed (vanaf 1040 px) de links in de kop', async ({ page }) => {
@@ -75,20 +91,20 @@ test('navigatie: op telefoon en tablet een menu dat zonder JavaScript opent; bre
   } else {
     const nav = page.getByRole('navigation', { name: 'Hoofdmenu' });
     await expect(nav).toBeVisible();
-    for (const naam of ['Zo werkt het', 'Een gewone week', 'De toekomst', 'Bèta', 'Vragen']) await expect(nav.getByRole('link', { name: naam })).toBeVisible();
+    for (const naam of ['Zo werkt het', 'Vandaag', 'De toekomst', 'Bèta', 'Vragen']) await expect(nav.getByRole('link', { name: naam, exact: true })).toBeVisible();
     await expect(page.locator('.menu')).toBeHidden();
   }
 });
 
-test('momenten: elk met een eerlijk label; op de telefoon schuifbaar zonder dat de pagina breder wordt', async ({ page }) => {
+test('samen en toekomst: wat gebouwd is staat voorop; de toekomst kort, met labels en een link', async ({ page }) => {
   await page.goto('/');
-  const moment = (tekst: string) => page.locator('.moment', { hasText: tekst }).locator('.status');
-  await expect(moment('Wie haalt Daan op?')).toHaveText('Gebouwd, in test');
-  await expect(moment('vakantie')).toHaveText('In ontwikkeling');
-  await expect(moment('De vaatwasser lekt')).toHaveText('Toekomstplan');
-  await expect(moment('Oma is jarig')).toHaveText('Toekomstplan');
-  const breed = await page.evaluate(w => document.documentElement.scrollWidth - w, page.viewportSize()!.width);
-  expect(breed).toBeLessThanOrEqual(0);
+  const samen = page.locator('section', { has: page.locator('#h-samen') });
+  await expect(samen).toContainText('Privé blijft privé');
+  await expect(samen.locator('.status')).toHaveText('Gebouwd, in test');
+  const naartoe = page.locator('section', { has: page.locator('#h-naartoe') });
+  await expect(naartoe.locator('.status').first()).toHaveText('Vakanties · in ontwikkeling');
+  await naartoe.getByRole('link', { name: 'De toekomst van Thuisplanner' }).click();
+  await expect(page).toHaveURL(/\/toekomst$/);
 });
 
 test('toekomstpagina: statusoverzicht met drie labels; AI alleen na een kwaliteitsproef', async ({ page }) => {
@@ -129,7 +145,10 @@ test('interactieve demo: een zin kiezen toont de +, Vandaag en de andere plekken
   const zichtbaar = (cls: string) => demo.locator(`.demo-uitkomst.${cls}`);
   await expect(zichtbaar('demo-a')).toBeVisible();
   await expect(zichtbaar('demo-b')).toBeHidden();
-  await expect(zichtbaar('demo-a').locator('.vandaag-mini')).toContainText('Schoolreis');
+  await expect(zichtbaar('demo-a').locator('.vandaag-mini')).toContainText('Melk, brood en eieren');
+  // Leesbaar op laptop en telefoon: geen tekst kleiner dan 11 px in de demo.
+  const kleinste = await zichtbaar('demo-a').evaluate(el => Math.min(...[...el.querySelectorAll('p, span, strong, label')].filter(e => e.offsetParent).map(e => parseFloat(getComputedStyle(e).fontSize))));
+  expect(kleinste).toBeGreaterThanOrEqual(11);
   await expect(zichtbaar('demo-a').locator('.demo-plus .status')).toHaveText('Gebouwd, in test');
   await demo.locator('label[for="demo-b"]').click();
   await expect(zichtbaar('demo-b')).toBeVisible();

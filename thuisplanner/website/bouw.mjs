@@ -184,6 +184,11 @@ export function bouw({ publicatie = false, test = false, gegevens = JSON.parse(r
     STATUSOVERZICHT: statusoverzichtHtml(gegevens.functies.lijst),
     // De belangrijkste actie. Zolang de melding uit staat, zegt de knop eerlijk dat aanmelden binnenkort kan.
     LANCERING_KNOP: lancering ? 'Hoor als eerste wanneer we live gaan' : 'Lanceringsmail · binnenkort',
+    // De hoofdactie is altijd iets wat werkt: zolang de lanceringsmelding uit staat "Bekijk hoe het werkt" (de demo),
+    // met de melding aan de aanmelding (koraal). Nooit een knop die een werkende aanmelding suggereert.
+    HOOFDACTIE_HREF: lancering ? '/#lancering' : '/#zo-werkt-het',
+    HOOFDACTIE_TEKST: lancering ? 'Hoor als eerste wanneer we live gaan' : 'Bekijk hoe het werkt',
+    HOOFDACTIE_KLASSE: lancering ? 'knop-koraal' : 'knop-hoofd',
     TURNSTILE_SITEKEY: escape(gegevens.lanceringsmelding.turnstileSitekey),
     TOESTEMMING_VERSIE: escape(gegevens.lanceringsmelding.toestemmingVersie),
   };
