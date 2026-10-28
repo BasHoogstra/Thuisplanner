@@ -28,8 +28,9 @@ function kop(extra = {}) {
   return {
     'Content-Security-Policy': "default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
     'X-Content-Type-Options': 'nosniff',
-    // De tokens staan in de URL: nooit doorgeven aan een volgende site.
-    'Referrer-Policy': 'no-referrer',
+    // De tokens staan in de URL: nooit doorgeven aan een andere site. Niet 'no-referrer': dan stuurt de browser bij de knop
+    // (bevestigen, afmelden) 'Origin: null' mee en weigert de herkomstcontrole de eigen site (gevonden met de browsertest).
+    'Referrer-Policy': 'same-origin',
     'Cache-Control': 'no-store',
     'X-Robots-Tag': 'noindex',
     ...extra,
@@ -122,7 +123,7 @@ export function bevestigingsmail({ bevestigUrl, afmeldUrl }) {
   return { onderwerp, tekst, html };
 }
 
-async function verstuur(env, fetcher, { aan, mail, afmeldUrl, sleutel }) {
+export async function verstuur(env, fetcher, { aan, mail, afmeldUrl, sleutel }) {
   const r = await fetcher(LETTERMINT_API, {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-lettermint-token': env.LETTERMINT_TOKEN, 'Idempotency-Key': sleutel },
@@ -133,6 +134,13 @@ async function verstuur(env, fetcher, { aan, mail, afmeldUrl, sleutel }) {
     }),
   });
   if (r.status !== 200 && r.status !== 202) throw new Error(`mail niet aangenomen (${r.status})`);
+}
+
+/** Wist onbevestigde aanmeldingen ouder dan 7 dagen. Draait bij elke aanmelding én elke nacht via de opruim-Worker
+ *  (achterkant/opruimen-worker.mjs), zodat het ook gebeurt als er niemand meer aanmeldt. Geeft het aantal gewiste rijen. */
+export async function ruimOp(db, nu = new Date()) {
+  const r = await db.prepare("DELETE FROM aanmelding WHERE status = 'onbevestigd' AND aangemeld_op < ?").bind(plus(nu, -ONBEVESTIGD_WISSEN_DAGEN * 24 * UUR)).run();
+  return r.meta?.changes ?? 0;
 }
 
 /** POST /api/lanceringsmelding */
@@ -150,7 +158,7 @@ export async function aanmelden(request, env, { fetcher = fetch, nu = new Date()
 
   const db = env.DB;
   const iso = nu.toISOString();
-  await db.prepare("DELETE FROM aanmelding WHERE status = 'onbevestigd' AND aangemeld_op < ?").bind(plus(nu, -ONBEVESTIGD_WISSEN_DAGEN * 24 * UUR)).run();
+  await ruimOp(db, nu);
   const bestaand = await db.prepare('SELECT id, status, laatste_mail_op FROM aanmelding WHERE email = ?').bind(email).first();
   // Al bevestigd, of net een mail gestuurd: niets doen, wel dezelfde uitkomst tonen.
   if (bestaand && (bestaand.status === 'bevestigd' || bestaand.laatste_mail_op > plus(nu, -OPNIEUW_MAILEN_NA_MINUTEN * 60_000))) return naar(env, '/melding-bijna');

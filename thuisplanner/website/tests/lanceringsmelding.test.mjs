@@ -9,6 +9,7 @@ import { beforeEach, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { actief, aanmelden, afmelden, bevestigen, hash, normaliseerEmail } from '../achterkant/lanceringsmelding.mjs';
 import { bouw } from '../bouw.mjs';
+import { d1 } from '../testhulp/d1-sqlite.mjs';
 
 const HIER = path.dirname(fileURLToPath(import.meta.url));
 const SCHEMA = readFileSync(path.resolve(HIER, '../achterkant/schema.sql'), 'utf8');
@@ -18,22 +19,6 @@ const ECHT = JSON.parse(readFileSync(path.resolve(HIER, '../gegevens.json'), 'ut
 // De pagina's zoals ze met de melding aan gebouwd worden (verzonnen bedrijfsgegevens, alleen voor de test).
 const DIST = mkdtempSync(path.join(tmpdir(), 'tp-melding-'));
 bouw({ uit: DIST, gegevens: { ...ECHT, bedrijf: { ...ECHT.bedrijf, email: 'contact@test.invalid' }, lanceringsmelding: { ...ECHT.lanceringsmelding, modus: 'aan', turnstileSitekey: '0x4AAAAAAAproefsleutel' } } });
-
-/** D1 nagebootst op SQLite: prepare().bind().first()/run()/all(), zoals Cloudflare D1. */
-function d1(db) {
-  return {
-    prepare(sql) {
-      let args = [];
-      const st = db.prepare(sql);
-      return {
-        bind(...a) { args = a; return this; },
-        async first() { return st.get(...args) ?? null; },
-        async run() { const r = st.run(...args); return { success: true, meta: { changes: Number(r.changes) } }; },
-        async all() { return { results: st.all(...args) }; },
-      };
-    },
-  };
-}
 
 let db, env, mails, turnstile, mailStatus;
 const fetcher = async (url, init) => {
@@ -178,7 +163,7 @@ describe('lanceringsmelding', () => {
     const html = await pagina.text();
     assert.match(html, new RegExp(`name="t" value="${bevestig}"`));
     assert.match(html, /action="\/api\/lanceringsmelding\/bevestig" method="post"/);
-    assert.equal(pagina.headers.get('referrer-policy'), 'no-referrer');
+    assert.equal(pagina.headers.get('referrer-policy'), 'same-origin'); // niet no-referrer: dan stuurt de browser Origin: null bij de knop
     assert.equal(pagina.headers.get('cache-control'), 'no-store');
     assert.match(pagina.headers.get('content-security-policy'), /default-src 'none'/);
     assert.equal(rijen()[0].status, 'onbevestigd', 'GET verandert niets');

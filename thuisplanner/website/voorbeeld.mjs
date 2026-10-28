@@ -40,10 +40,30 @@ export function headersVoor(kop, rel) {
   return uit;
 }
 
-export function startVoorbeeld(poort = 5184, map = path.join(HIER, 'dist')) {
+/** Stuurt een Fetch-Response terug via de Node-server. */
+async function schrijf(res, antwoord) {
+  const headers = {};
+  antwoord.headers.forEach((v, k) => { headers[k] = v; });
+  res.writeHead(antwoord.status, headers);
+  res.end(Buffer.from(await antwoord.arrayBuffer()));
+}
+
+/** @param {{ api?: (request: Request) => Promise<Response | null> }} [opties] api: alleen voor de lokale proef van de
+ *  lanceringsmelding (testhulp/melding-proefserver.mjs); handelt /api/ en /__proef/ af zoals Pages Functions. */
+export function startVoorbeeld(poort = 5184, map = path.join(HIER, 'dist'), { api } = {}) {
   const kop = leesHeaders(readFileSync(path.join(map, '_headers'), 'utf8'));
-  const server = createServer((req, res) => {
+  const server = createServer(async (req, res) => {
     const url = new URL(req.url, 'http://x');
+    if (api && /^\/(api|__proef)\//.test(url.pathname)) {
+      const delen = [];
+      for await (const d of req) delen.push(d);
+      const request = new Request(`http://${req.headers.host}${req.url}`, {
+        method: req.method, headers: Object.entries(req.headers).filter(([, v]) => typeof v === 'string'),
+        body: ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(delen),
+      });
+      const antwoord = await api(request);
+      if (antwoord) return schrijf(res, antwoord);
+    }
     let rel = decodeURIComponent(url.pathname);
     if (rel.includes('..') || rel.startsWith('/_')) rel = '/__geen__';
     let bestand = path.join(map, rel === '/' ? 'index.html' : rel.slice(1));

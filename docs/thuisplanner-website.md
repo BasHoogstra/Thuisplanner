@@ -147,28 +147,67 @@ blijven; anders weigert de bouw.
 
 ## 7. De lanceringsmelding aanzetten (pas na akkoord; elke stap afzonderlijk)
 
-1. Akkoord op D1, Turnstile en het gebruik van Lettermint voor deze mails. Nagaan:
-   - of Lettermint deze mails toestaat en het veld `headers` (`List-Unsubscribe`) doorgeeft;
-   - dat de verwerkersovereenkomst met Cloudflare is vastgelegd;
-   - dat Turnstile geen trackingcookies plaatst.
-2. Een D1-database (bij voorkeur in de EU) met `achterkant/schema.sql`, gekoppeld als binding `DB`.
-3. Een Turnstile-widget voor het testadres en het domein. De sitekey komt in `gegevens.json`; het geheim gaat alleen als
-   Pages-secret erin.
-4. Pages-instellingen:
-   - variabelen `LANCERINGSMELDING_AAN=ja`, `BASIS_URL` (het pages.dev-adres van het project mag ook), `MAIL_AFZENDER` en
-     `TOESTEMMING_VERSIE`;
+**Onderdelen (lokaal gebouwd en getest; niets aangemaakt):**
+- `achterkant/lanceringsmelding.mjs` met `functions/api/lanceringsmelding/*`: aanmelden, bevestigen en afmelden (Pages
+  Functions, binding `DB`).
+- `achterkant/opruimen-worker.mjs` met `opruimen-worker.wrangler.toml`: een aparte Worker met een nachtelijke cron
+  (03:17 UTC) die onbevestigde aanmeldingen ouder dan 7 dagen wist, ook als niemand meer aanmeldt. Geen routes en geen
+  workers.dev-adres.
+- `lanceringsmail-versturen.mjs` (met `achterkant/lanceringsmail.mjs` en `achterkant/d1-api.mjs`): de ene
+  lanceringsmail. Standaard een proefronde; met `--verstuur` één mail per bevestigd adres, met dat adres direct daarna
+  gewist. Een mislukte mail blijft staan voor een nieuwe poging (zelfde Idempotency-Key). Onbevestigde adressen worden
+  gewist. Het script weigert zolang de aanmelding nog openstaat.
+- Lokale proef: `testhulp/melding-proefserver.mjs` (echte achterkant op SQLite, nagebootste Turnstile en Lettermint) en
+  de browsertests in `app/e2e-website-melding` (`playwright.website-melding.config.ts`).
+
+**Gescheiden van de app en staging:** een eigen Pages-project, een eigen D1-database, een eigen Worker, een eigen
+Turnstile-widget, en bij voorkeur een eigen Lettermint-project of -route met een eigen token. De code accepteert alleen
+mijnthuisplanner.nl of het eigen pages.dev-project; Supabase komt er niet in voor.
+
+**Stappen:**
+1. **Lettermint (eigenaar):**
+   - nagaan of het veld `headers` (`List-Unsubscribe`) via de API wordt doorgegeven;
+   - een eigen route of project voor de website, met open- en kliktracking uit;
+   - een API-token met alleen verzendrechten;
+   - de verwerkersovereenkomst;
+   - het abonnement: gratis zijn 300 mails per maand. Dat is mogelijk gedeeld met de inlogcodes van de app.
+2. **D1:** twee databases in de EU:
+   - `thuisplanner-lanceringsmelding-proef` voor de testbranch;
+   - `thuisplanner-lanceringsmelding` voor productie;
+   - in beide `achterkant/schema.sql` toepassen;
+   - koppelen als binding `DB`: preview aan de proefdatabase, productie aan de productiedatabase.
+3. **Turnstile:** één widget (beheerd, onzichtbaar waar mogelijk) voor `mijnthuisplanner.nl` en
+   `thuisplanner-website.pages.dev`. De sitekey komt in `gegevens.json`; het geheim alleen als Pages-secret.
+4. **Pages-instellingen, per omgeving (preview en productie):**
+   - variabelen `LANCERINGSMELDING_AAN=ja`, `BASIS_URL` (preview: `https://test.thuisplanner-website.pages.dev`),
+     `MAIL_AFZENDER` (op `mail.mijnthuisplanner.nl`) en `TOESTEMMING_VERSIE`;
    - secrets `LETTERMINT_TOKEN` en `TURNSTILE_SECRET`.
-5. Een rate-limitregel op `/api/lanceringsmelding*`.
-6. Een volledige proef op pages.dev, met de functies wél geüpload: aanmelden, mail, bevestigen, afmelden (knop en één
-   klik), opnieuw aanmelden binnen 10 minuten, en een mislukte mail.
-7. Pas dan `lanceringsmelding.modus` op `"aan"`. Een contactadres is daarvoor verplicht.
+5. **Proef op de testbranch,** met de functies geüpload vanuit `thuisplanner/website`
+   (`wrangler pages deploy dist --branch test`, zodat `functions/` meegaat), met het eigen adres van de eigenaar:
+   - aanmelden, mail, bevestigen, afmelden;
+   - opnieuw aanmelden binnen 10 minuten;
+   - een mislukte mail.
+
+   Achter Access werkt "afmelden met één klik" vanuit een mailprogramma niet; dat volgt na de domeinkoppeling.
+6. **Opruim-Worker:** `database_id` invullen en uitrollen
+   (`wrangler deploy --config achterkant/opruimen-worker.wrangler.toml`).
+7. **Na de DNS-verhuizing:** een rate-limitregel op `/api/lanceringsmelding*` (werkt alleen op een domein dat via
+   Cloudflare loopt).
+8. **Aanzetten:** `lanceringsmelding.modus` op `"aan"` en een publicatiebouw. Een contactadres is daarvoor verplicht.
+9. **Op de lanceringsdag:**
+   - `LANCERINGSMELDING_AAN` weghalen en de site op `"uit"`;
+   - een kortlevend API-token met alleen D1-rechten;
+   - `node lanceringsmail-versturen.mjs` (proefronde), daarna `--verstuur`;
+   - het token intrekken;
+   - de opruim-Worker en de databases mogen daarna weg.
 
 ## 8. Testresultaten (lokaal, 27 oktober 2026)
 
 | Testset | Uitkomst |
 | --- | --- |
-| Bouw, Design System v1, lanceringsmelding (`node --test`) | 41 van 41. Onder meer: de besloten testbouw, het publicatieslot, de aankondigingsversie zonder KvK, de demo, de eerlijke labels, AI alleen bij de vragen, geen datums, contrast, en de achterkant met een echte SQLite |
+| Bouw, Design System v1, lanceringsmelding en lanceringsmail (`node --test`) | 50 van 50. Ook: versturen en wissen na de lanceringsmail, de nachtelijke opruiming, D1 via de API met parameters. Onder meer: de besloten testbouw, het publicatieslot, de aankondigingsversie zonder KvK, de demo, de eerlijke labels, AI alleen bij de vragen, geen datums, contrast, en de achterkant met een echte SQLite |
 | Browser (Playwright; 360, 390, 768 en 1280 px) | 66 geslaagd, 2 bewust overgeslagen. Onder meer: de hoofdactie en de slimme + in het eerste scherm (ook 360 × 760), lettergrootte in de demo minstens 11 px, mobiel menu, donker |
+| Browser, melding aan (`playwright.website-melding.config.ts`; 390 en 1280 px) | 15 geslaagd, 1 bewust overgeslagen: aanmelden, bevestigen, afmelden (knop en één klik), geen toestemming, mislukte mail, afgekeurde Turnstile, kapotte link, opnieuw aanmelden, toetsenbord, Turnstile pas bij gebruik |
 | Statische controles | geslaagd |
 | `controleer-online.mjs --test` tegen de lokale testbouw | 66 van 66 in orde |
 
