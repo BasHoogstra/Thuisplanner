@@ -27,7 +27,7 @@ test('de echte gegevens.json: niet ingeschreven, geen verzonnen gegevens, en zon
   // Een privéproject: geen KvK, adres of btw zolang er geen inschrijving is.
   assert.equal(ECHT.bedrijf.ingeschreven, false);
   for (const k of ['kvk', 'adres', 'btw']) assert.equal(ECHT.bedrijf[k], '', k);
-  // Het contactadres: leeg, of het door de eigenaar gekozen adres op het eigen domein (via Email Routing).
+  // Het contactadres: leeg, of het door de eigenaar gekozen adres op het eigen domein (een mailbox bij Migadu).
   assert.ok(['', 'contact@mijnthuisplanner.nl'].includes(ECHT.bedrijf.email), ECHT.bedrijf.email);
   // Met het slot open: de publicatiebouw slaagt, en de naam van de verantwoordelijke staat alleen op de juridische
   // pagina's (privacyverklaring en bedrijfsgegevens): niet op de homepage, in de voettekst of in de structured data.
@@ -61,12 +61,13 @@ test('aankondigingsversie zonder KvK-inschrijving: alleen verantwoordelijke en c
   assert.doesNotMatch(b, /KvK-nummer|Btw-id|Vestigingsadres|nog in te vullen/);
   const p = lees(uit, 'privacy.html');
   assert.match(p, /Verantwoordelijk voor deze website en voor wat er met je gegevens gebeurt, is Proefpersoon\. Contact: <a href="mailto:contact@test\.invalid">/);
-  // De AVG-onderdelen: grondslag, doorgifte buiten de EU, Email Routing, bezwaar en de klachtmogelijkheid.
+  // De AVG-onderdelen: grondslag, doorgifte buiten de EU, de e-mailprovider, bezwaar en de klachtmogelijkheid.
   assert.match(p, /gerechtvaardigd belang: de site veilig en betrouwbaar leveren/);
   assert.match(p, /buiten de Europese Unie verwerken\. Welke waarborgen Cloudflare daarvoor gebruikt/);
   // Geen garanties die we niet zelf kunnen aantonen (over doorgifte of wat leveranciers bewaren).
   assert.doesNotMatch(p, /Data Privacy Framework|standaardcontractbepalingen|bewaart de inhoud/);
-  assert.match(p, /Email Routing\) doorgestuurd naar de mailbox van de verantwoordelijke/);
+  assert.match(p, /komt binnen bij onze e-mailprovider Migadu, die de mailbox voor ons beheert/);
+  assert.doesNotMatch(p, /Email Routing/);
   assert.match(p, /bezwaar maken/);
   assert.match(p, /Autoriteit Persoonsgegevens/);
   // De persoonsnaam staat waar de AVG die vraagt, niet in de voettekst van elke pagina.
