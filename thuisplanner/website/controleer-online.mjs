@@ -17,7 +17,7 @@ if (!basisArg || test === publicatie) {
 }
 const basis = basisArg.replace(/\/+$/, '');
 const PAGINAS = ['/', '/toekomst', '/privacy', '/mails', '/voorwaarden', '/bedrijfsgegevens'];
-const CSP = "default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests";
+const CSP = "default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests";
 const fouten = [];
 const goed = [];
 const controleer = (ok, tekst) => (ok ? goed : fouten).push(tekst);

@@ -169,7 +169,11 @@ test('de homepage (versie 2): de slimme + als enige beeld in de opening, Vandaag
   assert.match(html, /Zeg in gewone taal wat je wilt regelen\. Thuisplanner herkent wat je bedoelt en zet het, na jouw ja, overal waar het hoort\./);
   // De opening: één beeld (de slimme +), zonder voordeelkaarten, zwevende kaartjes of telefoon.
   const opening = sectie('<section class="opening rustig"');
-  assert.match(opening, /<figure class="plus-stroom">[\s\S]*De slimme \+[\s\S]*class="invoer-zin"[\s\S]*class="herkend"[\s\S]*Agenda[\s\S]*Vandaag · donderdag/);
+  assert.match(opening, /<figure class="plus-stroom">[\s\S]*De slimme \+[\s\S]*class="invoer-zin"[\s\S]*class="herkend"[\s\S]*Agenda[\s\S]*Vandaag · Binnenkort/);
+  // Zoals de app werkt: "donderdag" is de eerstvolgende donderdag, dus de dag ervoor staat de afspraak op Vandaag onder
+  // Binnenkort (morgen), niet onder Straks.
+  assert.match(opening, /<p class="ps-label">Vandaag · Binnenkort<\/p>\s*<p class="ps-titel">Morgen 16:00 · Zwemles<\/p>/);
+  assert.doesNotMatch(opening, /Straks/);
   assert.match(opening, /status-beta">Gebouwd, in test/);
   assert.doesNotMatch(opening, /class="voordelen"|class="zweef|class="telefoon"/);
   // Vandaag: wat nú aandacht nodig heeft, met wat gebouwd is.
@@ -218,6 +222,41 @@ test('de interactieve demo: begint met boodschappen (geen herhaling van de openi
   assert.match(uitkomst('demo-c'), /Herhalende taken kunnen nog niet/);
   assert.match(uitkomst('demo-b'), /De vakantie "Frankrijk" staat al in Thuisplanner/);
   assert.match(demo, /Interactieve voorbeeldweergave · fictief gezin · niet verbonden met de app/);
+});
+
+test('de schermopname van de app: onder de demo, poster, afspelen alleen op verzoek, zonder geluid; alleen van de eigen site', () => {
+  const uit = tijdelijk();
+  bouw({ uit });
+  const html = lees(uit, 'index.html');
+  const zo = html.slice(html.indexOf('id="zo-werkt-het"'), html.indexOf('</section>', html.indexOf('id="zo-werkt-het"')));
+  // Na de interactieve demo, in dezelfde sectie; de enige video op de site.
+  assert.ok(zo.indexOf('class="app-video"') > zo.indexOf('class="demo-voet"'));
+  assert.equal((html.match(/<video\b/g) ?? []).length, 1);
+  for (const p of paginas(uit).filter(p => p !== 'index.html')) assert.doesNotMatch(lees(uit, p), /<video\b/, p);
+  const video = zo.match(/<video\b[^>]*>/)[0];
+  for (const a of ['controls', 'muted', 'playsinline', 'preload="none"', 'poster="/media/slimme-plus-poster.jpg"', 'width="600"', 'height="1298"']) {
+    assert.ok(video.includes(a), a);
+  }
+  // Geen autoplay en geen herhaling (rust en overzicht; niets beweegt vanzelf, dus ook goed bij prefers-reduced-motion).
+  assert.doesNotMatch(html, /<video\b[^>]*\s(autoplay|loop)\b/);
+  assert.match(video, /aria-label="Schermopname van de app: [^"]+"/);
+  assert.match(zo, /<source src="\/media\/slimme-plus\.mp4" type="video\/mp4">/);
+  assert.match(zo, /<figcaption>Echte app, fictief gezin · 19 seconden, zonder geluid<\/figcaption>/);
+  assert.match(zo, /class="app-video-tekst">[\s\S]*Zo ziet het eruit in de app[\s\S]*Binnenkort[\s\S]*status-beta">Gebouwd, in test/);
+  assert.doesNotMatch(zo.slice(zo.indexOf('class="app-video"')), /\bAI\b/);
+  // De bestanden staan in de bouw, klein genoeg voor een telefoon (de video laadt pas na een tik).
+  assert.ok(existsSync(path.join(uit, 'media', 'slimme-plus-poster.jpg')));
+  assert.ok(readFileSync(path.join(uit, 'media', 'slimme-plus-poster.jpg')).length < 60_000, 'poster te groot');
+  const mp4 = readFileSync(path.join(uit, 'media', 'slimme-plus.mp4'));
+  assert.equal(mp4.toString('latin1', 4, 8), 'ftyp', 'geen MP4');
+  assert.ok(mp4.length < 1_000_000, 'video te groot');
+  assert.doesNotMatch(mp4.toString('latin1'), /hdlr[\s\S]{8}soun/, 'de video heeft een geluidsspoor');
+  // CSP: media alleen van de eigen site, ook op de homepage met Turnstile; video's mogen gecachet worden.
+  const kop = leesHeaders(headers({ publicatie: true, lancering: true }));
+  for (const pad of ['/', '/privacy', '/melding-bevestigen']) assert.match(headersVoor(kop, pad)['Content-Security-Policy'], /; media-src 'self'; /, pad);
+  assert.match(headersVoor(leesHeaders(headers({ publicatie: true })), '/media/slimme-plus.mp4')['Cache-Control'], /max-age=/);
+  // De controleur blokkeert de video niet.
+  assert.doesNotThrow(() => controleerVeilig('index.html', html, { lancering: false }));
 });
 
 test('de toekomstpagina: plannen als plannen, AI-hulp alleen na een kwaliteitsproef, gescheiden ouders als toekomstplan, geen datums', () => {
@@ -310,7 +349,7 @@ test('beveiligingsheaders: strenge CSP overal; met de melding aan alleen de home
   const uit = tijdelijk();
   bouw({ uit });
   const h = lees(uit, '_headers');
-  assert.match(h, /Content-Security-Policy: default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests/);
+  assert.match(h, /Content-Security-Policy: default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests/);
   for (const k of ['X-Content-Type-Options: nosniff', 'Referrer-Policy: strict-origin-when-cross-origin', 'Cross-Origin-Opener-Policy: same-origin', 'Strict-Transport-Security: max-age=15552000']) assert.ok(h.includes(k), k);
   assert.doesNotMatch(h, /includeSubDomains|preload/, 'HSTS geldt (nog) niet voor subdomeinen');
   const stijl = readdirSync(uit).find(f => /^stijl\.[0-9a-f]{10}\.css$/.test(f));

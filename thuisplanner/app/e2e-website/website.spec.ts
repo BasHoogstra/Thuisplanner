@@ -63,11 +63,41 @@ test('opening: de slimme + is het beeld van het eerste scherm, met de hoofdactie
   const beeld = page.locator('.plus-stroom');
   await expect(beeld).toBeInViewport({ ratio: 0.4 });
   await expect(beeld.locator('.invoer-zin')).toHaveText('zwemles Daan donderdag 16:00 elke week');
-  await expect(beeld.locator('.ps-vandaag')).toContainText('Straks 16:00');
+  // Zoals de app werkt: een afspraak voor morgen staat op Vandaag onder Binnenkort.
+  await expect(beeld.locator('.ps-vandaag')).toContainText(/Vandaag · Binnenkort\s*Morgen 16:00 · Zwemles/);
   await expect(page.getByRole('main').getByRole('link', { name: 'Bekijk hoe het werkt' })).toBeInViewport();
   // Leesbaar: de tekst in het voorbeeld is niet kleiner dan 11 px.
   const kleinste = await beeld.evaluate(el => Math.min(...[...el.querySelectorAll('p, span')].filter(e => e.offsetParent).map(e => parseFloat(getComputedStyle(e).fontSize))));
   expect(kleinste).toBeGreaterThanOrEqual(11);
+});
+
+test('schermopname van de app: onder de demo, met poster; de video laadt en speelt pas op verzoek, leesbaar breed', async ({ page }) => {
+  const b = bewaak(page);
+  const media: string[] = [];
+  page.on('request', r => { if (r.url().includes('/media/')) media.push(new URL(r.url()).pathname); });
+  await page.goto('/#zo-werkt-het');
+  const blok = page.locator('#zo-werkt-het .app-video');
+  await blok.scrollIntoViewIfNeeded();
+  await expect(blok.getByRole('heading', { name: 'Zo ziet het eruit in de app' })).toBeVisible();
+  await expect(blok.locator('figcaption')).toHaveText('Echte app, fictief gezin · 19 seconden, zonder geluid');
+  const video = blok.locator('video');
+  await expect(video).toBeVisible();
+  // Niet smaller dan ~280 px (tekst in de app leesbaar), niet breder dan de telefoon van 300 px; hele video in beeld.
+  const doos = (await video.boundingBox())!;
+  expect(doos.width).toBeGreaterThanOrEqual(280);
+  expect(doos.width).toBeLessThanOrEqual(300);
+  expect(doos.height / doos.width).toBeCloseTo(1298 / 600, 1);
+  expect(await video.evaluate((v: HTMLVideoElement) => ({ autoplay: v.autoplay, loop: v.loop, muted: v.muted, controls: v.controls, paused: v.paused })))
+    .toEqual({ autoplay: false, loop: false, muted: true, controls: true, paused: true });
+  // Vóór een tik: alleen de poster, niet de video.
+  await page.waitForTimeout(500);
+  expect(media).toContain('/media/slimme-plus-poster.jpg');
+  expect(media).not.toContain('/media/slimme-plus.mp4');
+  const r = await page.request.get('/media/slimme-plus.mp4');
+  expect(r.status()).toBe(200);
+  expect(r.headers()['content-type']).toBe('video/mp4');
+  expect(b.buiten).toEqual([]);
+  expect(b.csp).toEqual([]);
 });
 
 test('Vandaag: het overzicht van wat nú aandacht nodig heeft, met wat gebouwd is', async ({ page }) => {

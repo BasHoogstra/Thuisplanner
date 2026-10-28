@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 const HIER = path.dirname(fileURLToPath(import.meta.url));
 const SOORT = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.txt': 'text/plain; charset=utf-8',
-  '.xml': 'application/xml', '.woff2': 'font/woff2', '.js': 'text/javascript; charset=utf-8',
+  '.xml': 'application/xml', '.woff2': 'font/woff2', '.js': 'text/javascript; charset=utf-8', '.mp4': 'video/mp4', '.jpg': 'image/jpeg',
 };
 
 /** Leest een _headers-bestand: { '/*': { naam: waarde }, '/stijl.css': {...} }. "! Naam" (Cloudflare: header van een

@@ -83,8 +83,8 @@ const OPEN = '<span class="nog-invullen">nog in te vullen</span>';
 
 /** De Content-Security-Policy. Standaard niets van buiten, geen scripts en geen formulieren. */
 export function csp({ turnstile = false, formulier = false } = {}) {
-  if (turnstile) return `default-src 'none'; script-src 'self' ${TURNSTILE}; frame-src ${TURNSTILE}; connect-src 'self' ${TURNSTILE}; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests`;
-  return `default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action ${formulier ? "'self'" : "'none'"}; frame-ancestors 'none'; upgrade-insecure-requests`;
+  if (turnstile) return `default-src 'none'; script-src 'self' ${TURNSTILE}; frame-src ${TURNSTILE}; connect-src 'self' ${TURNSTILE}; style-src 'self'; font-src 'self'; img-src 'self'; media-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests`;
+  return `default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; media-src 'self'; base-uri 'none'; form-action ${formulier ? "'self'" : "'none'"}; frame-ancestors 'none'; upgrade-insecure-requests`;
 }
 
 /** De beveiligingsheaders (Cloudflare Pages, _headers). */
@@ -105,6 +105,9 @@ export function headers({ publicatie, lancering = false }) {
     '  Cache-Control: public, max-age=31536000, immutable',
     '',
     '/lettertypen/*',
+    '  Cache-Control: public, max-age=2592000',
+    '',
+    '/media/*',
     '  Cache-Control: public, max-age=2592000',
     '',
   ];
@@ -233,6 +236,9 @@ export function bouw({ publicatie = false, test = false, gegevens = JSON.parse(r
   copyFileSync(path.join(ONTWERP, 'lettertypen', 'manrope-latin.woff2'), path.join(uit, 'lettertypen', 'manrope-latin.woff2'));
   copyFileSync(path.join(ONTWERP, 'lettertypen', 'OFL.txt'), path.join(uit, 'lettertypen', 'OFL.txt'));
   for (const f of ['pictogram.svg', 'logo.svg', 'logo-donker.svg']) copyFileSync(path.join(ONTWERP, f), path.join(uit, f));
+  // De schermopname van de app (homepage, onder de demo): video en poster, alleen van de eigen site (media-src 'self').
+  mkdirSync(path.join(uit, 'media'), { recursive: true });
+  for (const f of readdirSync(path.join(src, 'media'))) copyFileSync(path.join(src, 'media', f), path.join(uit, 'media', f));
   if (lancering) copyFileSync(path.join(src, 'lanceringsmelding.js'), path.join(uit, 'lanceringsmelding.js'));
   writeFileSync(path.join(uit, '_headers'), headers({ publicatie, lancering }));
   // Een voorbeeld- of testbouw is herkenbaar: een markeerbestand in dist/, en nooit vindbaar.

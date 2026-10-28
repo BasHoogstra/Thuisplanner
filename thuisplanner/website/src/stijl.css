@@ -212,6 +212,17 @@ ul, ol { margin: 0; padding: 0; }
 .demo-plekken strong { color: var(--inkt); font-size: var(--tekst); }
 .demo-voet { margin: 0; font-size: var(--tekst-label); color: var(--inkt-2); }
 
+/* Schermopname van de echte app, onder de demo. Afspelen alleen op verzoek (geen autoplay, geen herhaling); niet
+   smaller dan ~280 px, zodat de tekst in de app leesbaar blijft. */
+.app-video { display: grid; gap: var(--ruimte-6); margin-top: var(--ruimte-10); padding-top: var(--ruimte-8); border-top: 1px solid var(--lijn); }
+.app-video-tekst { display: grid; gap: var(--ruimte-3); align-content: center; max-width: 30em; }
+.app-video-tekst h3, .app-video-tekst p { margin: 0; }
+.app-video-tekst p:not(.klein) { color: var(--inkt-2); }
+.app-video-beeld { margin: 0; display: grid; justify-items: center; gap: var(--ruimte-3); }
+.app-video .telefoon { width: 300px; max-width: 100%; padding: 8px; border-radius: 40px; }
+.app-video video { display: block; width: 100%; height: auto; aspect-ratio: 600 / 1298; border-radius: 32px; background: var(--bg); }
+.app-video figcaption { font-size: var(--tekst-meta); color: var(--inkt-2); text-align: center; }
+
 .beloftes { list-style: none; display: grid; gap: var(--ruimte-5); }
 .beloftes li { border-top: 2px solid var(--accent); padding-top: var(--ruimte-4); }
 .beloftes h3 { font-size: 1.25rem; font-weight: 800; letter-spacing: -.02em; margin-bottom: .35em; }
@@ -335,6 +346,7 @@ details > p { padding: 0 20px 16px; margin: 0; color: var(--inkt-2); }
   .opening .knoppen .knop { flex: 0 0 auto; }
   .demo-uitkomst { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .demo-plekken { grid-column: 1 / -1; }
+  .app-video { grid-template-columns: minmax(0, 26em) auto; justify-content: center; align-items: center; gap: var(--ruimte-10); }
   .beloftes { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ruimte-8) var(--ruimte-10); }
   .groeipad { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .bouwstenen { grid-template-columns: repeat(2, minmax(0, 1fr)); }
