@@ -15,14 +15,36 @@ const STIJL = readFileSync(path.resolve(HIER, '../src/stijl.css'), 'utf8');
 // Alleen voor de test: duidelijk verzonnen gegevens, nooit in gegevens.json.
 const PROEF = { ...ECHT, publicatieVrijgegeven: true, bedrijf: { ingeschreven: true, naam: 'Proefbedrijf & Zonen', kvk: '12345678', adres: 'Proefstraat 1, 1234 AB Proefstad', adresAfgeschermd: false, email: 'contact@test.invalid', btw: '' } };
 const MET_MELDING = { ...PROEF, lanceringsmelding: { ...PROEF.lanceringsmelding, modus: 'aan', turnstileSitekey: '0x4AAAAAAAproefsleutel' } };
+// De echte instellingen zonder bedrijfsgegevens en met het slot dicht: om de bouw zonder gegevens te testen.
+const LEEG = { ...ECHT, publicatieVrijgegeven: false, bedrijf: { ...ECHT.bedrijf, naam: '', email: '' } };
 const tijdelijk = () => mkdtempSync(path.join(tmpdir(), 'tp-website-'));
 const lees = (map, f) => readFileSync(path.join(map, f), 'utf8');
 const paginas = map => readdirSync(map).filter(f => f.endsWith('.html'));
 
-test('de echte gegevens.json: nog niet ingeschreven, geen verzonnen gegevens, en de publicatiebouw weigert', () => {
-  assert.throws(() => bouw({ publicatie: true, uit: tijdelijk() }), /publicatieVrijgegeven[\s\S]*bedrijf\.naam \(de verantwoordelijke\) is leeg[\s\S]*bedrijf\.email \(het contactadres\) is leeg/);
+test('de echte gegevens.json: niet ingeschreven, geen verzonnen gegevens, en zonder het slot van de eigenaar weigert de publicatiebouw', () => {
+  // Het slot (publicatieVrijgegeven) zet alleen de eigenaar; tot dan weigert de publicatiebouw, wat er verder ook staat.
+  if (ECHT.publicatieVrijgegeven !== true) assert.throws(() => bouw({ publicatie: true, uit: tijdelijk() }), /publicatieVrijgegeven staat niet op true/);
+  // Een privéproject: geen KvK, adres of btw zolang er geen inschrijving is.
   assert.equal(ECHT.bedrijf.ingeschreven, false);
-  for (const k of ['naam', 'kvk', 'adres', 'email', 'btw']) assert.equal(ECHT.bedrijf[k], '', k);
+  for (const k of ['kvk', 'adres', 'btw']) assert.equal(ECHT.bedrijf[k], '', k);
+  // Het contactadres: leeg, of het door de eigenaar gekozen adres op het eigen domein (via Email Routing).
+  assert.ok(['', 'contact@mijnthuisplanner.nl'].includes(ECHT.bedrijf.email), ECHT.bedrijf.email);
+  // Met het slot open: de publicatiebouw slaagt, en de naam van de verantwoordelijke staat alleen op de juridische
+  // pagina's (privacyverklaring en bedrijfsgegevens): niet op de homepage, in de voettekst of in de structured data.
+  if (ECHT.publicatieVrijgegeven === true) {
+    const uit = tijdelijk();
+    bouw({ publicatie: true, uit });
+    const naam = ECHT.bedrijf.naam.replace(/&/g, '&amp;');
+    assert.ok(naam.length > 0);
+    for (const p of paginas(uit)) {
+      const html = lees(uit, p);
+      if (['privacy.html', 'bedrijfsgegevens.html'].includes(p)) assert.ok(html.includes(naam), p);
+      else assert.ok(!html.includes(naam), p);
+      assert.doesNotMatch(html.match(/<footer[\s\S]*<\/footer>/)?.[0] ?? '', new RegExp(naam.replace(/\./g, '\\.')), p);
+      assert.doesNotMatch(html.match(/<script type="application\/ld\+json">[\s\S]*?<\/script>/)?.[0] ?? '', new RegExp(naam.replace(/\./g, '\\.')), p);
+    }
+    assert.match(lees(uit, 'index.html'), /content="index, follow"/);
+  }
 });
 
 test('aankondigingsversie zonder KvK-inschrijving: alleen verantwoordelijke en contactadres verplicht, eerlijke tekst', () => {
@@ -31,12 +53,25 @@ test('aankondigingsversie zonder KvK-inschrijving: alleen verantwoordelijke en c
   const uit = tijdelijk();
   bouw({ publicatie: true, gegevens: AANKONDIGING, uit });
   const b = lees(uit, 'bedrijfsgegevens.html');
-  assert.match(b, /nog niet ingeschreven bij de Kamer van Koophandel/);
-  assert.match(b, /Er wordt nog niets verkocht en er zijn geen betaalde abonnementen/);
+  assert.match(b, /privéproject in ontwikkeling en is niet ingeschreven bij de Kamer van Koophandel/);
+  assert.match(b, /Zodra inschrijving wettelijk vereist is, schrijven we Thuisplanner in/);
+  assert.match(b, /Er wordt niets verkocht, en er zijn geen betaalde diensten of abonnementen/);
   assert.match(b, /<dt>Verantwoordelijk<\/dt><dd>Proefpersoon<\/dd>/);
   assert.match(b, /contact@test\.invalid/);
   assert.doesNotMatch(b, /KvK-nummer|Btw-id|Vestigingsadres|nog in te vullen/);
-  assert.match(lees(uit, 'privacy.html'), /Proefpersoon\. Contact: <a href="mailto:contact@test\.invalid">/);
+  const p = lees(uit, 'privacy.html');
+  assert.match(p, /Verantwoordelijk voor deze website en voor wat er met je gegevens gebeurt, is Proefpersoon\. Contact: <a href="mailto:contact@test\.invalid">/);
+  // De AVG-onderdelen: grondslag, doorgifte buiten de EU, Email Routing, bezwaar en de klachtmogelijkheid.
+  assert.match(p, /gerechtvaardigd belang: de site veilig en betrouwbaar leveren/);
+  assert.match(p, /buiten de Europese Unie verwerken\. Welke waarborgen Cloudflare daarvoor gebruikt/);
+  // Geen garanties die we niet zelf kunnen aantonen (over doorgifte of wat leveranciers bewaren).
+  assert.doesNotMatch(p, /Data Privacy Framework|standaardcontractbepalingen|bewaart de inhoud/);
+  assert.match(p, /Email Routing\) doorgestuurd naar de mailbox van de verantwoordelijke/);
+  assert.match(p, /bezwaar maken/);
+  assert.match(p, /Autoriteit Persoonsgegevens/);
+  // De persoonsnaam staat waar de AVG die vraagt, niet in de voettekst van elke pagina.
+  for (const pagina of ['index.html', 'privacy.html', 'toekomst.html']) assert.match(lees(uit, pagina), /© \d{4} Thuisplanner\./, pagina);
+  assert.doesNotMatch(lees(uit, 'index.html'), /Proefpersoon/);
   assert.match(lees(uit, 'index.html'), /content="index, follow"/);
   // Zonder contactadres of verantwoordelijke: geweigerd.
   assert.throws(() => bouw({ publicatie: true, uit: tijdelijk(), gegevens: { ...AANKONDIGING, bedrijf: { ...AANKONDIGING.bedrijf, email: '' } } }), /contactadres/);
@@ -54,7 +89,7 @@ test('de lanceringsmelding staat in de repository uit, zonder sleutel', () => {
 
 test('voorbeeldbouw: lege gegevens zichtbaar als "nog in te vullen", niet vindbaar, en herkenbaar als voorbeeld', () => {
   const uit = tijdelijk();
-  bouw({ uit });
+  bouw({ uit, gegevens: LEEG });
   assert.match(lees(uit, 'bedrijfsgegevens.html'), /nog in te vullen/);
   assert.match(lees(uit, 'index.html'), /<meta name="robots" content="noindex, nofollow">/);
   assert.match(lees(uit, '_headers'), /X-Robots-Tag: noindex/);
@@ -405,8 +440,8 @@ test('links en ankers: elke interne link en elk anker bestaat (met de melding ui
 
 test('besloten testbouw (--test): zonder bedrijfsgegevens, niets verzonnen, niet vindbaar, testbalk, lanceringsmelding uit', () => {
   const uit = tijdelijk();
-  // Met de echte gegevens.json: lege bedrijfsgegevens, geen KvK-nummer.
-  bouw({ test: true, uit });
+  // Zonder bedrijfsgegevens en zonder KvK-nummer.
+  bouw({ test: true, uit, gegevens: LEEG });
   for (const p of paginas(uit)) {
     const html = lees(uit, p);
     assert.match(html, /<p class="testbalk" role="note">Besloten testversie · niet openbaar/, p);
@@ -429,8 +464,8 @@ test('besloten testbouw (--test): zonder bedrijfsgegevens, niets verzonnen, niet
 });
 
 test('openbare publicatie: geblokkeerd tot de eigenaar publicatieVrijgegeven op true zet, ook met volledige gegevens', () => {
-  assert.equal(ECHT.publicatieVrijgegeven, false);
   assert.throws(() => bouw({ publicatie: true, uit: tijdelijk(), gegevens: { ...PROEF, publicatieVrijgegeven: false } }), /publicatieVrijgegeven staat niet op true/);
+  assert.throws(() => bouw({ publicatie: true, uit: tijdelijk(), gegevens: LEEG }), /publicatieVrijgegeven staat niet op true/);
   assert.throws(() => bouw({ publicatie: true, test: true, uit: tijdelijk(), gegevens: PROEF }), /niet allebei/);
   bouw({ publicatie: true, uit: tijdelijk(), gegevens: PROEF });
 });

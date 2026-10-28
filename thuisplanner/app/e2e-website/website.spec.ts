@@ -203,7 +203,7 @@ test('interactieve demo: een zin kiezen toont de +, Vandaag en de andere plekken
   expect(await page.locator('script:not([type="application/ld+json"])').count()).toBe(0);
 });
 
-test('de voet linkt naar privacy, voorwaarden, mails en bedrijfsgegevens; lege bedrijfsgegevens staan zichtbaar als "nog in te vullen"', async ({ page }) => {
+test('de voet linkt naar privacy, voorwaarden, mails en bedrijfsgegevens; de verantwoordelijke staat op de bedrijfsgegevens, niet in de voet', async ({ page }) => {
   await page.goto('/');
   for (const [naam, kop] of [['Privacyverklaring', 'Privacyverklaring van deze website'], ['Voorwaarden', 'Voorwaarden'],
     ['Welke mails sturen wij?', 'Welke mails sturen wij?'], ['Bedrijfsgegevens', 'Bedrijfsgegevens']]) {
@@ -212,7 +212,12 @@ test('de voet linkt naar privacy, voorwaarden, mails en bedrijfsgegevens; lege b
     await page.goto('/');
   }
   await page.goto('/bedrijfsgegevens');
-  await expect(page.locator('.nog-invullen').first()).toBeVisible();
+  // Ingevuld, of zichtbaar als "nog in te vullen"; nooit leeg.
+  const verantwoordelijk = page.locator('dl.gegevens dd').first();
+  await expect(verantwoordelijk).toBeVisible();
+  await expect(verantwoordelijk).not.toBeEmpty();
+  // In de voet alleen de projectnaam, geen persoonsnaam.
+  await expect(page.getByRole('contentinfo')).toContainText(/© \d{4} Thuisplanner\./);
 });
 
 test('een onbekend adres geeft de 404-pagina met status 404', async ({ page }) => {

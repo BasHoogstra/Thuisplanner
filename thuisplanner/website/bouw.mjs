@@ -169,7 +169,7 @@ export function bouw({ publicatie = false, test = false, gegevens = JSON.parse(r
     '@context': 'https://schema.org',
     '@graph': [
       { '@type': 'WebSite', name: 'Thuisplanner', url: gegevens.basisUrl + '/', inLanguage: 'nl-NL' },
-      { '@type': 'Organization', name: b.naam?.trim() || 'Thuisplanner', url: gegevens.basisUrl + '/', logo: gegevens.basisUrl + '/logo.svg' },
+      { '@type': 'Organization', name: (b.ingeschreven && b.naam?.trim()) || 'Thuisplanner', url: gegevens.basisUrl + '/', logo: gegevens.basisUrl + '/logo.svg' },
     ],
   }).replace(/</g, '\\u003c');
   const waarden = {
@@ -178,7 +178,8 @@ export function bouw({ publicatie = false, test = false, gegevens = JSON.parse(r
     BASIS_URL: gegevens.basisUrl,
     JAAR: String(new Date().getFullYear()),
     BEDRIJF_NAAM: veld(b.naam),
-    BEDRIJF_NAAM_TEKST: b.naam ? escape(b.naam) : 'Thuisplanner',
+    // In de voettekst geen persoonsnaam zolang Thuisplanner een privéproject is (de naam staat waar de AVG die vraagt).
+    BEDRIJF_NAAM_TEKST: b.ingeschreven && b.naam ? escape(b.naam) : 'Thuisplanner',
     BEDRIJF_KVK: veld(b.kvk),
     BEDRIJF_ADRES: b.adresAfgeschermd ? 'Afgeschermd in het Handelsregister' : veld(b.adres),
     BEDRIJF_BTW: b.btw ? escape(b.btw) : (publicatie ? 'Niet van toepassing' : leegTekst),
