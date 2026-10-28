@@ -418,6 +418,25 @@ details > p { padding: 0 20px 16px; margin: 0; color: var(--inkt-2); }
 .naartoe-rij .sectie-intro { margin: 0; }
 .naartoe-chips { display: flex; flex-wrap: wrap; gap: var(--ruimte-2); align-items: center; }
 .naartoe-chips .knop { margin-top: var(--ruimte-3); }
+/* Mijn spullen & documenten: tekst en één rustig voorbeelddossier */
+.spullen-rij { display: grid; gap: var(--ruimte-8); align-items: center; }
+.spullen-tekst .sectie-intro { margin: 0 0 var(--ruimte-4); }
+.spullen-lijst { list-style: none; display: grid; gap: var(--ruimte-2); margin: 0 0 var(--ruimte-5); color: var(--inkt-2); }
+.spullen-lijst li { padding-left: var(--ruimte-5); position: relative; }
+.spullen-lijst li::before { content: ""; position: absolute; left: 0; top: .6em; width: 8px; height: 8px; border-radius: 50%; border: 2px solid var(--accent); }
+.spullen-voet { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ruimte-2) var(--ruimte-3); margin: 0; }
+.dossier { margin: 0; background: var(--vlak); border: 1px solid var(--lijn); border-radius: var(--radius); padding: var(--ruimte-5); display: grid; gap: var(--ruimte-4); max-width: 420px; width: 100%; justify-self: center; }
+.dossier-kop { display: flex; align-items: center; gap: var(--ruimte-3); }
+.dossier-icoon { width: 40px; height: 40px; flex: none; color: var(--accent); background: var(--accent-zacht); border-radius: 12px; padding: 6px; }
+.dossier-naam { margin: 0; font-weight: 800; font-size: 1.1rem; color: var(--inkt); }
+.dossier-sub { margin: 0; font-size: var(--tekst-meta); color: var(--inkt-2); }
+.dossier-gegevens { margin: 0; display: grid; gap: var(--ruimte-2); }
+.dossier-gegevens div { display: flex; justify-content: space-between; gap: var(--ruimte-3); padding-top: var(--ruimte-2); border-top: 1px solid var(--lijn); }
+.dossier-gegevens dt { color: var(--inkt-2); font-size: var(--tekst-meta); }
+.dossier-gegevens dd { margin: 0; color: var(--inkt); font-weight: 600; text-align: right; }
+.dossier-docs { list-style: none; display: flex; flex-wrap: wrap; gap: var(--ruimte-2); margin: 0; }
+.dossier-docs li { font-size: var(--tekst-meta); color: var(--inkt); background: var(--accent-zacht); border-radius: 999px; padding: 4px 12px; }
+.dossier figcaption { margin: 0; }
 @media (min-width: 720px) {
   .rustig .knoppen .knop { flex: 0 0 auto; }
   .drie-zinnen { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--ruimte-10); }
@@ -430,6 +449,7 @@ details > p { padding: 0 20px 16px; margin: 0; color: var(--inkt-2); }
   .plus-stroom { padding: var(--ruimte-8); }
   .vandaag-rij { grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); gap: var(--ruimte-14); align-items: center; }
   .naartoe-rij { grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: var(--ruimte-10); }
+  .spullen-rij { grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: var(--ruimte-10); }
   .blok-kort { padding: var(--ruimte-14) 0; }
 }
 /* Verfijning na toetsing aan "rust vóór informatiedichtheid" */

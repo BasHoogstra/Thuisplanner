@@ -37,6 +37,7 @@
       { "naam": "Inloggen met een code en uitnodigen", "status": "beta", "tekst": "Geen wachtwoord; huisgenoten uitnodigen per link of mail." },
       { "naam": "Vakanties en paklijsten", "status": "ontwikkeling", "tekst": "Aftellen, een paklijst per persoon en gezamenlijk, voorbereidingen als taken." },
       { "naam": "\"Later nodig\" op de boodschappenlijst", "status": "ontwikkeling", "tekst": "Wat je voor later nodig hebt, staat klaar zonder de lijst van nu te vullen." },
+      { "naam": "Mijn spullen & documenten", "status": "ontwikkeling", "tekst": "Facturen en kassabonnen bij je aankopen bewaren, met aankoopdatum, winkel en garantie bij elkaar." },
       { "naam": "Terugkerende taken", "status": "toekomst", "tekst": "Elke dag, op vaste weekdagen, om de week, maandelijks of jaarlijks." },
       { "naam": "Herinneringen", "status": "toekomst", "tekst": "Een kleine, rustige set die je zelf aanzet, met stille uren." },
       { "naam": "Huishoudkennis, contacten en verjaardagen", "status": "toekomst", "tekst": "Huisarts, school, verzekeraar, familie; persoonlijk of gedeeld." },
