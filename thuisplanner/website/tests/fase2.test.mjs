@@ -57,6 +57,9 @@ describe('bewaartermijn: bevestigd uiterlijk 24 maanden na de bevestiging', () =
     assert.match(p, /niet bevestigt, wissen we na 7 dagen/);
     assert.match(p, /nooit langer dan 24 maanden na je bevestiging; daarna wordt je adres automatisch gewist/);
     assert.match(p, /Na het versturen van de lanceringsmelding wissen we alle adressen/);
+    // De herstelfunctie van D1 (Time Travel: 7 dagen gratis, 30 dagen betaald): de bewering gaat alleen over D1.
+    assert.match(p, /uiterlijk 30 dagen in de automatische herstelfunctie van de database \(Cloudflare D1\)/);
+    assert.match(p, /alleen om de database na een storing te herstellen/);
   });
 });
 
