@@ -172,7 +172,30 @@ blijven; anders weigert de bouw.
 Turnstile-widget, en bij voorkeur een eigen Lettermint-project of -route met een eigen token. De code accepteert alleen
 mijnthuisplanner.nl of het eigen pages.dev-project; Supabase komt er niet in voor.
 
-**Stappen:**
+**Stand op 29 oktober 2026:**
+- Lettermint: eigen token voor de website, open- en kliktracking uit, tweestapsverificatie aan.
+- D1 (EU-jurisdictie): `thuisplanner-lanceringsmelding-proef` (55613fbe-660e-44d7-94d7-a82cd752324a) en
+  `thuisplanner-lanceringsmelding` (59187b41-06a0-43e8-b5db-49530229df6e), met het schema.
+- Turnstile-widget "Thuisplanner website - lanceringsmelding" (Managed), sitekey in `gegevens.json`.
+- Pages Preview: `DB` naar de proefdatabase, alle variabelen en secrets. Production: secrets aanwezig,
+  `LANCERINGSMELDING_AAN=nee`, nog geen `DB`.
+- Twee volledige proeven op de testbranch (achter Access) geslaagd: aanmelden, mail, bevestigen, geen tweede mail,
+  afmelden. Outlook zette de testmail in Ongewenst (SPF, DKIM en DMARC pass; SCL 5), waarschijnlijk door de
+  `pages.dev`-links en het nieuwe domein. De meting met productielinks volgt na de livegang.
+
+**Uitrol naar productie (elke stap met een eigen akkoord):**
+- A (zonder zichtbare wijziging): lokale commits; de Production-instellingen (`DB` naar de productiedatabase,
+  `BASIS_URL=https://mijnthuisplanner.nl`); de opruim-Worker; de rate-limitregel op `POST /api/lanceringsmelding`.
+- B: de doorstuurregel van `www` naar `https://mijnthuisplanner.nl` (301, pad en query behouden).
+- C1 (stil): `LANCERINGSMELDING_AAN=ja` en een publicatiebouw met de melding uit, mét functions; `/api` moet 405 geven.
+- C2: `modus: "aan"` (eigen commit, met de tests daarop afgestemd) en een publicatiebouw met functions naar `main`;
+  daarna `controleer-online.mjs https://mijnthuisplanner.nl --publicatie --melding` (82 controles).
+- C3/C4: de keten met echte adressen op desktop en mobiel, zonder Access, inclusief afmelden met één klik vanuit Gmail;
+  de afleverbaarheid bij Outlook en Gmail.
+- Terugval: Pages-rollback naar `207bd5ea` (zonder functies). Dat herstelt de bestanden en de functies, niet de
+  instellingen, de regels in de zone, de Worker of de gegevens in D1.
+
+**Stappen (oorspronkelijke checklist):**
 1. **Lettermint (eigenaar):**
    - nagaan of het veld `headers` (`List-Unsubscribe`) via de API wordt doorgegeven;
    - een eigen API-token voor de website met alleen verzendrechten; open- en kliktracking uit;

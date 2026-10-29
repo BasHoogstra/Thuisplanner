@@ -151,6 +151,9 @@ describe('de nachtelijke opruiming', () => {
     assert.match(toml, /workers_dev = false/);
     assert.doesNotMatch(toml, /routes?\s*=|staging|supabase/i);
     assert.match(toml, /database_name = "thuisplanner-lanceringsmelding"/);
+    // De productiedatabase (EU), nooit de proefdatabase.
+    assert.match(toml, /database_id = "59187b41-06a0-43e8-b5db-49530229df6e"/);
+    assert.doesNotMatch(toml, /55613fbe-660e-44d7-94d7-a82cd752324a|-proef"/);
   });
 });
 

@@ -1,7 +1,7 @@
 # Thuisplanner-website: configuratie van de opruim-Worker (achterkant/opruimen-worker.mjs). NOG NIET UITGEROLD.
 # Uitrollen pas na akkoord van de eigenaar en nadat de D1-database voor productie bestaat:
 #   npx.cmd --yes wrangler@4.153.0 deploy --config achterkant/opruimen-worker.wrangler.toml
-# Vul dan database_id in met de id uit "wrangler d1 create" (staat niet in git zolang de database niet bestaat).
+# database_id: de productiedatabase thuisplanner-lanceringsmelding (EU-jurisdictie), aangemaakt op 29 oktober 2026.
 name = "thuisplanner-website-opruimen"
 main = "opruimen-worker.mjs"
 compatibility_date = "2026-10-01"
@@ -16,4 +16,4 @@ crons = ["17 3 * * *"]
 [[d1_databases]]
 binding = "DB"
 database_name = "thuisplanner-lanceringsmelding"
-database_id = "NOG-IN-TE-VULLEN"
+database_id = "59187b41-06a0-43e8-b5db-49530229df6e"
