@@ -21,7 +21,7 @@
   "lanceringsmelding": {
     "_uitleg": "modus 'uit': de site toont geen invoervelden, geen script en geen Turnstile (alleen 'kan binnenkort'). modus 'aan' ALLEEN na akkoord van de eigenaar, als de achterkant (D1, Turnstile, Lettermint, Pages Function) online is aangesloten en getest; dan is turnstileSitekey verplicht. toestemmingVersie verandert bij iedere wijziging van de toestemmingstekst en wordt per aanmelding opgeslagen. Zie docs/thuisplanner-website.md, sectie 7.",
     "modus": "uit",
-    "turnstileSitekey": "",
+    "turnstileSitekey": "0x4AAAAAAFrAVu2tnXWyYtiD",
     "toestemmingVersie": "2026-10-26"
   },
   "functies": {

@@ -83,9 +83,12 @@ test('aankondigingsversie zonder KvK-inschrijving: alleen verantwoordelijke en c
   assert.throws(() => bouw({ publicatie: true, uit: tijdelijk(), gegevens: { ...AANKONDIGING, bedrijf: { ...AANKONDIGING.bedrijf, ingeschreven: true } } }), /bedrijf\.kvk is leeg[\s\S]*bedrijf\.adres is leeg/);
 });
 
-test('de lanceringsmelding staat in de repository uit, zonder sleutel', () => {
+test('de lanceringsmelding staat in de repository uit; de sitekey is leeg of de echte, openbare sleutel (geen testsleutel)', () => {
   assert.equal(ECHT.lanceringsmelding.modus, 'uit');
-  assert.equal(ECHT.lanceringsmelding.turnstileSitekey, '');
+  // De sitekey is openbaar (hij staat in de pagina); het geheim staat alleen als Pages-secret, nooit in de repository.
+  assert.ok(ECHT.lanceringsmelding.turnstileSitekey === '' || /^0x4[0-9A-Za-z_-]{18,}$/.test(ECHT.lanceringsmelding.turnstileSitekey), ECHT.lanceringsmelding.turnstileSitekey);
+  assert.doesNotMatch(ECHT.lanceringsmelding.turnstileSitekey, /^[123]x0{20,}|proef/i);
+  assert.equal(JSON.stringify(ECHT).match(/secret|geheim/gi)?.length ?? 0, 0);
 });
 
 test('voorbeeldbouw: lege gegevens zichtbaar als "nog in te vullen", niet vindbaar, en herkenbaar als voorbeeld', () => {
