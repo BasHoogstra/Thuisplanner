@@ -18,6 +18,11 @@ const TURNSTILE_CONTROLE = 'https://challenges.cloudflare.com/turnstile/v0/sitev
 const LETTERMINT_API = 'https://api.lettermint.co/v1/send';
 export const BEVESTIG_GELDIG_UUR = 48;
 export const ONBEVESTIGD_WISSEN_DAGEN = 7;
+/** Bewaartermijn van een bevestigde aanmelding: uiterlijk 24 maanden na de bevestiging (besluit eigenaar, 28 okt 2026). */
+export const BEVESTIGD_BEWAREN_MAANDEN = 24;
+/** Standaard maximaal zoveel bevestigingsmails per 24 uur. Website en app delen het Lettermint-tegoed (gratis: 300 per
+ *  maand); een aanval op het formulier mag de inlogcodes van de app niet opmaken. Instelbaar met MAILS_PER_DAG_MAX. */
+export const MAILS_PER_DAG_STANDAARD = 10;
 export const OPNIEUW_MAILEN_NA_MINUTEN = 10;
 const MAX_BODY = 4096;
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
@@ -140,7 +145,17 @@ export async function verstuur(env, fetcher, { aan, mail, afmeldUrl, sleutel }) 
  *  (achterkant/opruimen-worker.mjs), zodat het ook gebeurt als er niemand meer aanmeldt. Geeft het aantal gewiste rijen. */
 export async function ruimOp(db, nu = new Date()) {
   const r = await db.prepare("DELETE FROM aanmelding WHERE status = 'onbevestigd' AND aangemeld_op < ?").bind(plus(nu, -ONBEVESTIGD_WISSEN_DAGEN * 24 * UUR)).run();
-  return r.meta?.changes ?? 0;
+  // Bevestigd: uiterlijk 24 maanden na de bevestiging weg, ook als de lanceringsmail er dan nog niet is.
+  const grens = new Date(nu.getTime());
+  grens.setUTCMonth(grens.getUTCMonth() - BEVESTIGD_BEWAREN_MAANDEN);
+  const b = await db.prepare("DELETE FROM aanmelding WHERE status = 'bevestigd' AND bevestigd_op < ?").bind(grens.toISOString()).run();
+  return (r.meta?.changes ?? 0) + (b.meta?.changes ?? 0);
+}
+
+/** Het maximum aantal bevestigingsmails per 24 uur (MAILS_PER_DAG_MAX, anders de standaard). */
+export function mailsPerDagMax(env) {
+  const n = Number(env?.MAILS_PER_DAG_MAX);
+  return Number.isInteger(n) && n > 0 && n <= 1000 ? n : MAILS_PER_DAG_STANDAARD;
 }
 
 /** POST /api/lanceringsmelding */
@@ -162,6 +177,9 @@ export async function aanmelden(request, env, { fetcher = fetch, nu = new Date()
   const bestaand = await db.prepare('SELECT id, status, laatste_mail_op FROM aanmelding WHERE email = ?').bind(email).first();
   // Al bevestigd, of net een mail gestuurd: niets doen, wel dezelfde uitkomst tonen.
   if (bestaand && (bestaand.status === 'bevestigd' || bestaand.laatste_mail_op > plus(nu, -OPNIEUW_MAILEN_NA_MINUTEN * 60_000))) return naar(env, '/melding-bijna');
+  // Daglimiet: boven het maximum geen nieuwe mail en niets opslaan; de bezoeker ziet dat het nu niet lukte.
+  const recent = await db.prepare('SELECT count(*) AS n FROM aanmelding WHERE laatste_mail_op > ?').bind(plus(nu, -24 * UUR)).first();
+  if ((recent?.n ?? 0) >= mailsPerDagMax(env)) return naar(env, '/melding-fout');
 
   const bevestig = nieuwToken();
   const afmeld = nieuwToken();

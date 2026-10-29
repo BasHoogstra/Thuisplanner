@@ -151,8 +151,16 @@ blijven; anders weigert de bouw.
 - `achterkant/lanceringsmelding.mjs` met `functions/api/lanceringsmelding/*`: aanmelden, bevestigen en afmelden (Pages
   Functions, binding `DB`).
 - `achterkant/opruimen-worker.mjs` met `opruimen-worker.wrangler.toml`: een aparte Worker met een nachtelijke cron
-  (03:17 UTC) die onbevestigde aanmeldingen ouder dan 7 dagen wist, ook als niemand meer aanmeldt. Geen routes en geen
-  workers.dev-adres.
+  (03:17 UTC) die onbevestigde aanmeldingen ouder dan 7 dagen wist, en bevestigde uiterlijk 24 maanden na de bevestiging
+  (besluit eigenaar, 28 oktober 2026), ook als niemand meer aanmeldt. Geen routes en geen workers.dev-adres.
+- Daglimiet: maximaal `MAILS_PER_DAG_MAX` (standaard 10) bevestigingsmails per 24 uur. Website en app delen het
+  Lettermint-tegoed (gratis: 300 per maand); een aanval op het formulier mag de inlogcodes van de app niet opmaken.
+- `lanceringsmelding-beheer.mjs` (met `achterkant/beheer.mjs`): `tel` (aantallen, geen adressen, en een ondergrens voor
+  de mails van deze maand), `export --bestand <pad>.csv` (alleen bevestigde adressen, alleen een nieuw bestand buiten de
+  repository, veilig voor spreadsheets), `verwijder <adres> --ja` en `opruimen --ja`. Via de D1-API met een token met
+  alleen D1-rechten, uit de omgeving. Er is geen webadres dat adressen toont.
+- `controleer-online.mjs ... --melding`: de online controle met de melding aan (formulier, functies met alleen ongeldige
+  verzoeken, meldingpagina's, privacytekst, en op het echte domein dat `www` doorstuurt). Lokaal: 82 controles.
 - `lanceringsmail-versturen.mjs` (met `achterkant/lanceringsmail.mjs` en `achterkant/d1-api.mjs`): de ene
   lanceringsmail. Standaard een proefronde; met `--verstuur` één mail per bevestigd adres, met dat adres direct daarna
   gewist. Een mislukte mail blijft staan voor een nieuwe poging (zelfde Idempotency-Key). Onbevestigde adressen worden
@@ -167,10 +175,11 @@ mijnthuisplanner.nl of het eigen pages.dev-project; Supabase komt er niet in voo
 **Stappen:**
 1. **Lettermint (eigenaar):**
    - nagaan of het veld `headers` (`List-Unsubscribe`) via de API wordt doorgegeven;
-   - een eigen route of project voor de website, met open- en kliktracking uit;
-   - een API-token met alleen verzendrechten;
-   - de verwerkersovereenkomst;
-   - het abonnement: gratis zijn 300 mails per maand. Dat is mogelijk gedeeld met de inlogcodes van de app.
+   - een eigen API-token voor de website met alleen verzendrechten; open- en kliktracking uit;
+   - de verwerkersovereenkomst: onderdeel van de voorwaarden (lettermint.co/dpa); een getekend exemplaar kan via
+     help@lettermint.co;
+   - het abonnement: gratis (besluit eigenaar), 300 mails per maand, gedeeld met de inlogcodes van de app. Het verbruik
+     bewaken met `lanceringsmelding-beheer.mjs tel` en het dashboard van Lettermint.
 2. **D1:** twee databases in de EU:
    - `thuisplanner-lanceringsmelding-proef` voor de testbranch;
    - `thuisplanner-lanceringsmelding` voor productie;
@@ -191,9 +200,14 @@ mijnthuisplanner.nl of het eigen pages.dev-project; Supabase komt er niet in voo
    Achter Access werkt "afmelden met één klik" vanuit een mailprogramma niet; dat volgt na de domeinkoppeling.
 6. **Opruim-Worker:** `database_id` invullen en uitrollen
    (`wrangler deploy --config achterkant/opruimen-worker.wrangler.toml`).
-7. **Na de DNS-verhuizing:** een rate-limitregel op `/api/lanceringsmelding*` (werkt alleen op een domein dat via
-   Cloudflare loopt).
-8. **Aanzetten:** `lanceringsmelding.modus` op `"aan"` en een publicatiebouw. Een contactadres is daarvoor verplicht.
+7. **Cloudflare-zone (sinds 28 oktober actief):**
+   - een doorstuurregel van `www.mijnthuisplanner.nl` naar `https://mijnthuisplanner.nl` (301). Nodig voor de melding:
+     de herkomst- en de Turnstile-controle accepteren alleen het hoofddomein;
+   - een rate-limitregel op `POST /api/lanceringsmelding*`;
+   - Email Address Obfuscation blijft uit (botst met de CSP).
+8. **Aanzetten:** `lanceringsmelding.modus` op `"aan"` en een publicatiebouw, geüpload vanuit `thuisplanner/website` met
+   `functions/`. Daarna `controleer-online.mjs https://mijnthuisplanner.nl --publicatie --melding` en de hele keten met een
+   echt adres op het echte domein (desktop en mobiel), inclusief afmelden met één klik.
 9. **Op de lanceringsdag:**
    - `LANCERINGSMELDING_AAN` weghalen en de site op `"uit"`;
    - een kortlevend API-token met alleen D1-rechten;
