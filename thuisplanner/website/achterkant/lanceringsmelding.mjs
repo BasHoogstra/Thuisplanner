@@ -101,30 +101,38 @@ async function turnstileGeldig(antwoord, env, fetcher) {
 
 const escape = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-/** De bevestigingsmail. Geen reclame; alleen wat nodig is om te bevestigen of af te melden. */
+/** Het contactadres in de mails (gelijk aan gegevens.json → bedrijf.email; de Functions lezen gegevens.json niet). */
+export const CONTACT_MAIL = 'contact@mijnthuisplanner.nl';
+
+/** De bevestigingsmail. Geen reclame; alleen wat nodig is om te bevestigen of af te melden, met duidelijk wie hem stuurt
+ *  en waarom (dat helpt ook tegen het spamfilter). */
 export function bevestigingsmail({ bevestigUrl, afmeldUrl }) {
-  const onderwerp = 'Bevestig je aanmelding voor de lanceringsmelding van Thuisplanner';
+  const onderwerp = 'Bevestig je aanmelding bij Thuisplanner';
+  const waarom = 'Je krijgt deze mail omdat dit e-mailadres op mijnthuisplanner.nl is ingevuld voor de lanceringsmelding van Thuisplanner.';
   const tekst = [
     'Hallo,',
     '',
-    'Je hebt je op mijnthuisplanner.nl aangemeld voor de lanceringsmelding van Thuisplanner.',
+    waarom,
     `Bevestig je aanmelding met deze link (${BEVESTIG_GELDIG_UUR} uur geldig):`,
     bevestigUrl,
     '',
     'Daarna krijg je precies één e-mail: wanneer Thuisplanner officieel live gaat. Daarna verwijderen we je adres.',
     '',
-    `Heb je je niet aangemeld? Dan kun je deze mail negeren. Zonder bevestiging sturen we je niets en wissen we je adres binnen ${ONBEVESTIGD_WISSEN_DAGEN} dagen.`,
+    `Heb je dit niet zelf ingevuld? Dan kun je deze mail negeren. Zonder bevestiging sturen we je niets en wissen we je adres binnen ${ONBEVESTIGD_WISSEN_DAGEN} dagen.`,
     '',
     `Afmelden: ${afmeldUrl}`,
     '',
-    'Thuisplanner',
+    '--',
+    'Thuisplanner · mijnthuisplanner.nl',
+    `Vragen? Mail ons op ${CONTACT_MAIL}.`,
   ].join('\n');
   const html = `<!doctype html><html lang="nl"><body style="font-family:system-ui,sans-serif;color:#243532;line-height:1.5">`
-    + `<p>Hallo,</p><p>Je hebt je op mijnthuisplanner.nl aangemeld voor de lanceringsmelding van Thuisplanner.</p>`
+    + `<p>Hallo,</p><p>${escape(waarom)}</p>`
     + `<p><a href="${escape(bevestigUrl)}" style="display:inline-block;background:#176b63;color:#ffffff;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:600">Bevestig mijn aanmelding</a></p>`
     + `<p>De link is ${BEVESTIG_GELDIG_UUR} uur geldig. Daarna krijg je precies één e-mail: wanneer Thuisplanner officieel live gaat. Daarna verwijderen we je adres.</p>`
-    + `<p>Heb je je niet aangemeld? Dan kun je deze mail negeren. Zonder bevestiging sturen we je niets en wissen we je adres binnen ${ONBEVESTIGD_WISSEN_DAGEN} dagen.</p>`
-    + `<p style="font-size:13px;color:#57645f"><a href="${escape(afmeldUrl)}" style="color:#57645f">Afmelden</a></p></body></html>`;
+    + `<p>Heb je dit niet zelf ingevuld? Dan kun je deze mail negeren. Zonder bevestiging sturen we je niets en wissen we je adres binnen ${ONBEVESTIGD_WISSEN_DAGEN} dagen.</p>`
+    + `<p style="font-size:13px;color:#57645f"><a href="${escape(afmeldUrl)}" style="color:#57645f">Afmelden</a></p>`
+    + `<p style="font-size:13px;color:#57645f;border-top:1px solid #e7e2d9;padding-top:12px">Thuisplanner · mijnthuisplanner.nl<br>Vragen? Mail ons op <a href="mailto:${CONTACT_MAIL}" style="color:#57645f">${CONTACT_MAIL}</a>.</p></body></html>`;
   return { onderwerp, tekst, html };
 }
 

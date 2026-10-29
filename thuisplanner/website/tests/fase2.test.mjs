@@ -92,6 +92,26 @@ describe('daglimiet op bevestigingsmails (Lettermint-tegoed gedeeld met de app)'
   });
 });
 
+describe('de bevestigingsmail (afleverbaarheid: wie stuurt hem en waarom)', () => {
+  test('onderwerp, reden, afzendervermelding met contactadres; links en afmelden ongewijzigd; geen tracking', async () => {
+    const { bevestigingsmail, CONTACT_MAIL } = await import('../achterkant/lanceringsmelding.mjs');
+    const m = bevestigingsmail({ bevestigUrl: `${BASIS}/api/lanceringsmelding/bevestig?t=abc`, afmeldUrl: `${BASIS}/api/lanceringsmelding/afmelden?t=def` });
+    assert.equal(m.onderwerp, 'Bevestig je aanmelding bij Thuisplanner');
+    for (const deel of [m.tekst, m.html]) {
+      assert.match(deel, /omdat dit e-mailadres op mijnthuisplanner\.nl is ingevuld/);
+      assert.match(deel, /Thuisplanner · mijnthuisplanner\.nl/);
+      assert.match(deel, /Vragen\? Mail ons op <?[^>]*contact@mijnthuisplanner\.nl/);
+      assert.match(deel, /bevestig\?t=abc/);
+      assert.match(deel, /afmelden\?t=def/);
+      assert.match(deel, /48 uur/);
+    }
+    assert.doesNotMatch(m.html, /<img|<script|utm_|pixel/i);
+    assert.ok(!m.tekst.includes('\r') && m.tekst.split('\n').length > 10);
+    // Het contactadres in de mail is hetzelfde als op de website.
+    assert.equal(CONTACT_MAIL, ECHT.bedrijf.email || 'contact@mijnthuisplanner.nl');
+  });
+});
+
 describe('beheer en export', () => {
   test('tel: alleen aantallen, geen adressen', async () => {
     voegToe('eva@voorbeeld.nl', 'bevestigd', '2026-11-01T10:00:00.000Z');
