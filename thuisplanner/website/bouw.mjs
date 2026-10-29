@@ -164,7 +164,7 @@ export function bouw({ publicatie = false, test = false, gegevens = JSON.parse(r
   const mail = b.email ? `<a href="mailto:${escape(b.email)}">${escape(b.email)}</a>` : leegTekst;
   const start = gegevens.start.modus === 'app'
     ? { href: gegevens.start.appUrl, tekst: 'Naar de app' }
-    : { href: '/#meedoen', tekst: 'Bèta op uitnodiging' };
+    : { href: '/#meedoen', tekst: 'Over de besloten test' };
   const ld = JSON.stringify({
     '@context': 'https://schema.org',
     '@graph': [

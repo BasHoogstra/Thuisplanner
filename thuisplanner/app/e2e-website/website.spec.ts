@@ -4,7 +4,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 const PAGINAS = ['/', '/toekomst', '/privacy', '/mails', '/voorwaarden', '/bedrijfsgegevens'];
-const PRIJSTEKST = 'Tijdens de bèta gebruik je Thuisplanner gratis. Over abonnementen en prijzen informeren we je ruim van tevoren.';
+const PRIJSTEKST = 'Informatie over abonnementen en prijzen delen we op deze website zodra die bekend is.';
 
 /** Houdt bij of de pagina iets van buiten probeert te laden, of de CSP iets tegenhoudt. */
 function bewaak(page: Page) {
@@ -53,7 +53,7 @@ test('de hoofdactie werkt: "Bekijk hoe het werkt" gaat naar de demo; geen knop v
   await page.getByRole('main').getByRole('link', { name: 'Aanmelden kan binnenkort' }).click();
   await expect(page).toHaveURL(/#lancering$/);
   await page.goto('/');
-  await page.getByRole('main').getByRole('link', { name: 'Bèta op uitnodiging' }).first().click();
+  await page.getByRole('main').getByRole('link', { name: 'Over de besloten test' }).first().click();
   await expect(page).toHaveURL(/#meedoen$/);
   await expect(page.locator('#meedoen')).toContainText('Zelf een account maken kan nog niet');
 });
@@ -121,7 +121,7 @@ test('navigatie: op telefoon en tablet een menu dat zonder JavaScript opent; bre
   } else {
     const nav = page.getByRole('navigation', { name: 'Hoofdmenu' });
     await expect(nav).toBeVisible();
-    for (const naam of ['Zo werkt het', 'Vandaag', 'De toekomst', 'Bèta', 'Vragen']) await expect(nav.getByRole('link', { name: naam, exact: true })).toBeVisible();
+    for (const naam of ['Zo werkt het', 'Vandaag', 'De toekomst', 'De test', 'Vragen']) await expect(nav.getByRole('link', { name: naam, exact: true })).toBeVisible();
     await expect(page.locator('.menu')).toBeHidden();
   }
 });

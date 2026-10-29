@@ -160,9 +160,11 @@ test('de knoppen: de hoofdactie werkt altijd ("Bekijk hoe het werkt" zolang de m
   // Geen knop naar de (nog niet werkende) aanmelding; wel een eerlijke verwijzing in tekst.
   assert.doesNotMatch(html, /<a class="knop[^"]*" href="\/?#lancering"/);
   assert.match(html, /Wil je horen wanneer we live gaan\? <a href="#lancering">Aanmelden kan binnenkort<\/a>/);
-  assert.match(html, /<a class="knop knop-groot knop-tweede" href="\/#meedoen">Bèta op uitnodiging<\/a>/);
+  assert.match(html, /<a class="knop knop-groot knop-tweede" href="\/#meedoen">Over de besloten test<\/a>/);
   assert.match(html, /Zelf een account maken kan nog niet/);
-  assert.match(html, /id="meedoen"[\s\S]*De bèta is op uitnodiging/);
+  assert.match(html, /id="meedoen"[\s\S]*Aanmelden voor de test kan niet/);
+  // Nergens een belofte van toegang tot de besloten test.
+  assert.doesNotMatch(html, /op uitnodiging|Vraag om een uitnodiging|Iemand die al meedoet|Tijdens de bèta gebruik je/i);
   // Met de melding aan wordt de hoofdactie de aanmelding (koraal), en verdwijnt de verwijzing "binnenkort".
   const aan = tijdelijk();
   bouw({ uit: aan, gegevens: MET_MELDING });
@@ -320,7 +322,7 @@ test('prijzen: alleen de afgesproken tekst, geen bedragen of abonnementsvormen',
   const uit = tijdelijk();
   bouw({ uit });
   const html = lees(uit, 'index.html');
-  assert.match(html, /id="prijzen"[\s\S]*Tijdens de bèta gebruik je Thuisplanner gratis\. Over abonnementen en prijzen informeren we je ruim van tevoren\./);
+  assert.match(html, /id="prijzen"[\s\S]*Informatie over abonnementen en prijzen delen we op deze website zodra die bekend is\./);
   assert.doesNotMatch(html, /€|\beuro\b|per maand|per jaar|Premium|Gratis versie/i);
 });
 
