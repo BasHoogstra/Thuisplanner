@@ -16,7 +16,7 @@ export function d1(db) {
       return {
         bind(...a) { args = a; return this; },
         async first() { return st.get(...args) ?? null; },
-        async run() { const r = st.run(...args); return { success: true, meta: { changes: Number(r.changes) } }; },
+        async run() { const r = st.run(...args); return { success: true, meta: { changes: Number(r.changes), last_row_id: Number(r.lastInsertRowid) } }; },
         async all() { return { results: st.all(...args) }; },
       };
     },

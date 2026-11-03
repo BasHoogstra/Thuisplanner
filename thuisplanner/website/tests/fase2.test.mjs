@@ -60,6 +60,17 @@ describe('bewaartermijn: bevestigd uiterlijk 24 maanden na de bevestiging', () =
     // De herstelfunctie van D1 (Time Travel: 7 dagen gratis, 30 dagen betaald): de bewering gaat alleen over D1.
     assert.match(p, /uiterlijk 30 dagen in de automatische herstelfunctie van de database \(Cloudflare D1\)/);
     assert.match(p, /alleen om de database na een storing te herstellen/);
+    // Lettermint: berichtgegevens 28 dagen, statistieken 90 dagen (tot 8 november 2026: 28), blokkadelijst zonder termijn.
+    assert.match(p, /bewaart Lettermint het adres van de ontvanger, de inhoud en de gegevens over de bezorging 28 dagen na het versturen/);
+    assert.match(p, /Statistieken over de bezorging[^<]*90 dagen; tot 8 november 2026 was dat 28 dagen/);
+    assert.match(p, /voor die lijst noemt Lettermint geen vaste bewaartermijn/);
+    assert.doesNotMatch(p, /blokkadelijst[^<]*gewist|lijst[^<]*wordt[^<]*gewist/i);
+    assert.match(p, /Je adres wordt dan direct uit onze lijst verwijderd/);
+    // Verzendstatus van de lanceringsmail (tabel lanceringspoging): wat, waarom en hoe lang.
+    assert.match(p, /bij je aanmelding bij of de e-mail is verstuurd en op welke momenten we dat hebben geprobeerd/);
+    assert.match(p, /Na een geslaagde verzending wissen we dit samen met je adres/);
+    assert.match(p, /nooit langer dan je aanmelding zelf \(uiterlijk 24 maanden na je bevestiging\)/);
+    assert.match(p, /niet meer aan jou te koppelen; hij verdwijnt bij de eerstvolgende automatische opruiming, die dagelijks draait/);
   });
 });
 
@@ -86,6 +97,59 @@ describe('daglimiet op bevestigingsmails (Lettermint-tegoed gedeeld met de app)'
     assert.deepEqual(adressen(), ['gezin1@voorbeeld.nl', 'gezin2@voorbeeld.nl']);
     const later = await aanmelden(aanmelding('gezin3@voorbeeld.nl'), env({ MAILS_PER_DAG_MAX: '2' }), { fetcher, nu: new Date('2026-11-02T10:00:01Z') });
     assert.match(later.headers.get('location'), /melding-bijna/);
+  });
+
+  test('herverzendingen tellen mee: één onbevestigd adres dat steeds opnieuw aanvraagt, haalt de limiet niet heen', async () => {
+    mails = [];
+    const start = Date.parse('2026-11-01T10:00:00Z');
+    for (let i = 0; i < 5; i++) await aanmelden(aanmelding('steeds@voorbeeld.nl'), env({ MAILS_PER_DAG_MAX: '2' }), { fetcher, nu: new Date(start + i * 11 * 60_000) });
+    assert.equal(mails.length, 2);
+    assert.equal(s.prepare('SELECT count(*) AS n FROM verzending').get().n, 2);
+  });
+
+  test('ook gewiste aanmeldingen blijven meetellen (de mail is immers verstuurd)', async () => {
+    mails = [];
+    const nu = new Date('2026-11-01T10:00:00Z');
+    await aanmelden(aanmelding('weg@voorbeeld.nl'), env({ MAILS_PER_DAG_MAX: '1' }), { fetcher, nu });
+    s.prepare('DELETE FROM aanmelding').run();
+    assert.match((await aanmelden(aanmelding('ander@voorbeeld.nl'), env({ MAILS_PER_DAG_MAX: '1' }), { fetcher, nu })).headers.get('location'), /melding-fout/);
+    assert.equal(mails.length, 1);
+  });
+
+  test('gelijktijdige verzoeken: nooit meer mails dan de limiet', async () => {
+    mails = [];
+    const nu = new Date('2026-11-01T10:00:00Z');
+    const uitkomsten = await Promise.all([1, 2, 3, 4, 5, 6].map(n => aanmelden(aanmelding(`tegelijk${n}@voorbeeld.nl`), env({ MAILS_PER_DAG_MAX: '3' }), { fetcher, nu })));
+    assert.equal(mails.length, 3);
+    assert.equal(uitkomsten.filter(r => /melding-bijna/.test(r.headers.get('location'))).length, 3);
+    assert.equal(s.prepare('SELECT count(*) AS n FROM aanmelding').get().n, 3);
+  });
+
+  test('de provider weigert: plek komt vrij, een nieuwe aanmelding verdwijnt, een bestaande houdt haar werkende link', async () => {
+    const nu = new Date('2026-11-01T10:00:00Z');
+    mails = [];
+    await aanmelden(aanmelding('eerst@voorbeeld.nl'), env({ MAILS_PER_DAG_MAX: '5' }), { fetcher, nu });
+    const voor = s.prepare('SELECT bevestig_hash, afmeld_hash, laatste_mail_op FROM aanmelding').get();
+    const weigert = async (url, init) => (url.includes('turnstile') ? fetcher(url, init) : new Response('{}', { status: 429 }));
+    // Bestaande onbevestigde aanmelding, na 11 minuten opnieuw: de provider weigert.
+    const r1 = await aanmelden(aanmelding('eerst@voorbeeld.nl'), env({ MAILS_PER_DAG_MAX: '5' }), { fetcher: weigert, nu: new Date(nu.getTime() + 11 * 60_000) });
+    assert.match(r1.headers.get('location'), /melding-fout/);
+    assert.deepEqual(s.prepare('SELECT bevestig_hash, afmeld_hash, laatste_mail_op FROM aanmelding').get(), voor);
+    // Nieuwe aanmelding: de provider weigert.
+    const r2 = await aanmelden(aanmelding('nieuw@voorbeeld.nl'), env({ MAILS_PER_DAG_MAX: '5' }), { fetcher: weigert, nu });
+    assert.match(r2.headers.get('location'), /melding-fout/);
+    assert.deepEqual(adressen(), ['eerst@voorbeeld.nl']);
+    // Alleen de ene echt verstuurde mail telt.
+    assert.equal(s.prepare('SELECT count(*) AS n FROM verzending').get().n, 1);
+  });
+
+  test('de teltabel bevat geen persoonsgegevens en wordt na 35 dagen opgeruimd', async () => {
+    const kolommen = s.prepare('PRAGMA table_info(verzending)').all().map(k => k.name);
+    assert.deepEqual(kolommen, ['id', 'op']);
+    s.prepare('INSERT INTO verzending (op) VALUES (?)').run('2026-09-01T00:00:00.000Z');
+    s.prepare('INSERT INTO verzending (op) VALUES (?)').run('2026-10-30T00:00:00.000Z');
+    await ruimOp(db, new Date('2026-11-01T00:00:00Z'));
+    assert.deepEqual(s.prepare('SELECT op FROM verzending').all().map(r => r.op), ['2026-10-30T00:00:00.000Z']);
   });
 
   test('instelling: een geldig getal, anders de standaard van 10', () => {
@@ -119,8 +183,9 @@ describe('beheer en export', () => {
   test('tel: alleen aantallen, geen adressen', async () => {
     voegToe('eva@voorbeeld.nl', 'bevestigd', '2026-11-01T10:00:00.000Z');
     voegToe('nieuw@voorbeeld.nl', 'onbevestigd', '2026-11-20T10:00:00.000Z');
+    for (const op of ['2026-10-31T23:00:00.000Z', '2026-11-02T10:00:00.000Z', '2026-11-20T10:00:00.000Z', '2026-11-20T12:00:00.000Z']) s.prepare('INSERT INTO verzending (op) VALUES (?)').run(op);
     const t = await tel(db, new Date('2026-11-21T00:00:00Z'));
-    assert.deepEqual(t, { bevestigd: 1, onbevestigd: 1, mailsDezeMaandMinstens: 2, oudsteBevestiging: '2026-11-01T10:00:00.000Z', bewaartermijnMaanden: 24 });
+    assert.deepEqual(t, { bevestigd: 1, geblokkeerd: 0, herstelpunt: null, onbevestigd: 1, mailsDezeMaand: 3, mailsLaatste24uur: 2, oudsteBevestiging: '2026-11-01T10:00:00.000Z', lanceringOnzeker: 0, lanceringControle: 0, bewaartermijnMaanden: 24 });
     assert.doesNotMatch(JSON.stringify(t), /@/);
   });
 

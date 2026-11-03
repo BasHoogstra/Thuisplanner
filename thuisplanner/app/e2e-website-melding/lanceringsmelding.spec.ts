@@ -133,13 +133,24 @@ test('zonder toestemming of met een ongeldig adres houdt de browser het tegen: n
   expect(await mails(page)).toEqual([]);
 });
 
-test('de mail komt niet aan bij Lettermint: "Aanmelden lukte niet", en er blijft niets stil bewaard', async ({ page }) => {
-  await page.request.get('/__proef/mailstatus?s=500');
+test('Lettermint weigert de mail zeker (400): "Aanmelden lukte niet", en er blijft niets stil bewaard', async ({ page }) => {
+  await page.request.get('/__proef/mailstatus?s=400');
   await meldAan(page, 'eva@voorbeeld.nl');
   await expect(page).toHaveURL(/\/melding-fout$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Aanmelden lukte niet');
   await expect(page.locator('main').getByRole('link', { name: 'startpagina', exact: true })).toHaveAttribute('href', '/#lancering');
   expect(await rijen(page)).toEqual([]);
+});
+
+test('onzekere uitkomst bij Lettermint (503, ook na de herhaling): "Bijna klaar", de aanmelding blijft staan', async ({ page }) => {
+  await page.request.get('/__proef/mailstatus?s=503');
+  await meldAan(page, 'eva@voorbeeld.nl');
+  await expect(page).toHaveURL(/\/melding-bijna$/);
+  expect(await rijen(page)).toEqual([{ email: 'eva@voorbeeld.nl', status: 'onbevestigd', toestemming_versie: '2026-10-26' }]);
+  // Precies één keer herhaald, met dezelfde inhoud (en dus dezelfde Idempotency-Key bij Lettermint).
+  const pogingen = await mails(page);
+  expect(pogingen).toHaveLength(2);
+  expect(pogingen[1]).toEqual(pogingen[0]);
 });
 
 test('Turnstile keurt af: "Aanmelden lukte niet", geen mail en niets bewaard', async ({ page }) => {

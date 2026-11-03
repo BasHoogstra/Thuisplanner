@@ -25,7 +25,7 @@ export function d1ViaApi({ accountId, databaseId, token, fetcher = fetch }) {
         bind(...a) { params = a; return this; },
         async all() { return { results: (await vraag(sql, params)).results ?? [] }; },
         async first() { return (await vraag(sql, params)).results?.[0] ?? null; },
-        async run() { const x = await vraag(sql, params); return { success: true, meta: { changes: x.meta?.changes ?? 0 } }; },
+        async run() { const x = await vraag(sql, params); return { success: true, meta: { changes: x.meta?.changes ?? 0, last_row_id: x.meta?.last_row_id } }; },
       };
     },
   };

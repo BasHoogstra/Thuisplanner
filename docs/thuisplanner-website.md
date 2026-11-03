@@ -153,18 +153,129 @@ blijven; anders weigert de bouw.
 - `achterkant/opruimen-worker.mjs` met `opruimen-worker.wrangler.toml`: een aparte Worker met een nachtelijke cron
   (03:17 UTC) die onbevestigde aanmeldingen ouder dan 7 dagen wist, en bevestigde uiterlijk 24 maanden na de bevestiging
   (besluit eigenaar, 28 oktober 2026), ook als niemand meer aanmeldt. Geen routes en geen workers.dev-adres.
-- Daglimiet: maximaal `MAILS_PER_DAG_MAX` (standaard 10) bevestigingsmails per 24 uur. Website en app delen het
-  Lettermint-tegoed (gratis: 300 per maand); een aanval op het formulier mag de inlogcodes van de app niet opmaken.
+- Daglimiet: maximaal `MAILS_PER_DAG_MAX` (standaard 10; productie 250 zodra Lettermint Starter actief is)
+  bevestigingsmails per 24 uur (glijdend venster). Elke mail krijgt vooraf een plek in de teltabel `verzending` (alleen
+  een tijdstip, geen persoonsgegevens). Dat reserveren is één SQL-opdracht, dus herverzendingen, later gewiste
+  aanmeldingen en gelijktijdige verzoeken tellen allemaal mee en kunnen de limiet niet overschrijden. De lanceringsmail
+  (`lanceringsmail-versturen.mjs`) valt buiten deze limiet.
+- Uitkomst bij Lettermint: **verzonden** (200/202), **geweigerd** (overige 4xx, zoals 400, 401, 403, 422, 429: zeker niet
+  aangenomen) of **onzeker** (time-out, netwerkfout, 408, 409 "loopt nog", 5xx: misschien wel aangenomen). Bij onzeker
+  wordt precies hetzelfde verzoek één keer herhaald; Lettermint geeft bij dezelfde `Idempotency-Key` en dezelfde inhoud
+  binnen 24 uur het eerdere antwoord terug, zonder tweede mail. Volgt na een onzekere poging een weigering (bijvoorbeeld
+  429), dan blijft de uitkomst onzeker: die weigering bewijst niet dat de eerste poging niet is aangekomen.
+  - Geweigerd: de plek komt vrij en de aanmelding wordt teruggezet (nieuw: gewist; bestaand: de vorige gegevens, zodat de
+    eerdere link blijft werken). Terugzetten gebeurt alleen als de aanmelding nog precies van dit verzoek is (zelfde
+    bevestigingshash, nog onbevestigd): een nieuwere aanvraag of een bevestiging wordt nooit overschreven. De bezoeker ziet
+    "Aanmelden lukte niet".
+  - Onzeker: de nieuwe gegevens en de plek blijven, zodat de links in een eventueel ontvangen mail werken. De bezoeker ziet
+    "Bijna klaar" (met: geen mail gekregen? over een paar minuten opnieuw).
+- Gelijktijdige aanvragen voor hetzelfde adres: opslaan met "vergelijk en wijzig" (`ON CONFLICT DO NOTHING` bij een nieuw
+  adres; bij een bestaand adres alleen als status, tijdstip van de laatste mail en bevestiging nog gelijk zijn). Wie
+  verliest, verstuurt niets, geeft zijn plek vrij en ziet "Bijna klaar".
+- De bevestigingsmail wordt nooit automatisch later opnieuw verstuurd: de herhaling gebeurt binnen hetzelfde verzoek (seconden).
+  Valt het proces tijdens het versturen uit, dan krijgt de bezoeker pas een nieuwe mail als hij zelf opnieuw aanmeldt (na
+  10 minuten), met een nieuwe link en een nieuwe sleutel. Een gereserveerde plek van een uitgevallen verzoek blijft geteld
+  (voorzichtig).
+
+**De lanceringsmail: verzendstatus en het idempotentievenster.** Lettermint onthoudt een `Idempotency-Key` 24 uur na het
+eerste gebruik. Wordt een onzekere mail daarna met dezelfde sleutel opnieuw gestuurd, dan verstuurt Lettermint hem
+opnieuw: een tweede mail (aangetoond met een nabootsing die sleutels na 24 uur vergeet). Daarom:
+- Per aanmelding staat in `lanceringspoging` (geen adres) de ronde, de hash van de verzoekinhoud, het tijdstip van de
+  eerste poging van die ronde, het aantal pogingen en de status `bezig`, `onzeker`, `geweigerd` of `controle`. De sleutel
+  is `lancering-<id>-<ronde>`.
+- Volgorde per adres, veilig bij uitval op elk moment: (1) claimen in één SQL-opdracht (vergelijk en wijzig; alleen als de
+  aanmelding nog bevestigd, niet geblokkeerd en niet afgemeld is); (2) een volgnummer in `lanceringslog` én in het journaal
+  buiten de database, op schijf vóór het verzoek; (3) het verzoek, met een time-out van 30 seconden; (4) verzonden: eerst
+  de aanmelding wissen, dan de status; anders de status `onzeker` of `geweigerd`.
+- **Onzeker** wordt alleen herhaald binnen **23 uur** na de eerste poging van de ronde, met dezelfde sleutel en een
+  aantoonbaar gelijke inhoud (zelfde hash). Het uur marge dekt klokverschil en de duur van het verzoek; ons tijdstip wordt
+  vóór het verzoek vastgelegd en ligt dus vóór het eerste gebruik bij Lettermint. Herhalen schuift het venster niet op.
+- Buiten het venster, of met andere inhoud (bijvoorbeeld een gewijzigd contactadres): geen verzoek meer, status
+  **`controle`**. Ook latere rondes versturen dan niets automatisch.
+- **Geweigerd** (bij een poging die niet eerder onzeker was: zeker nooit aangenomen): de volgende ronde begint een nieuwe
+  ronde, met een nieuwe sleutel en een nieuw venster.
+- Een claim die langer dan 15 minuten `bezig` staat, is van een gestopt proces en telt als onzeker (dus ook alleen binnen
+  het venster). Twee rondes tegelijk versturen nooit hetzelfde adres: de tweede ziet `bezig` of een gewiste aanmelding.
+- Handmatige controle: `lanceringsmelding-beheer.mjs lancering-controle` toont id, sleutel en tijdstippen (geen adres).
+  Zoek de mail op in het verzendlogboek van Lettermint (28 dagen bewaard). Daarna `lancering-afhandelen <id> bezorgd --ja`
+  (het adres wordt gewist, geen tweede mail) of `lancering-afhandelen <id> niet-bezorgd --ja` (alleen als Lettermint deze
+  sleutel aantoonbaar nooit heeft aangenomen; de volgende ronde verstuurt met een nieuwe sleutel). **Bij twijfel, of als
+  het logboek de periode niet meer bevat: bezorgd.** Liever één mail te weinig dan een tweede.
+
+**Wat de daglimiet niet doet:** hij reserveert geen capaciteit voor de app. Website en app delen het Lettermint-tegoed
+en de bestedingslimiet. Zijn die op, dan stoppen ook de inlogcodes en uitnodigingen van de app. De bescherming die er
+wel is:
+- de daglimiet begrenst de website: bij 250 hooguit ongeveer 7.500 bevestigingsmails per maand;
+- Turnstile, de rate-limitregel op `POST /api/lanceringsmelding` en hooguit één nieuwe mail per adres per 10 minuten
+  maken misbruik duur;
+- een eigen Lettermint-token voor de website: bij misbruik in te trekken zonder de app te raken;
+- de waarschuwing van Lettermint bij 80% van de bestedingslimiet, en `lanceringsmelding-beheer.mjs tel` (mails van de
+  website in de laatste 24 uur en deze maand), naast het dashboard van Lettermint voor het totaal.
+
+**Herstel van de database (D1 Time Travel, uiterlijk 30 dagen terug):**
+- Alleen bij verlies of beschadiging van gegevens, en alleen met akkoord van de eigenaar. Herstel naar het laatste
+  moment vóór het incident, zodat het verloren venster zo klein mogelijk is.
+- Gevolg: alles van na het herstelpunt verdwijnt (nieuwe aanmeldingen en bevestigingen), en alles wat na het herstelpunt
+  is gewist, komt terug: afmeldingen, verwijderverzoeken en de automatische opruiming. Er is bewust geen lijst van
+  afgemelde adressen, dus wie zich na het herstelpunt afmeldde, is achteraf niet te achterhalen. (Tijdens een
+  beschadigde database mislukken afmeldingen wel zichtbaar; die bezoekers zagen een foutmelding.)
+- **Beleid:** zolang de afmeldingen van na het herstelpunt niet betrouwbaar zijn gereconstrueerd (en zonder lijst van
+  afgemelde adressen kan dat niet), blijven alle herstelde bevestigde aanmeldingen geblokkeerd voor verzending. Een akkoord
+  van de beheerder heft dat niet op: dat herstelt geen ingetrokken toestemming van bezoekers. Alleen de bezoeker zelf heft
+  de blokkade op, door opnieuw aan te melden en de nieuwe bevestigingsmail te bevestigen.
+- **Technisch:** `lanceringsmelding-beheer.mjs herstel-vastleggen <UTC-tijdstip|nu> --ja` legt het herstelpunt vast (tabel
+  `herstel`, en in het journaal buiten de database). Bevestigingen op of vóór dat punt krijgen geen lanceringsmail, staan niet in de export, worden apart geteld
+  (`tel`) en worden na het versturen van de lanceringsmail gewist. Het punt kan alleen later worden gezet, nooit eerder of
+  weg; daar is geen opdracht voor. Meldt een geblokkeerd adres zich opnieuw aan, dan volgt een nieuwe bevestigingsmail (op
+  verzoek van de bezoeker zelf).
+- **Een herstel zet ook de tabel `herstel` terug**, net als de verzendstatus (`lanceringspoging`) en het volgnummer
+  (`lanceringslog`). Wat de database na een herstel zegt, bewijst dus niet dat er niets is teruggezet. Het laatst geldige
+  herstelpunt wordt daarom buiten de teruggezette toestand vastgesteld:
+  - **Het journaal** (`~/.thuisplanner/lanceringsmelding-<database-id>.jsonl` op de computer van de beheerder, buiten de
+    repository; alleen volgnummers, herstelpunten en tijdstippen, geen adressen). Elke verzendpoging schrijft er vóór het
+    verzoek haar volgnummer in; elk vastgelegd herstelpunt komt erin. Staat de database op een lager volgnummer of een
+    eerder herstelpunt dan het journaal, dan is zij teruggezet: `lanceringsmail-versturen.mjs --verstuur` weigert dan.
+    Ontbreekt het journaal terwijl de database al pogingen of een herstelpunt heeft, dan weigert het ook. En omgekeerd:
+    staat de database hoger dan het journaal (een oude kopie, een journaal van een andere computer, of uitval tussen het
+    vastleggen in de database en in het journaal), dan weigert het eveneens. Een onleesbare regel in het journaal
+    blokkeert; alleen een half geschreven laatste regel telt niet mee (dan loopt het journaal achter, en blokkeert het
+    alsnog). Database en journaal moeten dus precies dezelfde stand hebben.
+  - **Het moment van het herstel zelf**: het tijdstip waarop het herstel werd uitgevoerd (de uitvoer van
+    `wrangler d1 time-travel restore` en het auditlogboek van het Cloudflare-account). Alles wat in de herstelde database
+    staat, bestond op het herstelpunt en is dus op of vóór dat moment bevestigd.
+  - Het vast te leggen punt is het **laatste** van: het laatste herstelpunt in het journaal, het laatste tijdstip in het
+    journaal (de laatste verzendpoging) en het moment van het herstel. Het eenvoudigst en altijd juist:
+    `herstel-vastleggen nu --ja` direct na het herstel, met de aanmelding uit. Een eerder punt dan het journaal toestaat,
+    wordt geweigerd: wat al een lanceringsmail kreeg, was vóór die poging bevestigd en blijft zo geblokkeerd, ook als het
+    herstel die aanmelding heeft teruggebracht.
+  - Na het vastleggen krijgt de database een volgnummer boven dat van het journaal; dan pas kan er weer worden verstuurd.
+- Direct na een herstel, vóór er weer iets wordt verstuurd:
+  1. de aanmelding uit (`LANCERINGSMELDING_AAN=nee` en een nieuwe deployment); geen lanceringsmail versturen;
+  2. `herstel-vastleggen nu --ja`, op de computer met het journaal (zie hierboven);
+  3. `opruimen --ja` (7 dagen en 24 maanden opnieuw toepassen);
+  4. elk verwijderverzoek dat na het herstelpunt per mail (contact@) binnenkwam opnieuw uitvoeren met
+     `verwijder <adres> --ja`;
+  5. daarna pas de aanmelding weer aan, en de lanceringsmail pas met een eigen akkoord.
+- Is de lanceringsmail al (deels) verstuurd, dan liefst niet herstellen naar een punt vóór die verzending. Gebeurt het toch,
+  dan weigert het versturen tot het herstelpunt opnieuw is vastgelegd, en zijn alle teruggekomen adressen daarna
+  geblokkeerd (getest). Werk altijd vanaf dezelfde computer met hetzelfde journaal, en zet het journaal nooit terug uit
+  een back-up. `journaal-overnemen --ja` neemt de stand van de database over in een leeg of achterlopend journaal (nooit
+  als de database lager staat: dan hoort er `herstel-vastleggen` bij), en mag alleen als zeker is dat niemand anders heeft
+  verstuurd en de database sinds de laatste ronde niet is teruggezet. Na uitval tussen database en journaal is dat zo: het
+  verzoek aan Lettermint komt pas nadat het journaal op schijf staat.
 - `lanceringsmelding-beheer.mjs` (met `achterkant/beheer.mjs`): `tel` (aantallen, geen adressen, en een ondergrens voor
   de mails van deze maand), `export --bestand <pad>.csv` (alleen bevestigde adressen, alleen een nieuw bestand buiten de
-  repository, veilig voor spreadsheets), `verwijder <adres> --ja` en `opruimen --ja`. Via de D1-API met een token met
-  alleen D1-rechten, uit de omgeving. Er is geen webadres dat adressen toont.
+  repository, veilig voor spreadsheets), `verwijder <adres> --ja`, `opruimen --ja`, `herstel-vastleggen`,
+  `lancering-controle`, `lancering-afhandelen` en `journaal-overnemen`. Via de D1-API met een token met alleen
+  D1-rechten, uit de omgeving. Er is geen webadres dat adressen toont.
 - `controleer-online.mjs ... --melding`: de online controle met de melding aan (formulier, functies met alleen ongeldige
   verzoeken, meldingpagina's, privacytekst, en op het echte domein dat `www` doorstuurt). Lokaal: 82 controles.
 - `lanceringsmail-versturen.mjs` (met `achterkant/lanceringsmail.mjs` en `achterkant/d1-api.mjs`): de ene
   lanceringsmail. Standaard een proefronde; met `--verstuur` één mail per bevestigd adres, met dat adres direct daarna
-  gewist. Een mislukte mail blijft staan voor een nieuwe poging (zelfde Idempotency-Key). Onbevestigde adressen worden
-  gewist. Het script weigert zolang de aanmelding nog openstaat.
+  gewist. Zeker geweigerd: blijft staan, de volgende ronde met een nieuwe sleutel. Onzeker: blijft staan, herhaling alleen
+  binnen 23 uur (zie hierboven), daarna `controle`. Onbevestigde adressen worden gewist. Het script weigert zolang de
+  aanmelding nog openstaat, zonder journaal (`--journaal <pad>`, standaard in `~/.thuisplanner`), en als de database is
+  teruggezet.
 - Lokale proef: `testhulp/melding-proefserver.mjs` (echte achterkant op SQLite, nagebootste Turnstile en Lettermint) en
   de browsertests in `app/e2e-website-melding` (`playwright.website-melding.config.ts`).
 
@@ -183,17 +294,33 @@ mijnthuisplanner.nl of het eigen pages.dev-project; Supabase komt er niet in voo
   afmelden. Outlook zette de testmail in Ongewenst (SPF, DKIM en DMARC pass; SCL 5), waarschijnlijk door de
   `pages.dev`-links en het nieuwe domein. De meting met productielinks volgt na de livegang.
 
-**Uitrol naar productie (elke stap met een eigen akkoord):**
-- A (zonder zichtbare wijziging): lokale commits; de Production-instellingen (`DB` naar de productiedatabase,
-  `BASIS_URL=https://mijnthuisplanner.nl`); de opruim-Worker; de rate-limitregel op `POST /api/lanceringsmelding`.
-- B: de doorstuurregel van `www` naar `https://mijnthuisplanner.nl` (301, pad en query behouden).
-- C1 (stil): `LANCERINGSMELDING_AAN=ja` en een publicatiebouw met de melding uit, mét functions; `/api` moet 405 geven.
-- C2: `modus: "aan"` (eigen commit, met de tests daarop afgestemd) en een publicatiebouw met functions naar `main`;
-  daarna `controleer-online.mjs https://mijnthuisplanner.nl --publicatie --melding` (82 controles).
-- C3/C4: de keten met echte adressen op desktop en mobiel, zonder Access, inclusief afmelden met één klik vanuit Gmail;
-  de afleverbaarheid bij Outlook en Gmail.
+**Uitrol naar productie: stappenplan (3 november 2026; elke stap met een eigen akkoord, in deze volgorde):**
+
+| # | Stap | Akkoord voor | Controle (alleen lezen, tenzij anders vermeld) |
+| --- | --- | --- | --- |
+| 0 | Commit van fase 2 op `thuisplanner-website` (lokaal, geen push) | de commit | `node --test`, statische controles |
+| 1 | Schema-upgrade **proefdatabase** (`thuisplanner-lanceringsmelding-proef`) | wijziging online D1 | vooraf en achteraf: objecten en aantallen (`schema-upgrade.md`) |
+| 2 | Preview-upload (testbranch `test`, melding aan, proefdatabase) en de keten met het eigen adres van de eigenaar: aanmelden, bevestigen, binnen 10 minuten opnieuw, afmelden | de upload; de echte mails | `tel` (via een kortlevend D1-token), proefdatabase leeg na afmelden |
+| 3 | Schema-upgrade **productiedatabase** (`thuisplanner-lanceringsmelding`, leeg) | wijziging online D1 | idem stap 1 |
+| 4 | A2: Production-instellingen: `DB` naar de productiedatabase, `BASIS_URL=https://mijnthuisplanner.nl`, `LANCERINGSMELDING_AAN=nee`, `MAILS_PER_DAG_MAX` (10; 250 pas als Lettermint Starter actief is) | dashboardwijziging (eigenaar) | instellingen nalezen |
+| 5 | **A3: opruim-Worker** (`wrangler deploy --config achterkant/opruimen-worker.wrangler.toml`) | uitrollen Worker | de eerstvolgende cron (03:17 UTC) zonder fout in de Worker-logboeken |
+| 6 | A4: rate-limitregel op `POST /api/lanceringsmelding`; B1: `www` → `https://mijnthuisplanner.nl` (301) | elk een eigen akkoord (zone) | regel actief; `www` geeft 301 |
+| 7 | C1 (stil): publicatiebouw met functions naar `main`, melding uit, `LANCERINGSMELDING_AAN=nee` | productie-upload | `controleer-online --publicatie` 67/67; `/api/lanceringsmelding/*` geeft 503 |
+| 8 | Gecontroleerde Lettermint-test van de **lanceringsmail**: `lanceringsmail-versturen.mjs` tegen de **proefdatabase**, met één bevestigd adres van de eigenaar (uit stap 2), een eigen journaal (`--journaal`) en een kortlevend D1-token; eerst de proefronde, dan `--verstuur` | één echte mail | precies één mail; het adres gewist; `lancering-controle` leeg; een tweede `--verstuur` verstuurt niets; het journaal heeft een volgnummer (bewijst dat de D1-API `last_row_id` teruggeeft; zo niet, dan weigert het script veilig en is dat een blokkade voor de lanceringsdag). Kan pas na stap 7: het script eist dat `/api` op het eigen domein 503 geeft |
+| 9 | C2: commit `modus: "aan"`, publicatiebouw met functions naar `main`, `LANCERINGSMELDING_AAN=ja` | commit, upload en dashboard | `controleer-online --publicatie --melding` 82/82 |
+| 10 | C3/C4: de keten met echte adressen op desktop en mobiel, afmelden met één klik vanuit Gmail, afleverbaarheid Outlook en Gmail | de echte mails | `tel`; de database na afmelden leeg |
+
+- **A3 moet vóór C2, en ná de schema-upgrade van productie.** Vóór C2: de privacyverklaring belooft dat onbevestigde
+  aanmeldingen na 7 dagen worden gewist en dat de opruiming dagelijks draait. Zonder Worker gebeurt dat alleen bij een
+  nieuwe aanmelding; komt die niet, dan blijven onbevestigde adressen langer staan dan beloofd. Ná de schema-upgrade:
+  de Worker gebruikt ook `verzending` en `lanceringspoging`; zonder die tabellen faalt elke nachtelijke run (zonder
+  gegevensverlies, maar dan wordt er niets opgeruimd). Vóór C1 is niet nodig (met `nee` komt er niets binnen), maar
+  zo is er vóór C2 ten minste één geslaagde nachtelijke run te zien.
+- Ook vóór C2: de Lettermint-test van stap 8, en het besluit over `MAILS_PER_DAG_MAX` (Starter of niet).
 - Terugval: Pages-rollback naar `207bd5ea` (zonder functies). Dat herstelt de bestanden en de functies, niet de
-  instellingen, de regels in de zone, de Worker of de gegevens in D1.
+  instellingen, de regels in de zone, de Worker of de gegevens in D1. De schema-upgrade hoeft niet terug: de oude code
+  werkt met het nieuwe schema.
+- De lanceringsdag zelf (stap 9 van de checklist hieronder) is een aparte stap met een eigen akkoord.
 
 **Stappen (oorspronkelijke checklist):**
 1. **Lettermint (eigenaar):**
@@ -201,8 +328,10 @@ mijnthuisplanner.nl of het eigen pages.dev-project; Supabase komt er niet in voo
    - een eigen API-token voor de website met alleen verzendrechten; open- en kliktracking uit;
    - de verwerkersovereenkomst: onderdeel van de voorwaarden (lettermint.co/dpa); een getekend exemplaar kan via
      help@lettermint.co;
-   - het abonnement: gratis (besluit eigenaar), 300 mails per maand, gedeeld met de inlogcodes van de app. Het verbruik
-     bewaken met `lanceringsmelding-beheer.mjs tel` en het dashboard van Lettermint.
+   - het abonnement: Starter (besluit eigenaar, 29 oktober 2026; de eigenaar regelt de overstap zelf), 10.000 mails per
+     maand, gedeeld met de app, met een bestedingslimiet en een waarschuwing bij 80%. Tot de overstap: gratis, 300 per
+     maand, en dan geen `MAILS_PER_DAG_MAX=250`. Het verbruik bewaken met `lanceringsmelding-beheer.mjs tel` en het
+     dashboard van Lettermint.
 2. **D1:** twee databases in de EU:
    - `thuisplanner-lanceringsmelding-proef` voor de testbranch;
    - `thuisplanner-lanceringsmelding` voor productie;

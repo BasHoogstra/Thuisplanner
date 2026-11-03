@@ -149,7 +149,7 @@ describe('lanceringsmelding', () => {
   });
 
   test('mail niet aangenomen: de aanmelding wordt niet stil bewaard en de bezoeker ziet dat het niet lukte', async () => {
-    mailStatus = 500;
+    mailStatus = 400; // zeker geweigerd (een 5xx is onzeker; zie fase2.test.mjs)
     assert.deepEqual(naar(await aanmelden(formulier(GOED), env, { fetcher })), [303, `${BASIS}/melding-fout`]);
     assert.equal(rijen().length, 0);
   });

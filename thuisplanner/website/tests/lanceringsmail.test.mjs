@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, test } from 'node:test';
 import { d1ViaApi } from '../achterkant/d1-api.mjs';
+import { geheugenJournaal } from '../achterkant/journaal.mjs';
 import { aanmeldingStaatUit, lanceringsmail, verstuurLanceringsmail } from '../achterkant/lanceringsmail.mjs';
 import { ruimOp } from '../achterkant/lanceringsmelding.mjs';
 import opruimWorker from '../achterkant/opruimen-worker.mjs';
@@ -12,7 +13,7 @@ import { d1, nieuweDatabase } from '../testhulp/d1-sqlite.mjs';
 
 const BASIS = 'https://mijnthuisplanner.nl';
 const ENV = { BASIS_URL: BASIS, LETTERMINT_TOKEN: 'geheim-lettermint', MAIL_AFZENDER: 'Thuisplanner <noreply@mail.mijnthuisplanner.nl>' };
-let s, db, mails, mailStatus, siteStatus;
+let s, db, mails, mailStatus, siteStatus, journaal;
 
 const fetcher = async (url, init = {}) => {
   if (url === 'https://api.lettermint.co/v1/send') {
@@ -34,6 +35,7 @@ function voegToe(email, status = 'bevestigd', aangemeld = '2026-11-01T10:00:00.0
 const adressen = () => s.prepare('SELECT email, status FROM aanmelding ORDER BY id').all().map(r => `${r.email}:${r.status}`);
 
 beforeEach(() => {
+  journaal = geheugenJournaal();
   s = nieuweDatabase();
   db = d1(s);
   mails = []; mailStatus = 202; siteStatus = 503;
@@ -71,11 +73,11 @@ describe('de lanceringsmail', () => {
   test('weigert zolang de aanmelding openstaat, en zonder token, eigen afzender of eigen site', async () => {
     voegToe('eva@voorbeeld.nl');
     siteStatus = 303;
-    await assert.rejects(verstuurLanceringsmail({ db, env: ENV, fetcher, proef: false }), /aanmelding staat nog open/);
+    await assert.rejects(verstuurLanceringsmail({ db, env: ENV, fetcher, proef: false, journaal }), /aanmelding staat nog open/);
     siteStatus = 503;
-    await assert.rejects(verstuurLanceringsmail({ db, env: { ...ENV, LETTERMINT_TOKEN: '' }, fetcher, proef: false }), /LETTERMINT_TOKEN/);
-    await assert.rejects(verstuurLanceringsmail({ db, env: { ...ENV, MAIL_AFZENDER: 'x <a@elders.example>' }, fetcher, proef: false }), /MAIL_AFZENDER/);
-    await assert.rejects(verstuurLanceringsmail({ db, env: { ...ENV, BASIS_URL: 'https://thuisplanner-staging.pages.dev' }, fetcher, proef: false }), /BASIS_URL/);
+    await assert.rejects(verstuurLanceringsmail({ db, env: { ...ENV, LETTERMINT_TOKEN: '' }, fetcher, proef: false, journaal }), /LETTERMINT_TOKEN/);
+    await assert.rejects(verstuurLanceringsmail({ db, env: { ...ENV, MAIL_AFZENDER: 'x <a@elders.example>' }, fetcher, proef: false, journaal }), /MAIL_AFZENDER/);
+    await assert.rejects(verstuurLanceringsmail({ db, env: { ...ENV, BASIS_URL: 'https://thuisplanner-staging.pages.dev' }, fetcher, proef: false, journaal }), /BASIS_URL/);
     assert.equal(mails.length, 0);
     assert.deepEqual(adressen(), ['eva@voorbeeld.nl:bevestigd']);
     // De controle zelf: alleen 503 telt als "uit"; een netwerkfout niet.
@@ -84,35 +86,36 @@ describe('de lanceringsmail', () => {
 
   test('versturen: precies één mail per bevestigd adres, onbevestigd krijgt niets; daarna is de database leeg', async () => {
     voegToe('eva@voorbeeld.nl'); voegToe('thomas@voorbeeld.nl'); voegToe('nieuw@voorbeeld.nl', 'onbevestigd');
-    const u = await verstuurLanceringsmail({ db, env: ENV, fetcher, proef: false });
+    const u = await verstuurLanceringsmail({ db, env: ENV, fetcher, proef: false, journaal });
     assert.deepEqual([u.verstuurd, u.mislukt.length, u.gewistOnbevestigd], [2, 0, 1]);
     assert.deepEqual(mails.map(m => m.body.to), [['eva@voorbeeld.nl'], ['thomas@voorbeeld.nl']]);
     for (const m of mails) {
       assert.equal(m.body.from, ENV.MAIL_AFZENDER);
       assert.equal(m.body.subject, 'Thuisplanner is live');
       assert.equal(m.headers['x-lettermint-token'], 'geheim-lettermint');
-      assert.match(m.headers['Idempotency-Key'], /^lancering-\d+$/);
+      assert.match(m.headers['Idempotency-Key'], /^lancering-\d+-0$/);
       assert.match(m.body.headers['List-Unsubscribe'], /^<https:\/\/mijnthuisplanner\.nl\/api\/lanceringsmelding\/afmelden\?t=[A-Za-z0-9_-]{43}>$/);
       assert.equal(m.body.headers['List-Unsubscribe-Post'], 'List-Unsubscribe=One-Click');
     }
     assert.notEqual(mails[0].headers['Idempotency-Key'], mails[1].headers['Idempotency-Key']);
     assert.deepEqual(adressen(), []);
     // Nog eens draaien: niemand krijgt een tweede mail.
-    await verstuurLanceringsmail({ db, env: ENV, fetcher, proef: false });
+    await verstuurLanceringsmail({ db, env: ENV, fetcher, proef: false, journaal });
     assert.equal(mails.length, 2);
   });
 
-  test('mislukt: dat adres blijft staan (de rest is gewist); opnieuw draaien verstuurt alleen dat adres, met dezelfde sleutel', async () => {
+  test('zeker geweigerd: dat adres blijft staan (de rest is gewist); opnieuw draaien verstuurt alleen dat adres, met een nieuwe sleutel', async () => {
     voegToe('eva@voorbeeld.nl'); voegToe('kapot@voorbeeld.nl'); voegToe('thomas@voorbeeld.nl');
-    mailStatus = aan => (aan === 'kapot@voorbeeld.nl' ? 500 : 202);
-    const u = await verstuurLanceringsmail({ db, env: ENV, fetcher, proef: false });
+    mailStatus = aan => (aan === 'kapot@voorbeeld.nl' ? 422 : 202);
+    const u = await verstuurLanceringsmail({ db, env: ENV, fetcher, proef: false, journaal });
     assert.deepEqual([u.verstuurd, u.mislukt.length, u.afgebroken], [2, 1, false]);
     assert.deepEqual(adressen(), ['kapot@voorbeeld.nl:bevestigd']);
     const sleutel = mails.find(m => m.body.to[0] === 'kapot@voorbeeld.nl').headers['Idempotency-Key'];
     mailStatus = 202;
-    const v = await verstuurLanceringsmail({ db, env: ENV, fetcher, proef: false });
+    const v = await verstuurLanceringsmail({ db, env: ENV, fetcher, proef: false, journaal });
     assert.equal(v.verstuurd, 1);
-    assert.equal(mails.at(-1).headers['Idempotency-Key'], sleutel);
+    // De eerste sleutel is zeker nooit aangenomen; een nieuwe ronde voorkomt dat een bewaarde weigering 24 uur blijft hangen.
+    assert.equal(sleutel.replace(/-0$/, '-1'), mails.at(-1).headers['Idempotency-Key']);
     assert.deepEqual(adressen(), []);
     // Eva en Thomas kregen er elk precies één.
     assert.equal(mails.filter(m => m.status === 202 && m.body.to[0] === 'eva@voorbeeld.nl').length, 1);
@@ -121,7 +124,7 @@ describe('de lanceringsmail', () => {
   test('Lettermint weigert alles: na 3 keer achter elkaar stopt het; niemand wordt gewist zonder mail', async () => {
     for (const n of [1, 2, 3, 4, 5]) voegToe(`gezin${n}@voorbeeld.nl`);
     mailStatus = 401;
-    const u = await verstuurLanceringsmail({ db, env: ENV, fetcher, proef: false });
+    const u = await verstuurLanceringsmail({ db, env: ENV, fetcher, proef: false, journaal });
     assert.deepEqual([u.verstuurd, u.mislukt.length, u.afgebroken], [0, 3, true]);
     assert.equal(mails.length, 3);
     assert.equal(adressen().length, 5);
@@ -164,13 +167,13 @@ describe('D1 via de Cloudflare-API', () => {
     const verzoeken = [];
     const api = d1ViaApi({ accountId: ACC, databaseId: DBID, token: 'tok', fetcher: async (url, init) => {
       verzoeken.push({ url, init, body: JSON.parse(init.body) });
-      return Response.json({ success: true, result: [{ success: true, results: [{ n: 2 }], meta: { changes: 1 } }] });
+      return Response.json({ success: true, result: [{ success: true, results: [{ n: 2 }], meta: { changes: 1, last_row_id: 7 } }] });
     } });
     assert.deepEqual(await api.prepare('SELECT count(*) AS n FROM aanmelding WHERE status = ?').bind("x'; DROP TABLE aanmelding; --").first(), { n: 2 });
     assert.equal(verzoeken[0].url, `https://api.cloudflare.com/client/v4/accounts/${ACC}/d1/database/${DBID}/query`);
     assert.equal(verzoeken[0].init.headers.authorization, 'Bearer tok');
     assert.deepEqual(verzoeken[0].body, { sql: 'SELECT count(*) AS n FROM aanmelding WHERE status = ?', params: ["x'; DROP TABLE aanmelding; --"] });
-    assert.deepEqual(await api.prepare('DELETE FROM aanmelding WHERE id = ?').bind(3).run(), { success: true, meta: { changes: 1 } });
+    assert.deepEqual(await api.prepare('DELETE FROM aanmelding WHERE id = ?').bind(3).run(), { success: true, meta: { changes: 1, last_row_id: 7 } });
 
     const kapot = d1ViaApi({ accountId: ACC, databaseId: DBID, token: 'tok', fetcher: async () => Response.json({ success: false, errors: [{ message: 'geen rechten' }] }, { status: 403 }) });
     await assert.rejects(kapot.prepare('SELECT 1').all(), /403.*geen rechten/);

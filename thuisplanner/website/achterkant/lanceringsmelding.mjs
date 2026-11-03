@@ -20,10 +20,14 @@ export const BEVESTIG_GELDIG_UUR = 48;
 export const ONBEVESTIGD_WISSEN_DAGEN = 7;
 /** Bewaartermijn van een bevestigde aanmelding: uiterlijk 24 maanden na de bevestiging (besluit eigenaar, 28 okt 2026). */
 export const BEVESTIGD_BEWAREN_MAANDEN = 24;
-/** Standaard maximaal zoveel bevestigingsmails per 24 uur. Website en app delen het Lettermint-tegoed (gratis: 300 per
- *  maand); een aanval op het formulier mag de inlogcodes van de app niet opmaken. Instelbaar met MAILS_PER_DAG_MAX. */
+/** Standaard maximaal zoveel bevestigingsmails van de website per 24 uur (glijdend venster), instelbaar met
+ *  MAILS_PER_DAG_MAX. Dit begrenst alleen de mails van deze functie, inclusief herverzendingen. Het reserveert geen
+ *  capaciteit voor de app: website en app delen het Lettermint-tegoed, en raakt dat op (of de bestedingslimiet), dan
+ *  stoppen ook de mails van de app. Zie docs/thuisplanner-website.md, sectie 7. */
 export const MAILS_PER_DAG_STANDAARD = 10;
 export const OPNIEUW_MAILEN_NA_MINUTEN = 10;
+/** Hoe lang de teltabel verzending (alleen tijdstippen) bewaard blijft: lang genoeg voor de maandtelling in het beheer. */
+export const VERZENDING_BEWAREN_DAGEN = 35;
 const MAX_BODY = 4096;
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 const EMAIL = /^[^@\s<>"(),;:\\[\]]{1,64}@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
@@ -136,29 +140,89 @@ export function bevestigingsmail({ bevestigUrl, afmeldUrl }) {
   return { onderwerp, tekst, html };
 }
 
-export async function verstuur(env, fetcher, { aan, mail, afmeldUrl, sleutel }) {
-  const r = await fetcher(LETTERMINT_API, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-lettermint-token': env.LETTERMINT_TOKEN, 'Idempotency-Key': sleutel },
-    body: JSON.stringify({
-      from: env.MAIL_AFZENDER, to: [aan], subject: mail.onderwerp, text: mail.tekst, html: mail.html,
-      // ⚠️ Vóór activering nagaan of Lettermint eigen headers zo doorgeeft (docs/thuisplanner-website.md, sectie 7).
-      headers: { 'List-Unsubscribe': `<${afmeldUrl}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
-    }),
+/** De inhoud van het verzoek aan Lettermint, als tekst. Steeds dezelfde bij dezelfde invoer: de lanceringsmail legt er de
+ *  hash van vast, zodat een herhaling aantoonbaar precies dezelfde inhoud heeft. */
+export function mailVerzoek(env, { aan, mail, afmeldUrl }) {
+  return JSON.stringify({
+    from: env.MAIL_AFZENDER, to: [aan], subject: mail.onderwerp, text: mail.tekst, html: mail.html,
+    headers: { 'List-Unsubscribe': `<${afmeldUrl}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
   });
-  if (r.status !== 200 && r.status !== 202) throw new Error(`mail niet aangenomen (${r.status})`);
 }
 
-/** Wist onbevestigde aanmeldingen ouder dan 7 dagen. Draait bij elke aanmelding én elke nacht via de opruim-Worker
- *  (achterkant/opruimen-worker.mjs), zodat het ook gebeurt als er niemand meer aanmeldt. Geeft het aantal gewiste rijen. */
+/**
+ * Verstuurt één mail via Lettermint en geeft de uitkomst: 'verzonden', 'geweigerd' (zeker niet aangenomen) of 'onzeker'
+ * (misschien wel aangenomen: time-out, netwerkfout, 5xx, of 409 omdat hetzelfde verzoek nog loopt). Bij 'onzeker' wordt
+ * precies hetzelfde verzoek één keer opnieuw gestuurd: Lettermint geeft bij dezelfde Idempotency-Key en dezelfde inhoud
+ * binnen 24 uur het eerdere antwoord terug, zonder tweede mail (docs: platform/emails/idempotency).
+ * Na een onzekere poging (ook een eerdere, in een vorige ronde: eerderOnzeker) bewijst een weigering niet meer dat er
+ * niets is aangekomen (bijvoorbeeld een 429 vóór de idempotentiecontrole); de uitkomst blijft dan 'onzeker'.
+ */
+export async function verstuur(env, fetcher, { aan, mail, afmeldUrl, sleutel, eerderOnzeker = false, timeoutMs = 0 }) {
+  const body = mailVerzoek(env, { aan, mail, afmeldUrl });
+  const verzoek = () => fetcher(LETTERMINT_API, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-lettermint-token': env.LETTERMINT_TOKEN, 'Idempotency-Key': sleutel },
+    body,
+    ...(timeoutMs ? { signal: AbortSignal.timeout(timeoutMs) } : {}),
+  });
+  let onzeker = eerderOnzeker;
+  for (let poging = 0; poging < 2; poging++) {
+    let uitkomst;
+    try {
+      uitkomst = providerUitkomst((await verzoek()).status);
+    } catch {
+      uitkomst = 'onzeker';
+    }
+    if (uitkomst === 'verzonden') return 'verzonden';
+    if (uitkomst === 'geweigerd') return onzeker ? 'onzeker' : 'geweigerd';
+    onzeker = true;
+  }
+  return 'onzeker';
+}
+
+/** 200/202: verzonden. 409 (loopt nog), 408, 5xx: onzeker. Overige 4xx (400, 401, 403, 422, 429 ...): geweigerd. */
+export function providerUitkomst(status) {
+  if (status === 200 || status === 202) return 'verzonden';
+  if (status === 409 || status === 408 || status >= 500) return 'onzeker';
+  if (status >= 400) return 'geweigerd';
+  return 'onzeker';
+}
+
+/** Wist onbevestigde aanmeldingen ouder dan 7 dagen en bevestigde 24 maanden na de bevestiging. Draait bij elke
+ *  aanmelding én elke nacht via de opruim-Worker (achterkant/opruimen-worker.mjs), zodat het ook gebeurt als er niemand
+ *  meer aanmeldt. Geeft het aantal gewiste aanmeldingen. */
 export async function ruimOp(db, nu = new Date()) {
   const r = await db.prepare("DELETE FROM aanmelding WHERE status = 'onbevestigd' AND aangemeld_op < ?").bind(plus(nu, -ONBEVESTIGD_WISSEN_DAGEN * 24 * UUR)).run();
   // Bevestigd: uiterlijk 24 maanden na de bevestiging weg, ook als de lanceringsmail er dan nog niet is.
   const grens = new Date(nu.getTime());
   grens.setUTCMonth(grens.getUTCMonth() - BEVESTIGD_BEWAREN_MAANDEN);
   const b = await db.prepare("DELETE FROM aanmelding WHERE status = 'bevestigd' AND bevestigd_op < ?").bind(grens.toISOString()).run();
+  // De teltabel van de daglimiet bevat geen persoonsgegevens; alleen oude tijdstippen opruimen.
+  await db.prepare('DELETE FROM verzending WHERE op < ?').bind(plus(nu, -VERZENDING_BEWAREN_DAGEN * 24 * UUR)).run();
+  // De verzendstatus van de lanceringsmail hoort bij een aanmelding; is die weg (afgemeld, gewist), dan ook de status.
+  await db.prepare('DELETE FROM lanceringspoging WHERE aanmelding_id NOT IN (SELECT id FROM aanmelding)').run();
   return (r.meta?.changes ?? 0) + (b.meta?.changes ?? 0);
 }
+
+/** Reserveert atomair één plek binnen de daglimiet (één SQL-opdracht, dus ook bij gelijktijdige verzoeken nooit erover).
+ *  Geeft de id van de reservering, of null als de limiet bereikt is. */
+export async function reserveerMail(db, env, nu = new Date()) {
+  const r = await db.prepare('INSERT INTO verzending (op) SELECT ? WHERE (SELECT count(*) FROM verzending WHERE op > ?) < ?')
+    .bind(nu.toISOString(), plus(nu, -24 * UUR), mailsPerDagMax(env)).run();
+  return r.meta?.changes === 1 ? r.meta.last_row_id : null;
+}
+
+/**
+ * Het herstelpunt na een herstel van de database (tabel herstel), of '' als er geen is. Een bevestigde aanmelding met een
+ * bevestiging op of vóór dat punt is geblokkeerd: zij krijgt geen lanceringsmail, omdat een afmelding van na het
+ * herstelpunt verloren kan zijn gegaan. Alleen de bezoeker zelf heft dat op, door opnieuw aan te melden en te bevestigen.
+ */
+export async function herstelpunt(db) {
+  return (await db.prepare('SELECT herstelpunt FROM herstel WHERE id = 1').first())?.herstelpunt ?? '';
+}
+export const isGeblokkeerd = (rij, punt) => !!punt && rij.status === 'bevestigd' && rij.bevestigd_op <= punt;
+
+const KOLOMMEN = 'id, status, bevestigd_op, bevestig_hash, bevestig_verloopt, afmeld_hash, laatste_mail_op, toestemming_versie, aangemeld_op';
 
 /** Het maximum aantal bevestigingsmails per 24 uur (MAILS_PER_DAG_MAX, anders de standaard). */
 export function mailsPerDagMax(env) {
@@ -182,34 +246,50 @@ export async function aanmelden(request, env, { fetcher = fetch, nu = new Date()
   const db = env.DB;
   const iso = nu.toISOString();
   await ruimOp(db, nu);
-  const bestaand = await db.prepare('SELECT id, status, laatste_mail_op FROM aanmelding WHERE email = ?').bind(email).first();
-  // Al bevestigd, of net een mail gestuurd: niets doen, wel dezelfde uitkomst tonen.
-  if (bestaand && (bestaand.status === 'bevestigd' || bestaand.laatste_mail_op > plus(nu, -OPNIEUW_MAILEN_NA_MINUTEN * 60_000))) return naar(env, '/melding-bijna');
-  // Daglimiet: boven het maximum geen nieuwe mail en niets opslaan; de bezoeker ziet dat het nu niet lukte.
-  const recent = await db.prepare('SELECT count(*) AS n FROM aanmelding WHERE laatste_mail_op > ?').bind(plus(nu, -24 * UUR)).first();
-  if ((recent?.n ?? 0) >= mailsPerDagMax(env)) return naar(env, '/melding-fout');
+  const bestaand = await db.prepare(`SELECT ${KOLOMMEN} FROM aanmelding WHERE email = ?`).bind(email).first();
+  const geblokkeerd = bestaand ? isGeblokkeerd(bestaand, await herstelpunt(db)) : false;
+  // Al bevestigd (en niet geblokkeerd na een herstel), of net een mail gestuurd: niets doen, wel dezelfde uitkomst tonen.
+  if (bestaand && ((bestaand.status === 'bevestigd' && !geblokkeerd) || bestaand.laatste_mail_op > plus(nu, -OPNIEUW_MAILEN_NA_MINUTEN * 60_000))) return naar(env, '/melding-bijna');
+  // Daglimiet: eerst een plek reserveren (telt elke mail, ook herverzendingen).
+  const plek = await reserveerMail(db, env, nu);
+  if (plek == null) return naar(env, '/melding-fout');
+  const geefPlekVrij = () => db.prepare('DELETE FROM verzending WHERE id = ?').bind(plek).run();
 
   const bevestig = nieuwToken();
   const afmeld = nieuwToken();
-  const waarden = [await hash(bevestig), plus(nu, BEVESTIG_GELDIG_UUR * UUR), await hash(afmeld), iso, env.TOESTEMMING_VERSIE];
-  if (bestaand) {
-    await db.prepare('UPDATE aanmelding SET bevestig_hash = ?, bevestig_verloopt = ?, afmeld_hash = ?, laatste_mail_op = ?, toestemming_versie = ?, aangemeld_op = ? WHERE id = ?')
-      .bind(...waarden, iso, bestaand.id).run();
-  } else {
-    await db.prepare("INSERT INTO aanmelding (email, status, bevestig_hash, bevestig_verloopt, afmeld_hash, laatste_mail_op, toestemming_versie, aangemeld_op) VALUES (?, 'onbevestigd', ?, ?, ?, ?, ?, ?)")
-      .bind(email, ...waarden, iso).run();
+  const bevestigHash = await hash(bevestig);
+  const waarden = [bevestigHash, plus(nu, BEVESTIG_GELDIG_UUR * UUR), await hash(afmeld), iso, env.TOESTEMMING_VERSIE, iso];
+  // Opslaan met "vergelijk en wijzig": alleen als niemand de aanmelding intussen heeft veranderd (een gelijktijdig verzoek
+  // voor hetzelfde adres, een bevestiging). Lukt dat niet, dan verstuurt dit verzoek niets.
+  const opgeslagen = bestaand
+    ? await db.prepare("UPDATE aanmelding SET status = 'onbevestigd', bevestigd_op = NULL, bevestig_hash = ?, bevestig_verloopt = ?, afmeld_hash = ?, laatste_mail_op = ?, toestemming_versie = ?, aangemeld_op = ? WHERE id = ? AND status = ? AND laatste_mail_op = ? AND bevestigd_op IS ?")
+      .bind(...waarden, bestaand.id, bestaand.status, bestaand.laatste_mail_op, bestaand.bevestigd_op).run()
+    : await db.prepare("INSERT INTO aanmelding (email, status, bevestig_hash, bevestig_verloopt, afmeld_hash, laatste_mail_op, toestemming_versie, aangemeld_op) VALUES (?, 'onbevestigd', ?, ?, ?, ?, ?, ?) ON CONFLICT(email) DO NOTHING")
+      .bind(email, ...waarden).run();
+  if (opgeslagen.meta?.changes !== 1) {
+    await geefPlekVrij();
+    return naar(env, '/melding-bijna');
   }
+
   const bevestigUrl = `${env.BASIS_URL}/api/lanceringsmelding/bevestig?t=${bevestig}`;
   const afmeldUrl = `${env.BASIS_URL}/api/lanceringsmelding/afmelden?t=${afmeld}`;
-  try {
-    await verstuur(env, fetcher, { aan: email, mail: bevestigingsmail({ bevestigUrl, afmeldUrl }), afmeldUrl, sleutel: `bevestig-${waarden[0].slice(0, 32)}` });
-  } catch {
-    // Geen mail weg = geen aanmelding: de rij gaat weg (een nieuwe) of houdt een token dat niemand heeft. De bezoeker
-    // ziet dat het niet lukte en kan het opnieuw proberen; er gaat geen aanmelding stil verloren.
-    if (!bestaand) await db.prepare('DELETE FROM aanmelding WHERE email = ?').bind(email).run();
-    return naar(env, '/melding-fout');
+  const uitkomst = await verstuur(env, fetcher, { aan: email, mail: bevestigingsmail({ bevestigUrl, afmeldUrl }), afmeldUrl, sleutel: `bevestig-${bevestigHash.slice(0, 32)}` });
+  if (uitkomst === 'verzonden') return naar(env, '/melding-bijna');
+  if (uitkomst === 'onzeker') {
+    // Misschien wel bezorgd: de nieuwe gegevens blijven staan (zodat de links in een eventueel ontvangen mail werken) en
+    // de plek blijft geteld. De bezoeker ziet "Bijna klaar"; die pagina zegt ook wat te doen als er geen mail komt.
+    return naar(env, '/melding-bijna');
   }
-  return naar(env, '/melding-bijna');
+  // Zeker geweigerd: de plek komt vrij en de aanmelding wordt teruggezet, maar alleen als zij nog precies van dit verzoek
+  // is (zelfde bevestigingshash, nog onbevestigd). Een nieuwere aanmelding of een bevestiging wordt nooit overschreven.
+  await geefPlekVrij();
+  if (!bestaand) {
+    await db.prepare("DELETE FROM aanmelding WHERE email = ? AND bevestig_hash = ? AND status = 'onbevestigd'").bind(email, bevestigHash).run();
+  } else {
+    await db.prepare("UPDATE aanmelding SET status = ?, bevestigd_op = ?, bevestig_hash = ?, bevestig_verloopt = ?, afmeld_hash = ?, laatste_mail_op = ?, toestemming_versie = ?, aangemeld_op = ? WHERE id = ? AND bevestig_hash = ? AND status = 'onbevestigd'")
+      .bind(bestaand.status, bestaand.bevestigd_op, bestaand.bevestig_hash, bestaand.bevestig_verloopt, bestaand.afmeld_hash, bestaand.laatste_mail_op, bestaand.toestemming_versie, bestaand.aangemeld_op, bestaand.id, bevestigHash).run();
+  }
+  return naar(env, '/melding-fout');
 }
 
 /** De pagina met de knop (GET), met het token in een verborgen veld. */
