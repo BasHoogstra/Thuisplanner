@@ -193,6 +193,8 @@ export function bouw({ publicatie = false, test = false, gegevens = JSON.parse(r
     HOOFDACTIE_HREF: lancering ? '/#lancering' : '/#zo-werkt-het',
     HOOFDACTIE_TEKST: lancering ? 'Hoor als eerste wanneer we live gaan' : 'Bekijk hoe het werkt',
     HOOFDACTIE_KLASSE: lancering ? 'knop-koraal' : 'knop-hoofd',
+    // Dezelfde actie, korter voor de knop in de kopbalk.
+    KOPACTIE_TEKST: lancering ? 'Hoor als eerste' : 'Bekijk hoe het werkt',
     BAND_KLASSE: lancering ? '' : ' blok-band-kort',
     TURNSTILE_SITEKEY: escape(gegevens.lanceringsmelding.turnstileSitekey),
     TOESTEMMING_VERSIE: escape(gegevens.lanceringsmelding.toestemmingVersie),

@@ -157,22 +157,24 @@ test('de knoppen: de hoofdactie werkt altijd ("Bekijk hoe het werkt" zolang de m
   const nu = tijdelijk();
   bouw({ uit: nu });
   const html = lees(nu, 'index.html');
-  // Kop, menu en opening: "Bekijk hoe het werkt" naar de demo.
+  // Kop, menu en opening: "Bekijk hoe het werkt" naar de uitleg met de echte appschermen.
   assert.equal((html.match(/<a class="knop[^"]*knop-hoofd[^"]*" href="\/#zo-werkt-het">Bekijk hoe het werkt<\/a>/g) ?? []).length, 3);
   assert.match(html, /id="zo-werkt-het"/);
   // Geen knop naar de (nog niet werkende) aanmelding; wel een eerlijke verwijzing in tekst.
   assert.doesNotMatch(html, /<a class="knop[^"]*" href="\/?#lancering"/);
   assert.match(html, /Wil je horen wanneer we live gaan\? <a href="#lancering">Aanmelden kan binnenkort<\/a>/);
   assert.match(html, /<a class="knop knop-groot knop-tweede" href="\/#meedoen">Over de besloten test<\/a>/);
-  assert.match(html, /Zelf een account maken kan nog niet/);
-  assert.match(html, /id="meedoen"[\s\S]*Aanmelden voor de test kan niet/);
+  assert.match(html, /<p class="band-test" id="meedoen">Thuisplanner is nu in een besloten test\. Aanmelden voor die test kan niet\.<\/p>/);
   // Nergens een belofte van toegang tot de besloten test.
   assert.doesNotMatch(html, /op uitnodiging|Vraag om een uitnodiging|Iemand die al meedoet|Tijdens de bèta gebruik je/i);
-  // Met de melding aan wordt de hoofdactie de aanmelding (koraal), en verdwijnt de verwijzing "binnenkort".
+  // Met de melding aan wordt de hoofdactie de aanmelding (koraal; in de kopbalk korter), en verdwijnt de verwijzing "binnenkort".
   const aan = tijdelijk();
   bouw({ uit: aan, gegevens: MET_MELDING });
   const a = lees(aan, 'index.html');
-  assert.equal((a.match(/<a class="knop[^"]*knop-koraal[^"]*" href="\/#lancering">Hoor als eerste wanneer we live gaan<\/a>/g) ?? []).length, 3);
+  assert.equal((a.match(/<a class="knop[^"]*knop-koraal[^"]*" href="\/#lancering">Hoor als eerste wanneer we live gaan<\/a>/g) ?? []).length, 2);
+  assert.equal((a.match(/<a class="knop knop-klein knop-koraal kop-knop" href="\/#lancering">Hoor als eerste<\/a>/g) ?? []).length, 1);
+  assert.match(a, /<a class="knop knop-groot knop-tweede" href="\/#zo-werkt-het">Bekijk hoe het werkt<\/a>/);
+  assert.match(a, /<p class="hero2-noot">Precies één e-mail, op de dag dat Thuisplanner opengaat\.<\/p>/);
   assert.doesNotMatch(a, /Aanmelden kan binnenkort<\/a>/);
   // Later met één instelling naar de app.
   const later = tijdelijk();
@@ -197,53 +199,61 @@ test('statusoverzicht op de toekomstpagina: uit gegevens.json, drie kolommen, ee
     assert.equal(lijst.find(x => x.naam === n).status, 'toekomst', n);
   }
   assert.equal(lijst.find(x => x.naam === 'Vakanties en paklijsten').status, 'ontwikkeling');
-  assert.doesNotMatch(lees(uit, 'index.html'), /status-kolom|>Later</);
+  // De homepage heeft alleen het korte "Eerlijk over wat er is", met dezelfde drie labels en geen andere.
+  const index = lees(uit, 'index.html');
+  assert.doesNotMatch(index, /status-kolom|>Later</);
+  assert.deepEqual([...index.matchAll(/<dt>([^<]+)<\/dt>/g)].map(m => m[1]), ['Gebouwd, in test', 'In ontwikkeling', 'Toekomstplan']);
   assert.doesNotMatch(toekomst, />Later</);
 });
 
-test('de homepage (versie 2): de slimme + als enige beeld in de opening, Vandaag als overzicht, gebouwd vóór toekomst; AI alleen bij de vragen', () => {
+test('de homepage (ontwerp 4g): sfeerbeeld met echt appscherm, herkenbare momenten, echte appschermen, eerlijk over wat er is; AI alleen bij de vragen', () => {
   const uit = tijdelijk();
   bouw({ uit });
   const html = lees(uit, 'index.html');
   const sectie = id => html.slice(html.indexOf(id), html.indexOf('</section>', html.indexOf(id)));
-  assert.match(html, /<h1 id="h-opening">Minder onthouden\.<br><span class="accent">Meer geregeld\.<\/span><\/h1>/);
-  assert.match(html, /Zeg in gewone taal wat je wilt regelen\. Thuisplanner herkent wat je bedoelt en zet het, na jouw ja, overal waar het hoort\./);
-  // De opening: één beeld (de slimme +), zonder voordeelkaarten, zwevende kaartjes of telefoon.
-  const opening = sectie('<section class="opening rustig"');
-  assert.match(opening, /<figure class="plus-stroom">[\s\S]*De slimme \+[\s\S]*class="invoer-zin"[\s\S]*class="herkend"[\s\S]*Agenda[\s\S]*Vandaag · Binnenkort/);
-  // Zoals de app werkt: "donderdag" is de eerstvolgende donderdag, dus de dag ervoor staat de afspraak op Vandaag onder
-  // Binnenkort (morgen), niet onder Straks.
-  assert.match(opening, /<p class="ps-label">Vandaag · Binnenkort<\/p>\s*<p class="ps-titel">Morgen 16:00 · Zwemles<\/p>/);
-  assert.doesNotMatch(opening, /Straks/);
-  assert.match(opening, /status-beta">Gebouwd, in test/);
-  assert.doesNotMatch(opening, /class="voordelen"|class="zweef|class="telefoon"/);
-  // Vandaag: wat nú aandacht nodig heeft, met wat gebouwd is.
-  const vandaag = sectie('id="vandaag"');
-  assert.match(vandaag, /Wat nú aandacht nodig heeft\./);
-  for (const w of ['Straks', 'Te doen', 'Meegedacht', 'Boodschappen']) assert.match(vandaag, new RegExp(`<strong>${w}</strong>`), w);
-  assert.match(vandaag, /status-beta/);
-  assert.doesNotMatch(vandaag, /status-(ontwikkeling|toekomst)/);
-  // Geen herhaling meer: de momenten en "Waarom het anders is" zijn samengevoegd tot "Samen".
-  assert.doesNotMatch(html, /id="momenten"|class="moment|h-anders/);
-  const samen = sectie('aria-labelledby="h-samen"');
-  assert.match(samen, /Iedereen ziet hetzelfde[\s\S]*Privé blijft privé[\s\S]*Iedereen hoort erbij/);
-  assert.doesNotMatch(samen, /status-(ontwikkeling|toekomst)/);
-  // De toekomst: kort, ná wat gebouwd is.
-  assert.ok(html.indexOf('id="h-naartoe"') > html.indexOf('id="h-samen"'));
-  assert.ok(html.indexOf('status-toekomst') > html.indexOf('id="vandaag"'));
-  // AI: op de homepage alleen in de vragen.
-  const zonderVragen = html.replace(/<section class="blok" id="vragen"[\s\S]*?<\/section>/, '');
+  assert.match(html, /<h1 id="h-opening">Meer overzicht\.<br><span class="accent">Meer rust voor het hele&nbsp;gezin\.<\/span><\/h1>/);
+  // De belofte van het Productkompas blijft, als ondersteunende regel.
+  assert.match(html, /<p class="hero2-belofte">Minder onthouden\. Meer geregeld\.<\/p>/);
+  assert.match(html, /De agenda, taken en boodschappen van jullie gezin op één plek\. Met&nbsp;Thuisplanner regel je samen wat er thuis moet gebeuren\./);
+  // De opening: één sfeerbeeld (mobiel een eigen uitsnede), met een eerlijk onderschrift; geen los telefoonframe.
+  const opening = sectie('<section class="hero2"');
+  assert.match(opening, /<source media="\(max-width: 640px\)" type="image\/webp" srcset="\/media\/hero-mobiel-B-780\.webp 780w/);
+  assert.match(opening, /<img src="\/media\/hero-desktop-1280\.webp" width="1280" height="720" fetchpriority="high" alt="[^"]{40,}">/);
+  assert.match(opening, /Sfeerbeeld\. Op de telefoon: de echte app in demomodus, met een fictief gezin\./);
+  assert.doesNotMatch(opening, /class="tf|class="telefoon"/);
+  // Herkenbaar?: drie momenten met een foto; alleen wat al in de testversie werkt.
+  const momenten = sectie('id="momenten"');
+  assert.equal((momenten.match(/<li class="moment verschijn">/g) ?? []).length, 3);
+  assert.equal((momenten.match(/<img src="\/media\/moment-\d-[a-z]+-800\.jpg" width="800" height="1000" loading="lazy"/g) ?? []).length, 3);
+  assert.match(momenten, /Dit werkt al in de testversie\./);
+  // Zo werkt het: echte appschermen (demomodus, fictief gezin) met de tandartszin.
+  const zo = sectie('id="zo-werkt-het"');
+  assert.match(zo, /<h2 id="h-zo">Eén zin\. Alles staat waar het hoort\.<\/h2>/);
+  for (const b of ['A3-agenda-vrijdag-volledig-640.png', 'A2-slimme-plus-blad-800.png', 'A3-tandarts-rij-800.png', 'A4-binnenkort-uitsnede-800.png']) assert.match(zo, new RegExp(`src="/media/${b.replace(/\./g, '\\.')}"`), b);
+  assert.match(zo, /Vrijdag om 16:00 met Lotte en Daan naar de tandarts/);
+  assert.match(zo, /Echte app in demomodus, fictief gezin\./);
+  // Vertrouwen: gedeeld, privé als "bezet", geen advertenties; en eerlijk over wat er is, met de drie labels.
+  const vertrouwen = sectie('id="vertrouwen"');
+  assert.match(vertrouwen, /Gedeeld is voor iedereen gelijk[\s\S]*Privé blijft privé[\s\S]*Geen advertenties, geen tracking/);
+  assert.match(vertrouwen, /Eerlijk over wat er is[\s\S]*Gebouwd, in test[\s\S]*In ontwikkeling[\s\S]*Vakanties en paklijsten[\s\S]*Toekomstplan[\s\S]*Terugkerende taken/);
+  // Elk beeld heeft een beschrijving.
+  for (const img of html.match(/<img\b[^>]*>/g)) assert.match(img, /\salt="/, img);
+  // AI: als functie alleen in de vragen; daarbuiten alleen de beeldverantwoording van de sfeerbeelden.
+  assert.match(html, /<p class="beeldverantwoording">Beeldverantwoording: de sfeerbeelden zijn gemaakt met AI \(ChatGPT van OpenAI\); de mensen erop bestaan niet\./);
+  const zonderVragen = html.replace(/<section class="blok" id="vragen"[\s\S]*?<\/section>/, '').replace(/<p class="beeldverantwoording">[\s\S]*?<\/p>/, '');
   assert.doesNotMatch(zonderVragen, /\bAI\b/);
   assert.match(html, /Gebruikt Thuisplanner AI\?[\s\S]*Nu niet\./);
   assert.doesNotMatch(html, /Thuisplanner leert|recept|maaltijd|instagram/i);
 });
 
-test('de interactieve demo: begint met boodschappen (geen herhaling van de opening), Vandaag in stap 2, elke uitkomst met een eerlijk label', () => {
+test('de interactieve demo: ingeklapt, begint met boodschappen, Vandaag in stap 2, elke uitkomst met een eerlijk label', () => {
   const uit = tijdelijk();
   bouw({ uit });
   const html = lees(uit, 'index.html');
-  const demo = html.slice(html.indexOf('<section class="blok blok-salie" id="zo-werkt-het"'), html.indexOf('aria-labelledby="h-samen"'));
-  assert.match(demo, /<h2 id="h-zo">Eén keer vertellen\. Samen geregeld\.<\/h2>/);
+  const zo = html.slice(html.indexOf('id="zo-werkt-het"'), html.indexOf('</section>', html.indexOf('id="zo-werkt-het"')));
+  // Ingeklapt, zodat de pagina rustig blijft.
+  assert.match(zo, /<details class="probeer">\s*<summary>Probeer de slimme \+ zelf <span class="klein">\(voorbeeld, niet verbonden met de app\)<\/span><\/summary>\s*<div class="demo">/);
+  const demo = zo.slice(zo.indexOf('<div class="demo">'));
   assert.equal((demo.match(/<input class="demo-keuze-veld" type="radio" name="demo-zin"/g) ?? []).length, 3);
   assert.match(demo, /id="demo-a" checked>/);
   assert.doesNotMatch(demo, /<form/);
@@ -265,37 +275,38 @@ test('de interactieve demo: begint met boodschappen (geen herhaling van de openi
   assert.match(demo, /Interactieve voorbeeldweergave · fictief gezin · niet verbonden met de app/);
 });
 
-test('de schermopname van de app: onder de demo, poster, afspelen alleen op verzoek, zonder geluid; alleen van de eigen site', () => {
+test('de schermopname van de app: ingeklapt, poster, afspelen alleen op verzoek, zonder geluid; alleen van de eigen site', () => {
   const uit = tijdelijk();
   bouw({ uit });
   const html = lees(uit, 'index.html');
   const zo = html.slice(html.indexOf('id="zo-werkt-het"'), html.indexOf('</section>', html.indexOf('id="zo-werkt-het"')));
-  // Na de interactieve demo, in dezelfde sectie; de enige video op de site.
-  assert.ok(zo.indexOf('class="app-video"') > zo.indexOf('class="demo-voet"'));
+  // In Zo werkt het, ingeklapt vóór de demo; de enige video op de site.
+  assert.match(zo, /<details class="probeer probeer-video">\s*<summary>Bekijk de schermopname <span class="klein">\(20 seconden, zonder geluid\)<\/span><\/summary>/);
+  assert.ok(zo.indexOf('<video') < zo.indexOf('<div class="demo">'));
   assert.equal((html.match(/<video\b/g) ?? []).length, 1);
   for (const p of paginas(uit).filter(p => p !== 'index.html')) assert.doesNotMatch(lees(uit, p), /<video\b/, p);
   const video = zo.match(/<video\b[^>]*>/)[0];
-  for (const a of ['controls', 'muted', 'playsinline', 'preload="none"', 'poster="/media/slimme-plus-poster.jpg"', 'width="600"', 'height="1298"']) {
+  for (const a of ['controls', 'muted', 'playsinline', 'preload="none"', 'poster="/media/A7-poster.jpg"', 'width="600"', 'height="1298"']) {
     assert.ok(video.includes(a), a);
   }
   // Geen autoplay en geen herhaling (rust en overzicht; niets beweegt vanzelf, dus ook goed bij prefers-reduced-motion).
   assert.doesNotMatch(html, /<video\b[^>]*\s(autoplay|loop)\b/);
   assert.match(video, /aria-label="Schermopname van de app: [^"]+"/);
-  assert.match(zo, /<source src="\/media\/slimme-plus\.mp4" type="video\/mp4">/);
-  assert.match(zo, /<figcaption>Echte app, fictief gezin · 19 seconden, zonder geluid<\/figcaption>/);
-  assert.match(zo, /class="app-video-tekst">[\s\S]*Zo ziet het eruit in de app[\s\S]*Binnenkort[\s\S]*status-beta">Gebouwd, in test/);
-  assert.doesNotMatch(zo.slice(zo.indexOf('class="app-video"')), /\bAI\b/);
+  assert.match(zo, /<source src="\/media\/A7-schermopname\.mp4" type="video\/mp4">/);
+  // Een tekstbeschrijving voor wie de video niet kan of wil zien.
+  assert.match(zo, /<details class="video-tekst"><summary>Tekstbeschrijving<\/summary>[^<]*Vrijdag om 16:00 met Lotte en Daan naar de tandarts/);
+  assert.doesNotMatch(zo.slice(zo.indexOf('probeer-video')), /\bAI\b/);
   // De bestanden staan in de bouw, klein genoeg voor een telefoon (de video laadt pas na een tik).
-  assert.ok(existsSync(path.join(uit, 'media', 'slimme-plus-poster.jpg')));
-  assert.ok(readFileSync(path.join(uit, 'media', 'slimme-plus-poster.jpg')).length < 60_000, 'poster te groot');
-  const mp4 = readFileSync(path.join(uit, 'media', 'slimme-plus.mp4'));
+  assert.ok(existsSync(path.join(uit, 'media', 'A7-poster.jpg')));
+  assert.ok(readFileSync(path.join(uit, 'media', 'A7-poster.jpg')).length < 60_000, 'poster te groot');
+  const mp4 = readFileSync(path.join(uit, 'media', 'A7-schermopname.mp4'));
   assert.equal(mp4.toString('latin1', 4, 8), 'ftyp', 'geen MP4');
   assert.ok(mp4.length < 1_000_000, 'video te groot');
   assert.doesNotMatch(mp4.toString('latin1'), /hdlr[\s\S]{8}soun/, 'de video heeft een geluidsspoor');
   // CSP: media alleen van de eigen site, ook op de homepage met Turnstile; video's mogen gecachet worden.
   const kop = leesHeaders(headers({ publicatie: true, lancering: true }));
   for (const pad of ['/', '/privacy', '/melding-bevestigen']) assert.match(headersVoor(kop, pad)['Content-Security-Policy'], /; media-src 'self'; /, pad);
-  assert.match(headersVoor(leesHeaders(headers({ publicatie: true })), '/media/slimme-plus.mp4')['Cache-Control'], /max-age=/);
+  assert.match(headersVoor(leesHeaders(headers({ publicatie: true })), '/media/A7-schermopname.mp4')['Cache-Control'], /max-age=/);
   // De controleur blokkeert de video niet.
   assert.doesNotThrow(() => controleerVeilig('index.html', html, { lancering: false }));
 });
