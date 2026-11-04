@@ -40,72 +40,92 @@ test('Manrope (zelf gehost) is geladen voor de koppen; de tekst gebruikt de syst
   expect(await page.locator('.inleiding').first().evaluate(e => getComputedStyle(e).fontFamily)).toMatch(/^ui-sans-serif/);
 });
 
-test('de hoofdactie werkt: "Bekijk hoe het werkt" gaat naar de demo; geen knop voor de nog niet actieve aanmelding', async ({ page }) => {
+test('de hoofdactie werkt: "Bekijk hoe het werkt" gaat naar de uitleg; geen knop voor de nog niet actieve aanmelding', async ({ page }) => {
   await page.goto('/');
   const hoofd = page.getByRole('main').getByRole('link', { name: 'Bekijk hoe het werkt' });
   await expect(hoofd).toBeVisible();
   await hoofd.click();
   await expect(page).toHaveURL(/#zo-werkt-het$/);
-  await expect(page.getByRole('heading', { name: 'Eén keer vertellen. Samen geregeld.' })).toBeInViewport();
+  await expect(page.getByRole('heading', { name: 'Eén zin. Alles staat waar het hoort.' })).toBeInViewport();
   await page.goto('/');
   // De lanceringsmail is alleen een eerlijke verwijzing in tekst, geen knop.
   await expect(page.locator('a.knop[href$="#lancering"]')).toHaveCount(0);
-  await page.getByRole('main').getByRole('link', { name: 'Aanmelden kan binnenkort' }).click();
-  await expect(page).toHaveURL(/#lancering$/);
+  // Breed onder de knoppen; op de telefoon (tot 640 px) laat 4g die regel weg voor de rust, en staat het in de band.
+  const verwijzing = page.getByRole('main').getByRole('link', { name: 'Aanmelden kan binnenkort' });
+  if (page.viewportSize()!.width > 640) {
+    await verwijzing.click();
+    await expect(page).toHaveURL(/#lancering$/);
+  } else {
+    await expect(verwijzing).toBeHidden();
+    await expect(page.locator('.blok-band .binnenkort-pil')).toHaveText('Aanmelden kan binnenkort');
+  }
   await page.goto('/');
   await page.getByRole('main').getByRole('link', { name: 'Over de besloten test' }).first().click();
   await expect(page).toHaveURL(/#meedoen$/);
-  await expect(page.locator('#meedoen')).toContainText('Zelf een account maken kan nog niet');
+  await expect(page.locator('#meedoen')).toHaveText('Thuisplanner is nu in een besloten test. Aanmelden voor die test kan niet.');
 });
 
-test('opening: de slimme + is het beeld van het eerste scherm, met de hoofdactie, ook op de telefoon', async ({ page }) => {
+test('opening: het sfeerbeeld staat in het eerste scherm, met de kop en de hoofdactie; op de telefoon de eigen uitsnede', async ({ page }) => {
   await page.goto('/');
-  const beeld = page.locator('.plus-stroom');
-  await expect(beeld).toBeInViewport({ ratio: 0.4 });
-  await expect(beeld.locator('.invoer-zin')).toHaveText('zwemles Daan donderdag 16:00 elke week');
-  // Zoals de app werkt: een afspraak voor morgen staat op Vandaag onder Binnenkort.
-  await expect(beeld.locator('.ps-vandaag')).toContainText(/Vandaag · Binnenkort\s*Morgen 16:00 · Zwemles/);
+  const breedte = page.viewportSize()!.width;
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Meer overzicht.Meer rust voor het hele\u00a0gezin.');
+  await expect(page.locator('.hero2-belofte')).toHaveText('Minder onthouden. Meer geregeld.');
   await expect(page.getByRole('main').getByRole('link', { name: 'Bekijk hoe het werkt' })).toBeInViewport();
-  // Leesbaar: de tekst in het voorbeeld is niet kleiner dan 11 px.
-  const kleinste = await beeld.evaluate(el => Math.min(...[...el.querySelectorAll('p, span')].filter(e => e.offsetParent).map(e => parseFloat(getComputedStyle(e).fontSize))));
-  expect(kleinste).toBeGreaterThanOrEqual(11);
+  const foto = page.locator('.hero2-foto img');
+  await expect(foto).toBeInViewport({ ratio: 0.2 });
+  await expect.poll(() => foto.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth)).toBeGreaterThan(0);
+  // Tot en met 640 px het vierkante staande beeld, daarboven het brede beeld.
+  const bron = await foto.evaluate((i: HTMLImageElement) => i.currentSrc);
+  expect(bron).toMatch(breedte <= 640 ? /\/media\/hero-mobiel-B-\d+\.webp$/ : /\/media\/hero-desktop-\d+\.webp$/);
+  const doos = (await page.locator('.hero2-foto').boundingBox())!;
+  expect(doos.width / doos.height).toBeCloseTo(breedte <= 640 ? 1 : 16 / 9, 1);
+  await expect(page.locator('.hero2-onderschrift')).toHaveText('Sfeerbeeld. Op de telefoon: de echte app in demomodus, met een fictief gezin.');
 });
 
-test('schermopname van de app: onder de demo, met poster; de video laadt en speelt pas op verzoek, leesbaar breed', async ({ page }) => {
+test('schermopname van de app: ingeklapt, met poster; de video laadt en speelt pas op verzoek', async ({ page }) => {
   const b = bewaak(page);
   const media: string[] = [];
   page.on('request', r => { if (r.url().includes('/media/')) media.push(new URL(r.url()).pathname); });
   await page.goto('/#zo-werkt-het');
-  const blok = page.locator('#zo-werkt-het .app-video');
-  await blok.scrollIntoViewIfNeeded();
-  await expect(blok.getByRole('heading', { name: 'Zo ziet het eruit in de app' })).toBeVisible();
-  await expect(blok.locator('figcaption')).toHaveText('Echte app, fictief gezin · 19 seconden, zonder geluid');
+  const blok = page.locator('#zo-werkt-het details.probeer-video');
   const video = blok.locator('video');
+  await expect(video).toBeHidden();
+  await blok.locator('summary').first().click();
   await expect(video).toBeVisible();
-  // Niet smaller dan ~280 px (tekst in de app leesbaar), niet breder dan de telefoon van 300 px; hele video in beeld.
+  await expect(blok.locator('figcaption')).toContainText('Echte app in demomodus, fictief gezin.');
+  // Zo groot als in 4g goedgekeurd: een telefoon van 220 px (op een smal scherm 190 px); hele video in beeld.
   const doos = (await video.boundingBox())!;
-  expect(doos.width).toBeGreaterThanOrEqual(280);
-  expect(doos.width).toBeLessThanOrEqual(300);
+  expect(doos.width).toBeGreaterThanOrEqual(170);
+  expect(doos.width).toBeLessThanOrEqual(220);
   expect(doos.height / doos.width).toBeCloseTo(1298 / 600, 1);
   expect(await video.evaluate((v: HTMLVideoElement) => ({ autoplay: v.autoplay, loop: v.loop, muted: v.muted, controls: v.controls, paused: v.paused })))
     .toEqual({ autoplay: false, loop: false, muted: true, controls: true, paused: true });
   // Vóór een tik: alleen de poster, niet de video.
   await page.waitForTimeout(500);
-  expect(media).toContain('/media/slimme-plus-poster.jpg');
-  expect(media).not.toContain('/media/slimme-plus.mp4');
-  const r = await page.request.get('/media/slimme-plus.mp4');
+  expect(media).toContain('/media/A7-poster.jpg');
+  expect(media).not.toContain('/media/A7-schermopname.mp4');
+  const r = await page.request.get('/media/A7-schermopname.mp4');
   expect(r.status()).toBe(200);
   expect(r.headers()['content-type']).toBe('video/mp4');
+  // Een tekstbeschrijving voor wie de video niet kan of wil zien.
+  await blok.locator('.video-tekst summary').click();
+  await expect(blok.locator('.video-tekst')).toContainText('Vrijdag om 16:00 met Lotte en Daan naar de tandarts');
   expect(b.buiten).toEqual([]);
   expect(b.csp).toEqual([]);
 });
 
-test('Vandaag: het overzicht van wat nú aandacht nodig heeft, met wat gebouwd is', async ({ page }) => {
-  await page.goto('/#vandaag');
-  const v = page.locator('#vandaag');
-  await expect(v.getByRole('heading', { name: 'Wat nú aandacht nodig heeft.' })).toBeVisible();
-  for (const w of ['Straks', 'Te doen', 'Meegedacht', 'Boodschappen']) await expect(v.locator('.rust-lijst strong', { hasText: w })).toBeVisible();
-  await expect(v.locator('.status')).toHaveText('Gebouwd, in test');
+test('Herkenbaar?, Zo werkt het en Vertrouwen: de foto\'s en de echte appschermen laden, elk met een beschrijving', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('#momenten .moment-foto img')).toHaveCount(3);
+  const plaatjes = page.locator('#momenten img, #zo-werkt-het .hoofd-twee img, #vertrouwen img');
+  await expect(plaatjes).toHaveCount(9);
+  for (const img of await plaatjes.all()) {
+    await img.scrollIntoViewIfNeeded();
+    await expect.poll(() => img.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth)).toBeGreaterThan(0);
+    expect((await img.getAttribute('alt'))!.length).toBeGreaterThan(20);
+  }
+  await expect(page.locator('#momenten')).toContainText('Dit werkt al in de testversie.');
+  await expect(page.locator('#zo-werkt-het')).toContainText('Echte app in demomodus, fictief gezin.');
 });
 
 test('navigatie: op telefoon en tablet een menu dat zonder JavaScript opent; breed (vanaf 1040 px) de links in de kop', async ({ page }) => {
@@ -121,19 +141,18 @@ test('navigatie: op telefoon en tablet een menu dat zonder JavaScript opent; bre
   } else {
     const nav = page.getByRole('navigation', { name: 'Hoofdmenu' });
     await expect(nav).toBeVisible();
-    for (const naam of ['Zo werkt het', 'Vandaag', 'De toekomst', 'De test', 'Vragen']) await expect(nav.getByRole('link', { name: naam, exact: true })).toBeVisible();
+    for (const naam of ['Zo werkt het', 'Herkenbaar?', 'De toekomst', 'Vertrouwen', 'Vragen']) await expect(nav.getByRole('link', { name: naam, exact: true })).toBeVisible();
     await expect(page.locator('.menu')).toBeHidden();
   }
 });
 
-test('samen en toekomst: wat gebouwd is staat voorop; de toekomst kort, met labels en een link', async ({ page }) => {
+test('vertrouwen: privacy en eerlijk over wat er is, met de drie labels en een link naar de toekomst', async ({ page }) => {
   await page.goto('/');
-  const samen = page.locator('section', { has: page.locator('#h-samen') });
-  await expect(samen).toContainText('Privé blijft privé');
-  await expect(samen.locator('.status')).toHaveText('Gebouwd, in test');
-  const naartoe = page.locator('section', { has: page.locator('#h-naartoe') });
-  await expect(naartoe.locator('.status').first()).toHaveText('Vakanties · in ontwikkeling');
-  await naartoe.getByRole('link', { name: 'De toekomst van Thuisplanner' }).click();
+  const v = page.locator('#vertrouwen');
+  await expect(v.getByRole('heading', { name: 'Samen overzicht. Met aandacht voor privacy.' })).toBeVisible();
+  await expect(v).toContainText('Privé blijft privé');
+  await expect(v.locator('.eerlijk dt')).toHaveText(['Gebouwd, in test', 'In ontwikkeling', 'Toekomstplan']);
+  await v.getByRole('link', { name: 'De toekomst van Thuisplanner' }).click();
   await expect(page).toHaveURL(/\/toekomst$/);
 });
 
@@ -163,6 +182,7 @@ test('lanceringsmelding uit: de band staat er, maar zonder invoerveld, formulier
   await expect(band.getByRole('heading', { name: 'Thuisplanner komt eraan.', exact: true })).toBeVisible();
   await expect(band).toContainText('Geen nieuwsbrief');
   await expect(band).toContainText('Aanmelden kan binnenkort');
+  await expect(band.locator('#meedoen')).toBeVisible();
   await expect(band).not.toContainText('Laat je e-mailadres achter');
   // Compact zolang er geen formulier is: niet hoger dan het scherm.
   const hoogte = await band.evaluate(el => el.getBoundingClientRect().height);
@@ -175,6 +195,9 @@ test('lanceringsmelding uit: de band staat er, maar zonder invoerveld, formulier
 
 test('interactieve demo: een zin kiezen toont de +, Vandaag en de andere plekken; werkt met muis en toetsenbord, zonder JavaScript', async ({ page, isMobile }) => {
   await page.goto('/#zo-werkt-het');
+  // Ingeklapt, zodat de pagina rustig blijft; openen kan zonder JavaScript.
+  await expect(page.locator('.demo')).toBeHidden();
+  await page.locator('details.probeer:not(.probeer-video) > summary').click();
   const demo = page.locator('.demo');
   const zichtbaar = (cls: string) => demo.locator(`.demo-uitkomst.${cls}`);
   await expect(zichtbaar('demo-a')).toBeVisible();

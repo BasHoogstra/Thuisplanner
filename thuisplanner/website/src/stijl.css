@@ -120,23 +120,10 @@ ul, ol { margin: 0; padding: 0; }
   position: relative; z-index: 1; width: min(270px, 82%); padding: 9px; border-radius: 42px;
   background: var(--vlak); border: 1px solid var(--lijn-sterk); box-shadow: var(--schaduw);
 }
-.scherm { border-radius: 34px; background: var(--bg); padding: 24px 14px 18px; display: grid; gap: 10px; }
-.scherm p { margin: 0; }
-.scherm-datum { font-size: 12px; color: var(--inkt-2); }
-.scherm-groet { font-family: var(--font-kop); font-weight: 800; font-size: 21px; letter-spacing: -.025em; line-height: 1.1; margin-bottom: 4px !important; }
-.straks { background: var(--vlak); border-radius: 16px; padding: 12px 14px; box-shadow: var(--schaduw); display: grid; gap: 1px; }
-.straks-label { font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--inkt-2); }
-.straks-tijd { font-size: 12px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
-.straks-titel { font-family: var(--font-kop); font-weight: 700; font-size: 17px; letter-spacing: -.015em; color: var(--inkt); }
-.rij-sub { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--inkt-2); }
-.stip { width: 7px; height: 7px; border-radius: 50%; flex: none; display: inline-block; }
-.lid-1 { background: var(--lid-1); } .lid-2 { background: var(--lid-2); } .lid-3 { background: var(--lid-3); } .lid-4 { background: var(--lid-4); }
-.scherm-kop { font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--inkt-2); margin-top: 4px !important; padding-left: 2px; }
 .lijst { list-style: none; background: var(--vlak); border: 1px solid var(--lijn); border-radius: 14px; overflow: hidden; }
 .lijst li { display: grid; grid-template-columns: 38px 3px 1fr; gap: 10px; align-items: center; padding: 9px 12px; border-top: 1px solid var(--lijn); font-size: 13px; }
 .lijst li:first-child { border-top: 0; }
 .lijst li.taak { grid-template-columns: 18px 1fr; }
-.lijst-titel { display: flex; align-items: center; gap: 5px; font-weight: 600; color: var(--inkt); }
 .vink { width: 17px; height: 17px; border-radius: 50%; border: 1.6px solid var(--lijn-sterk); }
 /* De + in actie: een zin en wat Thuisplanner erin herkent. */
 .invoer-zin {
@@ -214,14 +201,10 @@ ul, ol { margin: 0; padding: 0; }
 
 /* Schermopname van de echte app, onder de demo. Afspelen alleen op verzoek (geen autoplay, geen herhaling); niet
    smaller dan ~280 px, zodat de tekst in de app leesbaar blijft. */
-.app-video { display: grid; gap: var(--ruimte-6); margin-top: var(--ruimte-10); padding-top: var(--ruimte-8); border-top: 1px solid var(--lijn); }
-.app-video-tekst { display: grid; gap: var(--ruimte-3); align-content: center; max-width: 30em; }
-.app-video-tekst h3, .app-video-tekst p { margin: 0; }
-.app-video-tekst p:not(.klein) { color: var(--inkt-2); }
 .app-video-beeld { margin: 0; display: grid; justify-items: center; gap: var(--ruimte-3); }
-.app-video .telefoon { width: 300px; max-width: 100%; padding: 8px; border-radius: 40px; }
-.app-video video { display: block; width: 100%; height: auto; aspect-ratio: 600 / 1298; border-radius: 32px; background: var(--bg); }
-.app-video figcaption { font-size: var(--tekst-meta); color: var(--inkt-2); text-align: center; }
+.app-video-beeld .telefoon { max-width: 100%; padding: 8px; border-radius: 40px; }
+.app-video-beeld video { display: block; width: 100%; height: auto; aspect-ratio: 600 / 1298; border-radius: 32px; background: var(--bg); }
+.app-video-beeld figcaption { font-size: var(--tekst-meta); color: var(--inkt-2); text-align: center; }
 
 .beloftes { list-style: none; display: grid; gap: var(--ruimte-5); }
 .beloftes li { border-top: 2px solid var(--accent); padding-top: var(--ruimte-4); }
@@ -251,9 +234,6 @@ ul, ol { margin: 0; padding: 0; }
 .band-vak .melding-vlak a { color: var(--accent); }
 .binnenkort-pil { display: inline-flex; align-items: center; gap: 8px; width: fit-content; padding: 6px 14px; border-radius: var(--radius-pil); background: var(--koraal); color: var(--koraal-op) !important; font-weight: 700; font-size: var(--tekst-meta); }
 .binnenkort-pil::before { content: ""; width: 8px; height: 8px; border-radius: 50%; border: 2px solid currentColor; }
-.beta-regel { border-top: 1px solid color-mix(in srgb, var(--band-inkt) 25%, transparent); padding-top: var(--ruimte-4); }
-.beta-regel h3 { color: var(--band-inkt); font-size: 1.05rem; margin-bottom: .3em; }
-.beta-regel p { margin: 0; font-size: var(--tekst); opacity: .9; }
 .band-rij-kort .knoppen { align-self: center; }
 
 /* ===== Lanceringsmelding: het formulier (alleen als de melding aan staat) en het vlak "binnenkort" ===== */
@@ -346,7 +326,6 @@ details > p { padding: 0 20px 16px; margin: 0; color: var(--inkt-2); }
   .opening .knoppen .knop { flex: 0 0 auto; }
   .demo-uitkomst { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .demo-plekken { grid-column: 1 / -1; }
-  .app-video { grid-template-columns: minmax(0, 26em) auto; justify-content: center; align-items: center; gap: var(--ruimte-10); }
   .beloftes { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ruimte-8) var(--ruimte-10); }
   .groeipad { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .bouwstenen { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -367,122 +346,25 @@ details > p { padding: 0 20px 16px; margin: 0; color: var(--inkt-2); }
   .band-rij { grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); gap: var(--ruimte-14); align-items: center; }
   .blok-band-kort { padding: var(--ruimte-14) 0; }
   .blok-band-kort .band-rij { grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr); gap: var(--ruimte-14); }
-  .blok-band-kort .beta-regel { border-top: 0; padding-top: 0; border-left: 1px solid color-mix(in srgb, var(--band-inkt) 25%, transparent); padding-left: var(--ruimte-8); }
 }
 
 /* ===== PROTOTYPE: rustiger homepage (voorstel, niet in de worktree) ===== */
-.rustig { padding: var(--ruimte-8) 0 var(--ruimte-14); }
-.rust-rij { display: flex; flex-direction: column; gap: var(--ruimte-5); }
-.rust-tekst { display: contents; }
-.rust-tekst .label { order: 1; }
-.rust-tekst h1 { order: 2; margin: 0; }
-.rust-tekst .inleiding { order: 3; margin: 0; font-size: 1.15rem; }
-.plus-stroom { order: 4; }
-.rust-tekst .knoppen { order: 5; }
-.rust-tekst .opening-noot { order: 6; }
-.rustig .knoppen .knop { flex: 1 1 100%; }
-.plus-stroom { margin: 0; background: var(--accent-zacht); border-radius: 28px; padding: var(--ruimte-5); display: grid; position: relative; }
-.ps-invoer { background: var(--vlak); border-radius: var(--radius); padding: var(--ruimte-4) var(--ruimte-5); display: grid; gap: var(--ruimte-3); box-shadow: var(--schaduw); }
-.ps-invoer p, .ps-doel p, .meegedacht p { margin: 0; }
-.ps-label { font-size: var(--tekst-label); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--inkt-2); }
-.ps-invoer .invoer-zin { font-size: 1.05rem; }
-.herkend span.aanname { background: var(--vlak); box-shadow: inset 0 0 0 1.5px var(--accent); }
-.ps-lijn { position: relative; height: 34px; display: grid; grid-template-columns: 1fr 1fr; }
-.ps-lijn::before { content: ""; position: absolute; top: 0; left: 50%; height: 12px; border-left: 2px solid var(--accent); opacity: .55; }
-.ps-lijn::after { content: ""; position: absolute; top: 12px; left: 25%; right: 25%; border-top: 2px solid var(--accent); opacity: .55; }
-.ps-lijn span { position: relative; }
-.ps-lijn span::before { content: ""; position: absolute; left: 50%; top: 12px; bottom: 0; border-left: 2px solid var(--accent); opacity: .55; }
-.ps-doelen { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ruimte-3); }
-.ps-doel { background: var(--vlak); border-radius: var(--radius-klein); padding: var(--ruimte-3) var(--ruimte-4); display: grid; gap: 3px; align-content: start; }
-.ps-vandaag { box-shadow: 0 0 0 2px var(--accent); }
-.ps-titel { font-family: var(--font-kop); font-weight: 700; font-size: 1rem; color: var(--inkt); line-height: 1.3; }
-.ps-voet { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ruimte-2) var(--ruimte-3); margin-top: var(--ruimte-4); font-size: var(--tekst-label); color: var(--inkt-2); }
-.vandaag-rij { display: grid; gap: var(--ruimte-8); }
-.vandaag-tekst h2 { margin-bottom: .4em; }
-.rust-lijst { list-style: none; display: grid; margin: var(--ruimte-5) 0; }
-.rust-lijst li { padding: var(--ruimte-3) 0; border-top: 1px solid var(--lijn); color: var(--inkt-2); font-size: var(--tekst); }
-.rust-lijst li:last-child { border-bottom: 1px solid var(--lijn); }
-.rust-lijst strong { display: inline-block; min-width: 128px; color: var(--inkt); }
-.vandaag-beeld { margin: 0; display: grid; justify-items: center; }
-.vandaag-beeld .telefoon { width: min(300px, 86%); }
-.meegedacht { background: var(--accent-zacht); border-radius: 14px; padding: 10px 12px; display: grid; gap: 2px; }
-.md-vraag { font-size: 12.5px; font-weight: 600; color: var(--inkt); }
-.vm-rest { font-style: normal; font-weight: 400; color: var(--inkt-2); font-size: 11.5px; }
 .drie-zinnen { list-style: none; display: grid; gap: var(--ruimte-6); }
 .drie-zinnen li { border-top: 2px solid var(--accent); padding-top: var(--ruimte-4); }
 .drie-zinnen h3 { font-size: 1.2rem; font-weight: 800; letter-spacing: -.02em; margin-bottom: .35em; }
 .drie-zinnen p { margin: 0; color: var(--inkt-2); }
-.samen-voet { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ruimte-2) var(--ruimte-3); margin: var(--ruimte-8) 0 0; }
-.blok-kort { padding: var(--ruimte-10) 0; }
-.naartoe-rij { display: grid; gap: var(--ruimte-5); align-items: center; }
-.naartoe-rij .sectie-intro { margin: 0; }
-.naartoe-chips { display: flex; flex-wrap: wrap; gap: var(--ruimte-2); align-items: center; }
-.naartoe-chips .knop { margin-top: var(--ruimte-3); }
 /* Mijn spullen & documenten: tekst en één rustig voorbeelddossier */
-.spullen-rij { display: grid; gap: var(--ruimte-8); align-items: center; }
-.spullen-tekst .sectie-intro { margin: 0 0 var(--ruimte-4); }
-.spullen-lijst { list-style: none; display: grid; gap: var(--ruimte-2); margin: 0 0 var(--ruimte-5); color: var(--inkt-2); }
-.spullen-lijst li { padding-left: var(--ruimte-5); position: relative; }
-.spullen-lijst li::before { content: ""; position: absolute; left: 0; top: .6em; width: 8px; height: 8px; border-radius: 50%; border: 2px solid var(--accent); }
-.spullen-voet { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ruimte-2) var(--ruimte-3); margin: 0; }
-.dossier { margin: 0; background: var(--vlak); border: 1px solid var(--lijn); border-radius: var(--radius); padding: var(--ruimte-5); display: grid; gap: var(--ruimte-4); max-width: 420px; width: 100%; justify-self: center; }
-.dossier-kop { display: flex; align-items: center; gap: var(--ruimte-3); }
-.dossier-icoon { width: 40px; height: 40px; flex: none; color: var(--accent); background: var(--accent-zacht); border-radius: 12px; padding: 6px; }
-.dossier-naam { margin: 0; font-weight: 800; font-size: 1.1rem; color: var(--inkt); }
-.dossier-sub { margin: 0; font-size: var(--tekst-meta); color: var(--inkt-2); }
-.dossier-gegevens { margin: 0; display: grid; gap: var(--ruimte-2); }
-.dossier-gegevens div { display: flex; justify-content: space-between; gap: var(--ruimte-3); padding-top: var(--ruimte-2); border-top: 1px solid var(--lijn); }
-.dossier-gegevens dt { color: var(--inkt-2); font-size: var(--tekst-meta); }
-.dossier-gegevens dd { margin: 0; color: var(--inkt); font-weight: 600; text-align: right; }
-.dossier-docs { list-style: none; display: flex; flex-wrap: wrap; gap: var(--ruimte-2); margin: 0; }
-.dossier-docs li { font-size: var(--tekst-meta); color: var(--inkt); background: var(--accent-zacht); border-radius: 999px; padding: 4px 12px; }
-.dossier figcaption { margin: 0; }
 @media (min-width: 720px) {
-  .rustig .knoppen .knop { flex: 0 0 auto; }
   .drie-zinnen { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--ruimte-10); }
-}
-@media (min-width: 900px) {
-  .rustig { padding: var(--ruimte-20) 0; }
-  .rust-rij { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--ruimte-14); align-items: center; }
-  .rust-tekst { display: flex; flex-direction: column; gap: var(--ruimte-6); align-items: flex-start; }
-  .rust-rij .rust-tekst > * { order: 0; }
-  .plus-stroom { padding: var(--ruimte-8); }
-  .vandaag-rij { grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); gap: var(--ruimte-14); align-items: center; }
-  .naartoe-rij { grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: var(--ruimte-10); }
-  .spullen-rij { grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: var(--ruimte-10); }
-  .blok-kort { padding: var(--ruimte-14) 0; }
 }
 /* Verfijning na toetsing aan "rust vóór informatiedichtheid" */
 .demo-plekken li:not(.demo-stap) { background: transparent; border-radius: 0; padding: var(--ruimte-3) 0; border-top: 1px solid color-mix(in srgb, var(--accent) 25%, transparent); }
 .demo-plus { box-shadow: none; }
-@media (max-width: 899px) {
-  .plus-stroom { padding: var(--ruimte-3); border-radius: 22px; }
-  .ps-invoer { padding: var(--ruimte-3); gap: var(--ruimte-2); box-shadow: var(--schaduw-1); }
-  .ps-invoer .invoer-zin { font-size: var(--tekst-meta); }
-  .ps-label { font-size: 10.5px; }
-  .ps-lijn { height: 24px; }
-  .ps-doel { padding: var(--ruimte-2) var(--ruimte-3); }
-  .ps-titel { font-size: var(--tekst-meta); }
-  .ps-doel .rij-sub { display: none; }
-  .ps-voet { margin-top: var(--ruimte-2); }
-  .rustig { padding-top: var(--ruimte-5); }
-  .rust-tekst .inleiding { font-size: var(--tekst); }
-}
-@media (min-width: 900px) {
-  .rust-rij { grid-template-columns: minmax(0, 1.12fr) minmax(0, .88fr); gap: var(--ruimte-10); }
-}
 
 /* ===== Versie 2: warmte, leesbaarheid en de werkende hoofdactie ===== */
 /* De hoofdactie zolang de lanceringsmelding uit staat: "Bekijk hoe het werkt" (diepgroen, de standaardknop). */
 .knop-hoofd { background: var(--accent); color: var(--accent-inkt); }
 /* Warmte in de opening: één koraal accent achter het voorbeeld, een zachte schaduw; rustig maar niet leeg. */
-.plus-stroom { isolation: isolate; }
-.plus-stroom::after { content: ""; position: absolute; z-index: -1; width: 88px; height: 88px; right: -22px; top: -26px; border-radius: 50%; background: var(--koraal); opacity: .8; }
-.plus-stroom > * { position: relative; }
-@media (min-width: 900px) {
-  .plus-stroom { box-shadow: var(--schaduw-1); }
-  .plus-stroom::after { width: 110px; height: 110px; right: -34px; top: -38px; }
-}
 /* Leesbaar op laptop en telefoon: de demo en het voorbeeld iets groter. */
 .vm-groet { font-size: 19px; }
 .vm-label, .vm-kop { font-size: 11px; }
@@ -494,18 +376,180 @@ details > p { padding: 0 20px 16px; margin: 0; color: var(--inkt-2); }
 .demo-plekken li:not(.demo-stap) { font-size: var(--tekst); }
 .demo-keuze label { font-size: var(--tekst); }
 .herkend span { font-size: 12.5px; padding: 3px 10px; }
-.md-vraag { font-size: 13.5px; }
-.ps-label { font-size: 11.5px; }
-@media (max-width: 899px) { .ps-label { font-size: 11px; } .ps-titel { font-size: 14.5px; } }
 /* Lage telefoonschermen: de opening compacter, zodat het voorbeeld én de hoofdactie in het eerste scherm passen. */
-@media (max-width: 640px) and (max-height: 800px) {
-  .rustig { padding-top: var(--ruimte-3); }
-  .rust-rij { gap: var(--ruimte-3); }
-  .rust-tekst .label { font-size: var(--tekst-label); padding: 4px 10px; }
-  .ps-lijn { height: 18px; }
-  .ps-invoer { gap: 6px; }
-  .ps-voet { margin-top: 6px; }
-  .ps-voet span:last-child { display: none; }
-  .rust-tekst .knoppen { gap: var(--ruimte-2); }
-  .rustig .knop-groot { min-height: var(--hoogte); }
+
+/* Homepage, ontwerp 4g (november 2026): hero met sfeerbeeld, Herkenbaar?, Zo werkt het met echte appschermen,
+   Vertrouwen en de lanceringsband. Overgenomen uit de goedgekeurde mockup 4g, zonder de mockup-onderdelen. */
+
+/* Hero: gecentreerde kop, brede foto eronder, los telefoonframe over de onderrand. Geen beweging. */
+.hero2 { padding: var(--ruimte-10) 0 var(--ruimte-20); text-align: center; }
+.hero2-tekst { max-width: 760px; margin: 0 auto; }
+.hero2-tekst h1 { margin: var(--ruimte-4) 0 var(--ruimte-4); }
+.hero2-tekst .inleiding { max-width: 34em; margin: 0 auto var(--ruimte-6); }
+.hero2-knoppen { justify-content: center; }
+.hero2-noot { font-size: 14px; color: var(--inkt-2); margin: var(--ruimte-3) 0 0; }
+
+.hero2-beeld { position: relative; max-width: 1280px; margin: var(--ruimte-10) auto 0; padding: 0 var(--ruimte-6); }
+.hero2-foto { border-radius: 28px; overflow: hidden; aspect-ratio: 3 / 2; background: var(--vlak-2); }
+.hero2-foto img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.hero2-onderschrift { text-align: left; font-size: 13px; color: var(--inkt-2); margin: var(--ruimte-3) 0 0; max-width: 58%; }
+
+/* Het telefoonframe om een echt appscherm: donker in het lichte thema, een vlak in het donkere. */
+.tf { width: 240px; padding: 9px; border-radius: 46px; background: var(--inkt); box-shadow: var(--schaduw); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .tf { background: var(--vlak-2); } }
+:root[data-theme="dark"] .tf { background: var(--vlak-2); }
+.hero2-beeld .tf { position: absolute; right: calc(8% + var(--ruimte-6)); bottom: -88px; width: clamp(200px, 19vw, 256px); }
+
+@media (max-width: 640px) {
+  .hero2 { padding-top: var(--ruimte-8); padding-bottom: var(--ruimte-10); }
+  .hero2-beeld { padding: 0; margin-top: var(--ruimte-8); }
+  .hero2-foto { border-radius: 0; aspect-ratio: 4 / 5; }
+  /* Tijdelijk: uitsnede van het liggende beeld. Straks een eigen staand beeld (1024 × 1536) met rust onderaan. */
+  .hero2-foto img { object-position: 30% 50%; }
+  .hero2-beeld .tf { position: relative; right: auto; bottom: auto; width: 200px; margin: -120px auto 0; }
+  .hero2-onderschrift { text-align: center; max-width: none; padding: 0 var(--ruimte-4); }
 }
+
+/* Herkenbaar? Drie momenten. */
+.momenten { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--ruimte-8); }
+@media (min-width: 760px) { .momenten { grid-template-columns: repeat(3, 1fr); gap: var(--ruimte-6); } }
+.moment h3 { margin: var(--ruimte-4) 0 var(--ruimte-2); }
+.moment p { margin: 0 0 var(--ruimte-3); color: var(--inkt-2); }
+
+/* Zo werkt het: drie echte schermen, recht naast elkaar. */
+
+/* Eén rustige fade-in bij het scrollen, alleen CSS, alleen waar de browser het kan, en uit bij minder beweging. */
+@keyframes verschijn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .verschijn { animation: verschijn linear both; animation-timeline: view(); animation-range: entry 0% entry 45%; }
+  }
+}
+
+.beeldverantwoording { font-size: 13px; color: var(--inkt-2); }
+
+/* Ronde 2: compacter, zodat de foto in het eerste scherm komt; de telefoon kleiner en buiten de mensen. */
+.hero2 { padding-top: var(--ruimte-8); }
+.hero2-tekst h1 { margin: var(--ruimte-3) 0; }
+.hero2-tekst .inleiding { margin-bottom: var(--ruimte-5); }
+.hero2-beeld { margin-top: var(--ruimte-8); }
+.hero2-foto { aspect-ratio: 16 / 9; }
+.hero2-foto img { object-position: 50% 62%; }
+.hero2-beeld .tf { width: clamp(180px, 17vw, 224px); bottom: -64px; right: calc(9% + var(--ruimte-6)); }
+@media (max-width: 640px) {
+  .hero2-noot { display: none; }
+  .hero2-tekst .inleiding { margin-bottom: var(--ruimte-4); }
+  .hero2-beeld { margin-top: var(--ruimte-6); }
+  .hero2-foto { aspect-ratio: 1 / 1; }
+  .hero2-foto img { object-position: 34% 50%; }
+  .hero2-beeld .tf { width: 160px; right: auto; bottom: auto; margin: -150px var(--ruimte-5) 0 auto; }
+  .hero2-onderschrift { text-align: right; padding: 0 var(--ruimte-5); }
+}
+
+/* Ronde 3: verhaallijn herkenning → voordeel → echte app → vertrouwen → aanmelden. */
+
+/* Herkenbaar? compact: drie staande foto's naast elkaar; op telefoon foto links, tekst rechts. */
+.blok-compact { padding-top: var(--ruimte-14); padding-bottom: var(--ruimte-14); }
+.momenten { max-width: 1040px; }
+.moment h3 { font-size: var(--kop-3); margin: var(--ruimte-4) 0 var(--ruimte-1); }
+.moment p { font-size: 15px; line-height: 1.55; margin: 0; }
+.moment p strong { color: var(--inkt); font-weight: 600; }
+.momenten-voet { margin: var(--ruimte-6) 0 0; }
+@media (max-width: 759px) {
+  .momenten { gap: var(--ruimte-5); }
+  .moment { display: grid; grid-template-columns: 38% 1fr; gap: var(--ruimte-4); align-items: center; }
+  .moment h3 { margin-top: 0; }
+}
+
+/* Zo werkt het: kleinere telefoons die alleen het bovenste deel tonen ("kijkvenster"). Breed genoeg
+   voor leesbare tekst: scherm 242 px op 390 px app-breedte = 62 %, dus 17 px wordt ca. 10,5 px en een kop van 22 px ca. 13,5 px. */
+.sectie-kop-midden { text-align: center; }
+.trio-stap { margin: 0; font-size: 15px; color: var(--inkt-2); }
+.trio-stap strong { display: block; font-family: var(--font-kop); font-size: var(--kop-3); color: var(--inkt); margin-bottom: 2px; }
+.trio-voet { text-align: center; margin: 0 0 var(--ruimte-10); }
+@media (max-width: 759px) {
+  /* Op telefoon naast elkaar te vegen, zonder automatische beweging; elk kijkvenster even leesbaar. */
+}
+
+/* De video en de demo naast elkaar; de demo ingeklapt, zodat de pagina rustig blijft. */
+.zien-rij { display: grid; gap: var(--ruimte-8); }
+.probeer { background: var(--vlak); border: 1px solid var(--lijn); border-radius: 24px; padding: var(--ruimte-5) var(--ruimte-6); }
+.probeer > summary { cursor: pointer; font-family: var(--font-kop); font-weight: 700; font-size: var(--kop-3); min-height: 44px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.probeer[open] > summary { margin-bottom: var(--ruimte-5); }
+
+/* Vertrouwen: samen en privacy links, eerlijk over beschikbaarheid rechts. */
+.vertrouwen-rij { display: grid; gap: var(--ruimte-10); align-items: start; }
+@media (min-width: 900px) { .vertrouwen-rij { grid-template-columns: 1.4fr 1fr; } }
+.drie-zinnen-smal { grid-template-columns: 1fr !important; gap: var(--ruimte-4) !important; margin-top: var(--ruimte-6); }
+.drie-zinnen-smal h3 { margin-bottom: 2px; }
+.eerlijk { background: var(--vlak-2); border-radius: 24px; padding: var(--ruimte-6); }
+.eerlijk h3 { margin: 0 0 var(--ruimte-4); }
+.eerlijk dl { margin: 0; display: grid; gap: var(--ruimte-4); }
+.eerlijk dt { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+.eerlijk dd { margin: 2px 0 0; font-size: 15px; color: var(--inkt-2); }
+
+/* De band: de regel over de besloten test onder het formulier. */
+.band-test { font-size: 14px; color: var(--band-inkt); opacity: .9; margin: var(--ruimte-4) 0 0; }
+
+/* Ronde 3b: kleinere momenten, gecentreerde kop, video en demo compact naast elkaar. */
+.momenten { max-width: 900px; }
+.sectie-kop-midden { margin-left: auto; margin-right: auto; }
+@media (min-width: 900px) {
+  .zien-rij { grid-template-columns: 1fr 1fr; align-items: start; border-top: 1px solid var(--lijn); padding-top: var(--ruimte-8); }
+}
+
+/* Ronde 4: één groot hoofdscherm met twee ondersteunende uitsneden, in plaats van drie kleine telefoons.
+   Hoofdscherm 320 px (scherm 302 px = 77 % van de app-breedte: 17 px wordt ca. 13 px).
+   Uitsneden op volle app-breedte, 300 px breed (77 %), alleen het relevante deel in de hoogte. */
+.hoofd-twee { display: grid; gap: var(--ruimte-8); justify-items: center; margin-bottom: var(--ruimte-4); }
+.hoofd-twee figure { margin: 0; }
+.tf.tf-groot { width: 320px; margin: 0 auto var(--ruimte-4); }
+.ht-hoofd .trio-stap, .ht-steun .trio-stap { max-width: 320px; margin: 0 auto; text-align: center; }
+.ht-steun { display: grid; gap: var(--ruimte-8); width: 100%; max-width: 320px; }
+.uitsnede { width: 100%; aspect-ratio: 390 / 230; border-radius: 22px; background: var(--bg); border: 1px solid var(--lijn);
+            box-shadow: var(--schaduw); display: flex; align-items: center;
+            justify-content: center; padding: var(--ruimte-4); margin-bottom: var(--ruimte-3); }
+@media (min-width: 900px) {
+  .hoofd-twee { grid-template-columns: auto 320px; justify-content: center; align-items: center; column-gap: var(--ruimte-14); }
+  .ht-steun .trio-stap { text-align: left; }
+}
+@media (max-width: 759px) {
+  .tf.tf-groot { width: 280px; }
+  .ht-steun { max-width: none; }
+}
+
+/* Ronde 4b: de lange schermopname minder prominent, ingeklapt naast de demo. */
+@media (min-width: 900px) { .zien-rij { align-items: start; } }
+.probeer-video .app-video-beeld { margin: 0 auto; text-align: center; }
+.probeer-video .telefoon { width: 220px; margin: 0 auto var(--ruimte-3); }
+
+/* B1-test: het staande mobiele beeld, uitsnede 1:1. De verticale positie bepaalt wat er in het vierkant valt. */
+@media (max-width: 640px) { .hero2-foto img { object-position: 50% 56%; } }
+
+/* Ronde 4c (2 november): echte opnames uit commit 796628a in plaats van plekhouders. */
+.tf.tf-met-beeld { padding: 9px; }
+.tf-img { display: block; width: 100%; height: auto; border-radius: 37px; background: var(--bg); }
+.hero2-beeld .tf.tf-met-beeld .tf-img { border-radius: 30px; }
+.uitsnede.met-beeld { aspect-ratio: auto; padding: 0; display: block; overflow: hidden; background: var(--vlak); }
+.uitsnede.met-beeld img { display: block; width: 100%; height: auto; }
+.ht-steun-drie { gap: var(--ruimte-6); }
+@media (min-width: 900px) { .hoofd-twee { grid-template-columns: auto 360px; } .ht-steun-drie { max-width: 360px; } }
+.zin-beeld { margin-top: var(--ruimte-3); max-width: 360px; border-radius: 16px; }
+.video-tekst { margin-top: 6px; font-size: 13px; text-align: left; }
+.video-tekst summary { cursor: pointer; min-height: 24px; }
+@media (max-width: 759px) { .tf.tf-groot { width: min(320px, calc(100vw - 40px)); } }
+
+/* Ronde 4d: nieuwe hoofdkop; de belofte als rustige, ondergeschikte regel eronder. */
+.hero2-tekst h1 { font-size: clamp(2.1rem, 6.4vw, 3.6rem); }
+.hero2-belofte { font-family: var(--font-kop); font-weight: 600; font-size: clamp(1rem, 2.6vw, 1.2rem); letter-spacing: -.01em;
+  color: var(--inkt-2); margin: 0 0 var(--ruimte-4); }
+@media (min-width: 900px) { .hero2-tekst { max-width: 1000px; } }
+
+/* Ronde 4f: de drie foto's van Herkenbaar? (4:5). */
+.moment-foto { aspect-ratio: 4 / 5; border-radius: 22px; overflow: hidden; background: var(--vlak-2); }
+.moment-foto img { display: block; width: 100%; height: 100%; object-fit: cover; }
+@media (max-width: 759px) { .moment-foto { border-radius: 16px; } }
+
+/* 4g, mobiel: het vierkante staande sfeerbeeld (variant B) en het onderschrift links. */
+@media (max-width: 640px) { .hero2-foto { aspect-ratio: 1 / 1; } .hero2-foto img { object-position: 50% 50%; } .hero2-onderschrift { text-align: left; padding: 0 var(--ruimte-4); margin-top: var(--ruimte-3); } }
+.hero2 { padding-bottom: var(--ruimte-10); }

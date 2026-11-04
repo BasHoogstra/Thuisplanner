@@ -70,7 +70,7 @@ test('de band met het formulier: label, toestemming niet vooraf aangevinkt, priv
   await expect(formulier.getByRole('checkbox')).toHaveAttribute('required', '');
   await expect(formulier.getByRole('link', { name: 'privacyverklaring' })).toHaveAttribute('href', '/privacy#lanceringsmelding');
   // De hoofdactie is nu de aanmelding.
-  await expect(page.locator('.rust-tekst a.knop-koraal')).toHaveText('Hoor als eerste wanneer we live gaan');
+  await expect(page.locator('.hero2-tekst a.knop-koraal')).toHaveText('Hoor als eerste wanneer we live gaan');
   // Bij openen wordt Turnstile niet geladen; pas zodra iemand het formulier gebruikt.
   await page.waitForLoadState('networkidle');
   expect(turnstileGeladen).toEqual([]);

@@ -1,84 +1,109 @@
 <!-- titel: Thuisplanner · Minder onthouden. Meer geregeld. | beschrijving: Zeg in gewone taal wat je wilt regelen. Thuisplanner herkent wat je bedoelt en zet het overal waar het hoort. Nu in ontwikkeling en in een besloten test. -->
-    <section class="opening rustig" aria-labelledby="h-opening">
-      <div class="breedte rust-rij">
-        <div class="rust-tekst">
-          <p class="label label-koraal">In ontwikkeling · besloten test</p>
-          <h1 id="h-opening">Minder onthouden.<br><span class="accent">Meer geregeld.</span></h1>
-          <p class="inleiding">Zeg in gewone taal wat je wilt regelen. Thuisplanner herkent wat je bedoelt en zet het, na jouw ja, overal waar het hoort.</p>
-          <div class="knoppen">
-            <a class="knop knop-groot {{HOOFDACTIE_KLASSE}}" href="{{HOOFDACTIE_HREF}}">{{HOOFDACTIE_TEKST}}</a>
-            <a class="knop knop-groot knop-tweede" href="{{START_HREF}}">{{START_TEKST}}</a>
-          </div>
-          <p class="opening-noot">Thuisplanner is nu in een besloten test. Zelf een account maken kan nog niet.<!-- als:lancering-uit --> Wil je horen wanneer we live gaan? <a href="#lancering">Aanmelden kan binnenkort</a>.<!-- /als:lancering-uit --></p>
+    <section class="hero2" aria-labelledby="h-opening">
+      <div class="breedte hero2-tekst">
+        <p class="label label-koraal">Voor gezinnen · nu in een besloten test</p>
+        <h1 id="h-opening">Meer overzicht.<br><span class="accent">Meer rust voor het hele&nbsp;gezin.</span></h1>
+        <p class="hero2-belofte">Minder onthouden. Meer geregeld.</p>
+        <p class="inleiding">De agenda, taken en boodschappen van jullie gezin op één plek. Met&nbsp;Thuisplanner regel je samen wat er thuis moet gebeuren.</p>
+        <div class="knoppen hero2-knoppen">
+          <a class="knop knop-groot {{HOOFDACTIE_KLASSE}}" href="{{HOOFDACTIE_HREF}}">{{HOOFDACTIE_TEKST}}</a>
+<!-- als:lancering-aan -->
+          <a class="knop knop-groot knop-tweede" href="/#zo-werkt-het">Bekijk hoe het werkt</a>
+<!-- /als:lancering-aan -->
+<!-- als:lancering-uit -->
+          <a class="knop knop-groot knop-tweede" href="{{START_HREF}}">{{START_TEKST}}</a>
+<!-- /als:lancering-uit -->
         </div>
-        <figure class="plus-stroom">
-          <div class="ps-invoer">
-            <p class="ps-label">De slimme +</p>
-            <p class="invoer-zin">zwemles Daan donderdag 16:00 elke week</p>
-            <p class="herkend"><span class="aanname">Afspraak</span><span>elke week op donderdag</span><span>16:00</span><span>met Daan</span></p>
-          </div>
-          <div class="ps-lijn" aria-hidden="true"><span></span><span></span></div>
-          <div class="ps-doelen">
-            <div class="ps-doel">
-              <p class="ps-label">Agenda</p>
-              <p class="ps-titel">Donderdag 16:00 · Zwemles</p>
-              <p class="rij-sub"><span class="stip lid-3"></span>Daan · elke week op donderdag</p>
-            </div>
-            <div class="ps-doel ps-vandaag">
-              <p class="ps-label">Vandaag · Binnenkort</p>
-              <p class="ps-titel">Morgen 16:00 · Zwemles</p>
-              <p class="rij-sub">Ook morgen: 08:30 Gym</p>
-            </div>
-          </div>
-          <figcaption class="ps-voet"><span class="status status-beta">Gebouwd, in test</span><span>Eén afspraak, op twee plekken · conceptweergave</span></figcaption>
-        </figure>
+<!-- als:lancering-aan -->
+        <p class="hero2-noot">Precies één e-mail, op de dag dat Thuisplanner opengaat.</p>
+<!-- /als:lancering-aan -->
+<!-- als:lancering-uit -->
+        <p class="hero2-noot">Wil je horen wanneer we live gaan? <a href="#lancering">Aanmelden kan binnenkort</a>.</p>
+<!-- /als:lancering-uit -->
       </div>
+      <figure class="hero2-beeld">
+        <div class="hero2-foto">
+          <picture><source media="(max-width: 640px)" type="image/webp" srcset="/media/hero-mobiel-B-780.webp 780w, /media/hero-mobiel-B-1170.webp 1170w, /media/hero-mobiel-B-1320.webp 1320w" sizes="100vw"><source type="image/webp" srcset="/media/hero-desktop-1280.webp 1280w, /media/hero-desktop-1920.webp 1920w, /media/hero-desktop-2560.webp 2560w" sizes="min(1232px, calc(100vw - 48px))"><img src="/media/hero-desktop-1280.webp" width="1280" height="720" fetchpriority="high" alt="Ochtend aan de ontbijttafel: een moeder met een mok koffie lacht naar haar dochter; op tafel staat een telefoon met Thuisplanner, en de zoon loopt met zijn rugzak en tas naar de deur."></picture>
+        </div>
+        <figcaption class="hero2-onderschrift">Sfeerbeeld. Op de telefoon: de echte app in demomodus, met een fictief gezin.</figcaption>
+      </figure>
     </section>
 
-    <section class="blok" id="vandaag" aria-labelledby="h-vandaag">
-      <div class="breedte vandaag-rij">
-        <div class="vandaag-tekst">
-          <p class="oog">Vandaag</p>
-          <h2 id="h-vandaag">Wat nú aandacht nodig heeft.</h2>
-          <p class="sectie-intro">Vandaag is geen tweede agenda. Het laat zien wat er voor jou op dit moment toe doet, en houdt de rest rustig.</p>
-          <ul class="rust-lijst">
-            <li><strong>Straks</strong> de eerstvolgende afspraak, met wie en waar</li>
-            <li><strong>Te doen</strong> ook wat is blijven liggen</li>
-            <li><strong>Meegedacht</strong> een voorbereiding voor morgen, zoals de gymtas</li>
-            <li><strong>Boodschappen</strong> wat er nog op de lijst staat</li>
-          </ul>
-          <p class="klein">Een rustige dag ziet er ook rustig uit. <span class="status status-beta">Gebouwd, in test</span></p>
+    <section class="blok blok-compact" id="momenten" aria-labelledby="h-momenten">
+      <div class="breedte">
+        <div class="sectie-kop">
+          <p class="oog">Herkenbaar?</p>
+          <h2 id="h-momenten">Het gewone geregel. Rustig geregeld.</h2>
         </div>
-        <figure class="vandaag-beeld" aria-hidden="true">
-          <div class="telefoon">
-            <div class="scherm">
-              <p class="scherm-datum">Donderdag</p>
-              <p class="scherm-groet">Goedemorgen, Eva</p>
-              <div class="straks">
-                <p class="straks-label">Straks</p>
-                <p class="straks-tijd">16:00 – 16:45</p>
-                <p class="straks-titel">Zwemles</p>
-                <p class="rij-sub"><span class="stip lid-3"></span>Daan · Sportfondsenbad</p>
-              </div>
-              <p class="scherm-kop">Te doen</p>
-              <ul class="lijst">
-                <li class="taak"><span class="vink"></span><span class="lijst-titel">Formulier schoolreis <em class="vm-rest">sinds gisteren</em></span></li>
-              </ul>
-              <div class="meegedacht"><p class="straks-label">Meegedacht</p><p class="md-vraag">Morgen 08:30 gym · Lotte. Gymtas inpakken vanavond?</p></div>
-              <p class="scherm-kop">Boodschappen</p>
-              <p class="vm-rij vm-stil">Brood, melk en nog 2</p>
+        <ul class="momenten">
+          <li class="moment verschijn">
+            <div class="moment-foto"><picture><source type="image/webp" srcset="/media/moment-1-gymtas-480.webp 480w, /media/moment-1-gymtas-800.webp 800w, /media/moment-1-gymtas-1122.webp 1122w" sizes="(max-width: 759px) 38vw, 284px"><img src="/media/moment-1-gymtas-800.jpg" width="800" height="1000" loading="lazy" decoding="async" alt="Een gepakte gymtas met gymschoenen staat klaar op het bankje bij de voordeur, onder de kapstok met kinderjassen."></picture></div>
+            <div class="moment-tekst">
+              <h3>“Gymtas voor morgen al klaargelegd?”</h3>
+              <p><strong>Thuisplanner denkt mee.</strong> Heeft Lotte morgen gym, dan vraagt Vandaag: “Gymtas inpakken vanavond?” Eén tik zet het op je lijst.</p>
             </div>
-          </div>
-        </figure>
+          </li>
+          <li class="moment verschijn">
+            <div class="moment-foto"><picture><source type="image/webp" srcset="/media/moment-2-boodschappen-480.webp 480w, /media/moment-2-boodschappen-800.webp 800w, /media/moment-2-boodschappen-1122.webp 1122w" sizes="(max-width: 759px) 38vw, 284px"><img src="/media/moment-2-boodschappen-800.jpg" width="800" height="1000" loading="lazy" decoding="async" alt="Een hand pakt een pak melk uit een boodschappentas op het aanrecht, met bananen en tomaten ernaast."></picture></div>
+            <div class="moment-tekst">
+              <h3>“Hadden we nog melk?”</h3>
+              <p><strong>Eén lijst voor het hele huishouden.</strong> Wat de één afvinkt, is voor iedereen afgevinkt.</p>
+            </div>
+          </li>
+          <li class="moment verschijn">
+            <div class="moment-foto"><picture><source type="image/webp" srcset="/media/moment-3-zwemtas-480.webp 480w, /media/moment-3-zwemtas-800.webp 800w, /media/moment-3-zwemtas-1122.webp 1122w" sizes="(max-width: 759px) 38vw, 284px"><img src="/media/moment-3-zwemtas-800.jpg" width="800" height="1000" loading="lazy" decoding="async" alt="Een zwemtas, een gestreepte handdoek en een zwembril liggen klaar op een keukenstoel, naast een telefoon met Thuisplanner: vandaag om 09:15 zwemles met Daan."></picture></div>
+            <div class="moment-tekst">
+              <h3>“Zwemles, elke woensdag.”</h3>
+              <p><strong>Eén keer invoeren. Elke week geregeld.</strong> Na jouw ja staat het elke week in de agenda.</p>
+            </div>
+          </li>
+        </ul>
+        <p class="klein momenten-voet">Dit werkt al in de testversie.</p>
       </div>
     </section>
 
     <section class="blok blok-salie" id="zo-werkt-het" aria-labelledby="h-zo">
       <div class="breedte">
-        <div class="sectie-kop">
-          <p class="oog">Probeer de slimme +</p>
-          <h2 id="h-zo">Eén keer vertellen. Samen geregeld.</h2>
+        <div class="sectie-kop sectie-kop-midden">
+          <p class="oog">Zo werkt het</p>
+          <h2 id="h-zo">Eén zin. Alles staat waar het hoort.</h2>
         </div>
+        <div class="hoofd-twee">
+          <figure class="ht-hoofd verschijn">
+            <div class="tf tf-groot tf-met-beeld"><picture><source type="image/webp" srcset="/media/A3-agenda-vrijdag-volledig-640.webp 640w, /media/A3-agenda-vrijdag-volledig-960.webp 960w" sizes="(max-width: 760px) min(302px, calc(100vw - 58px)), 302px"><img class="tf-img" src="/media/A3-agenda-vrijdag-volledig-640.png" width="640" height="1385" loading="lazy" decoding="async" alt="Thuisplanner, Agenda van de week 28 juni tot 4 juli: vrijdag 2 is gekozen en toont om 16:00 Naar de tandarts, met Lotte en Daan."></picture></div>
+          </figure>
+          <div class="ht-steun ht-steun-drie">
+            <figure class="verschijn">
+              <div class="uitsnede met-beeld"><picture><source type="image/webp" srcset="/media/A2-slimme-plus-blad-800.webp 800w, /media/A2-slimme-plus-blad-1110.webp 1110w" sizes="(max-width: 900px) calc(100vw - 32px), 360px"><img src="/media/A2-slimme-plus-blad-800.png" width="800" height="589" loading="lazy" decoding="async" alt="De slimme +: de zin Vrijdag om 16:00 met Lotte en Daan naar de tandarts wordt herkend als Naar de tandarts, overmorgen om 16:00, met Lotte en Daan, gedeeld met het huishouden."></picture></div>
+              <figcaption class="trio-stap"><strong>1 · Typ gewoon wat je wilt regelen</strong>“Vrijdag om 16:00 met Lotte en Daan naar de tandarts”. Je ziet wat Thuisplanner herkent, en bevestigt.</figcaption>
+            </figure>
+            <figure class="verschijn">
+              <div class="uitsnede met-beeld"><picture><source type="image/webp" srcset="/media/A3-tandarts-rij-800.webp 800w, /media/A3-tandarts-rij-1074.webp 1074w" sizes="(max-width: 900px) calc(100vw - 32px), 360px"><img src="/media/A3-tandarts-rij-800.png" width="800" height="98" loading="lazy" decoding="async" alt="Agendarij op vrijdag 2 juli: 16:00, Naar de tandarts, Lotte en nog één."></picture></div>
+              <figcaption class="trio-stap"><strong>2 · Het staat in de agenda</strong>Vrijdag 2 juli, 16:00, met Lotte en Daan.</figcaption>
+            </figure>
+            <figure class="verschijn">
+              <div class="uitsnede met-beeld"><picture><source type="image/webp" srcset="/media/A4-binnenkort-uitsnede-800.webp 800w, /media/A4-binnenkort-uitsnede-1170.webp 1170w" sizes="(max-width: 900px) calc(100vw - 32px), 360px"><img src="/media/A4-binnenkort-uitsnede-800.png" width="800" height="449" loading="lazy" decoding="async" alt="Vandaag, Binnenkort: morgen 08:30 gym en 17:30 eten bij oma; vrijdag 2 om 16:00 naar de tandarts; zaterdag 3 om 19:30 ouderavond groep 4."></picture></div>
+              <figcaption class="trio-stap"><strong>3 · En op Vandaag</strong>Onder Binnenkort: “vr 2 · 16:00 Naar de tandarts”.</figcaption>
+            </figure>
+          </div>
+        </div>
+        <p class="klein trio-voet">Echte app in demomodus, fictief gezin.</p>
+        <div class="zien-rij">
+          <details class="probeer probeer-video">
+            <summary>Bekijk de schermopname <span class="klein">(20 seconden, zonder geluid)</span></summary>
+            <!-- A7, commit 796628a. Later te vervangen door de korte promotievideo. -->
+            <figure class="app-video-beeld">
+              <div class="telefoon">
+                <video controls muted playsinline preload="none" width="600" height="1298" poster="/media/A7-poster.jpg"
+                       aria-label="Schermopname van de app: in de Agenda een afspraak toevoegen met de slimme +, en die terugzien op vrijdag 2 juli">
+                  <source src="/media/A7-schermopname.mp4" type="video/mp4">
+                </video>
+              </div>
+              <figcaption>Echte app in demomodus, fictief gezin. <details class="video-tekst"><summary>Tekstbeschrijving</summary>In de Agenda van de week 28 juni tot 4 juli staat op vrijdag 2 nog niets. Via de groene + wordt getypt: “Vrijdag om 16:00 met Lotte en Daan naar de tandarts”. Thuisplanner herkent “Naar de tandarts, overmorgen om 16:00, met Lotte en Daan, gedeeld met het huishouden”. Na toevoegen staat op vrijdag 2 om 16:00 “Naar de tandarts”, met Lotte en Daan.</details></figcaption>
+            </figure>
+          </details>
+          <details class="probeer">
+            <summary>Probeer de slimme + zelf <span class="klein">(voorbeeld, niet verbonden met de app)</span></summary>
         <div class="demo">
           <input class="demo-keuze-veld" type="radio" name="demo-zin" id="demo-a" checked>
           <input class="demo-keuze-veld" type="radio" name="demo-zin" id="demo-b">
@@ -161,92 +186,30 @@
           </div>
           <p class="demo-voet">Interactieve voorbeeldweergave · fictief gezin · niet verbonden met de app</p>
         </div>
-
-        <div class="app-video">
-          <div class="app-video-tekst">
-            <h3>Zo ziet het eruit in de app</h3>
-            <p>Eén zin typen, controleren wat Thuisplanner herkent, en bevestigen. Daarna staat de afspraak in de Agenda, en op Vandaag onder Binnenkort.</p>
-            <p class="klein"><span class="status status-beta">Gebouwd, in test</span></p>
-          </div>
-          <figure class="app-video-beeld">
-            <div class="telefoon">
-              <video controls muted playsinline preload="none" width="600" height="1298" poster="/media/slimme-plus-poster.jpg"
-                     aria-label="Schermopname van de app: een afspraak toevoegen met de slimme +, en die terugzien in de Agenda en op Vandaag">
-                <source src="/media/slimme-plus.mp4" type="video/mp4">
-              </video>
-            </div>
-            <figcaption>Echte app, fictief gezin · 19 seconden, zonder geluid</figcaption>
-          </figure>
+          </details>
         </div>
       </div>
     </section>
 
-    <section class="blok" aria-labelledby="h-samen">
-      <div class="breedte">
-        <div class="sectie-kop">
-          <p class="oog">Samen</p>
-          <h2 id="h-samen">Eén huishouden, met privacy.</h2>
-        </div>
-        <ul class="drie-zinnen">
-          <li><h3>Iedereen ziet hetzelfde</h3><p>Wat de één toevoegt of afvinkt, staat meteen bij de ander. Geen appjes over en weer.</p></li>
-          <li><h3>Privé blijft privé</h3><p>Een privé-afspraak zien anderen alleen als "bezet". Ze weten dat je er niet bent, niet waarom.</p></li>
-          <li><h3>Iedereen hoort erbij</h3><p>Ook kinderen staan in de planning, zonder eigen account.</p></li>
-        </ul>
-        <p class="klein samen-voet"><span class="status status-beta">Gebouwd, in test</span> Geen advertenties, en we verkopen geen gegevens.</p>
-      </div>
-    </section>
-
-    <section class="blok blok-kort" id="spullen" aria-labelledby="h-spullen">
-      <div class="breedte spullen-rij">
-        <div class="spullen-tekst">
-          <p class="oog">Mijn spullen &amp; documenten</p>
-          <h2 id="h-spullen">De bon van de vaatwasser? Die heb je.</h2>
-          <p class="sectie-intro">Bewaar facturen en kassabonnen bij je belangrijke aankopen. Aankoopdatum, winkel en garantie staan overzichtelijk bij elkaar, zodat je ze terugvindt als het nodig is.</p>
-          <ul class="spullen-lijst">
-            <li>Een foto van het bonnetje, of de PDF-factuur uit je mail</li>
-            <li>Belangrijke aankopen terugvinden, met de bon erbij</li>
-            <li>Straks via de slimme + toevoegen, én vragen stellen: "Welk modelnummer heeft onze vaatwasser?"</li>
-          </ul>
-          <p class="klein spullen-voet"><span class="status status-ontwikkeling">In ontwikkeling</span> Nog niet in de testversie.</p>
-        </div>
-        <figure class="dossier" aria-labelledby="dossier-onderschrift">
-          <div class="dossier-kop">
-            <svg class="dossier-icoon" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><rect x="6" y="4" width="20" height="24" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><line x1="6" y1="10" x2="26" y2="10" stroke="currentColor" stroke-width="2"/><circle cx="16" cy="19" r="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="10" cy="7" r="1" fill="currentColor"/><circle cx="13" cy="7" r="1" fill="currentColor"/></svg>
-            <div>
-              <p class="dossier-naam">Vaatwasser</p>
-              <p class="dossier-sub">Voorbeeldmerk · Afwasser 3000</p>
-            </div>
-          </div>
-          <dl class="dossier-gegevens">
-            <div><dt>Gekocht</dt><dd>28 oktober 2026</dd></div>
-            <div><dt>Model</dt><dd>AW-3000-VB</dd></div>
-            <div><dt>Winkel</dt><dd>Voorbeeldwinkel</dd></div>
-            <div><dt>Garantie fabrikant</dt><dd>tot 28 oktober 2028</dd></div>
-          </dl>
-          <ul class="dossier-docs" aria-label="Bijbehorende documenten">
-            <li>Factuur · PDF</li>
-            <li>Kassabon · foto</li>
-          </ul>
-          <figcaption id="dossier-onderschrift" class="klein">Voorbeeld van een aankoopdossier, met verzonnen gegevens.</figcaption>
-        </figure>
-      </div>
-    </section>
-
-    <section class="blok blok-zacht blok-kort" aria-labelledby="h-naartoe">
-      <div class="breedte naartoe-rij">
+    <section class="blok" id="vertrouwen" aria-labelledby="h-vertrouwen">
+      <div class="breedte vertrouwen-rij">
         <div>
-          <p class="oog">Wat er nog komt</p>
-          <h2 id="h-naartoe">Thuisplanner groeit mee.</h2>
-          <p class="sectie-intro">Aan vakanties wordt nu gewerkt. Terugkerende taken, herinneringen, huishoudkennis en hulp bij grote gebeurtenissen zijn toekomstplannen.</p>
+          <p class="oog">Vertrouwen</p>
+          <h2 id="h-vertrouwen">Samen overzicht. Met aandacht voor privacy.</h2>
+          <ul class="drie-zinnen drie-zinnen-smal">
+            <li><h3>Gedeeld is voor iedereen gelijk</h3><p>Wat de één toevoegt of afvinkt, verschijnt ook bij de ander, zonder te verversen.</p><div class="uitsnede met-beeld zin-beeld"><picture><source type="image/webp" srcset="/media/A5-boodschappen-uitsnede-800.webp 800w, /media/A5-boodschappen-uitsnede-1170.webp 1170w" sizes="(max-width: 900px) calc(100vw - 32px), 360px"><img src="/media/A5-boodschappen-uitsnede-800.png" width="800" height="561" loading="lazy" decoding="async" alt="De gedeelde boodschappenlijst: nu te kopen tomaten, bananen en melk."></picture></div></li>
+            <li><h3>Privé blijft privé</h3><p>Een privé-afspraak zien anderen alleen als “bezet”: wel wanneer, niet wat.</p><div class="uitsnede met-beeld zin-beeld"><picture><source type="image/webp" srcset="/media/A6-bezet-rij-800.webp 800w, /media/A6-bezet-rij-1068.webp 1068w" sizes="(max-width: 900px) calc(100vw - 32px), 360px"><img src="/media/A6-bezet-rij-800.png" width="800" height="162" loading="lazy" decoding="async" alt="Agendarij: 15:00 tot 16:00, Bezet, Thomas, privé-afspraak, zonder titel of details."></picture></div></li>
+            <li><h3>Geen advertenties, geen tracking</h3><p>En we verkopen geen gegevens.</p></li>
+          </ul>
         </div>
-        <div class="naartoe-chips">
-          <span class="status status-ontwikkeling">Vakanties · in ontwikkeling</span>
-          <span class="status status-toekomst">Terugkerende taken</span>
-          <span class="status status-toekomst">Herinneringen</span>
-          <span class="status status-toekomst">Huishoudkennis</span>
-          <span class="status status-toekomst">Slimme projecten</span>
-          <a class="knop knop-tweede" href="/toekomst">De toekomst van Thuisplanner</a>
-        </div>
+        <aside class="eerlijk" aria-labelledby="h-eerlijk">
+          <h3 id="h-eerlijk">Eerlijk over wat er is</h3>
+          <dl>
+            <div><dt>Gebouwd, in test</dt><dd>Vandaag, de gezinsagenda, taken, boodschappen en de slimme +.</dd></div>
+            <div><dt>In ontwikkeling</dt><dd>Vakanties en paklijsten, en Mijn spullen &amp; documenten: de bon van de vaatwasser terugvinden als het nodig is.</dd></div>
+            <div><dt>Toekomstplan</dt><dd>Terugkerende taken, herinneringen en meer. <a href="/toekomst">De toekomst van Thuisplanner</a></dd></div>
+          </dl>
+        </aside>
       </div>
     </section>
 
@@ -292,10 +255,7 @@
             <p class="klein">Lees in de <a href="/privacy#lanceringsmelding">privacyverklaring</a> wat we met je adres doen.</p>
           </form>
 <!-- /als:lancering-aan -->
-          <div class="beta-regel" id="meedoen">
-            <h3>Over de besloten test</h3>
-            <p>Thuisplanner is nu in een besloten test. Zelf een account maken kan nog niet. Aanmelden voor de test kan niet. Heb je een vraag? Mail ons op {{CONTACT_MAIL}}.</p>
-          </div>
+          <p class="band-test" id="meedoen">Thuisplanner is nu in een besloten test. Aanmelden voor die test kan niet.</p>
         </div>
       </div>
     </section>
@@ -307,13 +267,13 @@
           <summary>Wanneer gaat Thuisplanner live?</summary>
           <p>Er is nog geen datum. We gaan open als de besloten test laat zien dat het goed werkt. <!-- als:lancering-uit -->Binnenkort kun je je aanmelden voor de <a href="#lancering">lanceringsmelding</a>; dan hoor je het als eerste.<!-- /als:lancering-uit --><!-- als:lancering-aan -->Met de <a href="#lancering">lanceringsmelding</a> hoor je het als eerste.<!-- /als:lancering-aan --></p>
         </details>
+        <details>
+          <summary>Kan ik nu al meedoen?</summary>
+          <p>Nog niet. Thuisplanner is nu in een besloten test, en aanmelden voor die test kan niet. <!-- als:lancering-uit -->Binnenkort kun je je aanmelden voor de <a href="#lancering">lanceringsmelding</a>; dan hoor je als eerste wanneer Thuisplanner opengaat.<!-- /als:lancering-uit --><!-- als:lancering-aan -->Met de <a href="#lancering">lanceringsmelding</a> hoor je als eerste wanneer Thuisplanner opengaat.<!-- /als:lancering-aan --></p>
+        </details>
         <details id="prijzen">
           <summary>Wat kost Thuisplanner?</summary>
           <p>Informatie over abonnementen en prijzen delen we op deze website zodra die bekend is.</p>
-        </details>
-        <details>
-          <summary>Kan ik nu al meedoen?</summary>
-          <p>Nog niet. Thuisplanner is nu in een besloten test, en aanmelden voor die test kan niet. Zelf een account maken kan ook nog niet. <!-- als:lancering-uit -->Binnenkort kun je je aanmelden voor de <a href="#lancering">lanceringsmelding</a>; dan hoor je als eerste wanneer Thuisplanner opengaat.<!-- /als:lancering-uit --><!-- als:lancering-aan -->Met de <a href="#lancering">lanceringsmelding</a> hoor je als eerste wanneer Thuisplanner opengaat.<!-- /als:lancering-aan --></p>
         </details>
         <details>
           <summary>Ziet iedereen in huis alles?</summary>
@@ -321,7 +281,9 @@
         </details>
         <details>
           <summary>Gebruikt Thuisplanner AI?</summary>
-          <p>Nu niet. Voor slimme projecten onderzoeken we AI-hulp. Die komt er pas als een kwaliteitsproef laat zien dat ze goed werkt, en dan alleen met de zin die jij intypt, nooit met jullie gezinsgegevens. Lees meer op <a href="/toekomst">de toekomst van Thuisplanner</a>.</p>
+          <p>Nu niet. De slimme + herkent je zin in de app zelf, zonder AI en zonder externe dienst; pas wat jij bevestigt, wordt voor jullie huishouden opgeslagen. Voor later onderzoeken we AI-hulp, bijvoorbeeld bij slimme projecten. Die komt er pas na een kwaliteitsproef en een privacybeoordeling, en we leggen dan vooraf uit welke gegevens daarvoor nodig zijn. We gebruiken jullie gegevens niet voor reclame en verkopen ze niet. Lees meer op <a href="/toekomst">de toekomst van Thuisplanner</a>.</p>
         </details>
       </div>
     </section>
+
+    <div class="breedte"><p class="beeldverantwoording">Beeldverantwoording: de sfeerbeelden zijn gemaakt met AI (ChatGPT van OpenAI); de mensen erop bestaan niet. De appschermen zijn echte opnames van Thuisplanner, met een fictief gezin.</p></div>
