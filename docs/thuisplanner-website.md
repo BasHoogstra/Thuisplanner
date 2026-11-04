@@ -269,7 +269,7 @@ wel is:
   `lancering-controle`, `lancering-afhandelen` en `journaal-overnemen`. Via de D1-API met een token met alleen
   D1-rechten, uit de omgeving. Er is geen webadres dat adressen toont.
 - `controleer-online.mjs ... --melding`: de online controle met de melding aan (formulier, functies met alleen ongeldige
-  verzoeken, meldingpagina's, privacytekst, en op het echte domein dat `www` doorstuurt). Lokaal: 82 controles.
+  verzoeken, meldingpagina's, privacytekst, en op het echte domein dat `www` doorstuurt). Lokaal: 81 controles; op het echte domein: 82.
 - `lanceringsmail-versturen.mjs` (met `achterkant/lanceringsmail.mjs` en `achterkant/d1-api.mjs`): de ene
   lanceringsmail. Standaard een proefronde; met `--verstuur` één mail per bevestigd adres, met dat adres direct daarna
   gewist. Zeker geweigerd: blijft staan, de volgende ronde met een nieuwe sleutel. Onzeker: blijft staan, herhaling alleen

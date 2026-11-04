@@ -1,5 +1,5 @@
-# Thuisplanner-website: configuratie van de opruim-Worker (achterkant/opruimen-worker.mjs). NOG NIET UITGEROLD.
-# Uitrollen pas na akkoord van de eigenaar en nadat de D1-database voor productie bestaat:
+# Thuisplanner-website: configuratie van de opruim-Worker (achterkant/opruimen-worker.mjs). Uitgerold op 3 november 2026.
+# Opnieuw uitrollen alleen na akkoord van de eigenaar:
 #   npx.cmd --yes wrangler@4.153.0 deploy --config achterkant/opruimen-worker.wrangler.toml
 # database_id: de productiedatabase thuisplanner-lanceringsmelding (EU-jurisdictie), aangemaakt op 29 oktober 2026.
 name = "thuisplanner-website-opruimen"
@@ -17,3 +17,12 @@ crons = ["17 3 * * *"]
 binding = "DB"
 database_name = "thuisplanner-lanceringsmelding"
 database_id = "59187b41-06a0-43e8-b5db-49530229df6e"
+
+# Workers Logs: de uitkomst van elke run blijft zichtbaar in het dashboard. De Worker logt zelf niets en heeft geen adres.
+[observability]
+enabled = true
+
+[observability.logs]
+enabled = true
+invocation_logs = true
+persist = true
