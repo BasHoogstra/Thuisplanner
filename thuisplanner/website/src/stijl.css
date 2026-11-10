@@ -440,11 +440,7 @@ details > p { padding: 0 20px 16px; margin: 0; color: var(--inkt-2); }
   .moment h3 { margin-top: 0; }
 }
 
-/* Zo werkt het: kleinere telefoons die alleen het bovenste deel tonen ("kijkvenster"). Breed genoeg
-   voor leesbare tekst: scherm 242 px op 390 px app-breedte = 62 %, dus 17 px wordt ca. 10,5 px en een kop van 22 px ca. 13,5 px. */
 .sectie-kop-midden { text-align: center; }
-.trio-stap { margin: 0; font-size: 15px; color: var(--inkt-2); }
-.trio-stap strong { display: block; font-family: var(--font-kop); font-size: var(--kop-3); color: var(--inkt); margin-bottom: 2px; }
 .trio-voet { text-align: center; margin: 0 0 var(--ruimte-10); }
 
 /* De video en de demo naast elkaar; de demo ingeklapt, zodat de pagina rustig blijft. */
@@ -483,25 +479,9 @@ details > p { padding: 0 20px 16px; margin: 0; color: var(--inkt-2); }
   .zien-rij { grid-template-columns: 1fr 1fr; align-items: start; }
 }
 
-/* Ronde 4: één groot hoofdscherm met twee ondersteunende uitsneden, in plaats van drie kleine telefoons.
-   Hoofdscherm 320 px (scherm 302 px = 77 % van de app-breedte: 17 px wordt ca. 13 px).
-   Uitsneden op volle app-breedte, 300 px breed (77 %), alleen het relevante deel in de hoogte. */
-.hoofd-twee { display: grid; gap: var(--ruimte-8); justify-items: center; margin-bottom: var(--ruimte-4); }
-.hoofd-twee figure { margin: 0; }
-.tf.tf-groot { width: 320px; margin: 0 auto var(--ruimte-4); }
-.ht-hoofd .trio-stap, .ht-steun .trio-stap { max-width: 320px; margin: 0 auto; text-align: center; }
-.ht-steun { display: grid; gap: var(--ruimte-8); width: 100%; max-width: 320px; }
 .uitsnede { width: 100%; aspect-ratio: 390 / 230; border-radius: 22px; background: var(--bg); border: 1px solid var(--lijn);
             box-shadow: var(--schaduw); display: flex; align-items: center;
             justify-content: center; padding: var(--ruimte-4); margin-bottom: var(--ruimte-3); }
-@media (min-width: 900px) {
-  .hoofd-twee { grid-template-columns: auto 320px; justify-content: center; align-items: center; column-gap: var(--ruimte-14); }
-  .ht-steun .trio-stap { text-align: left; }
-}
-@media (max-width: 759px) {
-  .tf.tf-groot { width: 280px; }
-  .ht-steun { max-width: none; }
-}
 
 /* Ronde 4b: de lange schermopname minder prominent, ingeklapt naast de demo. */
 @media (min-width: 900px) { .zien-rij { align-items: start; } }
@@ -514,12 +494,9 @@ details > p { padding: 0 20px 16px; margin: 0; color: var(--inkt-2); }
 .tf-img { display: block; width: 100%; height: auto; border-radius: 37px; background: var(--bg); }
 .uitsnede.met-beeld { aspect-ratio: auto; padding: 0; display: block; overflow: hidden; background: var(--vlak); }
 .uitsnede.met-beeld img { display: block; width: 100%; height: auto; }
-.ht-steun-drie { gap: var(--ruimte-6); }
-@media (min-width: 900px) { .hoofd-twee { grid-template-columns: auto 360px; } .ht-steun-drie { max-width: 360px; } }
 .zin-beeld { margin-top: var(--ruimte-3); max-width: 360px; border-radius: 16px; }
 .video-tekst { margin-top: 6px; font-size: 13px; text-align: left; }
 .video-tekst summary { cursor: pointer; min-height: 24px; }
-@media (max-width: 759px) { .tf.tf-groot { width: min(320px, calc(100vw - 40px)); } }
 
 /* Ronde 4d: nieuwe hoofdkop; de belofte als rustige, ondergeschikte regel eronder. */
 .hero2-tekst h1 { font-size: clamp(2.1rem, 6.4vw, 3.6rem); }
@@ -532,8 +509,6 @@ details > p { padding: 0 20px 16px; margin: 0; color: var(--inkt-2); }
 .moment-foto img { display: block; width: 100%; height: 100%; object-fit: cover; }
 @media (max-width: 759px) { .moment-foto { border-radius: 16px; } }
 
-/* 4g, mobiel: het vierkante staande sfeerbeeld (variant B) en het onderschrift links. */
-@media (max-width: 640px) { .hero2-foto { aspect-ratio: 1 / 1; } .hero2-foto img { object-position: 50% 50%; } .hero2-onderschrift { text-align: left; padding: 0 var(--ruimte-4); margin-top: var(--ruimte-3); } }
 .hero2 { padding-bottom: var(--ruimte-10); }
 
 /* ===== Frisse Warme Rust (november 2026): donkergroen, zacht mint, warm beige, gebroken wit. Alleen vormgeving. ===== */
@@ -611,8 +586,6 @@ details > p { padding: 0 20px 16px; margin: 0; color: var(--inkt-2); }
 .midden-actie { display: flex; justify-content: center; margin: var(--ruimte-6) 0 0; }
 @media (min-width: 640px) { .midden-actie { display: none; } }
 
-/* O2: op smalle schermen meteen stap 1; de volle weergave staat in de schermopname. */
-@media (max-width: 759px) { .ht-hoofd { display: none; } }
 
 /* O4: Vertrouwen op desktop: de drie beloftes naast elkaar, "Eerlijk over wat er is" als strook eronder. */
 @media (min-width: 900px) {
@@ -621,7 +594,51 @@ details > p { padding: 0 20px 16px; margin: 0; color: var(--inkt-2); }
   .eerlijk dl { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--ruimte-8); }
 }
 
-/* O5: lucht rond de smalle appuitsnede bij stap 2. */
-.ht-steun figure:nth-child(2) .uitsnede.met-beeld { padding: var(--ruimte-3) var(--ruimte-4); background: var(--bg); }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ht-steun figure:nth-child(2) .uitsnede.met-beeld { padding: 0; } }
-:root[data-theme="dark"] .ht-steun figure:nth-child(2) .uitsnede.met-beeld { padding: 0; }
+
+/* ===== Verbeterronde 10 november 2026: de app prominenter, Zo werkt het compacter, minder hoogte. ===== */
+
+/* Hero: Vandaag uit de echte app, groot naast het sfeerbeeld. */
+.hero2-beeld { padding-bottom: var(--ruimte-4); }
+.hero2-app { position: absolute; right: calc(var(--ruimte-6) + 7.5%); bottom: 0; width: clamp(220px, 25vw, 292px); }
+.hero2-tf { width: 100%; padding: 8px; border-radius: 40px; box-shadow: var(--schaduw); }
+.hero2-tf .tf-img { border-radius: 32px; }
+.hero2-onderschrift { max-width: calc(95% - 300px); }
+@media (min-width: 641px) {
+  .hero2-beeld { padding-bottom: clamp(96px, 11vw, 150px); }
+  .hero2-onderschrift { position: absolute; left: var(--ruimte-6); bottom: 0; margin: 0; }
+}
+@media (max-width: 640px) {
+  .hero2-foto { aspect-ratio: 16 / 9; }
+  .hero2-foto img { object-position: 50% 60%; }
+  .hero2-app { position: relative; right: auto; bottom: auto; width: min(320px, calc(100vw - 56px)); margin: -56px auto 0; }
+  /* Telefoon: alleen het bovenste, leesbare deel. */
+  .hero2-tf { height: 350px; overflow: hidden; border-radius: 36px 36px 0 0; padding-bottom: 0;
+    -webkit-mask-image: linear-gradient(black 78%, transparent); mask-image: linear-gradient(black 78%, transparent); }
+  .hero2-onderschrift { max-width: none; margin-top: var(--ruimte-1); text-align: center; }
+  .hero2 { padding-top: var(--ruimte-6); padding-bottom: var(--ruimte-4); }
+  .hero2-tekst h1 { margin: var(--ruimte-2) 0; }
+  .hero2-belofte { margin-bottom: var(--ruimte-2); }
+}
+
+/* Zo werkt het: drie stappen met echte schermen. */
+.stappen3 { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--ruimte-6); }
+.stap3 { display: grid; gap: var(--ruimte-3); align-content: start; }
+.stap3-kop { display: flex; align-items: center; gap: var(--ruimte-3); margin: 0; font-family: var(--font-kop); font-weight: 700; font-size: var(--kop-3); color: var(--inkt); }
+.stap3-nr { flex: none; display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--accent); color: var(--accent-inkt); font-size: 16px; }
+.stap3-zin { margin: 0; padding: 14px 18px; border: 1.5px solid var(--accent); border-radius: 22px; background: var(--vlak); color: var(--inkt); font-size: 17px; line-height: 1.4; }
+.stap3-uitleg { margin: 0; color: var(--inkt-2); font-size: 15px; }
+.stap3-plek { margin: var(--ruimte-1) 0 calc(-1 * var(--ruimte-1)); font-size: var(--tekst-label); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--inkt-2); }
+.stap3 .uitsnede.met-beeld { border-radius: 16px; }
+@media (min-width: 900px) { .stappen3 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--ruimte-8); } }
+#zo-werkt-het .trio-voet { margin: var(--ruimte-5) 0 var(--ruimte-8); }
+
+.blok-compact { padding-top: var(--ruimte-10); padding-bottom: var(--ruimte-10); }
+@media (min-width: 900px) { .blok { padding: var(--ruimte-14) 0; } .blok-compact { padding-top: var(--ruimte-14); padding-bottom: var(--ruimte-14); } }
+.sectie-kop { margin-bottom: var(--ruimte-5); }
+.moment-status { margin: 0 0 var(--ruimte-2); }
+
+/* Stap 2: alleen wat herkend is. */
+.uitsnede.met-beeld.stap3-herkend { aspect-ratio: 800 / 392; }
+.uitsnede.met-beeld.stap3-herkend img { width: 100%; height: 100% !important; object-fit: cover; object-position: top; }
+@media (max-width: 640px) { .stappen3 { gap: var(--ruimte-5); } .drie-zinnen-smal { gap: var(--ruimte-3); } }
+@media (max-width: 640px) { .blok, .blok-compact { padding-top: var(--ruimte-8); padding-bottom: var(--ruimte-8); } }

@@ -46,7 +46,7 @@ test('de hoofdactie werkt: "Bekijk hoe het werkt" gaat naar de uitleg; geen knop
   await expect(hoofd).toBeVisible();
   await hoofd.click();
   await expect(page).toHaveURL(/#zo-werkt-het$/);
-  await expect(page.getByRole('heading', { name: 'Eén zin. Alles staat waar het hoort.' })).toBeInViewport();
+  await expect(page.getByRole('heading', { name: 'Eén keer invoeren. Samen geregeld.' })).toBeInViewport();
   await page.goto('/');
   // De lanceringsmail is alleen een eerlijke verwijzing in tekst, geen knop.
   await expect(page.locator('a.knop[href$="#lancering"]')).toHaveCount(0);
@@ -65,7 +65,7 @@ test('de hoofdactie werkt: "Bekijk hoe het werkt" gaat naar de uitleg; geen knop
   await expect(page.locator('#meedoen')).toHaveText('Thuisplanner is nu in een besloten test. Aanmelden voor die test kan niet.');
 });
 
-test('opening: het sfeerbeeld staat in het eerste scherm, met de kop en de hoofdactie; op de telefoon de eigen uitsnede', async ({ page }) => {
+test('opening: het sfeerbeeld staat in het eerste scherm, met de kop en de hoofdactie; Vandaag uit de app groot en leesbaar', async ({ page }) => {
   await page.goto('/');
   const breedte = page.viewportSize()!.width;
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Meer overzicht.Meer rust voor het hele\u00a0gezin.');
@@ -74,12 +74,17 @@ test('opening: het sfeerbeeld staat in het eerste scherm, met de kop en de hoofd
   const foto = page.locator('.hero2-foto img');
   await expect(foto).toBeInViewport({ ratio: 0.2 });
   await expect.poll(() => foto.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth)).toBeGreaterThan(0);
-  // Tot en met 640 px het vierkante staande beeld, daarboven het brede beeld.
+  // Op elke breedte het brede beeld (16:9), zodat de hero op de telefoon niet onnodig hoog wordt.
   const bron = await foto.evaluate((i: HTMLImageElement) => i.currentSrc);
-  expect(bron).toMatch(breedte <= 640 ? /\/media\/hero-mobiel-B-\d+\.webp$/ : /\/media\/hero-desktop-\d+\.webp$/);
+  expect(bron).toMatch(/\/media\/hero-desktop-\d+\.webp$/);
   const doos = (await page.locator('.hero2-foto').boundingBox())!;
-  expect(doos.width / doos.height).toBeCloseTo(breedte <= 640 ? 1 : 16 / 9, 1);
-  await expect(page.locator('.hero2-onderschrift')).toHaveText('Sfeerbeeld. Op de telefoon: de echte app in demomodus, met een fictief gezin.');
+  expect(doos.width / doos.height).toBeCloseTo(16 / 9, 1);
+  await expect(page.locator('.hero2-onderschrift')).toHaveText('Sfeerbeeld. De telefoon toont Vandaag in de echte app, in demomodus met een fictief gezin.');
+  // Het appscherm is groot genoeg om te lezen (op de telefoon minstens 280 px breed) en het laadt.
+  const app = page.locator('.hero2-tf img');
+  await expect(app).toBeVisible();
+  await expect.poll(() => app.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth)).toBeGreaterThan(0);
+  expect((await app.boundingBox())!.width).toBeGreaterThanOrEqual(breedte <= 640 ? 280 : 200);
 });
 
 test('schermopname van de app: ingeklapt, met poster; de video laadt en speelt pas op verzoek', async ({ page }) => {
@@ -117,17 +122,17 @@ test('schermopname van de app: ingeklapt, met poster; de video laadt en speelt p
 test('Herkenbaar?, Zo werkt het en Vertrouwen: de foto\'s en de echte appschermen laden, elk met een beschrijving', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('#momenten .moment-foto img')).toHaveCount(3);
-  // Op smalle schermen is de grote telefoon verborgen (O2): daar acht beelden, verder negen.
-  const smal = page.viewportSize()!.width < 760;
-  await expect(page.locator('#zo-werkt-het .ht-hoofd')).toBeVisible({ visible: !smal });
-  const plaatjes = page.locator('#momenten img, #zo-werkt-het .ht-steun img, #vertrouwen img' + (smal ? '' : ', #zo-werkt-het .ht-hoofd img'));
-  await expect(plaatjes).toHaveCount(smal ? 8 : 9);
+  // Drie stappen met echte schermen in Zo werkt het, op elke breedte.
+  await expect(page.locator('#zo-werkt-het .stap3')).toHaveCount(3);
+  const plaatjes = page.locator('#momenten img, #zo-werkt-het .stap3 img, #vertrouwen img');
+  await expect(plaatjes).toHaveCount(8);
   for (const img of await plaatjes.all()) {
     await img.scrollIntoViewIfNeeded();
     await expect.poll(() => img.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth)).toBeGreaterThan(0);
     expect((await img.getAttribute('alt'))!.length).toBeGreaterThan(20);
   }
-  await expect(page.locator('#momenten')).toContainText('Dit werkt al in de testversie.');
+  await expect(page.locator('#momenten')).toContainText('Boodschappen en zwemles werken zo al in de besloten test');
+  await expect(page.locator('#momenten .moment-status')).toHaveText('In ontwikkeling');
   await expect(page.locator('#zo-werkt-het')).toContainText('Echte app in demomodus, fictief gezin.');
 });
 
@@ -357,18 +362,17 @@ test.describe('afwerking 4g', () => {
     }
   });
 
-  test('O2 en O4: telefoon verborgen onder 760 px; Vertrouwen vanaf 900 px in drie kolommen', async ({ page }) => {
-    const kolommen = () => page.locator('.drie-zinnen-smal').evaluate(e => getComputedStyle(e).gridTemplateColumns.split(' ').length);
+  test('Zo werkt het en O4: stappen onder elkaar tot 900 px, daarna naast elkaar; Vertrouwen vanaf 900 px in drie kolommen', async ({ page }) => {
+    const kolommen = (s: string) => page.locator(s).evaluate(e => getComputedStyle(e).gridTemplateColumns.split(' ').length);
     await page.setViewportSize({ width: 390, height: 800 });
     await page.goto('/');
-    await expect(page.locator('.ht-hoofd')).toBeHidden();
-    expect(await kolommen()).toBe(1);
+    expect(await kolommen('.drie-zinnen-smal')).toBe(1);
+    expect(await kolommen('.stappen3')).toBe(1);
     await page.setViewportSize({ width: 768, height: 800 });
-    await expect(page.locator('.ht-hoofd')).toBeVisible();
-    expect(await kolommen()).toBe(1);
+    expect(await kolommen('.drie-zinnen-smal')).toBe(1);
     await page.setViewportSize({ width: 1280, height: 800 });
-    await expect(page.locator('.ht-hoofd')).toBeVisible();
-    expect(await kolommen()).toBe(3);
+    expect(await kolommen('.drie-zinnen-smal')).toBe(3);
+    expect(await kolommen('.stappen3')).toBe(3);
   });
 
   test('zolang aanmelden uit staat, blijft de zin onder de knoppen op telefoons verborgen', async ({ page }) => {

@@ -49,7 +49,7 @@ async function meldAan(page: Page, email: string, { toestemming = true } = {}) {
   const formulier = page.locator('#lanceringsformulier');
   await formulier.getByLabel('E-mailadres').fill(email);
   if (toestemming) await formulier.getByRole('checkbox').check();
-  await formulier.getByRole('button', { name: 'Mail mij bij de lancering' }).click();
+  await formulier.getByRole('button', { name: 'Houd mij op de hoogte' }).click();
 }
 
 test.beforeEach(async ({ page }) => {
@@ -70,7 +70,7 @@ test('de band met het formulier: label, toestemming niet vooraf aangevinkt, priv
   await expect(formulier.getByRole('checkbox')).toHaveAttribute('required', '');
   await expect(formulier.getByRole('link', { name: 'privacyverklaring' })).toHaveAttribute('href', '/privacy#lanceringsmelding');
   // De hoofdactie is nu de aanmelding.
-  await expect(page.locator('.hero2-tekst a.knop-hoofd')).toHaveText('Hoor als eerste wanneer Thuisplanner live gaat');
+  await expect(page.locator('.hero2-tekst a.knop-hoofd')).toHaveText('Houd mij op de hoogte');
   // Bij openen wordt Turnstile niet geladen; pas zodra iemand het formulier gebruikt.
   await page.waitForLoadState('networkidle');
   expect(turnstileGeladen).toEqual([]);
@@ -186,7 +186,7 @@ test('met het toetsenbord: veld, vakje en knop zijn bereikbaar en werken', async
   await expect(formulier.getByRole('checkbox')).toBeFocused();
   await page.keyboard.press('Space');
   await expect(formulier.getByRole('checkbox')).toBeChecked();
-  await formulier.getByRole('button', { name: 'Mail mij bij de lancering' }).focus();
+  await formulier.getByRole('button', { name: 'Houd mij op de hoogte' }).focus();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/melding-bijna$/);
   expect((await rijen(page))[0].email).toBe('lotte@voorbeeld.nl');
@@ -208,7 +208,7 @@ test.describe('afwerking 4g, met de melding aan', () => {
       expect(raakt, `op ${breedte}`).toBe(false);
       const vorm = (await page.locator('#lanceringsformulier').boundingBox())!;
       expect(vorm.x + vorm.width, `op ${breedte}`).toBeLessThanOrEqual(breedte - 20);
-      await expect(page.locator('#lanceringsformulier button')).toHaveText('Mail mij bij de lancering');
+      await expect(page.locator('#lanceringsformulier button')).toHaveText('Houd mij op de hoogte');
     }
   });
 
@@ -244,7 +244,7 @@ test.describe('afwerking 4g, met de melding aan', () => {
       await page.setViewportSize({ width: breedte, height: 900 });
       await page.goto('/');
       const noot = page.locator('.hero2-noot');
-      await expect(noot).toHaveText('Eén e-mail zodra Thuisplanner beschikbaar is.');
+      await expect(noot).toHaveText('Ontvang één e-mail zodra Thuisplanner beschikbaar is.');
       await expect(noot).toBeVisible();
       const r = (await noot.boundingBox())!;
       expect(r.x + r.width, `op ${breedte}`).toBeLessThanOrEqual(breedte);

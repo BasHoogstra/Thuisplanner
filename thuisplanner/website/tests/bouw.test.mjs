@@ -171,10 +171,12 @@ test('de knoppen: de hoofdactie werkt altijd ("Bekijk hoe het werkt" zolang de m
   const aan = tijdelijk();
   bouw({ uit: aan, gegevens: MET_MELDING });
   const a = lees(aan, 'index.html');
-  assert.equal((a.match(/<a class="knop[^"]*knop-hoofd[^"]*" href="\/#lancering">Hoor als eerste wanneer Thuisplanner live gaat<\/a>/g) ?? []).length, 3);
-  assert.equal((a.match(/<a class="knop knop-klein knop-hoofd kop-knop" href="\/#lancering">Hoor als eerste<\/a>/g) ?? []).length, 1);
+  assert.equal((a.match(/<a class="knop[^"]*knop-hoofd[^"]*" href="\/#lancering">Houd mij op de hoogte<\/a>/g) ?? []).length, 4);
+  assert.equal((a.match(/<a class="knop knop-klein knop-hoofd kop-knop" href="\/#lancering">Houd mij op de hoogte<\/a>/g) ?? []).length, 1);
   assert.match(a, /<a class="knop knop-groot knop-tweede" href="\/#zo-werkt-het">Bekijk hoe het werkt<\/a>/);
-  assert.match(a, /<p class="hero2-noot">Eén e-mail zodra Thuisplanner beschikbaar is\.<\/p>/);
+  assert.match(a, /<p class="hero2-noot">Ontvang één e-mail zodra Thuisplanner beschikbaar is\.<\/p>/);
+  assert.match(a, /<button class="knop knop-groot knop-hoofd" type="submit">Houd mij op de hoogte<\/button>/);
+  assert.doesNotMatch(a, /Hoor als eerste|Mail mij bij de lancering/);
   assert.doesNotMatch(a, /Aanmelden kan binnenkort<\/a>/);
   // Later met één instelling naar de app.
   const later = tijdelijk();
@@ -215,21 +217,26 @@ test('de homepage (ontwerp 4g): sfeerbeeld met echt appscherm, herkenbare moment
   // De belofte van het Productkompas blijft, als ondersteunende regel.
   assert.match(html, /<p class="hero2-belofte">Minder onthouden\. Meer geregeld\.<\/p>/);
   assert.match(html, /De agenda, taken en boodschappen van jullie gezin op één plek\. Met&nbsp;Thuisplanner regel je samen wat er thuis moet gebeuren\./);
-  // De opening: één sfeerbeeld (mobiel een eigen uitsnede), met een eerlijk onderschrift; geen los telefoonframe.
+  // De opening: het sfeerbeeld en ernaast Vandaag uit de echte app (demomodus), met een eerlijk onderschrift.
   const opening = sectie('<section class="hero2"');
-  assert.match(opening, /<source media="\(max-width: 640px\)" type="image\/webp" srcset="\/media\/hero-mobiel-B-780\.webp 780w/);
+  assert.doesNotMatch(opening, /hero-mobiel/);
+  assert.match(opening, /<div class="hero2-app">\s*<div class="tf tf-met-beeld hero2-tf"><picture>[^]*src="\/media\/A1-vandaag-420\.png" width="420" height="909" alt="Vandaag in de app:[^"]{60,}">/);
   assert.match(opening, /<img src="\/media\/hero-desktop-1280\.webp" width="1280" height="720" fetchpriority="high" alt="[^"]{40,}">/);
-  assert.match(opening, /Sfeerbeeld\. Op de telefoon: de echte app in demomodus, met een fictief gezin\./);
-  assert.doesNotMatch(opening, /class="tf|class="telefoon"/);
+  assert.match(opening, /Sfeerbeeld\. De telefoon toont Vandaag in de echte app, in demomodus met een fictief gezin\./);
   // Herkenbaar?: drie momenten met een foto; alleen wat al in de testversie werkt.
   const momenten = sectie('id="momenten"');
   assert.equal((momenten.match(/<li class="moment verschijn">/g) ?? []).length, 3);
   assert.equal((momenten.match(/<img src="\/media\/moment-\d-[a-z]+-800\.jpg" width="800" height="1000" loading="lazy"/g) ?? []).length, 3);
-  assert.match(momenten, /Dit werkt al in de testversie\./);
+  // Eerlijk per situatie: het meedenken (gymtas) is nog in ontwikkeling; boodschappen en zwemles werken al.
+  assert.equal((momenten.match(/class="status status-ontwikkeling moment-status">In ontwikkeling</g) ?? []).length, 1);
+  assert.match(momenten, /Gymtas[^]*In ontwikkeling[^]*Hadden we nog melk/);
+  assert.match(momenten, /Boodschappen en zwemles werken zo al in de besloten test; het meedenken over morgen is nog in ontwikkeling\./);
+  assert.doesNotMatch(momenten, /Dit werkt al in de testversie/);
   // Zo werkt het: echte appschermen (demomodus, fictief gezin) met de tandartszin.
   const zo = sectie('id="zo-werkt-het"');
-  assert.match(zo, /<h2 id="h-zo">Eén zin\. Alles staat waar het hoort\.<\/h2>/);
-  for (const b of ['A3-agenda-vrijdag-volledig-640.png', 'A2-slimme-plus-blad-800.png', 'A3-tandarts-rij-800.png', 'A4-binnenkort-uitsnede-800.png']) assert.match(zo, new RegExp(`src="/media/${b.replace(/\./g, '\\.')}"`), b);
+  assert.match(zo, /<h2 id="h-zo">Eén keer invoeren\. Samen geregeld\.<\/h2>/);
+  assert.equal((zo.match(/<li class="stap3">/g) ?? []).length, 3);
+  for (const b of ['A2-slimme-plus-blad-800.png', 'A3-tandarts-rij-800.png', 'A4-binnenkort-uitsnede-800.png']) assert.match(zo, new RegExp(`src="/media/${b.replace(/\./g, '\\.')}"`), b);
   assert.match(zo, /Vrijdag om 16:00 met Lotte en Daan naar de tandarts/);
   assert.match(zo, /Echte app in demomodus, fictief gezin\./);
   // Vertrouwen: gedeeld, privé als "bezet", geen advertenties; en eerlijk over wat er is, met de drie labels.

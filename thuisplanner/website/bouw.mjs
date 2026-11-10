@@ -187,14 +187,14 @@ export function bouw({ publicatie = false, test = false, gegevens = JSON.parse(r
     CONTACT_MAIL: mail,
     STATUSOVERZICHT: statusoverzichtHtml(gegevens.functies.lijst),
     // De belangrijkste actie. Zolang de melding uit staat, zegt de knop eerlijk dat aanmelden binnenkort kan.
-    LANCERING_KNOP: lancering ? 'Hoor als eerste wanneer Thuisplanner live gaat' : 'Lanceringsmail · binnenkort',
+    LANCERING_KNOP: lancering ? 'Houd mij op de hoogte' : 'Lanceringsmail · binnenkort',
     // De hoofdactie is altijd iets wat werkt: zolang de lanceringsmelding uit staat "Bekijk hoe het werkt" (de demo),
     // met de melding aan de aanmelding. Nooit een knop die een werkende aanmelding suggereert.
     HOOFDACTIE_HREF: lancering ? '/#lancering' : '/#zo-werkt-het',
-    HOOFDACTIE_TEKST: lancering ? 'Hoor als eerste wanneer Thuisplanner live gaat' : 'Bekijk hoe het werkt',
+    HOOFDACTIE_TEKST: lancering ? 'Houd mij op de hoogte' : 'Bekijk hoe het werkt',
     HOOFDACTIE_KLASSE: 'knop-hoofd',
     // Dezelfde actie, korter voor de knop in de kopbalk.
-    KOPACTIE_TEKST: lancering ? 'Hoor als eerste' : 'Bekijk hoe het werkt',
+    KOPACTIE_TEKST: lancering ? 'Houd mij op de hoogte' : 'Bekijk hoe het werkt',
     BAND_KLASSE: lancering ? '' : ' blok-band-kort',
     TURNSTILE_SITEKEY: escape(gegevens.lanceringsmelding.turnstileSitekey),
     TOESTEMMING_VERSIE: escape(gegevens.lanceringsmelding.toestemmingVersie),

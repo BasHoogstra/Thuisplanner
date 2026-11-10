@@ -77,6 +77,10 @@ toestemming, de spamcontrole en de mailverzending blijven gelijk. Teksten en ind
 - Indeling: de video en de demo zijn kaarten zonder rand met een pictogram, en de vragen zijn een lijst. Vertrouwen staat
   vanaf 900 px in drie kolommen. Onder 760 px is de grote telefoon bij Zo werkt het verborgen. Als de melding aan staat,
   staat op telefoons halverwege de pagina nog een aanmeldknop.
+- Verbeterronde (10 november 2026): naast het sfeerbeeld staat Vandaag uit de echte app (demomodus) groot en leesbaar;
+  op telefoons alleen het bovenste deel, en het sfeerbeeld in 16:9. "Zo werkt het" heet "Eén keer invoeren. Samen geregeld."
+  en toont drie stappen met echte schermen. De aanmeldknoppen heten overal "Houd mij op de hoogte", met eronder "Ontvang één
+  e-mail zodra Thuisplanner beschikbaar is." Bij Herkenbaar? is het meedenken (gymtas) gemarkeerd als "In ontwikkeling".
 - De lichte waarden zijn die van de app-proef (`vandaag-proef.css`, niet gecommit). De app-proef heeft nog geen donkere stand;
   de donkere waarden zijn dus nog alleen op de website gebruikt.
 - Website en app moeten uiteindelijk exact dezelfde tokens gebruiken. De app-proef gebruikt nog eigen waarden voor de basis
