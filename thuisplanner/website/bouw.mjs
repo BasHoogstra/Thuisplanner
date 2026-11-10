@@ -209,7 +209,9 @@ export function bouw({ publicatie = false, test = false, gegevens = JSON.parse(r
   const aan = new Set([lancering ? 'lancering-aan' : 'lancering-uit', b.ingeschreven ? 'ingeschreven' : 'niet-ingeschreven']);
 
   // Design System v1 en de eigen stijl in één bestand, de tokens eerst (dezelfde basis die de app later laadt).
-  const stijl = readFileSync(path.join(ONTWERP, 'tokens.css'), 'utf8') + '\n' + readFileSync(path.join(src, 'stijl.css'), 'utf8');
+  // Zonder commentaar: dat is voor de ontwikkelaar, niet voor de bezoeker.
+  const stijl = (readFileSync(path.join(ONTWERP, 'tokens.css'), 'utf8') + '\n' + readFileSync(path.join(src, 'stijl.css'), 'utf8'))
+    .replace(/\/\*[\s\S]*?\*\//g, '');
   const stijlNaam = `stijl.${createHash('sha256').update(stijl).digest('hex').slice(0, 10)}.css`;
   waarden.STIJL = '/' + stijlNaam;
   if (existsSync(uit)) rmSync(uit, { recursive: true, force: true });

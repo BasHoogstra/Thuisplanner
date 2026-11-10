@@ -81,6 +81,10 @@ toestemming, de spamcontrole en de mailverzending blijven gelijk. Teksten en ind
   op telefoons alleen het bovenste deel, en het sfeerbeeld in 16:9. "Zo werkt het" heet "Eén keer invoeren. Samen geregeld."
   en toont drie stappen met echte schermen. De aanmeldknoppen heten overal "Houd mij op de hoogte", met eronder "Ontvang één
   e-mail zodra Thuisplanner beschikbaar is." Bij Herkenbaar? is het meedenken (gymtas) gemarkeerd als "In ontwikkeling".
+- Laatste verfijning (10 november 2026): de hero en "Zo werkt het" gebruiken warm salie (een menging van `--mint` en
+  `--beige`, licht ongeveer #e8ebdd), met tekstcontrast van minstens 5,1:1. Na Herkenbaar? staan drie voordelen onder
+  "Minder regelen. Meer tijd voor elkaar." De lanceringsband heet "Binnenkort meer rust in jouw gezin." De bouw haalt
+  commentaar uit de stylesheet.
 - De lichte waarden zijn die van de app-proef (`vandaag-proef.css`, niet gecommit). De app-proef heeft nog geen donkere stand;
   de donkere waarden zijn dus nog alleen op de website gebruikt.
 - Website en app moeten uiteindelijk exact dezelfde tokens gebruiken. De app-proef gebruikt nog eigen waarden voor de basis

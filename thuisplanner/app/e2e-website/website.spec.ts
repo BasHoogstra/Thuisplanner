@@ -187,7 +187,7 @@ test('lanceringsmelding uit: de band staat er, maar zonder invoerveld, formulier
   const b = bewaak(page);
   await page.goto('/#lancering');
   const band = page.locator('.blok-band');
-  await expect(band.getByRole('heading', { name: 'Thuisplanner komt eraan.', exact: true })).toBeVisible();
+  await expect(band.getByRole('heading', { name: 'Binnenkort meer rust in jouw gezin.', exact: true })).toBeVisible();
   await expect(band).toContainText('Geen nieuwsbrief');
   await expect(band).toContainText('Aanmelden kan binnenkort');
   await expect(band.locator('#meedoen')).toBeVisible();
@@ -381,13 +381,17 @@ test.describe('afwerking 4g', () => {
     await expect(page.locator('.hero2-noot')).toBeHidden();
   });
 
-  test('Frisse Warme Rust: mint in de hero, beige in de footer, vragen als lijst; logo ongewijzigd; licht en donker', async ({ page }) => {
+  test('Frisse Warme Rust: warm salie in de hero en Zo werkt het, beige in de footer en bij de voordelen, vragen als lijst; logo ongewijzigd; licht en donker', async ({ page }) => {
     const stijl = (s: string, p: string) => page.locator(s).first().evaluate((e, q) => getComputedStyle(e).getPropertyValue(q), p);
     for (const [schema, mint, beige] of [['light', 'rgb(224, 235, 229)', 'rgb(243, 234, 210)'], ['dark', 'rgb(30, 54, 50)', 'rgb(43, 40, 32)']] as const) {
       await page.emulateMedia({ colorScheme: schema });
       await page.goto('/');
-      expect(await stijl('.hero2', 'background-image'), schema).toContain(mint);
-      expect(await stijl('#zo-werkt-het', 'background-color'), schema).toBe(mint);
+      // Warm salie: een menging van mint en beige, in de hero en bij Zo werkt het dezelfde kleur.
+      const salie = await stijl('#zo-werkt-het', 'background-color');
+      expect(salie, schema).not.toBe(mint);
+      expect(salie, schema).not.toBe(beige);
+      expect(await stijl('.hero2', 'background-image'), schema).toContain(salie);
+      expect(await stijl('.voordelen li', 'background-color'), schema).toBe(beige);
       expect(await stijl('footer.voet', 'background-color'), schema).toBe(beige);
       expect(await stijl('.eerlijk', 'background-color'), schema).toBe(beige);
       expect(await stijl('#vragen details', 'background-color'), schema).toBe('rgba(0, 0, 0, 0)');

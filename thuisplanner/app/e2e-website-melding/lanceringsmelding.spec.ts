@@ -62,7 +62,7 @@ test('de band met het formulier: label, toestemming niet vooraf aangevinkt, priv
   await page.goto('/');
   const band = page.locator('.blok-band');
   await expect(band).not.toHaveClass(/blok-band-kort/);
-  await expect(band.getByRole('heading', { name: 'Thuisplanner komt eraan. Hoor het als eerste.' })).toBeVisible();
+  await expect(band.getByRole('heading', { name: 'Binnenkort meer rust in jouw gezin.' })).toBeVisible();
   await expect(band).toContainText('Laat je e-mailadres achter');
   const formulier = page.locator('#lanceringsformulier');
   await expect(formulier.getByLabel('E-mailadres')).toHaveAttribute('type', 'email');

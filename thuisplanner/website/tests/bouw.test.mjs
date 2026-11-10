@@ -363,7 +363,7 @@ test('lanceringsmelding uit (standaard): geen formulier, geen invoerveld, geen s
   // De band is compact en belooft geen aanmelding die nog niet kan.
   const band = lees(uit, 'index.html').match(/<section class="blok blok-band[\s\S]*?<\/section>/)[0];
   assert.match(band, /class="blok blok-band blok-band-kort"/);
-  assert.match(band, /<h2 id="h-lancering">Thuisplanner komt eraan\.<\/h2>/);
+  assert.match(band, /<h2 id="h-lancering">Binnenkort meer rust in jouw gezin\.<\/h2>/);
   assert.match(band, /Binnenkort kun je je aanmelden/);
   assert.doesNotMatch(band, /Laat je e-mailadres achter|class="vinkjes|melding-vlak/);
   assert.ok(!existsSync(path.join(uit, 'lanceringsmelding.js')));
@@ -383,7 +383,12 @@ test('lanceringsmelding aan: formulier zonder vooraf aangevinkte toestemming, Tu
   bouw({ publicatie: true, gegevens: MET_MELDING, uit });
   const html = lees(uit, 'index.html');
   // Met een werkend formulier is de band weer volledig.
-  assert.match(html, /<section class="blok blok-band" aria-labelledby="h-lancering">[\s\S]*Hoor het als eerste\.[\s\S]*Laat je e-mailadres achter/);
+  assert.match(html, /<section class="blok blok-band" aria-labelledby="h-lancering">[\s\S]*<h2 id="h-lancering">Binnenkort meer rust in jouw gezin\.<\/h2>\s*<p class="band-intro">Thuisplanner is in ontwikkeling\. Laat je <span class="heel">e-mailadres<\/span> achter en ontvang één bericht zodra je kunt beginnen\.<\/p>/);
+  // Voordelen na Herkenbaar?: drie, kort, zonder cijfers of reviews.
+  const voordelen = html.slice(html.indexOf('class="blok voordelen-blok"'), html.indexOf('id="zo-werkt-het"'));
+  assert.match(voordelen, /<h2 id="h-voordelen" class="voordelen-kop">Minder regelen\. <span class="accent">Meer tijd voor elkaar\.<\/span><\/h2>/);
+  assert.equal((voordelen.match(/<li>/g) ?? []).length, 3);
+  assert.doesNotMatch(html, /gratis|reviews?\b|★|\d+\s*(gezinnen|gebruikers|ouders)/i);
   assert.doesNotMatch(html, /blok-band-kort|Binnenkort kun je je aanmelden/);
   assert.match(html, /<form class="melding-vlak" id="lanceringsformulier" action="\/api\/lanceringsmelding" method="post">/);
   assert.match(html, /<input id="lm-email" name="email" type="email"[^>]*required/);
@@ -424,7 +429,8 @@ test('beveiligingsheaders: strenge CSP overal; met de melding aan alleen de home
   const stijl = readdirSync(uit).find(f => /^stijl\.[0-9a-f]{10}\.css$/.test(f));
   assert.ok(stijl);
   assert.match(lees(uit, 'index.html'), new RegExp(`href="/${stijl.replace('.', '\\.')}"`));
-  assert.ok(lees(uit, stijl).startsWith(TOKENS), 'Design System v1 staat er letterlijk in');
+  assert.ok(lees(uit, stijl).startsWith(TOKENS.replace(/\/\*[\s\S]*?\*\//g, '')), 'Design System v1 staat er letterlijk in (zonder commentaar)');
+  assert.doesNotMatch(lees(uit, stijl), /\/\*/, 'geen commentaar in de geleverde stijl');
   assert.doesNotMatch(STIJL, /#[0-9a-f]{3,8}\b|rgba?\(/i, 'geen eigen kleurwaarden in de stijl');
 
   const kop = leesHeaders(headers({ publicatie: true, lancering: true }));
