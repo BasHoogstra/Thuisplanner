@@ -8,7 +8,9 @@ import { ruimOp } from './lanceringsmelding.mjs';
 export default {
   async scheduled(controller, env, ctx) {
     if (!env.DB) throw new Error('Geen D1-binding DB');
-    ctx.waitUntil(ruimOp(env.DB, new Date(controller.scheduledTime)));
+    // Afwachten in plaats van waitUntil: een fout maakt de cron-uitvoering zichtbaar mislukt (Cron Events, Workers Logs).
+    const gewist = await ruimOp(env.DB, new Date(controller.scheduledTime));
+    console.log(JSON.stringify({ opruiming: "klaar", gewist }));
   },
   // Mocht er toch een adres aan hangen: niets te zien.
   async fetch() {

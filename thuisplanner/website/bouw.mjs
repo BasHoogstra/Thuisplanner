@@ -258,8 +258,10 @@ export function bouw({ publicatie = false, test = false, gegevens = JSON.parse(r
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const publicatie = process.argv.includes('--publicatie');
   const test = process.argv.includes('--test');
+  const meldingUit = process.argv.includes('--melding-uit');
   try {
-    const { uit, paginas } = bouw({ publicatie, test });
+    const g = JSON.parse(readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'gegevens.json'), 'utf8'));
+    const { uit, paginas } = bouw({ publicatie, test, ...(meldingUit ? { gegevens: { ...g, lanceringsmelding: { ...g.lanceringsmelding, modus: 'uit' } } } : {}) });
     const soort = test ? 'Besloten testbouw (niet vindbaar, zonder bedrijfsgegevens)' : publicatie ? 'Publicatiebouw' : 'Voorbeeldbouw (niet publiceren)';
     console.log(`${soort}: ${paginas.length} pagina's in ${path.relative(process.cwd(), uit) || uit}`);
   } catch (e) {

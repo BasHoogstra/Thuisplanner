@@ -5,11 +5,15 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { blokken, bouw, controleerVeilig, headers, instellingFouten } from '../bouw.mjs';
+import { blokken, bouw as bouwMetGegevens, controleerVeilig, headers, instellingFouten } from '../bouw.mjs';
 import { headersVoor, leesHeaders } from '../voorbeeld.mjs';
 
 const HIER = path.dirname(fileURLToPath(import.meta.url));
-const ECHT = JSON.parse(readFileSync(path.resolve(HIER, '../gegevens.json'), 'utf8'));
+// Sinds 10 november 2026 staat de melding in de repository aan. De tests kiezen hun stand zelf: zonder gegevens bouwen
+// ze de stand zonder melding (ECHT), met MET_MELDING de stand met melding.
+const REPO = JSON.parse(readFileSync(path.resolve(HIER, '../gegevens.json'), 'utf8'));
+const ECHT = { ...REPO, lanceringsmelding: { ...REPO.lanceringsmelding, modus: 'uit' } };
+const bouw = (opties = {}) => bouwMetGegevens({ gegevens: ECHT, ...opties });
 const TOKENS = readFileSync(path.resolve(HIER, '../../ontwerp/v1/tokens.css'), 'utf8');
 const STIJL = readFileSync(path.resolve(HIER, '../src/stijl.css'), 'utf8');
 // Alleen voor de test: duidelijk verzonnen gegevens, nooit in gegevens.json.
@@ -83,8 +87,9 @@ test('aankondigingsversie zonder KvK-inschrijving: alleen verantwoordelijke en c
   assert.throws(() => bouw({ publicatie: true, uit: tijdelijk(), gegevens: { ...AANKONDIGING, bedrijf: { ...AANKONDIGING.bedrijf, ingeschreven: true } } }), /bedrijf\.kvk is leeg[\s\S]*bedrijf\.adres is leeg/);
 });
 
-test('de lanceringsmelding staat in de repository uit; de sitekey is leeg of de echte, openbare sleutel (geen testsleutel)', () => {
-  assert.equal(ECHT.lanceringsmelding.modus, 'uit');
+test('de lanceringsmelding staat in de repository aan (besluit eigenaar 10 november 2026), met de echte, openbare sitekey (geen testsleutel)', () => {
+  assert.equal(REPO.lanceringsmelding.modus, 'aan');
+  assert.match(REPO.lanceringsmelding.turnstileSitekey, /^0x4[0-9A-Za-z_-]{18,}$/);
   // De sitekey is openbaar (hij staat in de pagina); het geheim staat alleen als Pages-secret, nooit in de repository.
   assert.ok(ECHT.lanceringsmelding.turnstileSitekey === '' || /^0x4[0-9A-Za-z_-]{18,}$/.test(ECHT.lanceringsmelding.turnstileSitekey), ECHT.lanceringsmelding.turnstileSitekey);
   assert.doesNotMatch(ECHT.lanceringsmelding.turnstileSitekey, /^[123]x0{20,}|proef/i);

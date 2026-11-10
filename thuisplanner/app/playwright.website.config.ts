@@ -11,7 +11,7 @@ export default defineConfig({
   reporter: [['list']],
   use: { baseURL: 'http://127.0.0.1:5185/', locale: 'nl-NL', contextOptions: { reducedMotion: 'reduce' } },
   webServer: {
-    command: 'node ../website/bouw.mjs && node ../website/voorbeeld.mjs 5185',
+    command: 'node ../website/bouw.mjs --melding-uit && node ../website/voorbeeld.mjs 5185',
     url: 'http://127.0.0.1:5185/',
     reuseExistingServer: false,
     timeout: 60_000,

@@ -153,7 +153,7 @@ blijven; anders weigert de bouw.
 - `achterkant/opruimen-worker.mjs` met `opruimen-worker.wrangler.toml`: een aparte Worker met een nachtelijke cron
   (03:17 UTC) die onbevestigde aanmeldingen ouder dan 7 dagen wist, en bevestigde uiterlijk 24 maanden na de bevestiging
   (besluit eigenaar, 28 oktober 2026), ook als niemand meer aanmeldt. Geen routes en geen workers.dev-adres.
-- Daglimiet: maximaal `MAILS_PER_DAG_MAX` (standaard 10; productie 250 zodra Lettermint Starter actief is)
+- Daglimiet: maximaal `MAILS_PER_DAG_MAX` (standaard 10). **Besluit eigenaar 10 november 2026: Lettermint gratis (300 mails per maand, gedeeld met de app), productie `MAILS_PER_DAG_MAX=7`**, zodat de website hoogstens ongeveer 210 mails per maand gebruikt en er ruimte blijft voor de inlogmails van de app. Pas bij Lettermint Starter (€10 per maand, 10.000 mails) naar 250
   bevestigingsmails per 24 uur (glijdend venster). Elke mail krijgt vooraf een plek in de teltabel `verzending` (alleen
   een tijdstip, geen persoonsgegevens). Dat reserveren is één SQL-opdracht, dus herverzendingen, later gewiste
   aanmeldingen en gelijktijdige verzoeken tellen allemaal mee en kunnen de limiet niet overschrijden. De lanceringsmail

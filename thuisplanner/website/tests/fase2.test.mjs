@@ -10,14 +10,18 @@ import { fileURLToPath } from 'node:url';
 import { csvCel, exporteer, tel, veiligExportPad, verwijder } from '../achterkant/beheer.mjs';
 import { aanmelden, mailsPerDagMax, ruimOp } from '../achterkant/lanceringsmelding.mjs';
 import opruimWorker from '../achterkant/opruimen-worker.mjs';
-import { bouw } from '../bouw.mjs';
+import { bouw as bouwMetGegevens } from '../bouw.mjs';
 import { controleerOnline } from '../controleer-online.mjs';
 import { startVoorbeeld } from '../voorbeeld.mjs';
 import { d1, nieuweDatabase } from '../testhulp/d1-sqlite.mjs';
 import { startProef } from '../testhulp/melding-proefserver.mjs';
 
 const HIER = path.dirname(fileURLToPath(import.meta.url));
-const ECHT = JSON.parse(readFileSync(path.resolve(HIER, '../gegevens.json'), 'utf8'));
+// Sinds 10 november 2026 staat de melding in de repository aan. De tests kiezen hun stand zelf: zonder gegevens bouwen
+// ze de stand zonder melding (ECHT), met MET_MELDING de stand met melding.
+const REPO = JSON.parse(readFileSync(path.resolve(HIER, '../gegevens.json'), 'utf8'));
+const ECHT = { ...REPO, lanceringsmelding: { ...REPO.lanceringsmelding, modus: 'uit' } };
+const bouw = (opties = {}) => bouwMetGegevens({ gegevens: ECHT, ...opties });
 const OPENBAAR = { ...ECHT, publicatieVrijgegeven: true, bedrijf: { ...ECHT.bedrijf, ingeschreven: false, naam: 'Proefpersoon', email: 'contact@test.invalid' } };
 const BASIS = 'https://mijnthuisplanner.nl';
 let s, db;
@@ -264,4 +268,10 @@ describe('online controle (controleer-online.mjs) tegen lokale servers', () => {
     assert.ok((await controleerOnline(proef.eigen)).fouten.some(f => /geen functies online|geen script, formulier/.test(f)));
     assert.ok((await controleerOnline(uitBasis, { melding: true })).fouten.some(f => /\/api\/lanceringsmelding/.test(f)));
   });
+});
+
+test('opruim-Worker: een databasefout laat de cron-uitvoering mislukken (zichtbaar in Cron Events), in plaats van stil te slagen', async () => {
+  const kapot = { prepare: () => ({ bind: () => ({ run: async () => { throw new Error('D1 niet bereikbaar'); } }), run: async () => { throw new Error('D1 niet bereikbaar'); } }) };
+  await assert.rejects(opruimWorker.scheduled({ scheduledTime: Date.now() }, { DB: kapot }, { waitUntil: () => {} }), /D1 niet bereikbaar/);
+  await assert.rejects(opruimWorker.scheduled({ scheduledTime: Date.now() }, {}, { waitUntil: () => {} }), /Geen D1-binding/);
 });
