@@ -363,6 +363,11 @@ test('lanceringsmelding uit (standaard): geen formulier, geen invoerveld, geen s
   assert.ok(!paginas(uit).some(p => p.startsWith('melding-')));
   assert.doesNotMatch(lees(uit, 'privacy.html'), /id="lanceringsmelding"/);
   assert.match(lees(uit, 'privacy.html'), /Geen cookies, geen analyse, geen formulieren/);
+  // De cookieteksten: in de voet en de beschrijving alleen wat in beide standen klopt.
+  for (const p of paginas(uit)) assert.doesNotMatch(lees(uit, p), /Geen trackingcookies, geen advertenties, geen tracking\./, p);
+  assert.match(lees(uit, 'index.html'), /Geen trackingcookies, geen advertenties, geen analyse\./);
+  assert.match(lees(uit, 'privacy.html'), /geen trackingcookies, geen analyse, geen tracking\./);
+  assert.doesNotMatch(lees(uit, 'privacy.html'), /Turnstile/);
   assert.doesNotMatch(lees(uit, '_headers'), /challenges\.cloudflare|form-action 'self'/);
 });
 
@@ -392,6 +397,11 @@ test('lanceringsmelding aan: formulier zonder vooraf aangevinkte toestemming, Tu
     assert.match(lees(uit, p), /content="noindex, nofollow"/, p);
   }
   assert.equal(lees(uit, 'melding-bevestigen.html').split('__TOKEN__').length, 2);
+  // Met het formulier: geen belofte van "geen cookies", wel eerlijk over Turnstile.
+  const privacy = lees(uit, 'privacy.html');
+  assert.match(privacy, /<strong>Geen trackingcookies en geen analyse\.<\/strong> De website zelf plaatst geen cookies[\s\S]*Cloudflare Turnstile[\s\S]*technische cookies[^<]*niet om je te volgen/);
+  assert.doesNotMatch(privacy, /Geen cookies, geen analyse, geen formulieren|<strong>Geen cookies en geen analyse/);
+  assert.match(html, /Geen trackingcookies, geen advertenties, geen analyse\./);
   assert.doesNotMatch(lees(uit, 'sitemap.xml'), /melding-/);
   assert.match(lees(uit, 'privacy.html'), /id="lanceringsmelding"[\s\S]*grondslag is je toestemming[\s\S]*7 dagen/);
   assert.match(lees(uit, 'mails.html'), /De lanceringsmelding/);
