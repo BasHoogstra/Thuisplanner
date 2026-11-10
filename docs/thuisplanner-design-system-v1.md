@@ -50,9 +50,37 @@ De test controleert dat de stijl koraal niet als tekstkleur gebruikt.
 **Aanvulling (26 oktober 2026, akkoord):**
 - `--band` en `--band-inkt`: een diepgroen vlak met witte tekst, dat ook in donker diepgroen blijft (`#176b63` /
   `#12302c`). Op de website gebruikt voor de lanceringsmelding.
-- `--koraal-op`: antraciet als tekst op koraal (7,2:1). Gebruikt voor de koraal knop, de hoofdactie.
+- `--koraal-op`: antraciet als tekst op koraal (7,2:1). Sinds Frisse Warme Rust (§2.2a) niet meer zichtbaar in gebruik op de website.
 
 Er zijn geen nieuwe kleuren bijgekomen; de contrasttest dekt beide combinaties.
+
+### 2.2a Frisse Warme Rust (5 november 2026, akkoord voor de website)
+
+Stijlronde vóór de lancering, samen met de afwerking van ontwerp 4g. De foto's en de werking van het formulier, de
+toestemming, de spamcontrole en de mailverzending blijven gelijk. Teksten en indeling zijn op de punten hieronder wel gewijzigd.
+
+| Token | Licht | Donker | Gebruik |
+| --- | --- | --- | --- |
+| `--mint` | `#e0ebe5` | `#1e3632` | Hero, "Zo werkt het" |
+| `--beige` | `#f3ead2` | `#2b2820` | Ondersteunende vlakken, footer |
+
+- De hoofdknop is donkergroen (`--accent`); op de groene band steekt hij af met `--band-inkt`. De tweede knop is een lijn.
+- Koraal blijft voor het vinkje in het logo en de stip "In ontwikkeling". De cirkel op de groene band is nu mint (§2.2 is
+  op dit punt vervangen).
+- Menu: Herkenbaar?, Zo werkt het, Privacy (was Vertrouwen), Vragen, De toekomst, in de volgorde van de pagina.
+- Formulier: de knop heet "Mail mij bij de lancering". De hulptekst is herschreven; de tekst bij de toestemming is ongewijzigd.
+- Woordkeuze: "voor iedereen beschikbaar" en "live gaan" in plaats van "opengaan", ook in de lanceringsmail. Alleen de
+  formulering is anders.
+- Teksten ingekort: Herkenbaar?, de zin onder de hoofdknop en de zin over de besloten test. De opsommingsregel "Precies één
+  e-mail" is weg; die belofte staat in de inleiding van het blok. In de voet staat "Geen trackingcookies" en niet meer "In
+  ontwikkeling".
+- Indeling: de video en de demo zijn kaarten zonder rand met een pictogram, en de vragen zijn een lijst. Vertrouwen staat
+  vanaf 900 px in drie kolommen. Onder 760 px is de grote telefoon bij Zo werkt het verborgen. Als de melding aan staat,
+  staat op telefoons halverwege de pagina nog een aanmeldknop.
+- De lichte waarden zijn die van de app-proef (`vandaag-proef.css`, niet gecommit). De app-proef heeft nog geen donkere stand;
+  de donkere waarden zijn dus nog alleen op de website gebruikt.
+- Website en app moeten uiteindelijk exact dezelfde tokens gebruiken. De app-proef gebruikt nog eigen waarden voor de basis
+  (`#faf8f3` tegenover `--bg` `#faf8f4`) en de lijn (`#e6e2d8` tegenover `--lijn` `#e7e2d9`), en Manrope ook voor broodtekst.
 
 ### 2.3 Gezinskleuren (voorwaarde bij besluit 1)
 

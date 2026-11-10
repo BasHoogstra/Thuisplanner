@@ -162,19 +162,19 @@ test('de knoppen: de hoofdactie werkt altijd ("Bekijk hoe het werkt" zolang de m
   assert.match(html, /id="zo-werkt-het"/);
   // Geen knop naar de (nog niet werkende) aanmelding; wel een eerlijke verwijzing in tekst.
   assert.doesNotMatch(html, /<a class="knop[^"]*" href="\/?#lancering"/);
-  assert.match(html, /Wil je horen wanneer we live gaan\? <a href="#lancering">Aanmelden kan binnenkort<\/a>/);
+  assert.match(html, /Wil je horen wanneer Thuisplanner live gaat\? <a href="#lancering">Aanmelden kan binnenkort<\/a>/);
   assert.match(html, /<a class="knop knop-groot knop-tweede" href="\/#meedoen">Over de besloten test<\/a>/);
   assert.match(html, /<p class="band-test" id="meedoen">Thuisplanner is nu in een besloten test\. Aanmelden voor die test kan niet\.<\/p>/);
   // Nergens een belofte van toegang tot de besloten test.
   assert.doesNotMatch(html, /op uitnodiging|Vraag om een uitnodiging|Iemand die al meedoet|Tijdens de bèta gebruik je/i);
-  // Met de melding aan wordt de hoofdactie de aanmelding (koraal; in de kopbalk korter), en verdwijnt de verwijzing "binnenkort".
+  // Met de melding aan wordt de hoofdactie de aanmelding (in de kopbalk korter), en verdwijnt de verwijzing "binnenkort".
   const aan = tijdelijk();
   bouw({ uit: aan, gegevens: MET_MELDING });
   const a = lees(aan, 'index.html');
-  assert.equal((a.match(/<a class="knop[^"]*knop-koraal[^"]*" href="\/#lancering">Hoor als eerste wanneer we live gaan<\/a>/g) ?? []).length, 2);
-  assert.equal((a.match(/<a class="knop knop-klein knop-koraal kop-knop" href="\/#lancering">Hoor als eerste<\/a>/g) ?? []).length, 1);
+  assert.equal((a.match(/<a class="knop[^"]*knop-hoofd[^"]*" href="\/#lancering">Hoor als eerste wanneer Thuisplanner live gaat<\/a>/g) ?? []).length, 3);
+  assert.equal((a.match(/<a class="knop knop-klein knop-hoofd kop-knop" href="\/#lancering">Hoor als eerste<\/a>/g) ?? []).length, 1);
   assert.match(a, /<a class="knop knop-groot knop-tweede" href="\/#zo-werkt-het">Bekijk hoe het werkt<\/a>/);
-  assert.match(a, /<p class="hero2-noot">Precies één e-mail, op de dag dat Thuisplanner opengaat\.<\/p>/);
+  assert.match(a, /<p class="hero2-noot">Eén e-mail zodra Thuisplanner beschikbaar is\.<\/p>/);
   assert.doesNotMatch(a, /Aanmelden kan binnenkort<\/a>/);
   // Later met één instelling naar de app.
   const later = tijdelijk();
@@ -252,7 +252,7 @@ test('de interactieve demo: ingeklapt, begint met boodschappen, Vandaag in stap 
   const html = lees(uit, 'index.html');
   const zo = html.slice(html.indexOf('id="zo-werkt-het"'), html.indexOf('</section>', html.indexOf('id="zo-werkt-het"')));
   // Ingeklapt, zodat de pagina rustig blijft.
-  assert.match(zo, /<details class="probeer">\s*<summary>Probeer de slimme \+ zelf <span class="klein">\(voorbeeld, niet verbonden met de app\)<\/span><\/summary>\s*<div class="demo">/);
+  assert.match(zo, /<details class="probeer">\s*<summary>.*Probeer de slimme&nbsp;\+ zelf<\/span> <span class="klein">Voorbeeld op deze pagina, niet de echte app<\/span>.*<\/summary>\s*<div class="demo">/);
   const demo = zo.slice(zo.indexOf('<div class="demo">'));
   assert.equal((demo.match(/<input class="demo-keuze-veld" type="radio" name="demo-zin"/g) ?? []).length, 3);
   assert.match(demo, /id="demo-a" checked>/);
@@ -281,7 +281,7 @@ test('de schermopname van de app: ingeklapt, poster, afspelen alleen op verzoek,
   const html = lees(uit, 'index.html');
   const zo = html.slice(html.indexOf('id="zo-werkt-het"'), html.indexOf('</section>', html.indexOf('id="zo-werkt-het"')));
   // In Zo werkt het, ingeklapt vóór de demo; de enige video op de site.
-  assert.match(zo, /<details class="probeer probeer-video">\s*<summary>Bekijk de schermopname <span class="klein">\(20 seconden, zonder geluid\)<\/span><\/summary>/);
+  assert.match(zo, /<details class="probeer probeer-video">\s*<summary>.*Bekijk de schermopname<\/span> <span class="klein">20 seconden, zonder geluid<\/span>.*<\/summary>/);
   assert.ok(zo.indexOf('<video') < zo.indexOf('<div class="demo">'));
   assert.equal((html.match(/<video\b/g) ?? []).length, 1);
   for (const p of paginas(uit).filter(p => p !== 'index.html')) assert.doesNotMatch(lees(uit, p), /<video\b/, p);
@@ -328,7 +328,7 @@ test('de toekomstpagina: plannen als plannen, AI-hulp alleen na een kwaliteitspr
   assert.doesNotMatch(lees(uit, 'index.html'), /recept|maaltijd|instagram/i);
   const inhoud = t.slice(t.indexOf('<main'), t.indexOf('</main>'));
   assert.doesNotMatch(inhoud, /\b20(2[6-9]|3\d)\b|januari|februari|maart 20|kwartaal|Q[1-4]\b/i);
-  assert.match(t, /knop-koraal" href="\/#zo-werkt-het">Bekijk hoe het werkt<\/a>/);
+  assert.match(t, /knop-hoofd" href="\/#zo-werkt-het">Bekijk hoe het werkt<\/a>/);
   assert.match(t, /Aanmelden daarvoor kan binnenkort/);
 });
 
@@ -495,4 +495,13 @@ test('prestaties: de homepage met stijl en lettertype blijft klein (zonder compr
   const totaal = grootte('index.html') + grootte(stijl) + grootte('lettertypen/manrope-latin.woff2') + grootte('pictogram.svg');
   assert.ok(totaal < 100_000, `homepage ${totaal} bytes`);
   assert.match(lees(uit, 'index.html'), /<link rel="preload" href="\/lettertypen\/manrope-latin\.woff2" as="font" type="font\/woff2" crossorigin>/);
+});
+
+test('de woordkeuze: geen "opengaan" op de publieke pagina\'s, met de melding aan en uit', () => {
+  const echt = JSON.parse(readFileSync(path.join(import.meta.dirname, '..', 'gegevens.json'), 'utf8'));
+  for (const modus of ['uit', 'aan']) {
+    const uit = tijdelijk();
+    bouw({ uit, gegevens: { ...echt, lanceringsmelding: { ...echt.lanceringsmelding, modus } } });
+    for (const p of paginas(uit)) assert.doesNotMatch(lees(uit, p), /opengaan|opengaat|gaan open\b/i, `${p} (${modus})`);
+  }
 });

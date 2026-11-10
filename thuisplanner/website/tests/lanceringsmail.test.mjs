@@ -65,7 +65,7 @@ describe('de lanceringsmail', () => {
     const u = await verstuurLanceringsmail({ db, env: { BASIS_URL: BASIS }, fetcher });
     assert.equal(u.proef, true);
     assert.deepEqual([u.bevestigd, u.onbevestigd, u.verstuurd], [2, 1, 0]);
-    assert.match(u.voorbeeld.tekst, /Thuisplanner is nu voor iedereen open/);
+    assert.match(u.voorbeeld.tekst, /Thuisplanner is nu voor iedereen beschikbaar\./);
     assert.equal(mails.length, 0);
     assert.equal(adressen().length, 3);
   });

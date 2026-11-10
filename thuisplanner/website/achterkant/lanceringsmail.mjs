@@ -23,7 +23,7 @@ export function lanceringsmail({ basisUrl, afmeldUrl, contact = '' }) {
   const tekst = [
     'Hallo,',
     '',
-    'Je hebt je aangemeld voor de lanceringsmelding van Thuisplanner. Dit is die ene e-mail: Thuisplanner is nu voor iedereen open.',
+    'Je hebt je aangemeld voor de lanceringsmelding van Thuisplanner. Dit is die ene e-mail: Thuisplanner is nu voor iedereen beschikbaar.',
     '',
     `Op ${site} lees je hoe je begint:`,
     basisUrl,
@@ -36,7 +36,7 @@ export function lanceringsmail({ basisUrl, afmeldUrl, contact = '' }) {
   ].join('\n');
   const html = `<!doctype html><html lang="nl"><body style="font-family:system-ui,sans-serif;color:#243532;line-height:1.5">`
     + `<p>Hallo,</p>`
-    + `<p>Je hebt je aangemeld voor de lanceringsmelding van Thuisplanner. Dit is die ene e-mail: <strong>Thuisplanner is nu voor iedereen open.</strong></p>`
+    + `<p>Je hebt je aangemeld voor de lanceringsmelding van Thuisplanner. Dit is die ene e-mail: <strong>Thuisplanner is nu voor iedereen beschikbaar.</strong></p>`
     + `<p><a href="${escape(basisUrl)}" style="display:inline-block;background:#176b63;color:#ffffff;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:600">Lees hoe je begint</a></p>`
     + `<p>Dit was de enige e-mail die je van ons krijgt over de lancering. We hebben je adres na het versturen van deze mail verwijderd; je hoeft niets te doen.</p>`
     + (contact ? `<p>Vragen? Mail ons op <a href="mailto:${escape(contact)}" style="color:#176b63">${escape(contact)}</a>.</p>` : '')

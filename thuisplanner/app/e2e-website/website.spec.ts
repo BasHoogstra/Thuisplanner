@@ -117,8 +117,11 @@ test('schermopname van de app: ingeklapt, met poster; de video laadt en speelt p
 test('Herkenbaar?, Zo werkt het en Vertrouwen: de foto\'s en de echte appschermen laden, elk met een beschrijving', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('#momenten .moment-foto img')).toHaveCount(3);
-  const plaatjes = page.locator('#momenten img, #zo-werkt-het .hoofd-twee img, #vertrouwen img');
-  await expect(plaatjes).toHaveCount(9);
+  // Op smalle schermen is de grote telefoon verborgen (O2): daar acht beelden, verder negen.
+  const smal = page.viewportSize()!.width < 760;
+  await expect(page.locator('#zo-werkt-het .ht-hoofd')).toBeVisible({ visible: !smal });
+  const plaatjes = page.locator('#momenten img, #zo-werkt-het .ht-steun img, #vertrouwen img' + (smal ? '' : ', #zo-werkt-het .ht-hoofd img'));
+  await expect(plaatjes).toHaveCount(smal ? 8 : 9);
   for (const img of await plaatjes.all()) {
     await img.scrollIntoViewIfNeeded();
     await expect.poll(() => img.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth)).toBeGreaterThan(0);
@@ -141,7 +144,7 @@ test('navigatie: op telefoon en tablet een menu dat zonder JavaScript opent; bre
   } else {
     const nav = page.getByRole('navigation', { name: 'Hoofdmenu' });
     await expect(nav).toBeVisible();
-    for (const naam of ['Zo werkt het', 'Herkenbaar?', 'De toekomst', 'Vertrouwen', 'Vragen']) await expect(nav.getByRole('link', { name: naam, exact: true })).toBeVisible();
+    await expect(nav.getByRole('link')).toHaveText(['Herkenbaar?', 'Zo werkt het', 'Privacy', 'Vragen', 'De toekomst']);
     await expect(page.locator('.menu')).toBeHidden();
   }
 });
@@ -295,4 +298,108 @@ test('toetsenbord: "Naar de inhoud" is de eerste stop en zichtbaar bij focus; de
 test('beweging: met "minder beweging" scrollt de pagina niet zacht', async ({ page }) => {
   await page.goto('/');
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior)).toBe('auto');
+});
+
+test.describe('afwerking 4g', () => {
+  test('geen overloop en de grote knoppen binnen de marge, van 320 tot 1920 px', async ({ page }) => {
+    for (const breedte of [320, 360, 390, 430, 768, 1280, 1920]) {
+      await page.setViewportSize({ width: breedte, height: 800 });
+      for (const pad of PAGINAS) {
+        await page.goto(pad);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${pad} op ${breedte}`).toBeLessThanOrEqual(0);
+        // Ook wat een ouder afsnijdt, telt mee: de marge van 20 px blijft rondom.
+        for (const knop of await page.locator('.knoppen .knop-groot').all()) {
+          const r = (await knop.boundingBox())!;
+          expect(r.x, `${pad} op ${breedte}`).toBeGreaterThanOrEqual(20);
+          expect(r.x + r.width, `${pad} op ${breedte}`).toBeLessThanOrEqual(breedte - 20);
+        }
+      }
+    }
+  });
+
+  test('N2: de open demo en de videokaart vullen de hele rij op desktop, zonder gat', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/#zo-werkt-het');
+    await page.locator('details.probeer:not(.probeer-video) > summary').click();
+    const rij = (await page.locator('.zien-rij').boundingBox())!;
+    for (const s of ['details.probeer:not(.probeer-video)', 'details.probeer-video']) {
+      expect((await page.locator(s).boundingBox())!.width, s).toBeCloseTo(rij.width, 0);
+    }
+    // De drie stappen beginnen op dezelfde hoogte.
+    const koppen = await page.locator('.demo-a .demo-stap').all();
+    const y = await Promise.all(koppen.slice(0, 3).map(async k => (await k.boundingBox())!.y));
+    expect(Math.max(...y) - Math.min(...y)).toBeLessThanOrEqual(1);
+  });
+
+  test('N5: de kaarten zeggen wat ze doen; op kleine telefoons alleen de pijl', async ({ page }) => {
+    const kaart = page.locator('details.probeer-video > summary');
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+    await expect(kaart.locator('.als-dicht')).toBeVisible();
+    await kaart.click();
+    await expect(kaart.locator('.als-open')).toBeVisible();
+    await expect(kaart.locator('.als-dicht')).toBeHidden();
+    await page.setViewportSize({ width: 390, height: 800 });
+    await expect(kaart.locator('.probeer-actie')).toBeHidden();
+  });
+
+  test('N6 en O3: het menu volgt de pagina en de knop blijft binnen het paneel', async ({ page }) => {
+    for (const breedte of [320, 360, 390, 768]) {
+      await page.setViewportSize({ width: breedte, height: 800 });
+      await page.goto('/');
+      await page.locator('.menu summary').click();
+      const menu = page.getByRole('navigation', { name: 'Menu' });
+      await expect(menu.locator('li a')).toHaveText(['Herkenbaar?', 'Zo werkt het', 'Privacy', 'Vragen', 'De toekomst van Thuisplanner']);
+      const paneel = (await menu.boundingBox())!;
+      const knop = (await menu.locator('a.knop').boundingBox())!;
+      expect(knop.x).toBeGreaterThanOrEqual(paneel.x);
+      expect(knop.x + knop.width).toBeLessThanOrEqual(paneel.x + paneel.width);
+    }
+  });
+
+  test('O2 en O4: telefoon verborgen onder 760 px; Vertrouwen vanaf 900 px in drie kolommen', async ({ page }) => {
+    const kolommen = () => page.locator('.drie-zinnen-smal').evaluate(e => getComputedStyle(e).gridTemplateColumns.split(' ').length);
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.goto('/');
+    await expect(page.locator('.ht-hoofd')).toBeHidden();
+    expect(await kolommen()).toBe(1);
+    await page.setViewportSize({ width: 768, height: 800 });
+    await expect(page.locator('.ht-hoofd')).toBeVisible();
+    expect(await kolommen()).toBe(1);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect(page.locator('.ht-hoofd')).toBeVisible();
+    expect(await kolommen()).toBe(3);
+  });
+
+  test('zolang aanmelden uit staat, blijft de zin onder de knoppen op telefoons verborgen', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.goto('/');
+    await expect(page.locator('.hero2-noot')).toBeHidden();
+  });
+
+  test('Frisse Warme Rust: mint in de hero, beige in de footer, vragen als lijst; logo ongewijzigd; licht en donker', async ({ page }) => {
+    const stijl = (s: string, p: string) => page.locator(s).first().evaluate((e, q) => getComputedStyle(e).getPropertyValue(q), p);
+    for (const [schema, mint, beige] of [['light', 'rgb(224, 235, 229)', 'rgb(243, 234, 210)'], ['dark', 'rgb(30, 54, 50)', 'rgb(43, 40, 32)']] as const) {
+      await page.emulateMedia({ colorScheme: schema });
+      await page.goto('/');
+      expect(await stijl('.hero2', 'background-image'), schema).toContain(mint);
+      expect(await stijl('#zo-werkt-het', 'background-color'), schema).toBe(mint);
+      expect(await stijl('footer.voet', 'background-color'), schema).toBe(beige);
+      expect(await stijl('.eerlijk', 'background-color'), schema).toBe(beige);
+      expect(await stijl('#vragen details', 'background-color'), schema).toBe('rgba(0, 0, 0, 0)');
+      expect(await stijl('#vragen details', 'border-radius'), schema).toBe('0px');
+      expect(await stijl('.uitsnede', 'box-shadow'), schema).toBe('none');
+    }
+    const logo = await (await page.request.get('/pictogram.svg')).text();
+    expect(logo).toMatch(/#176b63/);
+    expect(logo).toMatch(/#e9b79e/);
+  });
+
+  test('Herkenbaar? vult op desktop de volle breedte; zonder melding geen aanmeldknop halverwege', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+    expect((await page.locator('.momenten').boundingBox())!.width).toBe(1120);
+    expect((await page.locator('.hero2-foto').boundingBox())!.width).toBe(1072);
+    await expect(page.locator('.midden-actie')).toHaveCount(0);
+  });
 });

@@ -32,6 +32,8 @@ test('licht, donker (systeem) en donker (handmatig) hebben dezelfde kleuren; bei
 test('de vijf merkkleuren uit de briefing staan er precies in', () => {
   assert.equal(LICHT['--accent'], '#176b63');      // diepgroen
   assert.equal(LICHT['--accent-zacht'], '#e7efe9'); // saliegroen
+  assert.equal(LICHT['--mint'], '#e0ebe5');         // Frisse Warme Rust, gelijk aan de app-proef
+  assert.equal(LICHT['--beige'], '#f3ead2');        // Frisse Warme Rust, gelijk aan de app-proef
   assert.equal(LICHT['--bg'], '#faf8f4');          // warm wit
   assert.equal(LICHT['--koraal'], '#e9b79e');      // zacht koraal
   assert.equal(LICHT['--inkt'], '#243532');        // donker antraciet
@@ -46,6 +48,7 @@ const PAREN = [
   ['--accent-inkt', '--accent'], ['--accent-inkt', '--accent-sterk'],
   ['--koraal-inkt', '--koraal-zacht'], ['--demo', '--demo-zacht'], ['--fout', '--bg'], ['--fout', '--vlak'],
   ['--band-inkt', '--band'], ['--koraal-op', '--koraal'],
+  ['--inkt', '--mint'], ['--inkt-2', '--mint'], ['--accent', '--mint'], ['--inkt', '--beige'], ['--inkt-2', '--beige'], ['--accent', '--beige'], ['--band', '--band-inkt'],
 ];
 test('contrast van alle tekstkleuren, licht en donker, minstens 4,5:1 (WCAG AA)', () => {
   for (const [naam, k] of [['licht', LICHT], ['donker', DONKER]]) {

@@ -49,7 +49,7 @@ async function meldAan(page: Page, email: string, { toestemming = true } = {}) {
   const formulier = page.locator('#lanceringsformulier');
   await formulier.getByLabel('E-mailadres').fill(email);
   if (toestemming) await formulier.getByRole('checkbox').check();
-  await formulier.getByRole('button', { name: 'Houd mij op de hoogte' }).click();
+  await formulier.getByRole('button', { name: 'Mail mij bij de lancering' }).click();
 }
 
 test.beforeEach(async ({ page }) => {
@@ -70,7 +70,7 @@ test('de band met het formulier: label, toestemming niet vooraf aangevinkt, priv
   await expect(formulier.getByRole('checkbox')).toHaveAttribute('required', '');
   await expect(formulier.getByRole('link', { name: 'privacyverklaring' })).toHaveAttribute('href', '/privacy#lanceringsmelding');
   // De hoofdactie is nu de aanmelding.
-  await expect(page.locator('.hero2-tekst a.knop-koraal')).toHaveText('Hoor als eerste wanneer we live gaan');
+  await expect(page.locator('.hero2-tekst a.knop-hoofd')).toHaveText('Hoor als eerste wanneer Thuisplanner live gaat');
   // Bij openen wordt Turnstile niet geladen; pas zodra iemand het formulier gebruikt.
   await page.waitForLoadState('networkidle');
   expect(turnstileGeladen).toEqual([]);
@@ -186,8 +186,87 @@ test('met het toetsenbord: veld, vakje en knop zijn bereikbaar en werken', async
   await expect(formulier.getByRole('checkbox')).toBeFocused();
   await page.keyboard.press('Space');
   await expect(formulier.getByRole('checkbox')).toBeChecked();
-  await formulier.getByRole('button', { name: 'Houd mij op de hoogte' }).focus();
+  await formulier.getByRole('button', { name: 'Mail mij bij de lancering' }).focus();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/melding-bijna$/);
   expect((await rijen(page))[0].email).toBe('lotte@voorbeeld.nl');
+});
+
+test.describe('afwerking 4g, met de melding aan', () => {
+  test('N1 en N3: de kop raakt de cirkel niet, en knop en formulier blijven binnen het scherm', async ({ page }) => {
+    for (const breedte of [320, 360, 390, 430]) {
+      await page.setViewportSize({ width: breedte, height: 800 });
+      await page.goto('/');
+      const raakt = await page.evaluate(() => {
+        const band = document.querySelector('.blok-band')!.getBoundingClientRect();
+        const c = getComputedStyle(document.querySelector('.blok-band')!, '::after');
+        const links = band.right - parseFloat(c.right) - parseFloat(c.width);
+        const onder = band.top + parseFloat(c.top) + parseFloat(c.height);
+        const r = document.createRange(); r.selectNodeContents(document.querySelector('#h-lancering')!);
+        return [...r.getClientRects()].some(q => q.right > links && q.top < onder);
+      });
+      expect(raakt, `op ${breedte}`).toBe(false);
+      const vorm = (await page.locator('#lanceringsformulier').boundingBox())!;
+      expect(vorm.x + vorm.width, `op ${breedte}`).toBeLessThanOrEqual(breedte - 20);
+      await expect(page.locator('#lanceringsformulier button')).toHaveText('Mail mij bij de lancering');
+    }
+  });
+
+  test('O1: de knop halverwege alleen op telefoons, en hij brengt je naar het formulier', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+    await expect(page.locator('.midden-actie a')).toBeHidden();
+    await page.setViewportSize({ width: 390, height: 800 });
+    await expect(page.locator('.midden-actie a')).toBeVisible();
+    await page.locator('.midden-actie a').click();
+    await expect(page).toHaveURL(/#lancering$/);
+    await expect(page.locator('#lanceringsformulier')).toBeInViewport();
+  });
+
+  test('de knopteksten passen: alle grote knoppen binnen de marge, van 320 tot 1280 px', async ({ page }) => {
+    for (const breedte of [320, 360, 390, 430, 480, 500, 520, 540, 600, 639, 768, 1024, 1280]) {
+      await page.setViewportSize({ width: breedte, height: 800 });
+      for (const pad of ['/', '/toekomst']) {
+        await page.goto(pad);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${pad} op ${breedte}`).toBeLessThanOrEqual(0);
+        for (const knop of await page.locator('.knoppen .knop-groot, .midden-actie .knop, #lanceringsformulier button').all()) {
+          const r = await knop.boundingBox();
+          if (!r) continue; // verborgen op deze breedte
+          expect(r.x, `${pad} op ${breedte}`).toBeGreaterThanOrEqual(20);
+          expect(r.x + r.width, `${pad} op ${breedte}`).toBeLessThanOrEqual(breedte - 20);
+        }
+      }
+    }
+  });
+
+  test('de zin onder de hoofdknop staat ook op telefoons, binnen de marge', async ({ page }) => {
+    for (const breedte of [320, 360, 390, 430, 1280]) {
+      await page.setViewportSize({ width: breedte, height: 900 });
+      await page.goto('/');
+      const noot = page.locator('.hero2-noot');
+      await expect(noot).toHaveText('Eén e-mail zodra Thuisplanner beschikbaar is.');
+      await expect(noot).toBeVisible();
+      const r = (await noot.boundingBox())!;
+      expect(r.x + r.width, `op ${breedte}`).toBeLessThanOrEqual(breedte);
+    }
+  });
+
+  test('Frisse Warme Rust: de hoofdknop is donkergroen, licht en donker; op de groene band steekt hij af', async ({ page }) => {
+    const kleur = (s: string) => page.locator(s).first().evaluate(e => getComputedStyle(e).backgroundColor);
+    for (const [schema, groen] of [['light', 'rgb(23, 107, 99)'], ['dark', 'rgb(124, 196, 182)']] as const) {
+      await page.emulateMedia({ colorScheme: schema });
+      await page.goto('/');
+      expect(await kleur('.hero2-knoppen .knop-hoofd'), schema).toBe(groen);
+      expect(await kleur('#lanceringsformulier button'), schema).toBe(groen);
+      await page.goto('/toekomst');
+      const band = await kleur('.blok-band');
+      expect(await kleur('.blok-band .knoppen .knop-hoofd'), schema).not.toBe(band);
+    }
+  });
+
+  test('toestemming ongewijzigd: tekst en versie zoals vastgelegd', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('label[for="lm-toestemming"]')).toHaveText('Ja, stuur mij één e-mail wanneer Thuisplanner live gaat. Daarna wordt mijn adres verwijderd. Ik kan me altijd eerder afmelden.');
+    await expect(page.locator('#lanceringsformulier input[name="versie"]')).toHaveCount(1);
+  });
 });

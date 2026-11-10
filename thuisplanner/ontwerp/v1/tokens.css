@@ -45,6 +45,8 @@
   --accent-sterk: #11564f;
   --accent-inkt: #ffffff;
   --accent-zacht: #e7efe9;
+  --mint: #e0ebe5;
+  --beige: #f3ead2;
   --koraal: #e9b79e;
   --koraal-zacht: #f8e8de;
   --koraal-inkt: #243532;
@@ -77,6 +79,8 @@
     --accent-sterk: #9ad3c7;
     --accent-inkt: #0e2420;
     --accent-zacht: #1e3632;
+    --mint: #1e3632;
+    --beige: #2b2820;
     --koraal: #e9b79e;
     --koraal-zacht: #3a2a22;
     --koraal-inkt: #e9b79e;
@@ -109,6 +113,8 @@
   --accent-sterk: #9ad3c7;
   --accent-inkt: #0e2420;
   --accent-zacht: #1e3632;
+  --mint: #1e3632;
+  --beige: #2b2820;
   --koraal: #e9b79e;
   --koraal-zacht: #3a2a22;
   --koraal-inkt: #e9b79e;
