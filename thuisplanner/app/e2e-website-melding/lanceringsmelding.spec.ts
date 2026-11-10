@@ -85,8 +85,9 @@ test('aanmelden, bevestigen en afmelden via de links in de mail', async ({ page 
   expect(await rijen(page)).toEqual([{ email: 'eva@voorbeeld.nl', status: 'onbevestigd', toestemming_versie: '2026-10-26' }]);
   const [mail] = await mails(page);
   expect(mail.to).toEqual(['eva@voorbeeld.nl']);
-  expect(mail.subject).toBe('Bevestig je aanmelding bij Thuisplanner');
-  expect(mail.text).toContain('omdat dit e-mailadres op mijnthuisplanner.nl is ingevuld');
+  expect(mail.subject).toBe('Bevestig je e-mailadres voor Thuisplanner');
+  expect(mail.reply_to).toEqual(['contact@mijnthuisplanner.nl']);
+  expect(mail.text).toContain('omdat dit adres op mijnthuisplanner.nl is ingevuld');
   expect(mail.text).toContain('contact@mijnthuisplanner.nl');
   await expect(page.getByText('Markeer hem dan als "Geen ongewenste e-mail"')).toBeVisible();
 

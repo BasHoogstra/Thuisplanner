@@ -111,40 +111,45 @@ export const CONTACT_MAIL = 'contact@mijnthuisplanner.nl';
 /** De bevestigingsmail. Geen reclame; alleen wat nodig is om te bevestigen of af te melden, met duidelijk wie hem stuurt
  *  en waarom (dat helpt ook tegen het spamfilter). */
 export function bevestigingsmail({ bevestigUrl, afmeldUrl }) {
-  const onderwerp = 'Bevestig je aanmelding bij Thuisplanner';
-  const waarom = 'Je krijgt deze mail omdat dit e-mailadres op mijnthuisplanner.nl is ingevuld voor de lanceringsmelding van Thuisplanner.';
+  // Afleverbaarheid (Outlook gaf SCL 5 bij geslaagde SPF/DKIM/DMARC): een duidelijk transactioneel onderwerp, één korte
+  // belofte, de link ook als tekst, een goed gevormd html-document en een voettekst die zegt wie de afzender is.
+  const onderwerp = 'Bevestig je e-mailadres voor Thuisplanner';
+  const belofte = 'Bevestig je e-mailadres, dan sturen we je één bericht zodra je Thuisplanner kunt gaan gebruiken. Daarna verwijderen we je adres.';
+  const waarom = `Je krijgt deze mail omdat dit adres op mijnthuisplanner.nl is ingevuld. Was jij dat niet? Dan hoef je niets te doen: zonder bevestiging sturen we niets en wissen we het adres binnen ${ONBEVESTIGD_WISSEN_DAGEN} dagen.`;
+  const wie = 'Thuisplanner, de gezinsplanner voor agenda, taken en boodschappen';
   const tekst = [
     'Hallo,',
     '',
-    waarom,
-    `Bevestig je aanmelding met deze link (${BEVESTIG_GELDIG_UUR} uur geldig):`,
+    belofte,
+    '',
+    `Bevestig je e-mailadres met deze link (${BEVESTIG_GELDIG_UUR} uur geldig):`,
     bevestigUrl,
     '',
-    'Daarna krijg je precies één e-mail: wanneer Thuisplanner officieel live gaat. Daarna verwijderen we je adres.',
-    '',
-    `Heb je dit niet zelf ingevuld? Dan kun je deze mail negeren. Zonder bevestiging sturen we je niets en wissen we je adres binnen ${ONBEVESTIGD_WISSEN_DAGEN} dagen.`,
-    '',
-    `Afmelden: ${afmeldUrl}`,
+    waarom,
     '',
     '--',
-    'Thuisplanner · mijnthuisplanner.nl',
-    `Vragen? Mail ons op ${CONTACT_MAIL}.`,
+    `${wie} · mijnthuisplanner.nl`,
+    `Vragen? Antwoord gewoon op deze mail of schrijf naar ${CONTACT_MAIL}.`,
+    `Afmelden: ${afmeldUrl}`,
   ].join('\n');
-  const html = `<!doctype html><html lang="nl"><body style="font-family:system-ui,sans-serif;color:#243532;line-height:1.5">`
-    + `<p>Hallo,</p><p>${escape(waarom)}</p>`
-    + `<p><a href="${escape(bevestigUrl)}" style="display:inline-block;background:#176b63;color:#ffffff;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:600">Bevestig mijn aanmelding</a></p>`
-    + `<p>De link is ${BEVESTIG_GELDIG_UUR} uur geldig. Daarna krijg je precies één e-mail: wanneer Thuisplanner officieel live gaat. Daarna verwijderen we je adres.</p>`
-    + `<p>Heb je dit niet zelf ingevuld? Dan kun je deze mail negeren. Zonder bevestiging sturen we je niets en wissen we je adres binnen ${ONBEVESTIGD_WISSEN_DAGEN} dagen.</p>`
-    + `<p style="font-size:13px;color:#57645f"><a href="${escape(afmeldUrl)}" style="color:#57645f">Afmelden</a></p>`
-    + `<p style="font-size:13px;color:#57645f;border-top:1px solid #e7e2d9;padding-top:12px">Thuisplanner · mijnthuisplanner.nl<br>Vragen? Mail ons op <a href="mailto:${CONTACT_MAIL}" style="color:#57645f">${CONTACT_MAIL}</a>.</p></body></html>`;
+  const html = `<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escape(onderwerp)}</title></head>`
+    + `<body style="margin:0;padding:24px 16px;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;color:#243532;line-height:1.55;font-size:16px"><div style="max-width:520px;margin:0 auto">`
+    + `<p>Hallo,</p><p>${escape(belofte)}</p>`
+    + `<p><a href="${escape(bevestigUrl)}" style="display:inline-block;background:#176b63;color:#ffffff;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:600">Bevestig mijn e-mailadres</a></p>`
+    + `<p>Werkt de knop niet? Open dan deze link:<br><a href="${escape(bevestigUrl)}" style="color:#176b63;word-break:break-all">${escape(bevestigUrl)}</a><br>De link is ${BEVESTIG_GELDIG_UUR} uur geldig.</p>`
+    + `<p>${escape(waarom)}</p>`
+    + `<p style="font-size:14px;color:#57645f;border-top:1px solid #e7e2d9;padding-top:12px;margin-top:24px">${escape(wie)} · <a href="https://mijnthuisplanner.nl" style="color:#57645f">mijnthuisplanner.nl</a><br>`
+    + `Vragen? Antwoord gewoon op deze mail of schrijf naar <a href="mailto:${CONTACT_MAIL}" style="color:#57645f">${CONTACT_MAIL}</a>.<br>`
+    + `<a href="${escape(afmeldUrl)}" style="color:#57645f">Afmelden</a></p></div></body></html>`;
   return { onderwerp, tekst, html };
 }
 
 /** De inhoud van het verzoek aan Lettermint, als tekst. Steeds dezelfde bij dezelfde invoer: de lanceringsmail legt er de
- *  hash van vast, zodat een herhaling aantoonbaar precies dezelfde inhoud heeft. */
+ *  hash van vast, zodat een herhaling aantoonbaar precies dezelfde inhoud heeft. Antwoorden gaan naar het contactadres
+ *  (Reply-To), want het verzenddomein mail.mijnthuisplanner.nl ontvangt zelf geen mail. */
 export function mailVerzoek(env, { aan, mail, afmeldUrl }) {
   return JSON.stringify({
-    from: env.MAIL_AFZENDER, to: [aan], subject: mail.onderwerp, text: mail.tekst, html: mail.html,
+    from: env.MAIL_AFZENDER, to: [aan], reply_to: [CONTACT_MAIL], subject: mail.onderwerp, text: mail.tekst, html: mail.html,
     headers: { 'List-Unsubscribe': `<${afmeldUrl}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
   });
 }

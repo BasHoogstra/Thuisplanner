@@ -96,8 +96,10 @@ describe('lanceringsmelding', () => {
     const m = mails[0];
     assert.deepEqual(m.body.to, ['eva@voorbeeld.nl']);
     assert.equal(m.body.from, 'Thuisplanner <noreply@mail.mijnthuisplanner.nl>');
-    assert.match(m.body.subject, /Bevestig je aanmelding/);
-    assert.match(m.body.text, /precies één e-mail/);
+    assert.equal(m.body.subject, 'Bevestig je e-mailadres voor Thuisplanner');
+    assert.match(m.body.text, /één bericht zodra je Thuisplanner kunt gaan gebruiken/);
+    // Antwoorden komen aan op het contactadres; het verzenddomein ontvangt zelf geen mail.
+    assert.deepEqual(m.body.reply_to, ['contact@mijnthuisplanner.nl']);
     assert.equal(m.headers['x-lettermint-token'], 'geheim-lettermint');
     assert.ok(m.headers['Idempotency-Key']);
     const t = tokens(m);

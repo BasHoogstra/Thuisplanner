@@ -167,16 +167,22 @@ describe('de bevestigingsmail (afleverbaarheid: wie stuurt hem en waarom)', () =
   test('onderwerp, reden, afzendervermelding met contactadres; links en afmelden ongewijzigd; geen tracking', async () => {
     const { bevestigingsmail, CONTACT_MAIL } = await import('../achterkant/lanceringsmelding.mjs');
     const m = bevestigingsmail({ bevestigUrl: `${BASIS}/api/lanceringsmelding/bevestig?t=abc`, afmeldUrl: `${BASIS}/api/lanceringsmelding/afmelden?t=def` });
-    assert.equal(m.onderwerp, 'Bevestig je aanmelding bij Thuisplanner');
+    assert.equal(m.onderwerp, 'Bevestig je e-mailadres voor Thuisplanner');
     for (const deel of [m.tekst, m.html]) {
-      assert.match(deel, /omdat dit e-mailadres op mijnthuisplanner\.nl is ingevuld/);
-      assert.match(deel, /Thuisplanner · mijnthuisplanner\.nl/);
-      assert.match(deel, /Vragen\? Mail ons op <?[^>]*contact@mijnthuisplanner\.nl/);
+      assert.match(deel, /omdat dit adres op mijnthuisplanner\.nl is ingevuld/);
+      assert.match(deel, /Thuisplanner, de gezinsplanner voor agenda, taken en boodschappen · (<a [^>]*>)?mijnthuisplanner\.nl/);
+      assert.match(deel, /Vragen\? Antwoord gewoon op deze mail of schrijf naar <?[^>]*contact@mijnthuisplanner\.nl/);
+      assert.match(deel, /één bericht zodra je Thuisplanner kunt gaan gebruiken\. Daarna verwijderen we je adres\./);
+      assert.match(deel, /binnen 7 dagen/);
       assert.match(deel, /bevestig\?t=abc/);
       assert.match(deel, /afmelden\?t=def/);
       assert.match(deel, /48 uur/);
     }
     assert.doesNotMatch(m.html, /<img|<script|utm_|pixel/i);
+    // Goed gevormd html-document, en de bevestigingslink ook leesbaar als tekst.
+    assert.match(m.html, /^<!doctype html><html lang="nl"><head><meta charset="utf-8">[^]*<title>Bevestig je e-mailadres voor Thuisplanner<\/title><\/head><body/);
+    assert.equal((m.html.match(/bevestig\?t=abc/g) ?? []).length, 3);
+    assert.doesNotMatch(m.tekst + m.html, /officieel live|precies één e-mail/);
     assert.ok(!m.tekst.includes('\r') && m.tekst.split('\n').length > 10);
     // Het contactadres in de mail is hetzelfde als op de website.
     assert.equal(CONTACT_MAIL, ECHT.bedrijf.email || 'contact@mijnthuisplanner.nl');
