@@ -1,6 +1,7 @@
 import { useApp } from '../lib/context';
 import { taakPast } from '../lib/filter';
 import { plannenMetTaken } from '../lib/plan';
+import { TAAKWEERGAVE_STANDAARD } from '../lib/vakantie';
 import { takenZonderDatum } from '../lib/vandaag';
 import { Afgerond } from './DagBlok';
 import { IcPijl } from './Iconen';
@@ -15,8 +16,10 @@ import { TaakRij } from './Rijen';
  * ze vindbaar blijven zonder de lijst over te nemen. Afgeronde plan-taken staan alleen bij hun plan.
  */
 export function ZonderDatum({ zij }: { zij?: boolean }) {
-  const { agenda, zetAgenda, staat, openPlan } = useApp();
-  const alle = takenZonderDatum(staat.items).filter(t => taakPast(t, agenda.filter));
+  const { agenda, zetAgenda, staat, openPlan, vandaag } = useApp();
+  // P7c: een voorbereiding zonder datum staat hier pas vanaf haar moment, en niet meer na de vakantie (B8). Geen telregel
+  // "nog 4 verborgen": de vakantie zelf toont ze al.
+  const alle = takenZonderDatum(staat.items, staat.vakanties, vandaag, TAAKWEERGAVE_STANDAARD.agenda).filter(t => taakPast(t, agenda.filter));
   const taken = alle.filter(t => !t.planId);
   const uitPlannen = alle.filter(t => t.planId && !t.klaar);
   if (!taken.length && !uitPlannen.length) return null;

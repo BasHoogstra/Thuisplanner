@@ -534,3 +534,20 @@ worden **nu niet gebouwd**; P7c houdt de weg ervoor open (§4.3, §4.7).
 
 **Vervolg:** P7c wordt lokaal gebouwd en getest in een aparte sessie. Geen verdere commits, pushes, merges,
 deployments of online migraties zonder afzonderlijk akkoord.
+
+## 9. Bouwverslag (lokaal, 25 november 2026; niet gecommit)
+
+P7c is gebouwd zoals §3–§4 beschrijven, alleen lokaal in de worktree `p7c-vakantietaken`. Niets is gecommit, gepusht,
+gemigreerd op staging of uitgerold.
+
+- **Migratie:** `20261127120000_vakantietaken_zichtbaarheid.sql` (**tijdelijk nummer**; het definitieve valt bij de merge,
+  na P2 `20261125120000` en de categoriemigratie van P7). Bijgewerkt: `SCHEMA_PER_STAND` (geen nieuwe objecten),
+  `$VerwachtAantal = 26`, `nacontrole.test.mjs` en `docs/thuisplanner-migratievolgorde.md`.
+- **Database-tests:** KG-T100 (gate 9 voor deze uitbreidingen) met 6 tegenproeven. Omdat KG-T01 t/m T99 bezet zijn, accepteren
+  `statisch.js` en `run.sh` nu ook driecijferige nummers; `run.sh` matcht met een woordgrens (KG-T10 ≠ KG-T100).
+- **Afwijking van §6.3a, laatste punt, ter beslissing:** de nieuwe app op een database zonder de migratie geeft geen eigen
+  foutmelding. De sync komt niet op "verbonden" (de app toont "Geen verbinding"), toont geen lijsten en blijft opnieuw
+  proberen; de server weigert de onbekende kolom (42703). Er is dus geen stille verkeerde weergave, maar de oorzaak staat
+  niet in beeld. Een eigen melding is niet gebouwd (dat zou de sync laten interpreteren in plaats van alleen vervoeren).
+- **Niet gedaan:** de generale repetitie op een kopie van de laatste staging-export en de controles op staging (§6.5);
+  de migratie is getest op een lokale stack met bestaande, lokaal aangemaakte gegevens.

@@ -5,12 +5,23 @@
 // komt als `is_busy` zonder titel, plek, notities en voorbereiding binnen (RLS, gate 9); de app maakt
 // daar een afspraak zonder die velden van, die elk scherm als "Bezet" toont.
 import type {
-  AfspraakRij, BoodschapRij, LidRij, NieuweAfspraak, PakitemRij, PaklijstRij, PlanOnderdeelRij, PlanRij, TaakRij, Toestand, Uitzondering, VakantieKoppelingRij, VakantieRij,
+  AfspraakRij, BoodschapRij, LidRij, NieuweAfspraak, PakitemRij, PaklijstRij, PlanOnderdeelRij, PlanRij, TaakRij, TaakZichtbaarheid, Toestand, Uitzondering,
+  VakantieKoppelingRij, VakantieRij,
 } from '../../../../sync/thuisplanner-sync.js';
-import type { Afspraak, Boodschap, Frequentie, Huishouden, Item, Lid, Pakitem, Paklijst, Plan, PlanOnderdeel, SyncVelden, Taak, Vakantie, VakantieKoppeling } from '../types';
+import type { Afspraak, Boodschap, Frequentie, Huishouden, Item, Lid, Pakitem, Paklijst, Plan, PlanOnderdeel, SyncVelden, Taak, TaakMoment, Vakantie, VakantieKoppeling } from '../types';
 
 const NAAR_FREQ: Record<string, Frequentie> = { daily: 'dagelijks', weekly: 'wekelijks', monthly: 'maandelijks', yearly: 'jaarlijks' };
 const VAN_FREQ: Record<Frequentie, string> = { dagelijks: 'daily', wekelijks: 'weekly', maandelijks: 'monthly', jaarlijks: 'yearly' };
+
+// P7c: de Engelse code van de database en de Nederlandse naam in de app, op één plek (één op één, zie §3.1).
+const NAAR_MOMENT: Readonly<Record<TaakZichtbaarheid, TaakMoment>> = {
+  immediately: 'direct', month: 'maand', two_weeks: 'twee-weken', week: 'week', day: 'dag', departure: 'vertrek', trip_only: 'alleen-vakantie',
+};
+export const VAN_MOMENT: Readonly<Record<TaakMoment, TaakZichtbaarheid>> = {
+  direct: 'immediately', maand: 'month', 'twee-weken': 'two_weeks', week: 'week', dag: 'day', vertrek: 'departure', 'alleen-vakantie': 'trip_only',
+};
+/** Een code van de server als keuze; een onbekende code (bijvoorbeeld van een nieuwere app) als null: dan wordt niets verborgen. */
+export const naarMoment = (c: string | null | undefined): TaakMoment | null => (c && Object.hasOwn(NAAR_MOMENT, c) ? NAAR_MOMENT[c as TaakZichtbaarheid] : null);
 
 const tijd = (t: string | null | undefined) => (t ? t.slice(0, 5) : undefined);
 
@@ -74,6 +85,8 @@ export function naarTaak(r: TaakRij): Taak {
     ...(r.possession_id !== undefined ? { spulId: r.possession_id } : {}),
     // Alleen met Plannen (de sync vraagt de planvelden dan op): anders ontbreken de velden, en blijven ze zo.
     ...(r.plan_id !== undefined ? { planId: r.plan_id, onderdeelId: r.plan_section_id ?? null, bezig: !!r.started_on && !r.done_on } : {}),
+    // P7c: de afwijking per taak (null = volg de vakantie). Ontbreekt de kolom in de rij, dan ontbreekt ook het veld.
+    ...(r.trip_visibility !== undefined ? { inAgenda: naarMoment(r.trip_visibility) } : {}),
   };
 }
 
@@ -131,14 +144,16 @@ export function naarNieuweAfspraak(a: Afspraak, versie: number | null): NieuweAf
  * vakantieveld laat een bestaande koppeling dan staan.
  */
 export function naarTaakVelden(t: Taak): { title: string; due_date: string | null; assignee_member_id: string | null; trip_id?: string | null; possession_id?: string | null;
-  plan_id?: string | null; plan_section_id?: string | null; started_on?: string | null } {
+  plan_id?: string | null; plan_section_id?: string | null; started_on?: string | null; trip_visibility?: TaakZichtbaarheid | null } {
   return { title: t.titel, due_date: t.datum, assignee_member_id: t.voor, ...(t.vakantieId !== undefined ? { trip_id: t.vakantieId } : {}),
     // Het spul (Mijn spullen) ook alleen als het veld bestaat: een formulier zonder spulveld laat de koppeling staan.
     ...(t.spulId !== undefined ? { possession_id: t.spulId } : {}),
     // Plannen ook alleen als het veld bestaat (anders blijft een koppeling staan, en vraagt de app niets wat de database
     // zonder de migratie niet kent). Bezig wordt een datum; afvinken maakt die op de server leeg.
     ...(t.planId !== undefined ? { plan_id: t.planId, plan_section_id: t.planId ? t.onderdeelId ?? null : null } : {}),
-    ...(t.bezig !== undefined ? { started_on: t.bezig && !t.klaar ? lokaleDag() : null } : {}) };
+    ...(t.bezig !== undefined ? { started_on: t.bezig && !t.klaar ? lokaleDag() : null } : {}),
+    // P7c: de afwijking alleen als het veld bestaat (een formulier zonder dit veld laat de keuze staan).
+    ...(t.inAgenda !== undefined ? { trip_visibility: t.inAgenda ? VAN_MOMENT[t.inAgenda] : null } : {}) };
 }
 
 const lokaleDag = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -162,6 +177,9 @@ export function naarVakantie(r: VakantieRij): Vakantie {
   const v: Vakantie = { id: r.id, naam: r.name ?? 'Vakantie', vertrek: r.start_date ?? null, terug: r.end_date ?? null, versie: r.version, sync: syncStaat(r) };
   if (r.destination) v.bestemming = r.destination;
   if (r.notes) v.notities = r.notes;
+  // P7c: zonder (bekende) waarde ontbreekt het veld; de app rekent dan met 'direct', precies het gedrag van vóór de migratie.
+  const m = naarMoment(r.task_visibility);
+  if (m) v.takenInAgenda = m;
   return v;
 }
 

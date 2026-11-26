@@ -1,7 +1,8 @@
 // Kleine keuzes die pas verschijnen als je één onderdeel wilt wijzigen: de dag, de tijd, wie. Gedeeld door de centrale +
 // (SnelInvoer) en het detailvenster (DetailVenster), zodat ze overal hetzelfde werken en eruitzien.
 import { dagLabel, isGeldigeDatum, plusDagen } from '../lib/datum';
-import type { Datum, Lid, LidId } from '../lib/types';
+import { MOMENT_KNOP, MOMENTEN } from '../lib/vakantie';
+import type { Datum, Lid, LidId, TaakMoment } from '../lib/types';
 
 export const SNELLE_TIJDEN = ['09:00', '12:00', '15:30', '18:00'];
 
@@ -73,6 +74,27 @@ export function WieKeuze({ leden, wie, enkel, taak, kies }: { leden: Lid[]; wie:
           </button>
         );
       })}
+    </div>
+  );
+}
+
+/**
+ * P7c (docs/thuisplanner-vakantietaken-zichtbaarheid.md §3.1): vanaf wanneer een voorbereiding zonder datum in de Agenda en
+ * op het Overzicht staat. Gedeeld door het blok Voorbereidingen (de standaard van de vakantie) en het taakvenster (de
+ * afwijking per taak; dan met "Zoals de vakantie" ervoor, null). De knoppen lopen door naar een volgende regel en zijn
+ * minstens 44 px hoog, zodat alle keuzes op 320 px passen.
+ */
+export function MomentKeuze({ gekozen, kies, zoalsVakantie, label }: {
+  gekozen: TaakMoment | null; kies: (m: TaakMoment | null) => void; zoalsVakantie?: boolean; label: string;
+}) {
+  return (
+    <div className="keuzes moment-keuzes" role="group" aria-label={label}>
+      {zoalsVakantie && (
+        <button type="button" className={'keuze' + (gekozen === null ? ' aan' : '')} aria-pressed={gekozen === null} onClick={() => kies(null)}>Zoals de vakantie</button>
+      )}
+      {MOMENTEN.map(m => (
+        <button key={m} type="button" className={'keuze' + (gekozen === m ? ' aan' : '')} aria-pressed={gekozen === m} onClick={() => kies(m)}>{MOMENT_KNOP[m]}</button>
+      ))}
     </div>
   );
 }

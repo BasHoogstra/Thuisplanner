@@ -12,7 +12,7 @@
 //   verschijnt dan niet. Zie tests/acties-contract.test.tsx.
 import type { Scenario } from '../data/demo';
 import type { Gegevens, Groep, Melding } from './store';
-import type { Afspraak, Boodschap, Datum, Item, PakDoel, Pakitem, Paklijst, Plan, PlanOnderdeel, Vakantie, VakantieKoppeling } from './types';
+import type { Afspraak, Boodschap, Datum, Item, PakDoel, Pakitem, Paklijst, Plan, PlanOnderdeel, Taak, TaakMoment, Vakantie, VakantieKoppeling } from './types';
 
 /**
  * De uitkomst van bewaren vanuit een venster (P1, review PR #54): ok, een versieconflict (iemand anders heeft het intussen
@@ -72,6 +72,16 @@ export interface Acties {
   /** Een afgelopen vakantie tonen (online: haar paklijst ophalen). */
   vakantieOpenen: (id: string) => Promise<void>;
   vakantieSluiten: (id: string) => void;
+  /**
+   * P7c (B3): de standaard van een vakantie: wanneer haar voorbereidingen zonder datum in de Agenda staan. Eén schrijfactie
+   * op de vakantie (alle taken die de standaard volgen, gaan tegelijk mee), met "Ongedaan maken" (één schrijfactie terug).
+   */
+  vakantieStandaardZetten: (v: Vakantie, moment: TaakMoment, melding: string) => void;
+  /**
+   * P7c (B3, "Ook op de standaard zetten"): de eigen afwijking van deze taken leegmaken, zodat ze de vakantie weer volgen.
+   * Online een schrijfactie per taak, met versiecontrole: een conflict laat die taak ongemoeid en wordt gemeld.
+   */
+  takenOpStandaardZetten: (taken: Taak[], melding: string) => void;
 
   // ---- Plannen (besluit 18). De taken van een plan zijn gewone items (toevoegen, bijwerken, wissel). ----
   /** Geeft het id van het nieuwe plan (om het meteen te openen), of null. */

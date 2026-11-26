@@ -30,9 +30,12 @@
 //  - Geen inhoud in logboeken of meldingen: meldingen zijn vaste Nederlandse teksten per foutcode.
 
 const VELDEN_BOODSCHAP = 'id,household_id,name,checked_at,deferred,version,created_at,updated_at';
-const VELDEN_TAAK = 'id,household_id,title,due_date,assignee_member_id,done_on,done_by_member_id,trip_id,version,created_at,updated_at';
+// trip_visibility (P7c, migratie 20261127120000): de afwijking per taak van wanneer een voorbereiding zonder datum in de
+// Agenda staat; null = volg de vakantie. De sync vervoert dit veld alleen; de app rekent (lib/vakantie.ts, taakSoort).
+const VELDEN_TAAK = 'id,household_id,title,due_date,assignee_member_id,done_on,done_by_member_id,trip_id,trip_visibility,version,created_at,updated_at';
 // F8 Vakanties (V1.2): vakanties, pakitems en koppelingen vakantie–boodschap (docs/thuisplanner-vakanties.md §14).
-const VELDEN_VAKANTIE = 'id,household_id,name,start_date,end_date,destination,notes,version,created_at,updated_at';
+// task_visibility (P7c): de standaard voor de voorbereidingen van deze vakantie. Ook alleen vervoerd, nooit uitgerekend.
+const VELDEN_VAKANTIE = 'id,household_id,name,start_date,end_date,destination,notes,task_visibility,version,created_at,updated_at';
 const VELDEN_PAKITEM = 'id,household_id,trip_id,member_id,list_id,name,packed_at,packed_by_member_id,version,created_at,updated_at';
 // Extra inpaklijsten (§20): per vakantie, in de volgorde van aanmaken. Een pakitem hoort bij een lid (member_id), bij
 // Gezamenlijk (member_id én list_id leeg) of bij een extra lijst (list_id).
@@ -388,7 +391,8 @@ export function maakSync({ supabase, huishoudenId, opWijziging = () => {}, vangn
     if (o.soort === 'taak') return { ...basis, title: o.titel, done_on: null, ...o.velden };
     if (o.soort === 'vakantie') {
       const v = o.vakantie || {};
-      return { ...basis, name: v.name, start_date: v.start_date ?? null, end_date: v.end_date ?? null, destination: v.destination ?? null, notes: v.notes ?? null };
+      return { ...basis, name: v.name, start_date: v.start_date ?? null, end_date: v.end_date ?? null, destination: v.destination ?? null, notes: v.notes ?? null,
+        ...(v.task_visibility != null ? { task_visibility: v.task_visibility } : {}) };
     }
     if (o.soort === 'pakitem') {
       const p = o.pakitem || {};
@@ -1001,7 +1005,8 @@ export function maakSync({ supabase, huishoudenId, opWijziging = () => {}, vangn
     taakToevoegen(titel, velden = {}, opties) {
       return nieuweToevoeging({ soort: 'taak', id: nieuweId(), titel, velden: { ...velden } }, opties);
     },
-    // Titel, datum of wie het oppakt wijzigen, met de versie waarmee de gebruiker begon.
+    // Titel, datum, wie het oppakt (of een ander veld, zoals P7c trip_visibility) wijzigen, met de versie waarmee de
+    // gebruiker begon. Alleen de meegegeven velden gaan mee.
     taakBijwerken(taak, velden, versie = taak.version) {
       return schrijf(() => bijwerkenMetVersie('tasks', taak.id, versie, velden), {
         optimistisch: t => ({ taken: vervang(t.taken, taak.id, x => ({ ...x, ...velden, wachtend: true })) }),
@@ -1060,15 +1065,19 @@ export function maakSync({ supabase, huishoudenId, opWijziging = () => {}, vangn
 
     // ---- Vakanties (F8, docs/thuisplanner-vakanties.md §14) ----
     // Een vakantie toevoegen: een opdracht met vaste UUID (opnieuw proberen maakt nooit dubbel).
-    // v: { name, start_date?, end_date?, destination?, notes? }
+    // v: { name, start_date?, end_date?, destination?, notes?, task_visibility? }
+    // task_visibility (P7c) alleen als het gezet is; anders geldt de standaard van de database ('two_weeks').
     vakantieToevoegen(v, opties) {
       const vakantie = { name: v.name, start_date: v.start_date ?? null, end_date: v.end_date ?? null,
-        destination: v.destination ?? null, ...(v.notes != null ? { notes: v.notes } : {}) };
+        destination: v.destination ?? null, ...(v.notes != null ? { notes: v.notes } : {}),
+        ...(v.task_visibility != null ? { task_visibility: v.task_visibility } : {}) };
       return nieuweToevoeging({ soort: 'vakantie', id: nieuweId(), vakantie }, opties);
     },
-    // Naam, datums, bestemming of notities, met de versie waarmee de gebruiker begon.
+    // Naam, datums, bestemming, notities of (P7c) task_visibility, met de versie waarmee de gebruiker begon. Alleen de
+    // meegegeven velden gaan mee: een oude client overschrijft task_visibility dus nooit. data[0].version is nodig om een
+    // wijziging ongedaan te maken (P7c: de standaard terugzetten is één schrijfactie op de vakantie).
     vakantieBijwerken(v, velden, versie = v.version) {
-      return schrijf(() => bijwerkenMetVersie('trips', v.id, versie, velden), {
+      return schrijf(() => bijwerkenMetVersie('trips', v.id, versie, velden, 'id,version'), {
         optimistisch: t => ({ vakanties: vervang(t.vakanties, v.id, x => ({ ...x, ...velden, wachtend: true })).sort(SORTEER.vakanties) }),
         terugdraaien: t => ({ vakanties: vervang(t.vakanties, v.id, x => ({ ...x, ...Object.fromEntries(Object.keys(velden).map(k => [k, v[k]])), wachtend: false })).sort(SORTEER.vakanties) }),
       });

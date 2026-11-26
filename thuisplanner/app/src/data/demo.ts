@@ -77,7 +77,9 @@ export function demoItems(vandaag: Datum, scenario: Scenario): Item[] {
 
 // ---- F8 Vakanties: fictieve vakanties (docs/thuisplanner-vakanties.md). Frankrijk begint over negen dagen (de kaart op
 // Vandaag), Kerst op Texel heeft alleen een vertrekdatum, Noorwegen nog geen datum, en Italië is voorbij: daarvan kun je
-// de paklijst overnemen. ----
+// de paklijst overnemen. P7c: alle vakanties staan op de standaard van een nieuwe vakantie (2 weken ervoor). De
+// voorbereidingen van Frankrijk (over 9 dagen) staan dus al in de Agenda; "Fietsen reserveren" voor Texel nog niet
+// (vertrek over 64 dagen; in Agenda pas 14 dagen ervoor). ----
 export interface DemoVakanties {
   vakanties: Vakantie[];
   pakitems: Pakitem[];
@@ -91,11 +93,11 @@ export interface DemoVakanties {
 export function demoVakanties(vandaag: Datum): DemoVakanties {
   const d = (n: number) => plusDagen(vandaag, n);
   const vakanties: Vakantie[] = [
-    { id: 'v-frankrijk', naam: 'Frankrijk', vertrek: d(9), terug: d(23), bestemming: 'Ardèche',
+    { id: 'v-frankrijk', naam: 'Frankrijk', vertrek: d(9), terug: d(23), bestemming: 'Ardèche', takenInAgenda: 'twee-weken',
       notities: 'Camping Les Peupliers, plek 14. Inchecken vanaf 15:00. Reserveringsnummer staat in de mail van maart.' },
-    { id: 'v-texel', naam: 'Kerst op Texel', vertrek: d(64), terug: null, bestemming: 'De Koog' },
-    { id: 'v-noorwegen', naam: 'Noorwegen', vertrek: null, terug: null },
-    { id: 'v-italie', naam: 'Italië', vertrek: d(-120), terug: d(-106), bestemming: 'Gardameer' },
+    { id: 'v-texel', naam: 'Kerst op Texel', vertrek: d(64), terug: null, bestemming: 'De Koog', takenInAgenda: 'twee-weken' },
+    { id: 'v-noorwegen', naam: 'Noorwegen', vertrek: null, terug: null, takenInAgenda: 'twee-weken' },
+    { id: 'v-italie', naam: 'Italië', vertrek: d(-120), terug: d(-106), bestemming: 'Gardameer', takenInAgenda: 'twee-weken' },
   ];
   let n = 0;
   const pak = (vakantieId: string, lid: string | null, namen: string[], ingepakt = 0): Pakitem[] =>
@@ -118,6 +120,7 @@ export function demoVakanties(vandaag: Datum): DemoVakanties {
     { id: 't-paspoort', soort: 'taak', titel: 'Paspoort Lotte ophalen', datum: d(5), voor: 'm-eva', klaar: false, vakantieId: 'v-frankrijk' },
     { id: 't-oppas', soort: 'taak', titel: 'Kattenoppas vragen', datum: null, voor: null, klaar: false, vakantieId: 'v-frankrijk' },
     { id: 't-camping', soort: 'taak', titel: 'Camping bevestigen', datum: null, voor: 'm-eva', klaar: true, klaarOp: d(-3), vakantieId: 'v-frankrijk' },
+    { id: 't-fietsen', soort: 'taak', titel: 'Fietsen reserveren', datum: null, voor: null, klaar: false, vakantieId: 'v-texel' },
   ];
   // Boodschappen voor de vakanties staan bij "Later nodig": ze tellen niet mee in "Nu te kopen" (en dus ook niet in de
   // bestaande tellingen van de demo). Reisziektetabletten zijn voor twee vakanties: één boodschap, twee koppelingen.

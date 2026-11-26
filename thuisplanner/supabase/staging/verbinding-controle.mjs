@@ -221,6 +221,14 @@ export const SCHEMA_PER_STAND = Object.freeze({
     Object.freeze({ schema: 'private', relaties: 10, functies: 137, policies: 0 }),
     Object.freeze({ schema: 'public', relaties: 21, functies: 49, policies: 46 }),
   ]),
+  // Plus wanneer vakantietaken zichtbaar worden (P7c; tijdelijk nummer 20261127120000, nog niet online): alleen twee
+  // kolommen (trips.task_visibility, tasks.trip_visibility), twee checks en kolomrechten. Geen relatie, functie of policy
+  // erbij: dezelfde aantallen als de stand ervoor. Gemeten op een geïsoleerde lokale database met alle 26 migraties
+  // (25 november 2026).
+  '20261127120000': Object.freeze([
+    Object.freeze({ schema: 'private', relaties: 10, functies: 137, policies: 0 }),
+    Object.freeze({ schema: 'public', relaties: 21, functies: 49, policies: 46 }),
+  ]),
 });
 
 // De opslag (Storage) per stand: tot en met migratie 27 niets; vanaf migratie 29 precies de privé-bucket "documenten" en

@@ -45,6 +45,7 @@ commits, pushes, merges of deployments zonder akkoord. V1.2 (sync) en V1.3 (app)
 | R4 | **Niet definitief vastleggen dat er nooit een Taken-scherm komt.** Voor V1 zijn Vandaag en Agenda voldoende om voorbereidingen te bereiken. | §6.1 |
 | R5 | Gedeelde vakanties zijn genoeg voor V1; privévakanties zijn een latere ontwerpbeslissing. | §6.4 |
 | R6 | Een vakantie kan **zonder datum, met alleen een vertrekdatum, of met beide datums**. Een einddatum zonder vertrekdatum hoeft niet. | §5.1, §6.5 |
+| R4b | **Aanvulling op R4 (Bas, 25 november 2026, B1).** Een voorbereiding zonder eigen datum staat altijd bij de vakantie. In de Agenda (Zonder datum) en op het Overzicht verschijnt ze vanaf een moment dat je per vakantie kiest; per taak kun je daarvan afwijken. Dat moment wordt berekend uit de vertrekdatum en schuift mee. Na de laatste dag van de vakantie staat een voorbereiding zonder datum standaard niet meer in de algemene takenlijsten; bij de vakantie blijft ze beschikbaar. Een voorbereiding met een eigen datum staat gewoon op die datum. Verbergen is geen afscherming: de taak blijft voor het hele huishouden leesbaar. Welke soorten taken iemand in zijn lijsten ziet, kan later een persoonlijke instelling worden (besluit 20); het moment waarop een vakantietaak actueel wordt, blijft gedeeld. Uitwerking: `docs/thuisplanner-vakantietaken-zichtbaarheid.md` (P7c). | §6.1 |
 
 Aandachtspunten van de producteigenaar, verwerkt:
 - persoonskeuze op smalle telefoons duidelijk en makkelijk te bedienen (§4.4);
@@ -252,6 +253,10 @@ Kolom `trip_id` met een samengestelde verwijzing naar `trips`.
 ### 6.1 Taken (R4)
 - Een voorbereiding is een gewone taak met `trip_id`: één item, zichtbaar bij de vakantie, in de Agenda (op de dag of
   onder "Taken zonder datum") en met een datum op Vandaag. Eén keer afvinken geldt overal.
+- **R4b (P7c):** zonder eigen datum staat een voorbereiding in de Agenda onder "Zonder datum" en op het Overzicht pas
+  vanaf het moment dat bij de vakantie gekozen is (`trips.task_visibility`, standaard 2 weken vóór vertrek; vakanties van
+  vóór de migratie: direct), of de eigen keuze van de taak (`tasks.trip_visibility`). Na afloop van de vakantie staat ze
+  daar niet meer. Bij de vakantie staat ze altijd. Zie `docs/thuisplanner-vakantietaken-zichtbaarheid.md`.
 - V1 voegt **geen** apart Taken-scherm toe; Vandaag en Agenda zijn voor V1 genoeg om voorbereidingen te bereiken.
   **Een later Taken-scherm blijft uitdrukkelijk mogelijk** (een navigatiebesluit, beslissing 2); de koppeling via
   `tasks.trip_id` werkt daar zonder aanpassing.
@@ -371,7 +376,8 @@ Lokaal (en later op staging, na een apart besluit), met twee accounts in één h
 16. Er zijn geen aantallen, geen categorieën en geen gedeeltelijk afvinken.
 
 **Voorbereidingen**
-17. Een voorbereiding toevoegen bij de vakantie: zonder datum in de Agenda onder "Taken zonder datum" met het label;
+17. Een voorbereiding toevoegen bij de vakantie: zonder datum in de Agenda onder "Taken zonder datum" met het label (sinds
+    R4b/P7c vanaf het gekozen moment);
     met een datum op die dag in de Agenda en op Vandaag; afvinken op Vandaag = afgevinkt bij de vakantie.
 18. Een bestaande taak via het detail koppelen en loskoppelen.
 
