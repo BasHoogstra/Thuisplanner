@@ -7,6 +7,8 @@ import userEvent from '@testing-library/user-event';
 import { App } from '../src/App';
 
 const naar = (hash: string) => window.history.replaceState(null, '', `/?nu=2026-10-21T10:00${hash}`);
+// Lange klikreeksen door meerdere schermen: onder volle parallelle belasting (de hele suite) ruim boven 20 s.
+vi.setConfig({ testTimeout: 60_000 });
 beforeEach(() => { naar('#/vakanties/v-texel'); try { localStorage.clear(); } catch { /* geen opslag */ } });
 
 const blok = () => screen.getByRole('heading', { name: /^Voorbereidingen/ }).closest('section')!;
