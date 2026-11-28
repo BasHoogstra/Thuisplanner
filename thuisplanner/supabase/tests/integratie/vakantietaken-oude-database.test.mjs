@@ -42,16 +42,18 @@ after(async () => {
   c.realtime.disconnect();
 });
 
-test('de nieuwe sync op een database zonder de kolommen: een zichtbare fout, geen stille verkeerde weergave', { skip: !AAN && 'alleen met KG_P7C_VOOR_MIGRATIE=1' }, async () => {
+test('de nieuwe sync op een database zonder de kolommen: de melding "wordt bijgewerkt", geen stille verkeerde weergave', { skip: !AAN && 'alleen met KG_P7C_VOOR_MIGRATIE=1' }, async () => {
   // De oorzaak: de server kent de opgevraagde kolommen niet (42703, kolom bestaat niet).
   const r = await c.from('trips').select('id,task_visibility').eq('household_id', h);
   assert.equal(r.error?.code, '42703', 'de server zou de onbekende kolom moeten weigeren');
   s = maakSync({ supabase: c, huishoudenId: h, vangnetMs: 60000 });
   await s.start();
   await wacht(5000);
-  // Wat de gebruiker ziet: de sync komt nooit op "verbonden" (de app toont "Geen verbinding") en er staan geen lijsten,
-  // dus ook geen onvolledige of verkeerde. De sync blijft het opnieuw proberen. Er is geen eigen melding voor deze oorzaak.
+  // Wat de gebruiker ziet (aanvulling van Bas, 28 november 2026): de melding "Thuisplanner wordt bijgewerkt. Probeer het
+  // later opnieuw.", de sync komt niet op "verbonden" en er staan geen lijsten, dus ook geen onvolledige of verkeerde. De
+  // sync blijft het opnieuw proberen; zodra de migratie er staat, verdwijnt de melding (app/tests/sync-bijwerken.test.ts).
   assert.equal(s.toestand.status, STATUS.OFFLINE, 'de nieuwe sync deed alsof alles in orde was');
+  assert.deepEqual(s.toestand.melding, { soort: 'bijwerken', tekst: 'Thuisplanner wordt bijgewerkt. Probeer het later opnieuw.' });
   assert.equal(s.toestand.vakanties.length, 0, 'er staat toch een (onvolledige) lijst vakanties');
   assert.equal(s.toestand.taken.length, 0, 'er staat toch een (onvolledige) lijst taken');
   assert.equal(s.toestand.laatstOpgehaald ?? null, null, 'er is toch iets opgehaald');

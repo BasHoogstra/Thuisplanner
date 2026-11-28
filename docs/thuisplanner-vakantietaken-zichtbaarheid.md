@@ -545,9 +545,11 @@ gemigreerd op staging of uitgerold.
   `$VerwachtAantal = 26`, `nacontrole.test.mjs` en `docs/thuisplanner-migratievolgorde.md`.
 - **Database-tests:** KG-T100 (gate 9 voor deze uitbreidingen) met 6 tegenproeven. Omdat KG-T01 t/m T99 bezet zijn, accepteren
   `statisch.js` en `run.sh` nu ook driecijferige nummers; `run.sh` matcht met een woordgrens (KG-T10 ≠ KG-T100).
-- **Afwijking van §6.3a, laatste punt, ter beslissing:** de nieuwe app op een database zonder de migratie geeft geen eigen
-  foutmelding. De sync komt niet op "verbonden" (de app toont "Geen verbinding"), toont geen lijsten en blijft opnieuw
-  proberen; de server weigert de onbekende kolom (42703). Er is dus geen stille verkeerde weergave, maar de oorzaak staat
-  niet in beeld. Een eigen melding is niet gebouwd (dat zou de sync laten interpreteren in plaats van alleen vervoeren).
+- **§6.3a, laatste punt (aanvulling van Bas, 28 november 2026):** kent de database iets nog niet wat de app vraagt (een
+  migratie ontbreekt nog, bijvoorbeeld tijdens een uitrol), dan toont de app de melding "Thuisplanner wordt bijgewerkt.
+  Probeer het later opnieuw." in plaats van alleen "Geen verbinding". Er staan dan geen lijsten; de sync blijft opnieuw
+  proberen, en zodra de migratie er staat, verdwijnt de melding vanzelf. De herkenning is algemeen (een onbekende kolom,
+  tabel of functie: 42703, 42P01, 42883, PGRST202/204/205), dus niet alleen voor deze migratie. Uitrolvolgorde blijft: eerst
+  de migratie, dan de app.
 - **Niet gedaan:** de generale repetitie op een kopie van de laatste staging-export en de controles op staging (§6.5);
   de migratie is getest op een lokale stack met bestaande, lokaal aangemaakte gegevens.

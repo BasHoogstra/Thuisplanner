@@ -109,6 +109,8 @@ export interface VinkjeTerug { id: string; version: number; packed: true; packed
 export interface Overname { vakantie: string; moment: string }
 
 export interface Melding { soort: string; tekst: string; id?: string }
+/** De server kent een gevraagde kolom, tabel of functie niet (een migratie ontbreekt nog): melding 'bijwerken'. */
+export declare function schemaAchter(fout: { code?: string } | null | undefined): boolean;
 
 export interface Toestand {
   status: SyncStatus;

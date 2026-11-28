@@ -84,6 +84,9 @@ const MELDINGEN = {
   dubbel: 'Dat staat er al.',
   ongeldig: 'Dat kan niet: controleer wat je hebt ingevuld.',
   fout: 'Er ging iets mis. Probeer het opnieuw.',
+  // De database kent iets nog niet wat deze app vraagt (een migratie ontbreekt nog, bijvoorbeeld tijdens een uitrol). Tekst
+  // van Bas (P7c, 28 november 2026).
+  bijwerken: 'Thuisplanner wordt bijgewerkt. Probeer het later opnieuw.',
 };
 
 // Onbekende uitkomst: het verzoek kan de server hebben bereikt, maar er kwam geen (bruikbaar) antwoord
@@ -102,10 +105,18 @@ function sessieFout(fout) {
   return !!fout && (fout.status === 401 || /^PGRST30\d$/.test(fout.code || ''));
 }
 
+// De server kent een kolom, tabel of functie niet die deze app vraagt: de database loopt achter op de app (een migratie
+// ontbreekt nog). Uitrolvolgorde is eerst de migratie, dan de app; zo valt een verkeerde volgorde direct op, met een
+// begrijpelijke melding in plaats van alleen "Geen verbinding". De sync blijft het opnieuw proberen.
+// 42703 kolom, 42P01 tabel, 42883 functie (PostgreSQL); PGRST204 kolom, PGRST205 tabel, PGRST202 functie (PostgREST).
+const SCHEMA_ACHTER = new Set(['42703', '42P01', '42883', 'PGRST202', 'PGRST204', 'PGRST205']);
+export const schemaAchter = fout => !!fout && SCHEMA_ACHTER.has(fout.code || '');
+
 // Vertaalt een fout naar een vaste melding. Nooit de ruwe tekst of details tonen of loggen.
 export function meldingVoor(fout) {
   if (!fout) return null;
   const code = fout.code || '';
+  if (schemaAchter(fout)) return { soort: 'bijwerken', tekst: MELDINGEN.bijwerken };
   // Eerst de databasecode: PostgREST geeft een unieke-sleutelfout (23505) ook als HTTP 409, maar dat is "staat er al",
   // geen versieconflict.
   if (code === '23505') return { soort: 'dubbel', tekst: MELDINGEN.dubbel };
@@ -542,7 +553,9 @@ export function maakSync({ supabase, huishoudenId, opWijziging = () => {}, vangn
           r = await haalOp(g);
         } catch (e) {
           if (!geldig(g)) return;
-          zet(sessieFout(e) ? { status: STATUS.OFFLINE, melding: { soort: 'sessie', tekst: MELDINGEN.sessieBewaard } } : { status: STATUS.OFFLINE });
+          zet(sessieFout(e) ? { status: STATUS.OFFLINE, melding: { soort: 'sessie', tekst: MELDINGEN.sessieBewaard } }
+            : schemaAchter(e) ? { status: STATUS.OFFLINE, melding: { soort: 'bijwerken', tekst: MELDINGEN.bijwerken } }
+              : { status: STATUS.OFFLINE });
           planHerverbinden();
           return;
         }
@@ -569,6 +582,8 @@ export function maakSync({ supabase, huishoudenId, opWijziging = () => {}, vangn
               ...(spullen ? { spullen: r.spullen, documenten: r.documenten, documentKoppelingen: r.documentKoppelingen } : {}),
               ...(plannen ? { plannen: r.plannen, planOnderdelen: r.planOnderdelen } : {}),
               status: kanaalOpen() ? STATUS.VERBONDEN : (kanaal ? STATUS.OFFLINE : STATUS.LADEN),
+              // De database is bij (de migratie staat er nu): de melding "wordt bijgewerkt" verdwijnt vanzelf.
+              ...(toestand.melding?.soort === 'bijwerken' ? { melding: null } : {}),
               laatstOpgehaald: new Date().toISOString() });
         // Andere kanaalnaam (iemand verloor toegang): overstappen. Het oude kanaal krijgt niets meer.
         if (r.kanaalNaam !== kanaalNaam) {
