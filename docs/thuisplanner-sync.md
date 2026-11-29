@@ -187,7 +187,7 @@ Schermafdrukken van de geautomatiseerde e2e-run staan in `docs/afbeeldingen/thui
 - Sluiten en heropenen, keuze bij een mogelijk dubbele invoer, offline invoer terug in het veld, waarschuwing bij een browser die opslag weigert.
 - Intrekking tijdens de sessie: "Geen toegang", lege lijst, leeg geheugen.
 
-In CI draaien de database-, integratie-, sync- en e2e-tests in de job `supabase-lokaal`, op een verse lokale stack.
+In CI draaien de database-, integratie-, sync- en e2e-tests in de jobs `supabase-integratie` en `supabase-tegenproeven` (tot 29 november 2026 één job `supabase-lokaal`), elk op een verse lokale stack.
 
 ## 6. Bekende grenzen en open punten
 

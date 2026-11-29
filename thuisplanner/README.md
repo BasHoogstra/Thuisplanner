@@ -51,7 +51,7 @@ Matrix en tegenproeven lopen in een transactie die wordt teruggedraaid; de integ
 zijn eigen testaccounts. Beide weigeren een ander adres dan `127.0.0.1`/`localhost`.
 
 In GitHub Actions draaien dezelfde controles via `.github/workflows/thuisplanner-db.yml`: op een tijdelijke
-PostgreSQL op de runner, en (job `supabase-lokaal`) op een lokale Supabase-stack in Docker op de runner.
+PostgreSQL op de runner, en (jobs `supabase-integratie` en `supabase-tegenproeven`, tegelijk, elk met een eigen stack) op een lokale Supabase-stack in Docker op de runner.
 Zonder secrets en zonder verbinding met een online Supabase-project.
 
 ## Grenzen (KG-1 en KG-5B)
