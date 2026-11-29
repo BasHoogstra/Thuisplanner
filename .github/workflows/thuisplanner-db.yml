@@ -62,12 +62,16 @@ jobs:
           PGBIN: /usr/lib/postgresql/16/bin
         run: bash thuisplanner/supabase/tests/run.sh --tegenproef --gelijktijdig
 
-  supabase-lokaal:
+  # De lokale stack-tests lopen in twee jobs tegelijk, elk op een eigen runner met een eigen stack (tot 29 november 2026
+  # één job supabase-lokaal van circa 47 minuten, die op PR #57 de grens van 50 minuten raakte). Samen draaien ze precies
+  # dezelfde tests als daarvoor; integratie/run.sh kiest met `tests` of `tegenproeven` het deel. Geen ruleset of
+  # beta-status.yml verwijst naar deze jobnamen (beta-status volgt de workflownaam).
+  supabase-integratie:
     # Echte Supabase-componenten (PostgreSQL 17, PostgREST, GoTrue, Realtime) in Docker op de runner.
     # De sleutels zijn de vaste lokale demosleutels uit `supabase status`; niets online.
     runs-on: ubuntu-24.04
-    # 50: de app-e2e tegen de stack draait twee keer (Plannen uit en aan), plus het online contract.
-    timeout-minutes: 50
+    # RLS-matrix, integratietests en de app-e2e (twee keer: Plannen uit en aan) plus het contract: circa 25 minuten.
+    timeout-minutes: 40
     env:
       SUPABASE: npx --yes supabase@2.117.0
       DB_URL: postgresql://postgres:postgres@127.0.0.1:55322/postgres
@@ -102,7 +106,7 @@ jobs:
           TESTAANBIEDER_ADRES: 0.0.0.0
         run: |
           (cd thuisplanner/supabase/tests/integratie && npm ci --no-audit --no-fund)
-          bash thuisplanner/supabase/tests/integratie/run.sh
+          bash thuisplanner/supabase/tests/integratie/run.sh tests
       - name: Syncdemo e2e (twee browsersessies, Playwright)
         working-directory: thuisplanner/dev
         run: |
@@ -138,6 +142,48 @@ jobs:
         run: bash scripts/lan-proef.sh
         env:
           CI: '1'
+      - name: Lokale Supabase stoppen
+        if: always()
+        working-directory: thuisplanner
+        run: $SUPABASE stop --no-backup
+
+  supabase-tegenproeven:
+    # Dezelfde stack op een eigen runner: de vier sabotagescripts van integratie/run.sh (sync, K1 en uitnodigingsmail,
+    # vakanties-sync, spullen). Elk zet één regel terug of te ruim en eist dat de bijbehorende test dan faalt.
+    runs-on: ubuntu-24.04
+    # Circa 27 minuten (de tegenproeven zelf circa 24).
+    timeout-minutes: 40
+    env:
+      SUPABASE: npx --yes supabase@2.117.0
+      DB_URL: postgresql://postgres:postgres@127.0.0.1:55322/postgres
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Lokale geheimen voor de codelaag (K1), willekeurig en alleen voor deze run
+        working-directory: thuisplanner
+        run: node supabase/k1-lokaal.mjs
+      - name: Poorten van de stack reserveren
+        # 55320–55329 (de stack en de nagebootste mailaanbieder op API + 7) vallen in het Linux-bereik voor tijdelijke
+        # uitgaande poorten (32768–60999). Een gewone verbinding kon 55328 zo bezet houden (EADDRINUSE in de mailtests,
+        # CI van PR #56 en #60 op 25 november 2026). Gereserveerd deelt de kernel ze niet meer uit; luisteren blijft kunnen.
+        run: |
+          sudo sysctl -w net.ipv4.ip_local_reserved_ports=55320-55329
+          sysctl net.ipv4.ip_local_reserved_ports
+      - name: Lokale Supabase starten
+        # Met de Edge Runtime: de Send Email-hook (K1) en controleer-code draaien daarin. Met Storage: Mijn spullen &
+        # Documenten (migratie 29) maakt de privé-bucket "documenten"; de scheidingstests lopen tegen de echte Storage.
+        working-directory: thuisplanner
+        run: $SUPABASE start -x studio,imgproxy,logflare,vector,supavisor,postgres-meta
+      - name: Tegenproeven van de integratietests (sync, K1 en mail, vakanties, spullen)
+        env:
+          TESTAANBIEDER_ADRES: 0.0.0.0
+        run: |
+          (cd thuisplanner/supabase/tests/integratie && npm ci --no-audit --no-fund)
+          bash thuisplanner/supabase/tests/integratie/run.sh tegenproeven
       - name: Lokale Supabase stoppen
         if: always()
         working-directory: thuisplanner
