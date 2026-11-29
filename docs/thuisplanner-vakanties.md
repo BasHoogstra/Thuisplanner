@@ -554,7 +554,7 @@ Gebouwd na het akkoord "migratie lokaal toepassen en testen; geen commit, push o
 **Niet gedraaid op deze machine:** de integratiesuites die `psql` op de host nodig hebben (`integratie.test.mjs`,
 `sync.test.mjs`, `herstel.test.mjs`, `herstel2.test.mjs`, `herstel3.test.mjs` en de tegenproef daarvan,
 `react.test.mjs`, `p1p2.test.mjs`, `k1.test.mjs`, `uitnodigingsmail.test.mjs`), plus de syncdemo- en app-e2e. Op deze
-Windows-machine staat geen PostgreSQL-client. Ze draaien in de workflow `thuisplanner-db.yml` (job `supabase-lokaal`)
+Windows-machine staat geen PostgreSQL-client. Ze draaien in de workflow `thuisplanner-db.yml` (jobs `supabase-integratie` en `supabase-tegenproeven`; tot 29 november 2026 één job `supabase-lokaal`)
 zodra er een PR is, of lokaal na het installeren van een PostgreSQL-client. De aanroep van `add_shopping_items` zonder
 vakantie (zoals de sync-module die doet) is wel via de API getest.
 

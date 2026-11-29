@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
 # Thuisplanner KG-5B: integratie- en gelijktijdigheidstests tegen de draaiende LOKALE Supabase-stack van thuisplanner/ (supabase start).
 # Leest URL's en lokale demosleutels uit `supabase status -o env`; niets wordt opgeslagen of gecommit.
-#   SUPABASE="npx supabase@2.117.0" thuisplanner/supabase/tests/integratie/run.sh
+#   SUPABASE="npx supabase@2.117.0" thuisplanner/supabase/tests/integratie/run.sh [tests|tegenproeven]
+# Zonder argument draait alles. In CI lopen de twee delen in aparte jobs, elk op een eigen stack (thuisplanner-db.yml):
+# `tests` (de integratietests en de KG_TEGENPROEF-ronden) en `tegenproeven` (de vier sabotagescripts, circa 24 minuten).
 set -euo pipefail
+DEEL="${1:-alles}"
+case "$DEEL" in alles|tests|tegenproeven) ;; *) echo "Onbekend deel: $DEEL (alles, tests of tegenproeven)" >&2; exit 2 ;; esac
 HERE="$(cd "$(dirname "$0")" && pwd)"
 SUPABASE="${SUPABASE:-supabase}"
 eval "$(cd "$HERE/../../.." && $SUPABASE status -o env 2>/dev/null | grep -E '^(API_URL|ANON_KEY|SERVICE_ROLE_KEY|DB_URL|JWT_SECRET)=')"
@@ -15,6 +19,7 @@ if [ -f "$HERE/../../functions/.env" ]; then
 fi
 cd "$HERE"
 [ -d node_modules ] || npm ci --no-audit --no-fund
+if [ "$DEEL" != tegenproeven ]; then
 # API, Auth en Realtime; daarna gelijktijdigheid (aparte verbindingen) en de tegenproef daarvan:
 # zonder vergrendelingen moet elke race weer optreden.
 node --test --test-concurrency=1 --test-timeout=600000 --test-force-exit integratie.test.mjs gelijktijdig.test.mjs sync.test.mjs herstel.test.mjs herstel2.test.mjs herstel3.test.mjs react.test.mjs p1p2.test.mjs uitnodiging.test.mjs poort.test.mjs k1.test.mjs uitnodigingsmail.test.mjs besloten.test.mjs vakanties.test.mjs vakanties-sync.test.mjs spullen.test.mjs spullen-sync.test.mjs spullen-taakprivacy.test.mjs plannen-sync.test.mjs verwijderen-spullen.test.mjs export.test.mjs nacontrole.test.mjs
@@ -26,6 +31,8 @@ KG_TEGENPROEF=1 node --test --test-concurrency=1 --test-timeout=600000 --test-fo
 # opdracht een afgevinkte boodschap opnieuw; en elke teruggedraaide eigenschap van de syncmodule laat
 # zijn regressietest falen.
 KG_TEGENPROEF=1 node --test --test-concurrency=1 --test-timeout=600000 --test-force-exit herstel.test.mjs herstel3.test.mjs
+fi
+[ "$DEEL" = tests ] && exit 0
 node sync-tegenproeven.mjs
 # KG-5H deel 2 (K1) en de besloten bèta: elke grens in de codelaag gesaboteerd moet zijn integratietest laten falen.
 node k1-tegenproeven.mjs
