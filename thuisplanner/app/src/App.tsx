@@ -144,6 +144,9 @@ function LokaleApp({ config }: { config: LokaleConfig }) {
 
   if (snap.fase === 'verbinding' || snap.fase === 'onderhoud') return <Wachten sessie={sessie} snap={snap} />;
 
+  // Bij het openen controleert herstel() eerst de bewaarde sessie (soms met een tokenvernieuwing via het netwerk). Dan
+  // nooit even het inlogscherm, maar het opstartscherm; inloggen alleen als dat echt nodig is (fase 'uitgelogd').
+  if (snap.fase === 'start') return <EvenGeduld sessie={sessie} />;
   if (!snap.account) return <Inloggen sessie={sessie} snap={snap} uitnodiging={uitnodiging !== null} />;
   // Ingelogd met een uitnodiging: eerst die (ook als je al in een ander huishouden zit). Accepteren gebeurt nooit vanzelf.
   if (uitnodiging) return <UitnodigingAccepteren sessie={sessie} snap={snap} bron={{ soort: 'link', token: uitnodiging }} sluit={sluitUitnodiging} />;

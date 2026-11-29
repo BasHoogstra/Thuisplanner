@@ -26,12 +26,30 @@ function Pagina({ sessie, label, children }: { sessie: Sessie; label: string; ch
   );
 }
 
+/**
+ * Het opstartscherm: bij het openen (de sessie wordt nog gecontroleerd) en tijdens het laden van het huishouden. Alleen
+ * het Thuisplanner-pictogram; "Even geduld…" verschijnt pas na een korte pauze (CSS, geen klok), zodat een snelle start
+ * rustig blijft. Nooit het inlogscherm zolang niet vaststaat dat opnieuw inloggen nodig is (review Bas, 29 november).
+ */
 export function EvenGeduld({ sessie }: { sessie: Sessie }) {
+  const pictogram = opstartPictogram();
   return (
-    <Pagina sessie={sessie} label="Laden">
-      <p className="stil-tekst" role="status">Even geduld…</p>
-    </Pagina>
+    <div className="schil">
+      <OmgevingsBalk omgeving={sessie.config.omgeving} />
+      <main className="hoofd opstarten" aria-label="Laden" aria-busy="true">
+        {pictogram && <img className="opstart-pictogram" src={pictogram} alt="" width={72} height={72} />}
+        <p className="stil-tekst opstart-tekst" role="status">Even geduld…</p>
+      </main>
+    </div>
   );
+}
+
+/** Het pictogram uit index.html (de favicon, een data-URI uit ontwerp/pictogram.svg): één bron, geen kopie. */
+function opstartPictogram(): string | null {
+  try {
+    const href = document.querySelector<HTMLLinkElement>('link[rel="icon"]')?.getAttribute('href') ?? '';
+    return href.startsWith('data:image/svg+xml') ? href : null;
+  } catch { return null; }
 }
 
 /** "Uitnodigingen voor jou": in S1 en in Meer. Bekijken opent S2; accepteren gebeurt nooit vanzelf. */
