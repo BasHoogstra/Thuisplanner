@@ -41,6 +41,20 @@ export function leesAanvraag(nu = Date.now()): Aanvraag | null {
 export function vergeetAanvraag(): void {
   try { opslag()?.removeItem(AANVRAAG); } catch { /* geen opslag */ }
 }
+/**
+ * M1 (Codex-review 28 november): de aanvraag al bewaren VOORDAT het antwoord van de server er is. De mail kan al
+ * aankomen terwijl het antwoord nog onderweg is (minstens 1,5 seconde); wie dan de mail opent en de pagina verliest,
+ * moet bij terugkomst het codescherm zien. Geeft een functie terug die de vorige stand terugzet, voor als er een
+ * duidelijke fout terugkomt (dan is er geen code verstuurd).
+ */
+export function bewaarAanvraagVooraf(email: string, nu = Date.now()): () => void {
+  let vorige: string | null = null;
+  try { vorige = opslag()?.getItem(AANVRAAG) ?? null; } catch { /* geen opslag */ }
+  bewaarAanvraag(email, nu);
+  return () => {
+    try { if (vorige === null) opslag()?.removeItem(AANVRAAG); else opslag()?.setItem(AANVRAAG, vorige); } catch { /* geen opslag */ }
+  };
+}
 
 export const leesToestel = (email: string): string | null => {
   try {

@@ -90,6 +90,52 @@ describe('sessie: aanvragen, controleren, netwerk en poort', () => {
     expect(n.aanroepen[0]).toEqual({ naam: 'signInWithOtp', args: { email: 'joris@example.com', options: { shouldCreateUser: true } } });
     expect(leesAanvraag()?.email).toBe('joris@example.com');
   });
+  // Codex-review 28 november (M1): de mail kan er al zijn terwijl het antwoord van stuur-code nog onderweg is. Wie dan
+  // de mail opent en de pagina verliest, ziet bij terugkomst het codescherm. Het antwoord wordt hier met de hand
+  // vastgehouden: geen timers, geen echte wachttijd.
+  it('M1: de aanvraag staat er al terwijl het antwoord nog onderweg is; een herladen pagina toont het codescherm', async () => {
+    let antwoord!: (v: unknown) => void;
+    const n = nepClient();
+    (n.client.auth as unknown as { signInWithOtp: () => Promise<unknown> }).signInWithOtp = () => new Promise(r => { antwoord = r; });
+    const bezig = new Sessie(CONFIG, { maakClient: () => n.client, maakSync: nepSync }).vraagCode(' Joris@Example.com ');
+    await waitFor(() => expect(antwoord).toBeTypeOf('function'));   // het verzoek is verstuurd, het antwoord nog niet binnen
+    expect(leesAanvraag()?.email).toBe('joris@example.com');
+    const { unmount } = render(<CodeInloggen sessie={nepSessie()} />);   // de pagina opnieuw geladen
+    expect(screen.getByLabelText('Code uit de mail')).toBeTruthy();
+    expect(screen.getByText('joris@example.com')).toBeTruthy();
+    unmount();
+    antwoord({ data: { user: null, session: null }, error: null });
+    expect(await bezig).toEqual({ ok: true, waarde: undefined });
+    expect(leesAanvraag()?.email).toBe('joris@example.com');
+  });
+  it('M1: komt er een duidelijke fout terug (geen code verstuurd), dan staat de vorige stand er weer', async () => {
+    const fout = { error: { status: 429, message: 'Too Many Requests' } };
+    let antwoord!: (v: unknown) => void;
+    const n = nepClient();
+    (n.client.auth as unknown as { signInWithOtp: () => Promise<unknown> }).signInWithOtp = () => new Promise(r => { antwoord = r; });
+    const s = new Sessie(CONFIG, { maakClient: () => n.client, maakSync: nepSync });
+    // zonder eerdere aanvraag: daarna weer niets
+    let bezig = s.vraagCode('a@x.nl');
+    await waitFor(() => expect(antwoord).toBeTypeOf('function'));
+    expect(leesAanvraag()?.email).toBe('a@x.nl');
+    antwoord({ data: { user: null, session: null }, ...fout });
+    expect(await bezig).toMatchObject({ ok: false, code: 'TE_VAAK' });
+    expect(leesAanvraag()).toBeNull();
+    // met een eerdere aanvraag (ander adres, eigen tijd): die komt ongewijzigd terug
+    bewaarAanvraag('joris@example.com', Date.now() - 60_000);
+    const eerder = leesAanvraag();
+    antwoord = undefined as never;
+    bezig = s.vraagCode('b@x.nl');
+    await waitFor(() => expect(antwoord).toBeTypeOf('function'));
+    expect(leesAanvraag()?.email).toBe('b@x.nl');
+    antwoord({ data: { user: null, session: null }, ...fout });
+    await bezig;
+    expect(leesAanvraag()).toEqual(eerder);
+    // een uitzondering in plaats van een antwoord: ook terug
+    (n.client.auth as unknown as { signInWithOtp: () => Promise<unknown> }).signInWithOtp = async () => { throw new TypeError('fetch failed'); };
+    await expect(s.vraagCode('c@x.nl')).rejects.toThrow('fetch failed');
+    expect(leesAanvraag()).toEqual(eerder);
+  });
   it('meldingen bij aanvragen: de Nederlandse melding van de codelaag letterlijk; Engelse van Supabase niet', async () => {
     const eigen = nepClient({ otp: { error: { status: 429, message: 'Er zijn net al een paar codes verstuurd. Gebruik de laatste code uit je mail.' } } });
     expect(await new Sessie(CONFIG, { maakClient: () => eigen.client, maakSync: nepSync }).vraagCode('a@x.nl'))

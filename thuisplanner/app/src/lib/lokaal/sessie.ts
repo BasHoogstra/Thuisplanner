@@ -10,7 +10,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { useSyncExternalStore } from 'react';
 import { maakSync, onbevestigdOpToestel, wisOnbevestigdOpToestel, type Sync, type Toestand } from '../../../../sync/thuisplanner-sync.js';
 import { foutTekst, TOEGANG_TEKSTEN } from '../foutcodes';
-import { bewaarAanvraag, bewaarToestel, controleerBijServer, leesToestel, vergeetAanvraag, vergeetToestellen } from './code';
+import { bewaarAanvraagVooraf, bewaarToestel, controleerBijServer, leesToestel, vergeetAanvraag, vergeetToestellen } from './code';
 import { isOnlineOmgeving, onlineFouten, type OnlineOmgeving } from '../omgeving';
 import { vergeetCaches as vergeetVoorkeuren } from '../voorkeuren';
 
@@ -431,10 +431,12 @@ export class Sessie {
    */
   async vraagCode(email: string, captchaToken?: string | null): Promise<Uitkomst> {
     const adres = email.trim().toLowerCase();
+    // M1: vóór het versturen bewaren (zie bewaarAanvraagVooraf); bij een fout of uitzondering de vorige stand terug.
+    const terug = bewaarAanvraagVooraf(adres);
     const r = await this.inRij(() => this.client.auth.signInWithOtp({ email: adres,
-      options: { shouldCreateUser: true, ...(captchaToken ? { captchaToken } : {}) } }));
-    if (r.error) return { ok: false, fout: aanvraagFout(r.error), ...(r.error.status === 429 ? { code: 'TE_VAAK' } : {}) };
-    bewaarAanvraag(adres);
+      options: { shouldCreateUser: true, ...(captchaToken ? { captchaToken } : {}) } }))
+      .catch((e: unknown) => { terug(); throw e; });
+    if (r.error) { terug(); return { ok: false, fout: aanvraagFout(r.error), ...(r.error.status === 429 ? { code: 'TE_VAAK' } : {}) }; }
     return { ok: true, waarde: undefined };
   }
 
