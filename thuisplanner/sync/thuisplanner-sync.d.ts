@@ -29,6 +29,11 @@ export interface TaakRij extends VoorlopigeVelden {
   done_on: string | null; done_by_member_id?: string | null; version: number; created_at?: string; updated_at?: string;
   /** De vakantie waarvoor dit een voorbereiding is (F8), of null. */
   trip_id?: string | null;
+  /**
+   * P7c (migratie 20261127120000): de afwijking per taak van wanneer een voorbereiding zonder datum in de Agenda staat;
+   * null = volg de vakantie. Ontbreekt bij een voorlopige rij zonder dit veld.
+   */
+  trip_visibility?: TaakZichtbaarheid | null;
   /** Het spul waar deze taak bij hoort (Mijn spullen, migratie 29), of null. Alleen met de optie spullen. */
   possession_id?: string | null;
   /** Plannen (besluit 18), alleen met de optie plannen: het plan en onderdeel van deze taak, en "Bezig" (started_on). */
@@ -63,7 +68,11 @@ export interface Uitzondering { series_id: string; occurrence_date: string }
 export interface VakantieRij extends VoorlopigeVelden {
   id: string; household_id?: string; name: string | null; start_date: string | null; end_date: string | null;
   destination: string | null; notes: string | null; version: number; created_at?: string; updated_at?: string;
+  /** P7c (migratie 20261127120000): de standaard voor de voorbereidingen. Ontbreekt bij een voorlopige rij zonder dit veld. */
+  task_visibility?: TaakZichtbaarheid;
 }
+/** P7c: de zeven codes van trips.task_visibility en tasks.trip_visibility (de check in de database). */
+export type TaakZichtbaarheid = 'immediately' | 'month' | 'two_weeks' | 'week' | 'day' | 'departure' | 'trip_only';
 /** member_id én list_id null: Gezamenlijk; list_id: een extra lijst (§20). trip_id en name null: inhoud niet op dit toestel (P1). */
 export interface PakitemRij extends VoorlopigeVelden {
   id: string; household_id?: string; trip_id: string | null; member_id: string | null; list_id?: string | null; name: string | null;
@@ -100,6 +109,8 @@ export interface VinkjeTerug { id: string; version: number; packed: true; packed
 export interface Overname { vakantie: string; moment: string }
 
 export interface Melding { soort: string; tekst: string; id?: string }
+/** De server kent een gevraagde kolom, tabel of functie niet (een migratie ontbreekt nog): melding 'bijwerken'. */
+export declare function schemaAchter(fout: { code?: string } | null | undefined): boolean;
 
 export interface Toestand {
   status: SyncStatus;
@@ -157,7 +168,7 @@ export type Inhoud =
   | { soort: 'pakitem'; pakitem: { trip_id: string; member_id: string | null; list_id?: string | null; name: string } }
   | { soort: 'paklijst'; paklijst: { trip_id: string; name: string } };
 
-export interface NieuweVakantie { name: string; start_date?: string | null; end_date?: string | null; destination?: string | null; notes?: string | null }
+export interface NieuweVakantie { name: string; start_date?: string | null; end_date?: string | null; destination?: string | null; notes?: string | null; task_visibility?: TaakZichtbaarheid }
 
 export interface Openstaand { soort: string; id: string; staat: string; bewaard: boolean; zonderInhoud: boolean }
 

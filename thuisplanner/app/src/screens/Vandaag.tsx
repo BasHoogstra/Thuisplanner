@@ -11,7 +11,7 @@ import { IcPijl } from '../components/Iconen';
 import { UitnodigingMelding } from '../components/Onboarding';
 import { nieuwId } from '../lib/store';
 import { isTaak } from '../lib/vandaag';
-import { vakantieVoorVandaag, wanneerKort } from '../lib/vakantie';
+import { TAAKWEERGAVE_STANDAARD, vakantieVoorVandaag, wanneerKort } from '../lib/vakantie';
 import { IcKoffer } from '../components/Iconen';
 import type { AgendaStand } from '../lib/context';
 import type { Datum } from '../lib/types';
@@ -54,7 +54,8 @@ export function Vandaag() {
   const nadruk = eersteKomend && eersteKomend.datum === vandaag ? eersteKomend.afspraak : undefined;
   const rijen = nadruk ? verderKomend : komend.eerst;
   const taken = takenVandaag(staat.items, vandaag);
-  const overzicht = takenOverzicht(staat.items, vandaag, TAKEN_MAX);
+  // P7c: een vakantietaak zonder datum staat er pas vanaf haar moment, en niet meer na de vakantie (via taakGroep).
+  const overzicht = takenOverzicht(staat.items, vandaag, TAKEN_MAX, { vakanties: staat.vakanties, weergave: TAAKWEERGAVE_STANDAARD.overzicht });
   const dringendOpen = overzicht.zichtbaar.some(z => z.groep === 'te-laat' || z.groep === 'vandaag');
   const klaar = afgerondVandaag(staat.items, vandaag);
   const [toonKlaar, zetToonKlaar] = useState(false);

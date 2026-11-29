@@ -6,10 +6,10 @@ import { demoPlannen } from '../data/plannen-demo';
 import { zichtbaarVoor } from './rechten';
 import { boodschappenMelding, voegBoodschappenToe } from './boodschappen';
 import { verwijderReeks, verwijderVoorkomen, wijzigVoorkomen } from './herhaling';
-import { alOpPaklijst, doelVan, doelVelden, groepNaam, inDoel, pakSleutel, paklijstNaamFout, zelfdeDoel } from './vakantie';
+import { alOpPaklijst, doelVan, doelVelden, groepNaam, inDoel, MOMENT_NIEUWE_VAKANTIE, pakSleutel, paklijstNaamFout, zelfdeDoel } from './vakantie';
 import type { Acties, DemoExtra, Opgeslagen, Staat as AppStaat } from './acties';
 import { zonderPlan, zonderTaken } from './plan-bijlagen';
-import type { Afspraak, Boodschap, Datum, Item, LidId, PakDoel, Pakitem, Paklijst, Plan, PlanKoppeling, PlanOnderdeel, Taak, Vakantie, VakantieKoppeling } from './types';
+import type { Afspraak, Boodschap, Datum, Item, LidId, PakDoel, Pakitem, Paklijst, Plan, PlanKoppeling, PlanOnderdeel, Taak, TaakMoment, Vakantie, VakantieKoppeling } from './types';
 
 export interface Melding {
   id: number;
@@ -74,6 +74,7 @@ type Actie =
   | ({ type: 'vakantieToevoegen'; vakantie: Vakantie } & Wijziging)
   | ({ type: 'vakantieBijwerken'; vakantie: Vakantie } & Wijziging)
   | ({ type: 'vakantieVerwijderen'; id: string } & Wijziging)
+  | ({ type: 'opStandaard'; ids: string[] } & Wijziging)
   | { type: 'pakitemToevoegen'; item: Pakitem }
   | { type: 'pakitemWissel'; id: string; door: LidId }
   | { type: 'pakitemBijwerken'; id: string; naam?: string; doel?: PakDoel }
@@ -184,6 +185,9 @@ export function reducer(s: Staat, a: Actie): Staat {
     case 'vakantieVerwijderen':
       // Taken en boodschappen blijven bestaan; zonder vakantie verdwijnt alleen het label.
       return wijzigAlles(s, { vakanties: s.vakanties.filter(v => v.id !== a.id) }, a.melding);
+    case 'opStandaard':
+      // P7c: de eigen afwijking leeg; de taken volgen hun vakantie weer. Eén stap terug met "Ongedaan maken".
+      return wijzig(s, s.items.map(i => (i.soort === 'taak' && a.ids.includes(i.id) ? { ...i, inAgenda: null } : i)), a.melding);
     case 'pakitemToevoegen': {
       const p = a.item;
       if (p.lijst && !s.paklijsten.some(l => l.id === p.lijst)) return meldAlleen(s, 'Deze inpaklijst bestaat niet meer.');
@@ -309,6 +313,7 @@ function behoudKoppeling(oud: Item, nieuw: Item): Item {
       ...(nieuw.bezig === undefined && oud.bezig !== undefined ? { bezig: oud.bezig } : {}),
       ...(nieuw.spulId === undefined && oud.spulId !== undefined ? { spulId: oud.spulId } : {}),
       ...(nieuw.ookVoor === undefined && oud.ookVoor !== undefined ? { ookVoor: oud.ookVoor } : {}),
+      ...(nieuw.inAgenda === undefined && oud.inAgenda !== undefined ? { inAgenda: oud.inAgenda } : {}),
     };
   }
   // Een boodschap aanpassen (naam) laat "Later nodig" staan.
@@ -364,11 +369,14 @@ export function useDemoStaat(vandaag: Datum) {
     /** Geeft het id van de nieuwe vakantie (om haar meteen te openen). */
     vakantieToevoegen: async (v: Omit<Vakantie, 'id'>): Promise<string | null> => {
       const id = nieuwId('v');
-      dispatch({ type: 'vakantieToevoegen', vakantie: { ...v, id }, melding: `${v.naam} toegevoegd` });
+      // P7c: zonder keuze de standaard van de database voor een nieuwe vakantie (2 weken, B2), zoals online.
+      dispatch({ type: 'vakantieToevoegen', vakantie: { takenInAgenda: MOMENT_NIEUWE_VAKANTIE, ...v, id }, melding: `${v.naam} toegevoegd` });
       return id;
     },
     vakantieBijwerken: async (v: Vakantie, melding?: string): Promise<Opgeslagen> => { dispatch({ type: 'vakantieBijwerken', vakantie: v, melding }); return 'ok'; },
     vakantieVerwijderen: (v: Vakantie) => dispatch({ type: 'vakantieVerwijderen', id: v.id, melding: `${v.naam} verwijderd` }),
+    vakantieStandaardZetten: (v: Vakantie, moment: TaakMoment, melding: string) => dispatch({ type: 'vakantieBijwerken', vakantie: { ...v, takenInAgenda: moment }, melding }),
+    takenOpStandaardZetten: (taken: Taak[], melding: string) => dispatch({ type: 'opStandaard', ids: taken.map(t => t.id), melding }),
     pakitemToevoegen: (vakantieId: string, doel: PakDoel, naam: string) => dispatch({ type: 'pakitemToevoegen',
       item: { id: nieuwId('p'), vakantieId, ...doelVelden(doel), naam: naam.trim().replace(/\s+/g, ' '), ingepakt: false, ingepaktOp: null, ingepaktDoor: null } }),
     pakitemWissel: (p: Pakitem) => dispatch({ type: 'pakitemWissel', id: p.id, door: huishouden.ik }),

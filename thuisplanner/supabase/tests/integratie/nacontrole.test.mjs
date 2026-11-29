@@ -62,6 +62,10 @@ test('de referenties per stand: staging (16 migraties) ongewijzigd; Vakanties pr
   const [p8, u8] = SCHEMA_PER_STAND['20261125120000'];
   assert.deepEqual([p8.relaties - p7.relaties, p8.functies - p7.functies, p8.policies - p7.policies], [2, 6, 0]);
   assert.deepEqual([u8.relaties - u7.relaties, u8.functies - u7.functies, u8.policies - u7.policies], [0, 2, 0]);
+  // Wanneer vakantietaken zichtbaar worden (P7c), ná P2: alleen kolommen, checks en kolomrechten; geen relatie, functie of policy.
+  const [p9, u9] = SCHEMA_PER_STAND['20261127120000'];
+  assert.deepEqual([p9.relaties - p8.relaties, p9.functies - p8.functies, p9.policies - p8.policies], [0, 0, 0]);
+  assert.deepEqual([u9.relaties - u8.relaties, u9.functies - u8.functies, u9.policies - u8.policies], [0, 0, 0]);
   // Elke referentie hoort bij een migratie die in de repository staat, en een onbekende stand is een fout.
   for (const v of Object.keys(SCHEMA_PER_STAND)) assert.ok(repoVersies().includes(v), `referentie voor onbekende migratie ${v}`);
   assert.throws(() => verwachtSchemaVoor(['20261009120000']), /geen schemareferentie/);

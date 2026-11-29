@@ -2,7 +2,8 @@
 import { plusDagen, verschilInDagen } from './datum';
 import { afsprakenTussen } from './herhaling';
 import { isBezetVanAnder } from './rechten';
-import type { Afspraak, Boodschap, Datum, Item, LidId, Taak, Tijd } from './types';
+import { TAAKWEERGAVE_STANDAARD, taakSoort, toonInLijst, type TaakWeergave } from './vakantie';
+import type { Afspraak, Boodschap, Datum, Item, LidId, Taak, Tijd, Vakantie } from './types';
 
 export const isAfspraak = (i: Item): i is Afspraak => i.soort === 'afspraak';
 export const isTaak = (i: Item): i is Taak => i.soort === 'taak';
@@ -59,8 +60,14 @@ export function takenOp(items: Item[], datum: Datum): Taak[] {
   return items.filter(isTaak).filter(t => t.datum === datum).sort((a, b) => Number(a.klaar) - Number(b.klaar));
 }
 
-export function takenZonderDatum(items: Item[]): Taak[] {
-  return items.filter(isTaak).filter(t => t.datum === null).sort((a, b) => Number(a.klaar) - Number(b.klaar));
+/**
+ * Taken zonder datum voor de Agenda (Zonder datum en de weergave Taken). P7c: een vakantietaak staat er pas vanaf haar
+ * moment, en niet meer na afloop van de vakantie (B8); welke soorten er staan, zegt de weergave (laag 2, standaard:
+ * TAAKWEERGAVE_STANDAARD.agenda). Zonder vakanties (oude aanroep) telt elke vakantietaak als een gewone taak: dan verandert er niets.
+ */
+export function takenZonderDatum(items: Item[], vakanties: readonly Vakantie[] = [], vandaag: Datum = '', weergave: TaakWeergave = TAAKWEERGAVE_STANDAARD.agenda): Taak[] {
+  return items.filter(isTaak).filter(t => t.datum === null && toonInLijst(taakSoort(t, vakanties, vandaag), weergave))
+    .sort((a, b) => Number(a.klaar) - Number(b.klaar));
 }
 
 export function openBoodschappen(items: Item[]): Boodschap[] {
@@ -170,9 +177,20 @@ export function komendeAfspraken(items: Item[], vandaag: Datum, nu: Tijd, aantal
 export type TaakGroep = 'te-laat' | 'vandaag' | 'week' | 'zonder-datum' | 'later';
 export const TAAKGROEPEN: TaakGroep[] = ['te-laat', 'vandaag', 'week', 'zonder-datum', 'later'];
 
-/** In welke groep een open taak valt. Een taak uit een plan zonder datum hoort niet op het Overzicht (null). */
-export function taakGroep(t: Taak, vandaag: Datum, dagen = 7): TaakGroep | null {
-  if (t.datum === null) return t.planId ? null : 'zonder-datum';
+/** Wat het Overzicht verder nog meeweegt (P7c): de vakanties en de weergave (laag 2). */
+export interface GroepOpties {
+  dagen?: number;
+  vakanties?: readonly Vakantie[];
+  weergave?: TaakWeergave;
+}
+
+/**
+ * In welke groep een open taak valt, of null als ze niet op het Overzicht hoort: een taak uit een plan zonder datum
+ * (besluit 19), en (P7c) een vakantietaak zonder datum vóór haar moment of na afloop van de vakantie. Een taak met een
+ * datum valt altijd in een groep.
+ */
+export function taakGroep(t: Taak, vandaag: Datum, { dagen = 7, vakanties = [], weergave = TAAKWEERGAVE_STANDAARD.overzicht }: GroepOpties = {}): TaakGroep | null {
+  if (t.datum === null) return toonInLijst(taakSoort(t, vakanties, vandaag), weergave) ? 'zonder-datum' : null;
   if (t.datum < vandaag) return 'te-laat';
   if (t.datum === vandaag) return 'vandaag';
   return t.datum <= plusDagen(vandaag, dagen) ? 'week' : 'later';
@@ -187,13 +205,14 @@ export interface TakenOverzicht {
 /**
  * Besluit 19: hoogstens `max` open taken in een vaste volgorde: te laat (oudste eerst), vandaag, de komende 7 dagen,
  * zonder datum, later. Doordat de volgorde vastligt, drukt een latere taak nooit een taak weg die te laat is of voor
- * vandaag staat; wat niet past, telt de telregel per groep.
+ * vandaag staat; wat niet past, telt de telregel per groep. Een taak die niet op het Overzicht hoort (taakGroep null),
+ * neemt geen plek in en telt ook niet mee in de telregel.
  */
-export function takenOverzicht(items: Item[], vandaag: Datum, max = 5): TakenOverzicht {
+export function takenOverzicht(items: Item[], vandaag: Datum, max = 5, opties: Omit<GroepOpties, 'dagen'> = {}): TakenOverzicht {
   const open = items.filter(isTaak).filter(t => !t.klaar);
   const geordend: { taak: Taak; groep: TaakGroep }[] = [];
   for (const groep of TAAKGROEPEN) {
-    const lijst = open.filter(t => taakGroep(t, vandaag) === groep);
+    const lijst = open.filter(t => taakGroep(t, vandaag, opties) === groep);
     if (groep !== 'zonder-datum') lijst.sort((a, b) => a.datum!.localeCompare(b.datum!));
     geordend.push(...lijst.map(taak => ({ taak, groep })));
   }

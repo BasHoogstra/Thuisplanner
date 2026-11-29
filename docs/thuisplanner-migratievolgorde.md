@@ -26,7 +26,8 @@ die eerder online gaan. Een eenmaal toegepaste migratie wordt nooit herschreven 
 | `20261111120000` | Plannen (besluit 18) | toegepast op staging (gecontroleerd 25 november 2026) |
 | `20261116120000` | Claimronde uitnodigingsmails (herstelronde review PR #54) | toegepast op staging (gecontroleerd 25 november 2026); **laatst toegepaste** (24 migraties) |
 | `20261124120000` | Persoonlijke instellingen (besluit 20, PR V): `account_preferences`, `set_preference`, `reset_preferences` | in PR #58; lokaal getest; de dry-run op staging (25 november) toont alleen deze als nieuw; nog niet toegepast (eigen akkoord) |
-| `20261125120000` | Besloten bèta: registratie alleen op uitnodiging, L1, R4 en L4 (pakket P2, V4) | op `thuisplanner-besloten-beta`; nog niet toegepast; eerst de generale repetitie, ná `20261124120000`; **laatste in de repository** (26 migraties). Paklijstcategorieën (P7) komen daarna, met het volgende nummer |
+| `20261125120000` | Besloten bèta: registratie alleen op uitnodiging, L1, R4 en L4 (pakket P2, V4) | op `thuisplanner-besloten-beta`; nog niet toegepast; eerst de generale repetitie, ná `20261124120000`. Paklijstcategorieën (P7) krijgen een nummer via de regie |
+| `20261127120000` | Wanneer vakantietaken zichtbaar worden (P7c, B1–B9): `trips.task_visibility`, `tasks.trip_visibility`, checks en kolomrechten; alleen additief | op `claude/p7c-vakantietaken-ac0303` (Draft PR); lokaal getest; nog niet toegepast (eigen akkoord); ná `20261125120000` (P2); **laatste in de repository** (27 migraties) |
 
 ## Waarom `20261027180000` voor de herstelmigratie
 

@@ -3279,6 +3279,78 @@ do $$ declare us uuid := current_setting('test.sara')::uuid; ut uuid := current_
 end $$;
 set local role authenticated;
 
+-- KG-T100 (P7c, wanneer vakantietaken zichtbaar worden; gate 9 voor deze uitbreidingen van de domeinen Vakanties en taken)
+-- trips.task_visibility en tasks.trip_visibility: een nieuwe vakantie krijgt 'two_weeks' (B2) en een nieuwe taak null (volg
+-- de vakantie), ook als een oude client de kolommen niet meestuurt; de check weigert een onbekende code op beide tabellen;
+-- ieder actief lid wijzigt beide velden (kolomrecht), een buitenstaander, een gearchiveerd lid en anon niet; een update van
+-- alleen de titel laat de keuze staan; een wijziging verhoogt de versie; verbergen is geen afscherming: een taak met
+-- 'trip_only' blijft voor elk actief lid leesbaar (ook in to_jsonb, zoals de export); seintjes alleen {t, id, v, op}.
+do $$ declare h uuid := current_setting('test.hv')::uuid; vt uuid := gen_random_uuid(); tk uuid := gen_random_uuid(); v integer; m record; begin
+  perform pg_temp.als('vera');
+  -- Een oude client: insert zonder de nieuwe kolommen.
+  insert into public.trips (id, household_id, name, start_date) values (vt, h, 'Zichtbaarheid', '2027-07-12');
+  insert into public.tasks (id, household_id, title, trip_id) values (tk, h, 'Oppas regelen', vt);
+  if (select task_visibility from public.trips where id = vt) is distinct from 'two_weeks' then raise exception 'KG-T100: een nieuwe vakantie krijgt niet two_weeks'; end if;
+  if (select trip_visibility from public.tasks where id = tk) is not null then raise exception 'KG-T100: een nieuwe taak volgt de vakantie niet (null)'; end if;
+  -- De check: alleen de zeven codes; op trips nooit null.
+  if not pg_temp.faalt(format($q$ insert into public.trips (household_id, name, task_visibility) values (%L, 'X', 'morgen') $q$, h)) then raise exception 'KG-T100: onbekende code op trips toegestaan'; end if;
+  if not pg_temp.faalt(format($q$ update public.trips set task_visibility = null where id = %L $q$, vt)) then raise exception 'KG-T100: task_visibility null toegestaan'; end if;
+  if not pg_temp.faalt(format($q$ update public.tasks set trip_visibility = 'morgen' where id = %L $q$, tk)) then raise exception 'KG-T100: onbekende code op tasks toegestaan'; end if;
+  if not pg_temp.faalt(format($q$ update public.tasks set trip_visibility = '' where id = %L $q$, tk)) then raise exception 'KG-T100: lege code op tasks toegestaan'; end if;
+  -- Alle zeven codes kunnen, op beide tabellen (en null op tasks).
+  for m in select unnest(array['immediately', 'month', 'two_weeks', 'week', 'day', 'departure', 'trip_only']) as c loop
+    if pg_temp.faalt(format('update public.trips set task_visibility = %L where id = %L', m.c, vt)) then raise exception 'KG-T100: code % op trips geweigerd', m.c; end if;
+    if pg_temp.faalt(format('update public.tasks set trip_visibility = %L where id = %L', m.c, tk)) then raise exception 'KG-T100: code % op tasks geweigerd', m.c; end if;
+  end loop;
+  if pg_temp.faalt(format('update public.tasks set trip_visibility = null where id = %L', tk)) then raise exception 'KG-T100: null op tasks geweigerd'; end if;
+  -- Wout (gewoon lid) wijzigt beide velden; de versie loopt op.
+  perform pg_temp.als('wout');
+  v := (select version from public.trips where id = vt);
+  if pg_temp.faalt(format($q$ update public.trips set task_visibility = 'week' where id = %L $q$, vt)) then raise exception 'KG-T100: lid kan task_visibility niet wijzigen'; end if;
+  if (select version from public.trips where id = vt) <> v + 1 or (select task_visibility from public.trips where id = vt) <> 'week' then raise exception 'KG-T100: task_visibility niet bewaard of versie niet verhoogd'; end if;
+  v := (select version from public.tasks where id = tk);
+  if pg_temp.faalt(format($q$ update public.tasks set trip_visibility = 'trip_only' where id = %L $q$, tk)) then raise exception 'KG-T100: lid kan trip_visibility niet wijzigen'; end if;
+  if (select version from public.tasks where id = tk) <> v + 1 or (select trip_visibility from public.tasks where id = tk) <> 'trip_only' then raise exception 'KG-T100: trip_visibility niet bewaard of versie niet verhoogd'; end if;
+  -- Een update van alleen de titel (een oude client) laat de keuzes staan.
+  update public.tasks set title = 'Oppas vragen' where id = tk;
+  update public.trips set name = 'Zichtbaarheid 2' where id = vt;
+  if (select trip_visibility from public.tasks where id = tk) <> 'trip_only' or (select task_visibility from public.trips where id = vt) <> 'week' then raise exception 'KG-T100: een titelwijziging raakt de keuze'; end if;
+  -- Verbergen is geen afscherming: Vera en Wout lezen de taak met trip_only, ook als geheel (to_jsonb, zoals de export).
+  if pg_temp.aantal(format('select 1 from public.tasks where id = %L', tk)) <> 1 then raise exception 'KG-T100: lid leest een taak met trip_only niet'; end if;
+  if (select to_jsonb(t) ->> 'trip_visibility' from public.tasks t where id = tk) is distinct from 'trip_only' or (select to_jsonb(x) ->> 'task_visibility' from public.trips x where id = vt) is distinct from 'week' then raise exception 'KG-T100: de kolommen gaan niet mee in het geheel van de rij'; end if;
+  perform pg_temp.als('vera');
+  if pg_temp.aantal(format('select 1 from public.tasks where id = %L and trip_visibility = %L', tk, 'trip_only')) <> 1 then raise exception 'KG-T100: eigenaar leest een taak met trip_only niet'; end if;
+  -- Otto (ander huishouden) en Xan (gearchiveerd): niets lezen, niets wijzigen.
+  perform pg_temp.als('otto');
+  if pg_temp.aantal(format('select 1 from public.tasks where id = %L', tk)) <> 0 then raise exception 'KG-T100: buitenstaander leest de taak'; end if;
+  if pg_temp.geraakt(format($q$ update public.trips set task_visibility = 'immediately' where id = %L $q$, vt)) <> 0 then raise exception 'KG-T100: buitenstaander wijzigt task_visibility'; end if;
+  if pg_temp.geraakt(format($q$ update public.tasks set trip_visibility = null where id = %L $q$, tk)) <> 0 then raise exception 'KG-T100: buitenstaander wijzigt trip_visibility'; end if;
+  if not pg_temp.faalt(format($q$ insert into public.tasks (household_id, title, trip_visibility) values (%L, 'Inbraak', 'week') $q$, h)) then raise exception 'KG-T100: buitenstaander maakt een taak'; end if;
+  perform pg_temp.als('xan');
+  if pg_temp.aantal(format('select 1 from public.tasks where id = %L', tk)) <> 0 then raise exception 'KG-T100: gearchiveerd lid leest de taak'; end if;
+  if pg_temp.geraakt(format($q$ update public.trips set task_visibility = 'immediately' where id = %L $q$, vt)) <> 0 then raise exception 'KG-T100: gearchiveerd lid wijzigt task_visibility'; end if;
+  if pg_temp.geraakt(format($q$ update public.tasks set trip_visibility = null where id = %L $q$, tk)) <> 0 then raise exception 'KG-T100: gearchiveerd lid wijzigt trip_visibility'; end if;
+  reset role;
+  set local role anon;
+  if not pg_temp.faalt(format($q$ update public.tasks set trip_visibility = null where id = %L $q$, tk)) then raise exception 'KG-T100: anon wijzigt trip_visibility'; end if;
+  if not pg_temp.faalt('select trip_visibility from public.tasks') then raise exception 'KG-T100: anon leest trip_visibility'; end if;
+  reset role;
+  -- Kolomrechten: precies insert en update voor authenticated, niets voor anon.
+  if not (has_column_privilege('authenticated', 'public.trips', 'task_visibility', 'INSERT') and has_column_privilege('authenticated', 'public.trips', 'task_visibility', 'UPDATE')
+          and has_column_privilege('authenticated', 'public.tasks', 'trip_visibility', 'INSERT') and has_column_privilege('authenticated', 'public.tasks', 'trip_visibility', 'UPDATE')) then raise exception 'KG-T100: kolomrecht ontbreekt voor authenticated'; end if;
+  if has_column_privilege('anon', 'public.trips', 'task_visibility', 'UPDATE') or has_column_privilege('anon', 'public.tasks', 'trip_visibility', 'UPDATE')
+     or has_column_privilege('anon', 'public.tasks', 'trip_visibility', 'SELECT') then raise exception 'KG-T100: anon heeft een kolomrecht'; end if;
+  -- Seintjes: alleen {t, id, v, op}, en er is er een over deze wijzigingen.
+  for m in select payload from realtime.messages where payload->>'t' in ('trips', 'tasks') and payload->>'id' in (vt::text, tk::text) loop
+    if exists (select 1 from jsonb_object_keys(m.payload) k where k not in ('t', 'id', 'v', 'op')) then raise exception 'KG-T100: seintje bevat meer dan t/id/v/op'; end if;
+  end loop;
+  if not exists (select 1 from realtime.messages where payload->>'t' = 'tasks' and payload->>'id' = tk::text)
+     or not exists (select 1 from realtime.messages where payload->>'t' = 'trips' and payload->>'id' = vt::text) then raise exception 'KG-T100: geen seintje over de wijziging'; end if;
+  set local role authenticated;
+  perform pg_temp.ok('KG-T100');
+end $$;
+set local role authenticated;
+
 -- KG-T94 Persoonlijk volgt het account, en de seintjes verraden niets: geen seintje over een persoonlijke rij; gedeelde
 -- seintjes alleen {t, id, v, op}; een gearchiveerd lid ziet niets; ontkoppelen, de bewaartermijn en een verwijderd
 -- account wissen de persoonlijke spullen en documenten.
@@ -3393,6 +3465,6 @@ do $$ declare r record; begin
 end $$;
 set local role authenticated;
 
-select 'KG-RLS-tests geslaagd: ' || current_setting('test.aantal') || ' van 99' as resultaat;
+select 'KG-RLS-tests geslaagd: ' || current_setting('test.aantal') || ' van 100' as resultaat;
 
 rollback;

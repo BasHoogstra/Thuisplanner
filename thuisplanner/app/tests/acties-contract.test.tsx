@@ -21,6 +21,7 @@ const ACTIES: (keyof Acties)[] = [
   'verwijderReeks', 'ongedaan', 'wegklikken', 'meld', 'meldingWeg', 'vakantieToevoegen', 'vakantieBijwerken', 'vakantieVerwijderen',
   'pakitemToevoegen', 'pakitemWissel', 'pakitemBijwerken', 'pakitemVerwijderen', 'paklijstOvernemen', 'paklijstToevoegen',
   'paklijstHernoemen', 'paklijstVerwijderen', 'vinkjesOpnieuw', 'boodschapOntkoppelen', 'vakantieOpenen', 'vakantieSluiten',
+  'vakantieStandaardZetten', 'takenOpStandaardZetten',
   'planToevoegen', 'planBijwerken', 'planVerwijderen', 'onderdeelToevoegen', 'onderdeelHernoemen', 'onderdeelVerplaatsen', 'onderdeelVerwijderen',
 ];
 const DEMO_EXTRA = ['kiesScenario', 'vervangAlles'];
@@ -105,6 +106,26 @@ async function contract(k: Kant, run: string) {
   await k.wachtOp('vakantie verwijderd', s => !s.vakanties.some(v => v.id === vid) && s.melding?.ongedaan === true);
   await doe(a => a.ongedaan!());
   await k.wachtOp('vakantie teruggezet', s => s.vakanties.some(v => v.id === vid && v.naam === naam));
+
+  // P7c: een nieuwe vakantie begint op "2 weken" (B2). De standaard wijzigen is één schrijfactie met "Ongedaan maken"
+  // (B3); een afwijking per taak gaat via bijwerken; "Ook op de standaard zetten" maakt haar weer leeg.
+  const vk = () => k.staat().vakanties.find(v => v.id === vid)!;
+  await k.wachtOp('nieuwe vakantie op 2 weken', s => s.vakanties.find(v => v.id === vid)?.takenInAgenda === 'twee-weken');
+  const vtaak = `Voorbereiding ${run}`;
+  await doe(a => a.toevoegen([{ id: 't-vak', soort: 'taak', titel: vtaak, datum: null, voor: null, klaar: false, klaarOp: null, vakantieId: vid } as Item]));
+  await k.wachtOp('voorbereiding toegevoegd', s => taakMet(s, vtaak)?.vakantieId === vid && taakMet(s, vtaak)?.inAgenda == null);
+  await doe(a => a.vakantieStandaardZetten(vk(), 'direct', '1 voorbereiding staat nu in de Agenda'));
+  await k.wachtOp('standaard direct', s => s.vakanties.find(v => v.id === vid)?.takenInAgenda === 'direct' && s.melding?.ongedaan === true);
+  await doe(a => a.ongedaan!());
+  await k.wachtOp('standaard teruggezet', s => s.vakanties.find(v => v.id === vid)?.takenInAgenda === 'twee-weken');
+  await doe(a => a.bijwerken({ ...taakMet(k.staat(), vtaak)!, inAgenda: 'alleen-vakantie' }));
+  await k.wachtOp('afwijking gezet', s => taakMet(s, vtaak)?.inAgenda === 'alleen-vakantie');
+  // Een gewone wijziging (titel) zonder het veld laat de afwijking staan.
+  const { inAgenda: _weg, ...zonderVeld } = taakMet(k.staat(), vtaak)!;
+  await doe(a => a.bijwerken({ ...zonderVeld, titel: `${vtaak}!` }));
+  await k.wachtOp('titel gewijzigd, afwijking staat er nog', s => taakMet(s, `${vtaak}!`)?.inAgenda === 'alleen-vakantie');
+  await doe(a => a.takenOpStandaardZetten([taakMet(k.staat(), `${vtaak}!`)!], '1 voorbereiding volgt weer de vakantie'));
+  await k.wachtOp('afwijking leeg', s => taakMet(s, `${vtaak}!`)?.inAgenda == null && s.vakanties.find(v => v.id === vid)?.takenInAgenda === 'twee-weken');
 
   // Plannen: een plan met een onderdeel en een taak daarin; afvinken; verwijderen zonder taken laat de taak los, en
   // ongedaan maken zet plan én koppeling terug.

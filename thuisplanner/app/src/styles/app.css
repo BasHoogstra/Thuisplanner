@@ -746,6 +746,19 @@ body.geen-scroll .melding-plek { opacity: 0; clip-path: inset(50%); }
 .vak-snel .knop { flex: 0 0 auto; min-width: 50px; min-height: 50px; padding: 0 14px; border-radius: var(--radius-klein); }
 .vak-leeg { margin-top: 10px; }
 .vak-noot { margin: 12px 2px 0; font-size: 13px; color: var(--inkt-3); }
+/* P7c: één stille regel in het blok Voorbereidingen ("In Agenda: 2 weken ervoor ›") en het kleine keuzepaneel eronder. */
+.vak-moment { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; margin: 4px 0 0; padding: 0;
+  border: 0; background: none; color: var(--inkt-2); font: inherit; font-size: 15px; text-align: left; }
+.vak-moment > span { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.vak-moment .rij-pijl { flex: 0 0 auto; transition: transform .15s ease-out; }
+.vak-moment[aria-expanded="true"] .rij-pijl { transform: rotate(90deg); }
+.vak-moment-paneel { margin: 4px 0 8px; padding: 12px; border-radius: var(--radius-klein); background: var(--vlak-2); }
+.vak-moment-paneel .vak-moment-kop { margin: 0; font-weight: 600; color: var(--inkt); }
+.vak-moment-paneel p { margin: 0; font-size: 15px; color: var(--inkt-2); }
+.vak-moment-paneel .vak-noot { margin: 2px 0 0; }
+.moment-keuzes .keuze { min-height: 44px; }
+.vak-afwijkend { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+.vak-afwijkend .link { min-height: 44px; font-size: 15px; }
 .vak-blok .vak-lijst { margin-top: 4px; border: 0; border-radius: 0; background: none; overflow: visible; }
 .vak-blok .vak-lijst .vink-knop { padding-left: 0; }
 .vak-blok .vak-lijst .rij-open { padding-right: 0; }

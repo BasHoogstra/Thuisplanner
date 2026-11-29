@@ -17,9 +17,9 @@ import { dagLabel, isGeldigeDatum, langeDatum, langeDatumHoofdletter, plusDagen,
 import { herhalingTekst, wordtDubbel } from '../lib/herhaling';
 import { magZichtbaarheidKiezen } from '../lib/rechten';
 import { nieuwId } from '../lib/store';
-import { kiesbareVakanties } from '../lib/vakantie';
-import type { Afspraak, Datum, Herhaling, LidId, Taak } from '../lib/types';
-import { DatumKeuze, TijdKeuze, WieKeuze } from './Keuzepanelen';
+import { fase, kiesbareVakanties, MOMENT_NAAM, momentVanVakantie, wanneerInAgenda } from '../lib/vakantie';
+import type { Afspraak, Datum, Herhaling, LidId, Taak, TaakMoment } from '../lib/types';
+import { DatumKeuze, MomentKeuze, TijdKeuze, WieKeuze } from './Keuzepanelen';
 import { IcHerhaal, IcSlot } from './Iconen';
 import { Venster } from './Venster';
 
@@ -31,7 +31,7 @@ function schuif(oudStart: string, oudEind: string, nieuwStart: string): string {
   return e > minuten(nieuwStart) && e < 24 * 60 ? `${String(Math.floor(e / 60)).padStart(2, '0')}:${String(e % 60).padStart(2, '0')}` : '';
 }
 
-type Paneel = 'dag' | 'tijd' | 'wie' | 'plek' | 'herhaling' | 'vakantie' | 'plan' | 'onderdeel' | 'status' | null;
+type Paneel = 'dag' | 'tijd' | 'wie' | 'plek' | 'herhaling' | 'vakantie' | 'inAgenda' | 'plan' | 'onderdeel' | 'status' | null;
 
 export function DetailVenster({ item, reeks, sluit, allesBewerken, terugNaar }: {
   item: Afspraak | Taak;
@@ -54,6 +54,7 @@ export function DetailVenster({ item, reeks, sluit, allesBewerken, terugNaar }: 
     plek: afspraak?.plek ?? '',
     prive: afspraak?.zichtbaarheid === 'prive',
     vakantie: taak?.vakantieId ?? null,
+    inAgenda: (taak?.inAgenda ?? null) as TaakMoment | null,
     plan: taak?.planId ?? null,
     onderdeel: taak?.onderdeelId ?? null,
     status: (taak ? taakStatus(taak) : 'Te doen') as TaakStatus,
@@ -67,6 +68,10 @@ export function DetailVenster({ item, reeks, sluit, allesBewerken, terugNaar }: 
   const [prive, zetPrive] = useState(begin.prive);
   const [vakantie, zetVakantie] = useState<string | null>(begin.vakantie);
   const vakanties = taak ? kiesbareVakanties(staat.vakanties, vandaag, begin.vakantie) : [];
+  // P7c (§3.3): de afwijking per taak van wanneer ze in de Agenda staat. null = zoals de vakantie.
+  const [inAgenda, zetInAgenda] = useState<TaakMoment | null>(begin.inAgenda);
+  // Losgekoppeld van de vakantie: de afwijking wordt leeg. Een datum laat haar staan (datum weg: dan geldt ze weer).
+  const inAgendaNu = vakantie ? inAgenda : null;
   const [plan, zetPlan] = useState<string | null>(begin.plan);
   const [onderdeel, zetOnderdeel] = useState<string | null>(begin.onderdeel);
   const [status, zetStatus] = useState<TaakStatus>(begin.status);
@@ -92,14 +97,15 @@ export function DetailVenster({ item, reeks, sluit, allesBewerken, terugNaar }: 
   const kanPrive = !!afspraak && magZichtbaarheidKiezen(afspraak, huishouden.ik);
   const herhaling = reeks?.herhaling ?? afspraak?.herhaling;
   const gewijzigd = titel.trim().replace(/\s+/g, ' ') !== begin.titel || dag !== begin.dag || start !== begin.start || eind !== begin.eind
-    || wie.join() !== begin.wie.join() || plek.trim() !== begin.plek || prive !== begin.prive || vakantie !== begin.vakantie || plan !== begin.plan || onderdeel !== begin.onderdeel || status !== begin.status;
+    || wie.join() !== begin.wie.join() || plek.trim() !== begin.plek || prive !== begin.prive || vakantie !== begin.vakantie || plan !== begin.plan || onderdeel !== begin.onderdeel || status !== begin.status
+    || inAgendaNu !== begin.inAgenda;
   const open = (p: Exclude<Paneel, null>) => zetPaneel(x => (x === p ? null : p));
   const tijd = start ? (eind ? `${start} – ${eind}` : start) : 'Hele dag';
   const wieTekst = wie.length ? wie.map(id => lid(id)?.naam ?? '?').join(', ') : afspraak ? 'Iedereen' : 'Nog niemand';
 
   function weggooien() {
     zetTitel(begin.titel); zetDag(begin.dag); zetStart(begin.start); zetEind(begin.eind); zetWie(begin.wie);
-    zetPlek(begin.plek); zetPrive(begin.prive); zetVakantie(begin.vakantie); zetPlan(begin.plan); zetOnderdeel(begin.onderdeel); zetStatus(begin.status); zetPaneel(p => (p === 'herhaling' ? p : null)); zetFout(null);
+    zetPlek(begin.plek); zetPrive(begin.prive); zetVakantie(begin.vakantie); zetInAgenda(begin.inAgenda); zetPlan(begin.plan); zetOnderdeel(begin.onderdeel); zetStatus(begin.status); zetPaneel(p => (p === 'herhaling' ? p : null)); zetFout(null);
   }
 
   async function opslaan(bereik?: 'deze' | 'reeks') {
@@ -108,6 +114,7 @@ export function DetailVenster({ item, reeks, sluit, allesBewerken, terugNaar }: 
     if (taak) {
       // De vakantie alleen meegeven als die is gewijzigd; anders blijft het veld zoals het was (F8).
       const nieuw: Taak = { ...taak, titel: t, datum: dag, ...metMensen(taak, wie), ...(vakantie !== begin.vakantie ? { vakantieId: vakantie } : {}), ...(plan !== begin.plan ? { planId: plan } : {}),
+        ...(inAgendaNu !== begin.inAgenda ? { inAgenda: inAgendaNu } : {}),
         ...(onderdeel !== begin.onderdeel ? { onderdeelId: onderdeel } : {}), ...(status !== begin.status ? statusVelden(status, taak, vandaag) : {}), versie };
       klaar(await app.bijwerken(nieuw, `${t} aangepast`));
       return;
@@ -149,6 +156,17 @@ export function DetailVenster({ item, reeks, sluit, allesBewerken, terugNaar }: 
     else if (reeks) app.verwijderReeks(reeks.id, `Hele reeks ${naam} verwijderd`);
     else app.verwijder([item.id], `${naam} verwijderd`);
     sluit();
+  }
+
+  // P7c: de rij "In Agenda" alleen bij een vakantietaak zonder datum (met een datum is de keuze niet van toepassing).
+  const gekozenVakantie = vakantie ? staat.vakanties.find(v => v.id === vakantie) : undefined;
+  function inAgendaTekst(v: NonNullable<typeof gekozenVakantie>): string {
+    const m = inAgenda ?? momentVanVakantie(v);
+    const keuze = inAgenda ? MOMENT_NAAM[inAgenda] : 'Zoals de vakantie';
+    if (fase(v, vandaag) === 'eerder') return `${keuze} (vakantie voorbij)`;
+    if (m === 'alleen-vakantie') return inAgenda ? keuze : `${keuze} (alleen hier)`;
+    if (m === 'direct') return inAgenda ? keuze : `${keuze} (direct)`;
+    return `${keuze} (${wanneerInAgenda(m, v, vandaag)})`;
   }
 
   const rij = (p: Exclude<Paneel, null>, label: string, waarde: string, extra?: ReactNode) => (
@@ -232,6 +250,12 @@ export function DetailVenster({ item, reeks, sluit, allesBewerken, terugNaar }: 
                 ))}
                 <button type="button" className={'keuze' + (!vakantie ? ' aan' : '')} aria-pressed={!vakantie} onClick={() => { zetVakantie(null); zetPaneel(null); }}>Geen</button>
               </div>
+            </div>
+          )}
+          {taak && !plan && !dag && gekozenVakantie && rij('inAgenda', 'In Agenda', inAgendaTekst(gekozenVakantie))}
+          {taak && !plan && !dag && gekozenVakantie && paneel === 'inAgenda' && (
+            <div className="paneel">
+              <MomentKeuze gekozen={inAgenda} zoalsVakantie label="In Agenda vanaf" kies={m => { zetInAgenda(m); zetPaneel(null); }} />
             </div>
           )}
           {taak && plannen.length > 0 && rij('plan', 'Plan', plannen.find(p => p.id === plan)?.titel ?? 'Geen')}

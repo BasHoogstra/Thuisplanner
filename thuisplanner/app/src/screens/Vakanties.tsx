@@ -7,10 +7,12 @@ import { dagLabel, verschilInDagen } from '../lib/datum';
 import { splitsBoodschappen } from '../lib/boodschappen';
 import { nieuwId } from '../lib/store';
 import { isBoodschap, isTaak } from '../lib/vandaag';
-import type { Boodschap, PakDoel, Pakitem, Taak, Vakantie, VakantieKoppeling } from '../lib/types';
+import type { Boodschap, PakDoel, Pakitem, Taak, TaakMoment, Vakantie, VakantieKoppeling } from '../lib/types';
 import {
-  aftelling, doelSleutel, fase, groepen, inDoel, isVoorbij, leesVoorkeur, overneemBronnen, pakGroepen, periode, zelfdeDoel, zetVoorkeur,
+  actueelVanaf, aftelling, doelSleutel, fase, groepen, inAgendaRegel, inDoel, isVoorbij, legeVoorbereidingTekst, leesVoorkeur, MOMENT_NAAM,
+  momentVanVakantie, overneemBronnen, pakGroepen, periode, taakSoort, wanneerInAgenda, zelfdeDoel, zetVoorkeur,
 } from '../lib/vakantie';
+import { MomentKeuze } from '../components/Keuzepanelen';
 import { NuKopenKnop, TaakRij, Vinkje } from '../components/Rijen';
 import { SyncLabel } from '../components/Lokaal';
 import { IcKoffer, IcLabel, IcLinks, IcPijl, IcPlus, IcPunten } from '../components/Iconen';
@@ -228,6 +230,73 @@ function Afgerond({ aantal, woord, lijstNaam, children }: { aantal: number; woor
 
 type RegelBlok = 'voorbereiding' | 'boodschappen';
 
+const meervoud = (n: number, een: string, meer: string) => `${n} ${n === 1 ? een : meer}`;
+const kleineLetter = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
+
+/** "In Agenda: 2 weken ervoor", met "(zodra er een vertrekdatum is)" als een relatieve keuze nog op een vertrek wacht (B4). */
+export function momentRegel(v: Vakantie): string {
+  const m = momentVanVakantie(v);
+  const wacht = m !== 'direct' && m !== 'alleen-vakantie' && !v.vertrek;
+  return `In Agenda: ${kleineLetter(MOMENT_NAAM[m])}${wacht ? ' (zodra er een vertrekdatum is)' : ''}`;
+}
+
+/**
+ * De melding na het kiezen van een nieuwe standaard (B3): wat er met de voorbereidingen gebeurt die de standaard volgen
+ * (open, zonder datum, zonder eigen keuze). Eén keer gezegd, met "Ongedaan maken".
+ */
+export function standaardMelding(v: Vakantie, m: TaakMoment, volgend: number, vandaag: string): string {
+  if (!volgend) return `In Agenda: ${kleineLetter(MOMENT_NAAM[m])}`;
+  const wie = meervoud(volgend, 'voorbereiding', 'voorbereidingen'), een = volgend === 1;
+  if (m === 'alleen-vakantie') return `${wie} ${een ? 'staat' : 'staan'} alleen nog bij de vakantie`;
+  const z = actueelVanaf(m, v);
+  if (z === 'altijd' || (z !== null && z <= vandaag)) return `${wie} ${een ? 'staat' : 'staan'} nu in de Agenda`;
+  if (z === null) return `${wie} ${een ? 'verschijnt' : 'verschijnen'} in de Agenda zodra er een vertrekdatum is`;
+  return `${wie} ${een ? 'verschijnt' : 'verschijnen'} ${wanneerInAgenda(m, v, vandaag)} in de Agenda`;
+}
+
+/**
+ * P7c: de stille regel in het blok Voorbereidingen en het kleine keuzepaneel (§3.2). Eén veld op de vakantie: alle
+ * voorbereidingen die de standaard volgen, gaan met één tik tegelijk mee. Afwijkingen per taak kunnen in één keer terug
+ * naar de standaard ("Ook op de standaard zetten").
+ */
+function MomentStandaard({ v, taken }: { v: Vakantie; taken: Taak[] }) {
+  const app = useApp();
+  const { vandaag } = app;
+  const [open, zetOpen] = useState(false);
+  const huidig = momentVanVakantie(v);
+  const afwijkend = taken.filter(t => t.inAgenda != null);
+  function kies(m: TaakMoment | null) {
+    zetOpen(false);
+    if (!m || m === huidig) return;
+    const volgend = taken.filter(t => !t.klaar && !t.datum && t.inAgenda == null).length;
+    app.vakantieStandaardZetten(v, m, standaardMelding(v, m, volgend, vandaag));
+  }
+  return (
+    <>
+      <button type="button" className="vak-moment" aria-expanded={open} aria-controls="vak-moment-paneel" onClick={() => zetOpen(x => !x)}>
+        <span>{momentRegel(v)}</span><IcPijl className="rij-pijl" width={18} height={18} />
+      </button>
+      {open && (
+        <div id="vak-moment-paneel" className="paneel vak-moment-paneel">
+          <p className="vak-moment-kop">In Agenda en op het Overzicht</p>
+          <p>Taken zonder datum verschijnen daar vanaf:</p>
+          <MomentKeuze gekozen={huidig} kies={kies} label="Taken zonder datum in de Agenda vanaf" />
+          <p className="vak-noot">Datum gekozen? Dan staat de taak op die dag.</p>
+          {afwijkend.length > 0 && (
+            <p className="vak-afwijkend">
+              <span>{meervoud(afwijkend.length, 'voorbereiding heeft', 'voorbereidingen hebben')} een eigen keuze ·</span>
+              <button type="button" className="link" onClick={() => {
+                zetOpen(false);
+                app.takenOpStandaardZetten(afwijkend, `${meervoud(afwijkend.length, 'voorbereiding volgt', 'voorbereidingen volgen')} weer de vakantie`);
+              }}>Ook op de standaard zetten</button>
+            </p>
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+
 function Regelen({ v }: { v: Vakantie }) {
   const app = useApp();
   const { staat, vandaag } = app;
@@ -268,7 +337,8 @@ function Regelen({ v }: { v: Vakantie }) {
     const titel = taak.trim().replace(/\s+/g, ' ');
     if (!titel) return;
     const t: Taak = { id: nieuwId('t'), soort: 'taak', titel, datum: null, voor: null, klaar: false, klaarOp: null, vakantieId: v.id };
-    app.toevoegen([t], `${titel} staat bij de voorbereidingen`);
+    // P7c: de melding zegt waar de taak heen gaat, zodat niemand denkt dat ze kwijt is.
+    app.toevoegen([t], `${titel} staat bij de voorbereidingen${waarHeen(t)}`);
     zetTaak('');
   }
   function voegKopenToe(e: { preventDefault(): void }) {
@@ -279,7 +349,13 @@ function Regelen({ v }: { v: Vakantie }) {
     zetKopen('');
   }
 
-  const taakRij = (t: Taak) => <TaakRij key={t.id} t={t} extra={!t.klaar && t.datum ? dagLabel(t.datum, vandaag) : undefined} zonderVakantie />;
+  // P7c: bij een open voorbereiding zonder datum een stille regel als ze (nog) niet in de Agenda staat.
+  const taakRij = (t: Taak) => <TaakRij key={t.id} t={t} extra={t.klaar ? undefined : t.datum ? dagLabel(t.datum, vandaag) : inAgendaRegel(t, v, vandaag) ?? undefined} zonderVakantie />;
+  function waarHeen(t: Taak): string {
+    if (taakSoort(t, [v], vandaag) !== 'vakantie-toekomst') return '';
+    const m = momentVanVakantie(v);
+    return m === 'alleen-vakantie' ? ' · alleen hier' : ` · in de Agenda ${wanneerInAgenda(m, v, vandaag)}`;
+  }
   // Eén boodschap: hetzelfde item als op de gewone lijst; afvinken is gewoon wissel (geldt dus overal).
   const boodschapRij = ({ k, b, gekocht: afgehandeld }: { k: VakantieKoppeling; b: Boodschap; gekocht: boolean }) => {
     const aan = b.afgevinkt || afgehandeld;
@@ -318,12 +394,13 @@ function Regelen({ v }: { v: Vakantie }) {
         {taken.length > 0 && <Voortgang klaar={klaar.length} totaal={taken.length} label="Voorbereidingen klaar" />}
         {taakOpen && (
           <div id="h-vak-voorbereiding-inhoud">
+            <MomentStandaard v={v} taken={taken} />
             <form className="snel vak-snel" onSubmit={voegTaakToe}>
               <label className="sr-only" htmlFor="vak-taak">Voorbereiding toevoegen</label>
               <input id="vak-taak" value={taak} onChange={e => zetTaak(e.target.value)} placeholder="Voorbereiding toevoegen…" autoComplete="off" maxLength={200} />
               <button className="knop" type="submit" onClick={voegTaakToe} aria-label="Voorbereiding toevoegen"><IcPlus width={20} height={20} /></button>
             </form>
-            {!taken.length && <p className="stil-tekst vak-leeg">Wat moet er vóór vertrek gebeuren? Het verschijnt ook in de Agenda.</p>}
+            {!taken.length && <p className="stil-tekst vak-leeg">{legeVoorbereidingTekst(momentVanVakantie(v))}</p>}
             {open.length > 0 && <ul className="lijst vak-lijst" aria-label="Open voorbereidingen">{open.map(taakRij)}</ul>}
             {taken.length > 0 && !open.length && <p className="stil-tekst vak-leeg">Alle voorbereidingen zijn klaar.</p>}
             <Afgerond aantal={klaar.length} woord="afgerond" lijstNaam="Afgeronde voorbereidingen">{klaar.map(taakRij)}</Afgerond>

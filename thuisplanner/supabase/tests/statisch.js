@@ -227,7 +227,7 @@ const checks = {
     assert(regels.length >= 10, 'Te weinig tegenproeven');
     regels.forEach(r => {
       const [id, sab] = r.split('|');
-      assert(/^KG-T\d\d$/.test(id) && sab && sab.trim(), 'Ongeldige tegenproefregel: ' + r);
+      assert(/^KG-T\d{2,3}$/.test(id) && sab && sab.trim(), 'Ongeldige tegenproefregel: ' + r);
       assert(sql.includes("pg_temp.ok('" + id + "')"), 'Tegenproef verwijst naar onbekend scenario ' + id);
     });
   },

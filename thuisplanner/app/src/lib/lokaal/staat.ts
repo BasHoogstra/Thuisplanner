@@ -13,10 +13,10 @@ import type { BoodschapRij, PakitemRij, PaklijstRij, PlanOnderdeelRij, PlanRij, 
 import { boodschappenMelding } from '../boodschappen';
 import type { Acties, Opgeslagen, Staat } from '../acties';
 import type { Groep, Melding } from '../store';
-import type { Afspraak, Boodschap, Datum, Huishouden, Item, PakDoel, Pakitem, Paklijst, Plan, PlanOnderdeel, Vakantie, VakantieKoppeling } from '../types';
+import type { Afspraak, Boodschap, Datum, Huishouden, Item, PakDoel, Pakitem, Paklijst, Plan, PlanOnderdeel, Taak, TaakMoment, Vakantie, VakantieKoppeling } from '../types';
 import { doelVan, doelVelden, groepNaam, paklijstNaamFout, zelfdeDoel } from '../vakantie';
 import { uuidV4 } from '../../../../sync/thuisplanner-sync.js';
-import { naarItems, naarNieuweAfspraak, naarOnderdeel, naarPaklijst, naarPlan, naarPlanVelden, naarTaakVelden, naarVakantieGegevens } from './omzetten';
+import { naarItems, naarNieuweAfspraak, naarOnderdeel, naarPaklijst, naarPlan, naarPlanVelden, naarTaakVelden, naarVakantieGegevens, VAN_MOMENT } from './omzetten';
 import type { Momentopname, Sessie } from './sessie';
 
 /** Een keuze die de gebruiker moet maken (mogelijk dubbele toevoeging, zie de sync-module). */
@@ -107,7 +107,10 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
           const status = afgerondNu === afgerond ? {} : afgerond
             ? { done_on: item.klaarOp ?? vandaagRef.current, done_by_member_id: hhRef.current?.ik || null }
             : { done_on: null, done_by_member_id: null };
-          const uit = await na(a()?.taakBijwerken(r, { ...naarTaakVelden(item), ...status }, versie), melding);
+          // P7c: de afwijking (trip_visibility) alleen als die echt anders is dan op de server: een patch stuurt alleen wat wijzigt.
+          const { trip_visibility, ...velden } = naarTaakVelden(item);
+          const zicht = trip_visibility !== undefined && trip_visibility !== (r.trip_visibility ?? null) ? { trip_visibility } : {};
+          const uit = await na(a()?.taakBijwerken(r, { ...velden, ...zicht, ...status }, versie), melding);
           // Een taak van een afgerond plan weer openzetten: dan is het plan niet meer af (zoals bij afvinken).
           const plan = uit === 'ok' && afgerondNu && !afgerond && r.plan_id ? rij<PlanRij>(t()?.plannen, r.plan_id) : undefined;
           if (plan?.closed_on) void a()?.planBijwerken(plan, { closed_on: null });
@@ -206,8 +209,10 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
       },
       vakantieBijwerken: async (v: Vakantie, melding?: string): Promise<Opgeslagen> => {
         const r = rij<VakantieRij>(t()?.vakanties, v.id);
+        // P7c: task_visibility alleen als die echt anders is dan op de server (een patch stuurt alleen wat wijzigt).
+        const zicht = v.takenInAgenda !== undefined && VAN_MOMENT[v.takenInAgenda] !== r?.task_visibility ? { task_visibility: VAN_MOMENT[v.takenInAgenda] } : {};
         return r ? na(a()?.vakantieBijwerken(r, { name: v.naam, start_date: v.vertrek, end_date: v.terug,
-          destination: v.bestemming ?? null, notes: v.notities ?? null }, v.versie), melding) : 'fout';
+          destination: v.bestemming ?? null, notes: v.notities ?? null, ...zicht }, v.versie), melding) : 'fout';
       },
       vakantieVerwijderen: (v: Vakantie) => {
         const r = rij<VakantieRij>(t()?.vakanties, v.id);
@@ -360,6 +365,35 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
       },
       vakantieOpenen: (id: string) => a()?.vakantieOpenen(id) ?? Promise.resolve(),
       vakantieSluiten: (id: string) => { a()?.vakantieSluiten(id); },
+      // P7c (B3): één schrijfactie op de vakantie; "Ongedaan maken" is één schrijfactie terug, met de nieuwe versie.
+      vakantieStandaardZetten: (v: Vakantie, moment: TaakMoment, melding: string) => {
+        const r = rij<VakantieRij>(t()?.vakanties, v.id);
+        if (!r) return;
+        const vorige = r.task_visibility ?? 'immediately', nieuw = VAN_MOMENT[moment];
+        if (vorige === nieuw) return;
+        void (async () => {
+          const u = await a()?.vakantieBijwerken(r, { task_visibility: nieuw });
+          const versie = (u?.data as { version: number }[] | undefined)?.[0]?.version;
+          if (u?.ok && versie != null) {
+            meldMetTerug(melding, () => { void na(a()?.vakantieBijwerken({ ...r, task_visibility: nieuw, version: versie }, { task_visibility: vorige }), 'Teruggezet'); });
+          }
+        })();
+      },
+      // P7c (B3): een schrijfactie per taak, met de bestaande versiecontrole. Een conflict laat die taak ongemoeid.
+      takenOpStandaardZetten: (taken: Taak[], melding: string) => {
+        void (async () => {
+          let overgeslagen = 0;
+          for (const taak of taken) {
+            const r = rij<TaakRij>(t()?.taken, taak.id);
+            if (!r || r.trip_visibility == null) continue;
+            const u = await a()?.taakBijwerken(r, { trip_visibility: null }, taak.versie ?? r.version);
+            if (!u?.ok) overgeslagen++;
+          }
+          meld(!overgeslagen ? melding : overgeslagen === 1
+            ? '1 voorbereiding bleef zoals ze was, omdat iemand haar intussen had aangepast.'
+            : `${overgeslagen} voorbereidingen bleven zoals ze waren, omdat iemand ze intussen had aangepast.`);
+        })();
+      },
       // ---- Plannen (besluit 18): de acties van de sync-module (optie plannen). De taken van een plan zijn gewone taken
       // (toevoegen, bijwerken, wissel); alleen het plan en zijn onderdelen hebben eigen handelingen. ----
       planToevoegen: async (p: Omit<Plan, 'id'>): Promise<string | null> => {

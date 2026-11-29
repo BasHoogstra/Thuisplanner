@@ -99,6 +99,11 @@ export interface Taak extends SyncVelden {
   onderdeelId?: string | null;
   /** "Bezig" (alleen zinvol zolang klaar false is). Afgerond blijft alleen klaar: er is geen los statusveld. */
   bezig?: boolean;
+  /**
+   * P7c: vanaf wanneer deze voorbereiding zonder datum in de Agenda en op het Overzicht staat, als afwijking van de
+   * vakantie. null: volg de vakantie. Ontbreekt het veld, dan is het niet gewijzigd en blijft de bestaande keuze staan.
+   */
+  inAgenda?: TaakMoment | null;
 }
 
 export interface Boodschap extends SyncVelden {
@@ -155,7 +160,18 @@ export interface Vakantie extends SyncVelden {
   terug: Datum | null;
   bestemming?: string;
   notities?: string;
+  /**
+   * P7c: vanaf wanneer de voorbereidingen zonder datum in de Agenda en op het Overzicht staan (de standaard voor deze
+   * vakantie; een taak kan afwijken). Ontbreekt het veld, dan is het niet gewijzigd; een rij zonder waarde geldt als 'direct'.
+   */
+  takenInAgenda?: TaakMoment;
 }
+
+/**
+ * P7c (docs/thuisplanner-vakantietaken-zichtbaarheid.md §3.1): de zeven keuzes. In de database als Engelse code
+ * (lib/lokaal/omzetten.ts zet ze om); hier de Nederlandse naam.
+ */
+export type TaakMoment = 'direct' | 'maand' | 'twee-weken' | 'week' | 'dag' | 'vertrek' | 'alleen-vakantie';
 
 /** Een extra inpaklijst bij één vakantie ("Oma", "Paard", "Kampeerspullen"); geen lid, geen account (§20). */
 export interface Paklijst extends SyncVelden {

@@ -6,7 +6,7 @@ import {
 import { useBreed } from '../lib/breedte';
 import { beschrijfDag, dagInhoud, drukte, maandBegin, maandRaster, plusMaanden } from '../lib/kalender';
 import { titelVoor } from '../lib/rechten';
-import { isTaak, isVoorbij } from '../lib/vandaag';
+import { isTaak, isVoorbij, takenZonderDatum } from '../lib/vandaag';
 import { taakPast } from '../lib/filter';
 import type { Datum } from '../lib/types';
 import { Afgerond, DagBlok } from '../components/DagBlok';
@@ -14,7 +14,7 @@ import { lidKleur, TaakRij, WeekAfspraakRij, WeekTaakRij } from '../components/R
 import { RestVanDeWeek, Weekstrip } from '../components/Weekstrip';
 import { ZonderDatum } from '../components/ZonderDatum';
 import { IcKoffer, IcLinks, IcPijl, IcPlus } from '../components/Iconen';
-import { vakantiesOp } from '../lib/vakantie';
+import { TAAKWEERGAVE_STANDAARD, vakantiesOp } from '../lib/vakantie';
 
 /**
  * F8: een dunne regel met de vakantie op deze dag (zonder terugdatum alleen op de vertrekdag). Tik opent de vakantie.
@@ -147,7 +147,8 @@ function TakenWeergave() {
   const teLaat = open.filter(t => t.datum! < vandaag), nu = open.filter(t => t.datum === vandaag), later = open.filter(t => t.datum! > vandaag);
   const weekGeleden = plusDagen(vandaag, -7);
   const klaar = metDatum.filter(t => t.klaar && (t.klaarOp ?? t.datum!) >= weekGeleden);
-  const zonderOpen = taken.some(t => !t.datum && !t.klaar);
+  // P7c: alleen wat Zonder datum ook toont (een verborgen voorbereiding telt niet als open taak).
+  const zonderOpen = takenZonderDatum(taken, staat.vakanties, vandaag, TAAKWEERGAVE_STANDAARD.agenda).some(t => !t.klaar);
   const groep = (id: string, kop: string, lijst: typeof open, metDag: boolean) => lijst.length > 0 && (
     <section aria-labelledby={id} className="blok taken-groep">
       <h2 id={id} className="sectie-kop">{kop}</h2>

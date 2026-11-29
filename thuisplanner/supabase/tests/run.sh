@@ -5,7 +5,7 @@
 # thuisplanner/supabase/migrations/*.sql uit. Raakt geen enkel Supabase-project en maakt geen netwerkverbinding.
 # Met --db: gebruikt een al draaiende LOKALE Supabase-stack (supabase start), waarop de migraties al staan.
 #
-#   thuisplanner/supabase/tests/run.sh                          # matrix op de nabootsing (verwacht: 99 van 99)
+#   thuisplanner/supabase/tests/run.sh                          # matrix op de nabootsing (verwacht: 100 van 100)
 #   thuisplanner/supabase/tests/run.sh --tegenproef             # daarna: elke sabotage moet het juiste scenario laten falen
 #   thuisplanner/supabase/tests/run.sh --db postgresql://postgres:postgres@127.0.0.1:55322/postgres [--tegenproef]
 #   ... --gelijktijdig   daarna ook de gelijktijdigheidstests (tests/integratie/gelijktijdig.test.mjs, met
@@ -17,7 +17,7 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 KG="$(cd "$HERE/.." && pwd)"
 PGBIN="${PGBIN:-/usr/lib/postgresql/16/bin}"
-VERWACHT="KG-RLS-tests geslaagd: 99 van 99"
+VERWACHT="KG-RLS-tests geslaagd: 100 van 100"
 
 DB_URL=""; TEGENPROEF=0; GELIJKTIJDIG=0
 while [ $# -gt 0 ]; do
@@ -82,10 +82,11 @@ if [ "$TEGENPROEF" = "1" ]; then
     res="$(matrix "$sabotage")"
     if echo "$res" | grep -q "KG-RLS-tests geslaagd"; then
       echo "TEGENPROEF $n NIET GEVANGEN ($verwacht): $sabotage"; fouten=$((fouten+1))
-    elif echo "$res" | grep -q "$verwacht"; then
+    # Met een woordgrens: KG-T10 mag niet gevangen lijken door een melding van KG-T100.
+    elif echo "$res" | grep -qE "${verwacht}([^0-9]|$)"; then
       echo "tegenproef $n gevangen door $verwacht"
     else
-      echo "TEGENPROEF $n gevangen door een ander scenario dan $verwacht: $(echo "$res" | grep -m1 -o 'KG-T[0-9][0-9][^"]*' || echo "$res" | head -1)"; fouten=$((fouten+1))
+      echo "TEGENPROEF $n gevangen door een ander scenario dan $verwacht: $(echo "$res" | grep -m1 -o 'KG-T[0-9][0-9][0-9]*[^"]*' || echo "$res" | head -1)"; fouten=$((fouten+1))
     fi
   done < "$HERE/tegenproeven.txt"
   # Controle dat de sabotages echt zijn teruggedraaid.
