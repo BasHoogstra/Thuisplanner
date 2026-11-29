@@ -83,3 +83,32 @@ test('na het deployen: precies de functies van FUNCTIES, actief, verify_jwt uit;
   assert.match(lijstFouten(goed.map((x, i) => (i ? x : { ...x, status: 'THROTTLED' }))).join(), /status THROTTLED/);
   assert.match(lijstFouten({}).join(), /geen lijst/);
 });
+
+// Stap C op staging (29 november 2026) stopte met "Invalid hook config: auth.hook.send_email.secrets ...": de CLI leest de
+// lokale config.toml (env(K1_HOOK_SECRET)), en in een werkmap zonder supabase/.env ontbrak die waarde. functies.ps1 zet nu,
+// net als verbinding.ps1, alleen als er geen waarde is een eenmalige waarde in dit proces, en wist alleen die aan het eind.
+const PS1 = readFileSync(path.join(HIER, '../../staging/functies.ps1'), 'utf8').replace(/\r\n/g, '\n');
+test('functies.ps1: eenmalige hookwaarde voor de CLI vóór deploy en list, alleen de eigen waarde gewist', () => {
+  const zet = PS1.indexOf('$script:tijdelijkHookGeheim = Zet-TijdelijkHookGeheim');
+  assert.ok(zet > 0, 'Zet-TijdelijkHookGeheim wordt aangeroepen');
+  assert.ok(zet > PS1.indexOf("if ($ok -cne \"deploy $Omgeving $Ref\")"), 'pas na de getypte bevestiging');
+  assert.ok(zet < PS1.indexOf('functions deploy @functies --project-ref'), 'vóór functions deploy');
+  assert.ok(zet < PS1.indexOf('functions list --project-ref'), 'vóór functions list');
+  const eind = PS1.slice(PS1.indexOf('finally {\n  Remove-Item Env:SUPABASE_ACCESS_TOKEN'));
+  assert.match(eind, /if \(\$script:tijdelijkHookGeheim\) \{ Remove-Item Env:K1_HOOK_SECRET/);
+  // Nooit config push of iets anders dat Auth-instellingen naar het online project stuurt.
+  const code = PS1.split('\n').filter(r => !r.trimStart().startsWith('#')).join('\n');
+  assert.doesNotMatch(code, /config push|secrets set|--include-config/);
+});
+
+const PWSH = ['pwsh', 'powershell'].find(p => spawnSync(p, ['-NoProfile', '-Command', 'exit 0']).status === 0);
+test('Zet-TijdelijkHookGeheim: juiste vorm voor de CLI (minstens 32 tekens), en een bestaande waarde blijft staan', { skip: !PWSH && 'geen PowerShell' }, () => {
+  const fn = PS1.slice(PS1.indexOf('function Zet-TijdelijkHookGeheim'), PS1.indexOf('$script:tijdelijkHookGeheim = $false'));
+  const draai = (env) => spawnSync(PWSH, ['-NoProfile', '-Command', `${fn}\n$g = Zet-TijdelijkHookGeheim; Write-Output "$g|$env:K1_HOOK_SECRET"`],
+    { encoding: 'utf8', env: { ...process.env, K1_HOOK_SECRET: '', ...env } });
+  const [gezet, waarde] = draai({}).stdout.trim().split('|');
+  assert.equal(gezet, 'True');
+  assert.match(waarde, /^v1,whsec_[A-Za-z0-9+/]{43}=$/);
+  assert.notEqual(draai({}).stdout.trim().split('|')[1], waarde, 'elke keer een nieuwe waarde');
+  assert.deepEqual(draai({ K1_HOOK_SECRET: 'v1,whsec_bestaand' }).stdout.trim().split('|'), ['False', 'v1,whsec_bestaand']);
+});
