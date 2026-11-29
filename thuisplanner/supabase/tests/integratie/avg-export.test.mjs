@@ -107,6 +107,10 @@ test('de kopie bevat alle domeinen van het account, en niets wat het account in 
   ok(await anna.c.rpc('create_invite', { p_household: h, p_email: `oma-${run}@test.invalid` }));
   await db.query('insert into private.testers (email) values ($1)', [anna.email]);
   ok(await anna.c.rpc('set_preference', { p_key: 'startscherm', p_value: 'agenda' }));   // besluit 20
+  // Codex-review 28 november: ook de anderen hebben (andere) instellingen, anders merkt de toets een ontbrekende
+  // beperking tot één account niet op. Bram zit in hetzelfde huishouden, Gijs in een ander.
+  ok(await bram.c.rpc('set_preference', { p_key: 'startscherm', p_value: 'taken' }));
+  ok(await gijs.c.rpc('set_preference', { p_key: 'startscherm', p_value: 'boodschappen' }));
 
   const { tekst, json } = await exporteer(anna.email.toUpperCase());
   assert.deepEqual(json.persoonlijke_instellingen?.instellingen, { startscherm: 'agenda' }, 'de persoonlijke instellingen ontbreken');
@@ -133,8 +137,11 @@ test('de kopie bevat alle domeinen van het account, en niets wat het account in 
   assert.ok(!tekst.includes(`oma-${run}@test.invalid`), 'het adres van een ander (uitnodiging) staat erin');
   assert.deepEqual(privacyFouten(tekst), []);
 
-  // De partner ziet het gedeelde, en alleen de eigen privé-dingen.
-  const b = (await exporteer(bram.email)).json.huishoudens[0];
+  // De partner ziet het gedeelde, en alleen de eigen privé-dingen (en alleen de eigen instellingen).
+  const bj = (await exporteer(bram.email)).json;
+  assert.deepEqual(bj.persoonlijke_instellingen?.instellingen, { startscherm: 'taken' });
+  assert.deepEqual((await exporteer(gijs.email)).json.persoonlijke_instellingen?.instellingen, { startscherm: 'boodschappen' });
+  const b = bj.huishoudens[0];
   assert.deepEqual(b.afspraken.map(a => a.titel).sort(), [`Afspraak-household-Anna-${run}`, `Afspraak-household-Bram-${run}`, `Afspraak-private-Bram-${run}`]);
   assert.ok(!JSON.stringify(b).includes(`Spul-private-Anna-${run}`));
 });
@@ -149,6 +156,12 @@ test('tegenproeven: zonder de privacyfilter, of met een ander huishouden, falen 
     const { tekst } = await exporteer(anna.email, sql);
     assert.ok(privacyFouten(tekst).length > 0, `tegenproef ${naam}: de privacytoets merkte niets`);
   }
+  // Instellingen zonder de beperking tot dit account: de eerste rij van een ander (niet die van Anna) komt erin.
+  const zonderInstellingfilter = SQL.replace('from public.account_preferences a join acc on a.user_id = acc.id)',
+    'from public.account_preferences a join acc on true order by a.user_id = acc.id limit 1)');
+  assert.notEqual(zonderInstellingfilter, SQL, 'tegenproef instellingen: de sabotage vond zijn plek niet');
+  const { json } = await exporteer(anna.email, zonderInstellingfilter);
+  assert.notDeepEqual(json.persoonlijke_instellingen?.instellingen, { startscherm: 'agenda' }, 'tegenproef instellingen: de toets merkte niets');
 });
 
 test('geen account bij het adres; en de query schrijft niets', async () => {
@@ -156,6 +169,12 @@ test('geen account bij het adres; en de query schrijft niets', async () => {
   assert.equal(json.account, null);
   assert.match(json.opmerking, /geen account/);
   assert.deepEqual(json.huishoudens, []);
+  assert.equal(json.persoonlijke_instellingen, null);
+  // Een account zonder eigen instellingen krijgt er ook geen (null), terwijl anderen ze wel hebben.
+  const zonder = await account('zonder');
+  const z = (await exporteer(zonder.email)).json;
+  assert.equal(z.account.adres, zonder.email);
+  assert.equal(z.persoonlijke_instellingen, null);
   // Alleen select: geen schrijfopdracht in de tekst (de alleen-lezende transactie hierboven is de echte toets).
   assert.doesNotMatch(SQL.replace(/--.*$/gm, ''), /\b(insert|update|delete|truncate|alter|create|drop|grant|perform)\b/i);
 });
