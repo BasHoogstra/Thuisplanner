@@ -68,6 +68,38 @@ test('een foute code: een nette melding, geen sessie op het toestel; alleen de a
   expect(p.naarProject.filter(x => x.startsWith('POST /auth/v1/verify'))).toHaveLength(0);
 });
 
+test('openen met een bewaarde, verlopen sessie: het opstartscherm tijdens het vernieuwen, nooit even het inlogscherm', async ({ page }) => {
+  // Bas, 29 november: "Iedere keer wanneer ik Thuisplanner open, verschijnt kort het inlogscherm." Na meer dan een uur
+  // dicht is het toegangstoken verlopen en vernieuwt supabase-js het eerst via het netwerk; hier duurt dat 1,5 s.
+  const verlopen = { ...sessie('tester1@example.com'), expires_at: Math.floor(Date.now() / 1000) - 60 };
+  await page.addInitScript(([s]) => {
+    if (!sessionStorage.getItem('proef-klaar')) { localStorage.setItem('thuisplanner-auth', s); sessionStorage.setItem('proef-klaar', '1'); }
+    const w = window as unknown as { inlogGezien: boolean };
+    w.inlogGezien = false;
+    new MutationObserver(() => {
+      if (document.querySelector('main[aria-label="Inloggen"], input[type="email"]')) w.inlogGezien = true;
+    }).observe(document.documentElement, { childList: true, subtree: true });
+  }, [JSON.stringify(verlopen)]);
+  const p = await proef(page, codeProject('tester1@example.com'));
+  const cors = { 'access-control-allow-origin': `http://${EIGEN}`, 'access-control-allow-headers': '*', 'access-control-allow-methods': 'POST,OPTIONS' };
+  await page.route(`${PROJECT}/auth/v1/token**`, async route => {
+    if (route.request().method() === 'OPTIONS') { await route.fulfill({ status: 204, headers: cors }); return; }
+    p.naarProject.push('POST /auth/v1/token');
+    await new Promise(r => setTimeout(r, 1500));
+    await route.fulfill({ status: 200, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify(sessie('tester1@example.com')) });
+  });
+  await page.goto('./');
+  // Tijdens het vernieuwen: het opstartscherm met het pictogram.
+  await expect(page.getByRole('main', { name: 'Laden' })).toBeVisible();
+  await expect(page.locator('img.opstart-pictogram')).toBeVisible();
+  // Daarna direct door (hier: nog geen huishouden, dus Welkom), zonder code.
+  await expect(page.getByRole('heading', { name: 'Welkom' })).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { inlogGezien: boolean }).inlogGezien)).toBe(false);
+  expect(p.naarProject.filter(x => x === 'POST /auth/v1/token')).toHaveLength(1);
+  expect(p.naarProject.filter(x => /^POST \/auth\/v1\/(verify|otp)/.test(x))).toHaveLength(0);
+  expect(p.overtredingen).toEqual([]);
+});
+
 test('inloggen met een code op de telefoon: blijft bewaard na sluiten en heropenen, zonder token in de adresbalk', async ({ context }) => {
   const antwoord = codeProject('tester1@example.com');
   const page = await context.newPage();
