@@ -33,6 +33,22 @@ function Stop-Hier([string]$reden) {
   throw 'thuisplanner-gestopt'
 }
 
+# De CLI leest bij elke opdracht de lokale config.toml, en controleert daarin ook het geheim van de mail-hook
+# (env(K1_HOOK_SECRET), lokaal uit de genegeerde supabase/.env). Zonder dat bestand (bijv. in een andere werkmap)
+# weigert hij voordat hij iets doet ("Invalid hook config: auth.hook.send_email.secrets ..."). functions deploy en
+# functions list sturen de Auth-instellingen van config.toml nooit naar het online project (dat doet alleen config push,
+# die dit script niet gebruikt); de lokale waarde gaat dus nergens heen en de hook van het online project blijft zoals hij
+# is. Alleen als er geen waarde is: een willekeurige, eenmalige waarde in het juiste formaat, alleen in dit proces en aan
+# het eind gewist. Een bestaande waarde blijft staan. Zelfde aanpak als verbinding.ps1.
+function Zet-TijdelijkHookGeheim {
+  if ($env:K1_HOOK_SECRET) { return $false }
+  $bytes = New-Object byte[] 32
+  [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+  $env:K1_HOOK_SECRET = 'v1,whsec_' + [Convert]::ToBase64String($bytes)
+  return $true
+}
+$script:tijdelijkHookGeheim = $false
+
 try {
   Write-Host "`n== 1. Lokaal: project, functies, configuratie en git" -ForegroundColor Cyan
   node $controle vooraf $Ref $Omgeving
@@ -55,6 +71,9 @@ try {
 
   $ok = Read-Host "Typ precies 'deploy $Omgeving $Ref' om de zes functies te deployen (iets anders stopt)"
   if ($ok -cne "deploy $Omgeving $Ref") { Stop-Hier 'geen bevestiging gegeven. Er is niets online gedaan.' }
+
+  # Voor de CLI (deploy en list): zie Zet-TijdelijkHookGeheim hierboven.
+  $script:tijdelijkHookGeheim = Zet-TijdelijkHookGeheim
 
   Write-Host "`n== 2. Deployen naar $Omgeving ($Ref)" -ForegroundColor Yellow
   Push-Location (Split-Path -Parent $kg)
@@ -81,6 +100,8 @@ catch {
 }
 finally {
   Remove-Item Env:SUPABASE_ACCESS_TOKEN -ErrorAction SilentlyContinue
+  # Alleen de eigen, eenmalige hookwaarde wissen; een waarde die er al was, blijft staan.
+  if ($script:tijdelijkHookGeheim) { Remove-Item Env:K1_HOOK_SECRET -ErrorAction SilentlyContinue }
   Remove-Variable geheim, bstr -ErrorAction SilentlyContinue
   Write-Host "`nToken gewist uit dit proces." -ForegroundColor Green
 }

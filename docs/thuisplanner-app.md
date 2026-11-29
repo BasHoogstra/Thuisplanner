@@ -184,7 +184,7 @@ React-schermen (ongewijzigd)  ── useApp() ──  Schil (App.tsx)
 | LAN-proef | `thuisplanner/app/e2e-lan/lan.spec.ts` via `scripts/lan-proef.sh` (`npm run lan-proef`) | bevinding 2: de app draait op het netwerkadres van de ontwikkelmachine; de browsers draaien in een container met een **eigen netwerkstack** (eigen IP) en bereiken app, Auth, REST en Realtime alleen via dat adres, poort 5180 (Vite-proxy; Supabase zelf hoeft niet op het netwerk). Toetst: geen secure context, geen `randomUUID`, toch inloggen, toevoegen, afvinken en realtime-synchronisatie tussen twee accounts. **Geen echte telefoons** |
 | Bestaand | demo-e2e (138), unit, sync- en herstelintegratie, RLS-matrix, Huisplan | ongewijzigd groen |
 
-CI: de lokale e2e en de LAN-proef draaien in de job `supabase-lokaal` van `.github/workflows/thuisplanner-db.yml`.
+CI: de lokale e2e en de LAN-proef draaien in de job `supabase-integratie` van `.github/workflows/thuisplanner-db.yml`.
 
 **Tegenproeven (herstelronde 1):** de nieuwe tests zijn tegen de code van 79cebd0 gedraaid en vangen de
 oude fouten: `afspraakbehoud` 4/4 rood, `sessie` 8/14 rood (de races; de overige 6 zijn bewaking),
