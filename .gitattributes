@@ -6,3 +6,6 @@
 *.sh text eol=lf
 # Tekstbestanden van de Thuisplanner-tests (o.a. tegenproeven.txt, regel voor regel gelezen door run.sh) ook met LF.
 thuisplanner/supabase/tests/*.txt text eol=lf
+# Node-scripts (.mjs) altijd met LF: een shebang-regel met CRLF ("#!/usr/bin/env node\r") breekt het importeren in
+# Vitest op Windows (core.autocrlf), zoals tests/pwa.test.ts en tests/vapid-maak.test.ts na een verse checkout.
+thuisplanner/**/*.mjs text eol=lf
