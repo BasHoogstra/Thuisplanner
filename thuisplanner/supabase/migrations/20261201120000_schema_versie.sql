@@ -21,6 +21,9 @@ returns text language plpgsql stable security definer set search_path = '' as $$
 begin
   if to_regclass('supabase_migrations.schema_migrations') is null then return null; end if;
   return (select max(version) from supabase_migrations.schema_migrations);
+exception when others then
+  -- Zoals elke publieke functie (KG-T46): de fout zonder DETAIL of HINT doorgeven.
+  raise exception using errcode = sqlstate, message = sqlerrm;
 end $$;
 
 revoke all on function public.schema_versie() from public;

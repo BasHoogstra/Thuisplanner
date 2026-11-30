@@ -199,3 +199,5 @@ KG-T101|create or replace function public.schema_versie() returns text language 
 KG-T101|grant execute on function public.schema_versie() to public;
 KG-T101|grant usage on schema private to anon;
 KG-T101|alter function public.schema_versie() reset search_path;
+KG-T21|create function public.schema_versie(p_x integer) returns text language sql security definer set search_path = '' as $$ select 'x' $$;
+KG-T46|create function public.schema_versie_kopie() returns text language plpgsql security definer set search_path = '' as $$ begin return 'x'; exception when others then raise exception using errcode = sqlstate, message = sqlerrm; end $$;

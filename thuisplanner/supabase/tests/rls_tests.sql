@@ -477,8 +477,10 @@ do $$ declare r record; begin
            where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity loop
     raise exception 'KG-T21: tabel public.% heeft geen RLS', r.relname;
   end loop;
+  -- Eén bewuste uitzondering: public.schema_versie() (de uitrolblokkade, zonder argumenten; KG-T101 bewaakt haar).
   for r in select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-           where n.nspname = 'public' and p.prosecdef loop
+           where n.nspname = 'public' and p.prosecdef
+             and not (p.proname = 'schema_versie' and p.pronargs = 0) loop
     raise exception 'KG-T21: functie public.% is security definer', r.proname;
   end loop;
   for r in select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
@@ -1180,7 +1182,8 @@ reset role;
 do $$ declare r record; begin
   for r in select p.proname, l.lanname, pg_get_functiondef(p.oid) as def, p.prosecdef
            from pg_proc p join pg_language l on l.oid = p.prolang where p.pronamespace = 'public'::regnamespace loop
-    if r.prosecdef then raise exception 'KG-T46: public.% is security definer', r.proname; end if;
+    -- De ene bewuste uitzondering: public.schema_versie() (de uitrolblokkade; KG-T21 en KG-T101).
+    if r.prosecdef and r.proname <> 'schema_versie' then raise exception 'KG-T46: public.% is security definer', r.proname; end if;
     if r.lanname <> 'plpgsql' or position('exception when others then' in r.def) = 0
        or position('raise exception using errcode = sqlstate, message = sqlerrm' in r.def) = 0 then
       raise exception 'KG-T46: public.% geeft fouten door met DETAIL/HINT', r.proname;

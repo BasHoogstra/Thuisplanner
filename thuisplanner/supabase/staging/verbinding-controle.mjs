@@ -359,7 +359,9 @@ export async function leesNa(client) {
       and (has_table_privilege('anon', c.oid, 'select') or has_table_privilege('anon', c.oid, 'insert')
         or has_table_privilege('anon', c.oid, 'update') or has_table_privilege('anon', c.oid, 'delete')) order by 1`)).map(r => r.relname);
     const anonPrivate = (await alle(`select has_schema_privilege('anon', 'private', 'usage') as er`))[0].er;
-    const definerPubliek = (await alle(`select proname from pg_proc where pronamespace = 'public'::regnamespace and prosecdef order by 1`)).map(r => r.proname);
+    // De ene bewuste uitzondering: public.schema_versie() zonder argumenten (de uitrolblokkade, migratie 20261201120000).
+    const definerPubliek = (await alle(`select proname from pg_proc where pronamespace = 'public'::regnamespace and prosecdef
+      and not (proname = 'schema_versie' and pronargs = 0) order by 1`)).map(r => r.proname);
     const realtime = await alle(`select polname, polcmd, array(select rolname::text from pg_roles where oid = any (polroles)) as rollen
       from pg_policy where polrelid = 'realtime.messages'::regclass order by 1`);
     const cron = to_regnamespace_bestaat(await alle(`select to_regnamespace('cron') is not null as er`))
