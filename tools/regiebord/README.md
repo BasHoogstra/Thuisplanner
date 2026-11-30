@@ -44,9 +44,11 @@ De pagina werkt zonder deze velden en toont dan "niet beschikbaar" of de oude we
 | `meta/autonoom` | `aan`, `gezet_op`; de regie zet `regie_gezien_iso` | pagina (schakelaar); regie bevestigt |
 | `meta/kosten` | `posten: [{naam, bedrag, per, bron, status, bijgewerkt}]` | regie |
 | `meta/snelkoppelingen` | `lijst: [{naam, url}]` (alleen https) | regie |
-| `regietijd/<dag>_<apparaat>` | `dag`, `apparaat`, `seconden`, `bijgewerkt` | pagina (alleen voor de eigenaar) |
+| `regietijd/<dag>_<apparaat>-<tabblad>` | `dag`, `apparaat`, `seconden`, `bijgewerkt` | pagina (alleen voor de eigenaar) |
 | `wacht.niveau` | `autonoom` \| `een_klik` \| `mens` | regie; akkoorden, kosten, uitrol en database blijven altijd `mens` |
 | `inbox.soort` | `opdracht`, `vraag`, `idee`, `bug`, `besluit`, `werkpakket` (+ `werkpakket: {titel, doel, criteria, modus, project}`) | pagina |
+| `wacht.geparkeerd_tot` (+ `geparkeerd_op`) | tijdstip; tot dan staat de actie onder "Geparkeerd" | pagina |
+| `wacht.geparkeerd_tot_voorwaarde`, `geparkeerd_vrij` | mijlpaal of afhankelijkheid; de regie zet `geparkeerd_vrij` | regie |
 | `*.project` | projectnaam; zonder veld: spoor "Regiebord" → Regiebord, anders Thuisplanner | regie |
 
 Zie `docs/regiebord-werkpakketten.md` voor de planning en de verdeling tussen bord, regie en Codex.

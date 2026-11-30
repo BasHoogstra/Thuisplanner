@@ -26,6 +26,29 @@ coördinatie per dag**. Dat is een acceptatiecriterium: het wordt gemeten (pakke
 5. Alleen echte, verifieerbare gegevens. Wat geen bron heeft, staat er als "niet beschikbaar". Geen gesimuleerde
    AI-antwoorden, voortgangspercentages of agentstatussen.
 
+## Kwaliteitscriteria (30 november, aanvullend)
+
+Deze criteria gelden voor alle fasen. Ze zijn geen reden om de eerste oplevering uit te stellen.
+
+1. **Status of actie.** Informatiekaarten (pakketten, historie, telefoon, sessies, inzichten) zijn alleen leesbaar; ze
+   linken hooguit door. Knoppen staan alleen op kaarten die Bas' aandacht vragen (acties, inbox-vragen, tests).
+2. **Backlogonderhoud.** De regie signaleert verouderde, dubbele en niet-kritieke acties en legt ze gebundeld voor:
+   uitstellen, samenvoegen of archiveren (RA-8).
+3. **Rustige communicatie.** Feitelijk, kort, oplossingsgericht. Rood alleen bij een echte blokkade of een urgent risico
+   (verlopen deadline, stille regie). Tellers zijn niet rood.
+4. **Parkeren.** Naast antwoorden en "Gedaan": parkeren tot een datum (op de pagina, gereed) of tot een mijlpaal of
+   afhankelijkheid (`geparkeerd_tot_voorwaarde`; de regie zet `geparkeerd_vrij` zodra de voorwaarde is bereikt, RA-9).
+   Parkeren is uitstellen, nooit een akkoord.
+5. **Eén bron van waarheid.** De database van het bord is leidend voor taken, statussen, deadlines en afhankelijkheden.
+   De pagina onderscheidt drie dingen:
+   - **opgehaald:** wanneer de pagina voor het laatst ververste;
+   - **bijgewerkt:** wanneer de gegevens voor het laatst veranderden;
+   - **geverifieerd:** wanneer de regie de stand voor het laatst controleerde tegen GitHub, CI of de sessie
+     (`geverifieerd_iso`, RA-10).
+
+   Verouderde informatie wordt gesignaleerd: sessiestand ouder dan 3 uur, stilstaand werk na 3 dagen, stille regie na
+   2 uur.
+
 ## Wie doet wat (dubbel werk voorkomen)
 
 | Rol | Doet | Doet niet |
@@ -60,6 +83,8 @@ Status: ✔ gereed (in deze branch, wacht op akkoord voor publicatie) · ◐ dee
 | RB-V12 Kosten | besloten en open kostenvragen; posten uit `meta/kosten` zodra de regie die bijhoudt; AI-verbruik: niet beschikbaar | ◐ |
 | RB-V13 Snelkoppelingen | GitHub, CI, staging, website, Supabase, Cloudflare, regiesessie (laptop) | ✔ |
 | RB-V14 Zelfstandig doorwerken | schakelaar (`meta/autonoom`); de regie bevestigt; verandert geen goedkeuringsregel | ◐ pagina klaar, regie moet de vlag gaan lezen |
+| RB-V15 Parkeren | tot morgen, een week of een datum; komt vanzelf terug; blok "Geparkeerd" met "Nu oppakken" | ✔ |
+| RB-V16 Reviewpunten | akkoord met keuzes blijft "Jouw besluit" zonder antwoordknoppen; invoer blijft staan bij verversen; één schrijfactie tegelijk per document; geen dubbel inboxbericht; intrekken alleen vóór doorsturen; vensters `inert` | ✔ |
 | RB-M Meting regietijd | actieve tijd op het bord per dag en apparaat, 7-dagenoverzicht tegen de norm van 15 minuten | ◐ pagina meet; chattijd telt nog niet mee |
 
 Gereed betekent: werkt aantoonbaar op het live bord. Tot de publicatie is het "lokaal getest".
@@ -75,6 +100,9 @@ Gereed betekent: werkt aantoonbaar op het live bord. Tot de publicatie is het "l
 | RA-5 Triage mislukte tests en reviews | mislukte acceptatietest of Codex-bevinding → verbeterpunt → hertest; hoogstens twee herhaalpogingen, daarna een besluit voor Bas | regie + Codex |
 | RA-6 Overdrachtslogboek | elke overdracht als historie-document met bewijs, onzekerheden, aannames en open vragen; ook tussen Claude, Codex, Gemini en ChatGPT waar technisch mogelijk (GitHub als kanaal, zie rb-4) | regie |
 | RA-7 Kosten bijhouden | `meta/kosten` vullen met vaste posten en besluiten | regie |
+| RA-8 Backlogonderhoud | wekelijks: verouderde (geen wijziging in 14 dagen), dubbele en niet-kritieke acties als één gebundeld voorstel (uitstellen, samenvoegen, archiveren) | regie |
+| RA-9 Parkeren op voorwaarde | `geparkeerd_tot_voorwaarde` bewaken; bij een gehaalde mijlpaal of afhankelijkheid `geparkeerd_vrij` zetten, zodat het besluit opnieuw verschijnt | regie |
+| RA-10 Verificatie | bij elke controle tegen GitHub, CI of de sessie `geverifieerd_iso` zetten; de pagina toont het verschil met "bijgewerkt" | regie, daarna bord |
 
 ### Fase 3 — Pre-flight en visuele controle (Codex en CI)
 
