@@ -26,8 +26,9 @@ die eerder online gaan. Een eenmaal toegepaste migratie wordt nooit herschreven 
 | `20261111120000` | Plannen (besluit 18) | toegepast op staging (gecontroleerd 25 november 2026) |
 | `20261116120000` | Claimronde uitnodigingsmails (herstelronde review PR #54) | toegepast op staging (gecontroleerd 25 november 2026); **laatst toegepaste** (24 migraties) |
 | `20261124120000` | Persoonlijke instellingen (besluit 20, PR V): `account_preferences`, `set_preference`, `reset_preferences` | in PR #58; lokaal getest; de dry-run op staging (25 november) toont alleen deze als nieuw; nog niet toegepast (eigen akkoord) |
-| `20261125120000` | Besloten bèta: registratie alleen op uitnodiging, L1, R4 en L4 (pakket P2, V4) | op `thuisplanner-besloten-beta`; nog niet toegepast; eerst de generale repetitie, ná `20261124120000`. Paklijstcategorieën (P7) krijgen een nummer via de regie |
-| `20261127120000` | Wanneer vakantietaken zichtbaar worden (P7c, B1–B9): `trips.task_visibility`, `tasks.trip_visibility`, checks en kolomrechten; alleen additief | op `claude/p7c-vakantietaken-ac0303` (Draft PR); lokaal getest; nog niet toegepast (eigen akkoord); ná `20261125120000` (P2); **laatste in de repository** (27 migraties) |
+| `20261125120000` | Besloten bèta: registratie alleen op uitnodiging, L1, R4 en L4 (pakket P2, V4) | toegepast op staging (volgens de regie stond staging op 29 november op 26 migraties). Paklijstcategorieën (P7) krijgen een nummer via de regie |
+| `20261127120000` | Wanneer vakantietaken zichtbaar worden (P7c, B1–B9): `trips.task_visibility`, `tasks.trip_visibility`, checks en kolomrechten; alleen additief | gemerged met #68; toegepast op staging op 30 november 07:57 (na het incident van 29 november, akkoord Bas in de regiechat; volgens de regie 27 migraties) |
+| `20261201120000` | De uitrolblokkade: `public.schema_versie()` (de hoogste toegepaste versie, leesbaar met de publieke sleutel) voor de controles vóór merge en build | nummer gereserveerd door de regie (30 november); op `claude/uitrolblokkade-migraties`; lokaal getest; nog niet toegepast (eigen akkoord). **Eerst deze migratie, dan de merge.** **Laatste in de repository** (28 migraties) |
 
 ## Waarom `20261027180000` voor de herstelmigratie
 

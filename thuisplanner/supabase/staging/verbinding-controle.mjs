@@ -235,13 +235,20 @@ export const SCHEMA_PER_STAND = Object.freeze({
     Object.freeze({ schema: 'private', relaties: 12, functies: 143, policies: 0 }),
     Object.freeze({ schema: 'public', relaties: 21, functies: 51, policies: 46 }),
   ]),
-  // Plus wanneer vakantietaken zichtbaar worden (P7c, migratie 20261127120000; nog niet online): alleen twee kolommen
+  // Plus wanneer vakantietaken zichtbaar worden (P7c, migratie 20261127120000; op staging sinds 30 november): alleen twee kolommen
   // (trips.task_visibility, tasks.trip_visibility), twee checks en kolomrechten. Geen relatie, functie of policy erbij:
   // dezelfde aantallen als de stand ervoor (P2). Gemeten op een geïsoleerde lokale database met alle 27 migraties
   // (28 november 2026).
   '20261127120000': Object.freeze([
     Object.freeze({ schema: 'private', relaties: 12, functies: 143, policies: 0 }),
     Object.freeze({ schema: 'public', relaties: 21, functies: 51, policies: 46 }),
+  ]),
+  // Plus de uitrolblokkade (migratie 20261201120000; nog niet online): precies +1 functie in public
+  // (schema_versie, security definer, uitvoerbaar voor anon en authenticated). Gemeten op een geïsoleerde lokale database
+  // met alle 28 migraties (30 november 2026).
+  '20261201120000': Object.freeze([
+    Object.freeze({ schema: 'private', relaties: 12, functies: 143, policies: 0 }),
+    Object.freeze({ schema: 'public', relaties: 21, functies: 52, policies: 46 }),
   ]),
 });
 
