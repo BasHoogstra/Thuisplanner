@@ -304,17 +304,17 @@ describe('teksten (§3)', () => {
   });
 
   it('de regel in het blok Voorbereidingen, de melding na een nieuwe standaard en de lege tekst', () => {
-    expect(momentRegel(vak('2027-07-12', { takenInAgenda: 'twee-weken' }))).toBe('In Agenda: 2 weken ervoor');
-    expect(momentRegel(vak(null, { takenInAgenda: 'twee-weken' }))).toBe('In Agenda: 2 weken ervoor (zodra er een vertrekdatum is)');
-    expect(momentRegel(vak(null))).toBe('In Agenda: direct');
-    expect(momentRegel(vak(null, { takenInAgenda: 'alleen-vakantie' }))).toBe('In Agenda: alleen bij de vakantie');
+    expect(momentRegel(vak('2027-07-12', { takenInAgenda: 'twee-weken' }))).toBe('Vakantietaken in Agenda en Overzicht · 2 weken vóór vertrek');
+    expect(momentRegel(vak(null, { takenInAgenda: 'twee-weken' }))).toBe('Vakantietaken in Agenda en Overzicht · 2 weken vóór vertrek (zodra er een vertrekdatum is)');
+    expect(momentRegel(vak(null))).toBe('Vakantietaken in Agenda en Overzicht · direct');
+    expect(momentRegel(vak(null, { takenInAgenda: 'alleen-vakantie' }))).toBe('Vakantietaken in Agenda en Overzicht · alleen bij de vakantie');
     const v = vak('2027-07-12');
     expect(standaardMelding(v, 'twee-weken', 3, '2027-01-02')).toBe('3 voorbereidingen verschijnen vanaf 28 jun in de Agenda');
     expect(standaardMelding(v, 'vertrek', 1, '2027-01-02')).toBe('1 voorbereiding verschijnt op 12 jul in de Agenda');
     expect(standaardMelding(v, 'direct', 2, '2027-01-02')).toBe('2 voorbereidingen staan nu in de Agenda');
     expect(standaardMelding(v, 'alleen-vakantie', 1, '2027-01-02')).toBe('1 voorbereiding staat alleen nog bij de vakantie');
     expect(standaardMelding(vak(null), 'week', 2, VANDAAG)).toBe('2 voorbereidingen verschijnen in de Agenda zodra er een vertrekdatum is');
-    expect(standaardMelding(v, 'week', 0, VANDAAG)).toBe('In Agenda: 1 week ervoor');
+    expect(standaardMelding(v, 'week', 0, VANDAAG)).toBe('Vakantietaken in Agenda en Overzicht · 1 week vóór vertrek');
     expect(legeVoorbereidingTekst('twee-weken')).toBe('Wat moet er vóór vertrek gebeuren? Het verschijnt twee weken vóór vertrek ook in de Agenda.');
     expect(legeVoorbereidingTekst('direct')).toBe('Wat moet er vóór vertrek gebeuren? Het verschijnt ook in de Agenda.');
   });

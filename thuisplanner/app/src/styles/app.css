@@ -746,7 +746,7 @@ body.geen-scroll .melding-plek { opacity: 0; clip-path: inset(50%); }
 .vak-snel .knop { flex: 0 0 auto; min-width: 50px; min-height: 50px; padding: 0 14px; border-radius: var(--radius-klein); }
 .vak-leeg { margin-top: 10px; }
 .vak-noot { margin: 12px 2px 0; font-size: 13px; color: var(--inkt-3); }
-/* P7c: één stille regel in het blok Voorbereidingen ("In Agenda: 2 weken ervoor ›") en het kleine keuzepaneel eronder. */
+/* P7c: één stille regel in het blok Voorbereidingen ("Vakantietaken in Agenda en Overzicht · 2 weken vóór vertrek ›") en het kleine keuzepaneel eronder. */
 .vak-moment { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; margin: 4px 0 0; padding: 0;
   border: 0; background: none; color: var(--inkt-2); font: inherit; font-size: 15px; text-align: left; }
 .vak-moment > span { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }

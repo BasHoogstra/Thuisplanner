@@ -188,10 +188,17 @@ export const MOMENTEN: readonly TaakMoment[] = ['direct', 'maand', 'twee-weken',
 export const MOMENT_KNOP: Readonly<Record<TaakMoment, string>> = {
   direct: 'Direct', maand: '1 maand', 'twee-weken': '2 weken', week: '1 week', dag: '1 dag', vertrek: 'Op de vertrekdag', 'alleen-vakantie': 'Alleen bij de vakantie',
 };
-/** De keuze in een regel ("In Agenda: 2 weken ervoor"). */
+/** De keuze in een regel van het taakvenster ("2 weken ervoor"). */
 export const MOMENT_NAAM: Readonly<Record<TaakMoment, string>> = {
   direct: 'Direct', maand: '1 maand ervoor', 'twee-weken': '2 weken ervoor', week: '1 week ervoor', dag: '1 dag ervoor', vertrek: 'Op de vertrekdag', 'alleen-vakantie': 'Alleen bij de vakantie',
 };
+/** De keuze in de regel van het blok Voorbereidingen (besluit Bas, 30 november 2026: "Vakantietaken in Agenda en Overzicht ·
+ * 2 weken vóór vertrek"; geen "Zichtbaar", K4 blijft staan). */
+export const MOMENT_REGEL: Readonly<Record<TaakMoment, string>> = {
+  direct: 'direct', maand: '1 maand vóór vertrek', 'twee-weken': '2 weken vóór vertrek', week: '1 week vóór vertrek',
+  dag: '1 dag vóór vertrek', vertrek: 'op de vertrekdag', 'alleen-vakantie': 'alleen bij de vakantie',
+};
+export const MOMENT_REGEL_KOP = 'Vakantietaken in Agenda en Overzicht';
 /** De standaard van de database voor een nieuwe vakantie (B2); de demo doet hetzelfde. Bestaande vakanties: 'direct' (B3). */
 export const MOMENT_NIEUWE_VAKANTIE: TaakMoment = 'twee-weken';
 

@@ -568,5 +568,7 @@ gemigreerd op staging of uitgerold.
   (`TAAKWEERGAVE_STANDAARD`), via `taakGroep` (Overzicht) en de lijst "Komende dagen" (Agenda → Taken). Te laat, vandaag
   en de komende 7 dagen staan er altijd; een afgelopen of verwijderde vakantie verandert een taak met datum niet; Dag,
   Week en Maand ongewijzigd. De rij "In Agenda" in het taakvenster staat nu ook bij een vakantietaak met datum.
-- **Open:** de tekst van de regel in het blok Voorbereidingen ("Zichtbaarheid vakantietaken" of "Vakantietaken in Agenda
-  en Overzicht"); botst met K4 en wacht op Bas.
+- **Tekst (Bas, regiebord 30 november 14:33, letterlijk: "B) "Vakantietaken in Agenda en Overzicht · 2 weken vóór vertrek".
+  Geen "Zichtbaar", K4 blijft staan."):** de regel in het blok Voorbereidingen heet nu "Vakantietaken in Agenda en
+  Overzicht · <keuze>" (direct, 1 maand / 2 weken / 1 week / 1 dag vóór vertrek, op de vertrekdag, alleen bij de vakantie),
+  met "(zodra er een vertrekdatum is)" als er nog geen vertrek is (`MOMENT_REGEL`, `MOMENT_REGEL_KOP`).
