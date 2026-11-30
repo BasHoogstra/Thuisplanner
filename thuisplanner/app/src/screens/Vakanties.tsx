@@ -9,7 +9,7 @@ import { nieuwId } from '../lib/store';
 import { isBoodschap, isTaak } from '../lib/vandaag';
 import type { Boodschap, PakDoel, Pakitem, Taak, TaakMoment, Vakantie, VakantieKoppeling } from '../lib/types';
 import {
-  actueelVanaf, VANGNET_DAGEN, aftelling, doelSleutel, fase, groepen, inAgendaRegel, inDoel, isVoorbij, legeVoorbereidingTekst, leesVoorkeur, MOMENT_NAAM,
+  actueelVanaf, VANGNET_DAGEN, MOMENT_REGEL, MOMENT_REGEL_KOP, aftelling, doelSleutel, fase, groepen, inAgendaRegel, inDoel, isVoorbij, legeVoorbereidingTekst, leesVoorkeur,
   momentVanVakantie, overneemBronnen, pakGroepen, periode, taakSoort, wanneerInAgenda, zelfdeDoel, zetVoorkeur,
 } from '../lib/vakantie';
 import { MomentKeuze } from '../components/Keuzepanelen';
@@ -231,13 +231,15 @@ function Afgerond({ aantal, woord, lijstNaam, children }: { aantal: number; woor
 type RegelBlok = 'voorbereiding' | 'boodschappen';
 
 const meervoud = (n: number, een: string, meer: string) => `${n} ${n === 1 ? een : meer}`;
-const kleineLetter = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
 
-/** "In Agenda: 2 weken ervoor", met "(zodra er een vertrekdatum is)" als een relatieve keuze nog op een vertrek wacht (B4). */
+/**
+ * "Vakantietaken in Agenda en Overzicht · 2 weken vóór vertrek" (tekst van Bas, 30 november 2026), met "(zodra er een
+ * vertrekdatum is)" als een relatieve keuze nog op een vertrek wacht (B4).
+ */
 export function momentRegel(v: Vakantie): string {
   const m = momentVanVakantie(v);
   const wacht = m !== 'direct' && m !== 'alleen-vakantie' && !v.vertrek;
-  return `In Agenda: ${kleineLetter(MOMENT_NAAM[m])}${wacht ? ' (zodra er een vertrekdatum is)' : ''}`;
+  return `${MOMENT_REGEL_KOP} · ${MOMENT_REGEL[m]}${wacht ? ' (zodra er een vertrekdatum is)' : ''}`;
 }
 
 /**
@@ -245,7 +247,7 @@ export function momentRegel(v: Vakantie): string {
  * (open, zonder datum, zonder eigen keuze). Eén keer gezegd, met "Ongedaan maken".
  */
 export function standaardMelding(v: Vakantie, m: TaakMoment, volgend: number, vandaag: string): string {
-  if (!volgend) return `In Agenda: ${kleineLetter(MOMENT_NAAM[m])}`;
+  if (!volgend) return `${MOMENT_REGEL_KOP} · ${MOMENT_REGEL[m]}`;
   const wie = meervoud(volgend, 'voorbereiding', 'voorbereidingen'), een = volgend === 1;
   if (m === 'alleen-vakantie') return `${wie} ${een ? 'staat' : 'staan'} alleen nog bij de vakantie`;
   const z = actueelVanaf(m, v);
