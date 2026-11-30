@@ -74,9 +74,14 @@
     };
   }
   const db = { doc: docRef, collection: (c) => colRef(c) };
+  /* Testhulp: de regie (of een andere kijker) wijzigt een document buiten de pagina om. */
+  window.__zetDoc = (pad, data) => { store.set(pad, samenvoegen(store.get(pad) || {}, data)); melding(pad); };
   const assets = { upload: async (f) => { const id = "a" + ++teller; writes.push({ op: "upload", naam: f.name }); return { id, url: "/_blob/" + id, contentType: f.type }; } };
   const user = { isOwner: async () => opties.eigenaar !== false, canEdit: async () => true };
   const namen = { db, assets, user, dictation: null };
   if (opties.geenClaude) return;
-  window.claude = { use: (naam) => new Promise((res) => setTimeout(() => res(opties.geenDb && naam === "db" ? null : namen[naam] ?? null), 0)) };
+  window.claude = { use: (naam) => new Promise((res, rej) => setTimeout(() => {
+    if (opties.dbFout && naam === "db") return rej(Object.assign(new Error("geweigerd"), { code: "not_granted" }));
+    res(opties.geenDb && naam === "db" ? null : namen[naam] ?? null);
+  }, 0)) };
 })();

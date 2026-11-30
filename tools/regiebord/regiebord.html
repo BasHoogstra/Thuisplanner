@@ -82,7 +82,7 @@ nav.tabs{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:
   .tab{flex:1 1 0;flex-direction:column;gap:2px;font:600 .68rem var(--tekst);padding:6px 2px;border-radius:10px;min-height:48px;position:relative}
   .tab svg{width:21px;height:21px}
   .tab[aria-selected="true"]{background:var(--mint-zacht);color:var(--mint);border-color:transparent;box-shadow:none}
-  .tab .tel{position:absolute;top:2px;left:calc(50% + 6px);background:var(--stop);color:#fff;padding:2px 5px;font-size:.62rem}
+  .tab .tel{position:absolute;top:2px;left:calc(50% + 6px);background:var(--let-z);color:var(--let);padding:2px 5px;font-size:.62rem}
   .kopacties .tekstlabel,.toets{display:none}
   header.top{flex-wrap:nowrap}
   .merk{flex:1 1 auto}
@@ -482,6 +482,10 @@ footer{color:var(--flauw);font-size:.78rem;margin-top:28px;display:grid;gap:5px}
               <summary>Gemeld als gedaan, wacht op controle door de regie (<span id="n-controle">0</span>)</summary>
               <ul class="acties" id="controle" style="margin-top:10px"></ul>
             </details>
+            <details class="blok" id="geparkeerd-blok" data-vast="geparkeerd" hidden style="margin-top:12px">
+              <summary>Geparkeerd (<span id="n-geparkeerd">0</span>)</summary>
+              <ul class="acties" id="geparkeerd" style="margin-top:10px"></ul>
+            </details>
           </section>
           <section id="sec-telefoon" aria-labelledby="h-telefoon">
             <h2 id="h-telefoon">Binnenkort op je telefoon</h2>
@@ -706,7 +710,7 @@ const OUDE_TABS = {overzicht:"vandaag", acties:"vandaag", ontwikkeling:"werk"};
 /* Bevoegdheidsniveaus: vastgelegd per actie in `niveau`; anders afgeleid uit de soort. Akkoorden voor commit, merge,
    uitrol, database en kosten zijn altijd "jouw besluit" — een afleiding kan dat nooit verlagen. */
 const NIVEAU = {autonoom:"Volledig autonoom", een_klik:"Eén klik", mens:"Jouw besluit"};
-const ALTIJD_MENS = /akkoord|kosten|juridisch|uitrol|database|merge|geheim|veiligheid/i;
+const ALTIJD_MENS = /akkoord|kosten|juridisch|uitrol|database|merge|commit|geheim|veiligheid|migratie/i;
 
 /* ---------- hulpjes ---------- */
 function el(tag, cls, tekst){ const e=document.createElement(tag); if(cls) e.className=cls; if(tekst!=null) e.textContent=String(tekst); return e; }
@@ -749,7 +753,9 @@ let filter=opslag("regie-filter2")||"alle", tab="vandaag", project=opslag("regie
 const GELADEN=new Date().toISOString();
 const VORIG=opslag("regie-gezien")||GELADEN;
 setTimeout(()=>opslag("regie-gezien", new Date().toISOString()), 8000);
-function isNieuw(iso){ return !!iso && String(iso) > VORIG && (parse(iso)?.getTime()||0) <= Date.now()+6e4; }
+/* Tijden altijd als tijdstip vergelijken, niet als tekst (de regie schrijft ook tijden met +01:00). */
+function later(a,b){ const x=parse(a), y=parse(b); return !!x && !!y && x.getTime()>y.getTime(); }
+function isNieuw(iso){ const d=parse(iso); return !!d && later(iso, VORIG) && d.getTime() <= Date.now()+6e4; }
 function nieuwStip(){ return el("span","nieuw-stip","nieuw"); }
 
 /* ---------- projecten ---------- */
@@ -835,24 +841,28 @@ async function naarInbox(velden, files){
   if(files.length){ if(!ASSETS) throw new Error("bijlagen"); for(const f of files){ const r=await ASSETS.upload(f); bijlagen.push({id:r.id, naam:f.name, type:r.contentType}); } }
   await DB.collection("inbox").add({ ...velden, bijlagen, status:"nieuw", verstuurd_op:new Date().toISOString() });
 }
+/* Tegen dubbel versturen (Enter tijdens uploaden, dubbel tikken): één verzending tegelijk, en de sleutel van een
+   verzonden bericht telt als "al in de inbox" tot de database het bericht terugmeldt. */
+let INBOX_BEZIG=false; const VERZONDEN=new Set();
+function alInInbox(sleutel){ return VERZONDEN.has(sleutel) || S.inbox.some(b=>b.sleutel===sleutel && b.status!=="klaar" && b.status!=="afgewezen"); }
 document.getElementById("inbox-form").addEventListener("submit", async e=>{
-  e.preventDefault();
+  e.preventDefault(); if(INBOX_BEZIG) return;
   const ta=document.getElementById("inbox-tekst"), knop=document.getElementById("inbox-verstuur");
   const tekst=ta.value.trim(); const files=[...GEPLAKT];
   if(!tekst && !files.length){ zet("inbox-status","Schrijf eerst iets of voeg een bijlage toe.","fout"); return; }
   if(/^Antwoord op mijn bericht[\s\S]*\):\s*$/.test(tekst) && !files.length){ zet("inbox-status","Typ eerst je antwoord achter de dubbele punt.","fout"); ta.focus(); return; }
   if(!DB){ zet("inbox-status","Niet verbonden. Open het regiebord op claude.ai en probeer opnieuw.","fout"); return; }
   const sleutel=sleutelVan(tekst);
-  if(tekst && !files.length && S.inbox.some(b=>b.sleutel===sleutel && b.status!=="klaar" && b.status!=="afgewezen")){ zet("inbox-status","Dit bericht staat al in de inbox en wordt nog verwerkt.","fout"); return; }
-  knop.disabled=true; zet("inbox-status", files.length?"Bijlagen uploaden…":"Versturen…");
+  if(tekst && !files.length && alInInbox(sleutel)){ zet("inbox-status","Dit bericht staat al in de inbox en wordt nog verwerkt.","fout"); return; }
+  INBOX_BEZIG=true; knop.disabled=true; zet("inbox-status", files.length?"Bijlagen uploaden…":"Versturen…");
   try{
     const velden={ tekst, sleutel }; if(inboxSoort) velden.soort=inboxSoort; if(project!=="alle") velden.project=project;
-    await naarInbox(velden, files);
+    await naarInbox(velden, files); if(tekst) VERZONDEN.add(sleutel);
     ta.value=""; GEPLAKT.length=0; toonBestanden(); inboxSoort=null; tekenSoortchips();
     zet("inbox-status","Verzonden. De regie bevestigt de ontvangst hieronder.","ok");
   }catch(err){
     zet("inbox-status", err&&err.message==="bijlagen" ? "Bijlagen kunnen hier niet worden opgeslagen. Verstuur zonder bijlage of open het bord als eigenaar." : "Niet verstuurd. Je tekst staat er nog; probeer het opnieuw.","fout");
-  }finally{ knop.disabled=false; }
+  }finally{ knop.disabled=false; INBOX_BEZIG=false; }
 });
 /* Inspreken: alleen waar het toestel het aanbiedt (de `dictation`-mogelijkheid). Op de iPhone werkt de microfoon van het toetsenbord altijd. */
 let DICT=null, dicteert=false, dictBasis="";
@@ -875,16 +885,28 @@ function toon(tekst, ongedaan, fout){
   const k=document.getElementById("toast-knop"); k.hidden=!ongedaan; k.onclick=ongedaan?()=>{ t.hidden=true; ongedaan(); }:null;
   clearTimeout(toastTimer); toastTimer=setTimeout(()=>{ t.hidden=true; }, ongedaan?8000:6000);
 }
+/* Knoppen en meldingen houden een kopie van de actie vast; lees altijd de actuele stand. */
+function actueel(w){ return S.wacht.find(x=>x._id===w._id)||w; }
 async function zetGedaan(w, aan){
-  LOKAAL_GEDAAN.set(w._id, aan); plan();
-  try{
-    await DB.collection("wacht").doc(w._id).update(aan?{gemeld_gereed:true, gemeld_op:new Date().toISOString()}:{gemeld_gereed:false, gemeld_op:null});
-    if(aan) toon("Gemeld als gedaan: "+(w.actie||w.wat||w.vraag), ()=>zetGedaan(w,false));
-    else toon("Teruggezet in je actielijst.");
-  }catch(e){
-    LOKAAL_GEDAAN.delete(w._id); plan();
-    toon("Niet opgeslagen. De actie staat weer in je lijst; probeer het opnieuw.", null, true);
-  }
+  if(!DB||!w._id) return; w=actueel(w); if(gemeld(w)===aan) return;
+  const gestart=await eenTegelijk("w:"+w._id, async()=>{
+    LOKAAL_GEDAAN.set(w._id, aan); plan();
+    try{
+      await DB.collection("wacht").doc(w._id).update(aan?{gemeld_gereed:true, gemeld_op:new Date().toISOString()}:{gemeld_gereed:false, gemeld_op:null});
+      if(aan) toon("Gemeld als gedaan: "+(w.actie||w.wat||w.vraag), ()=>zetGedaan(w,false));
+      else toon("Teruggezet in je actielijst.");
+    }catch(e){
+      LOKAAL_GEDAAN.delete(w._id); plan();
+      toon("Niet opgeslagen. De actie staat weer in je lijst; probeer het opnieuw.", null, true);
+    }
+  });
+  if(!gestart) toon("Even geduld: de vorige wijziging wordt nog opgeslagen.");
+}
+/* Lokale standen vervallen zodra de database dezelfde waarde toont; daarna wint de database weer (bijvoorbeeld als de
+   regie een melding terugzet). */
+function ruimLokaalOp(){
+  for(const [id,aan] of LOKAAL_GEDAAN){ const w=S.wacht.find(x=>x._id===id); if(!w||!!w.gemeld_gereed===aan) LOKAAL_GEDAAN.delete(id); }
+  for(const [id,a] of LOKAAL_ANTWOORD){ const w=S.wacht.find(x=>x._id===id); if(!w||(w.antwoord_op&&w.antwoord===a.tekst)) LOKAAL_ANTWOORD.delete(id); }
 }
 /* Opeenvolgende stappen: een actie met `na` (id van de vorige stap) verschijnt pas als die vorige is afgehandeld. */
 function klaarVoor(w){ if(!w.na) return true; const v=S.wacht.find(x=>x._id===w.na); return !v || v.status==="afgehandeld"; }
@@ -894,26 +916,40 @@ function loopt(w){ return (w.stap==="uitvoering" && !w.jouw_invoer) || beantwoor
 const LOKAAL_ANTWOORD=new Map();
 function antwoordVan(w){ return LOKAAL_ANTWOORD.get(w._id) || (w.antwoord_op?{tekst:w.antwoord,op:w.antwoord_op}:null); }
 function beantwoord(w){ return !!antwoordVan(w) && !w.antwoord_verwerkt; }
-function kanAntwoorden(w){ return (Array.isArray(w.keuzes)&&w.keuzes.length>0) || w.soort==="Besluit"; }
+function kanAntwoorden(w){ return !altijdMens(w) && ((Array.isArray(w.keuzes)&&w.keuzes.length>0) || w.soort==="Besluit"); }
+/* De soort is de indeling van de regie. Valt die onder ALTIJD_MENS, dan is het nooit via het bord te beantwoorden,
+   ook niet als er `keuzes` of een lager `niveau` bij staan. */
+function altijdMens(w){ return ALTIJD_MENS.test(String(w.soort||"")); }
 function niveauVan(w){
-  const s=String(w.soort||"")+" "+String(w.vraag||"");
-  if(ALTIJD_MENS.test(String(w.soort||""))) return "mens";
+  if(altijdMens(w)) return "mens";
   if(NIVEAU[w.niveau]) return w.niveau;
   return kanAntwoorden(w)?"een_klik":"mens";
 }
+/* Hoogstens één schrijfactie tegelijk per document (antwoord, intrekken, Gedaan, testuitslag). */
+const BEZIG=new Set();
+async function eenTegelijk(sleutel, werk){ if(BEZIG.has(sleutel)) return false; BEZIG.add(sleutel); try{ await werk(); return true; } finally{ BEZIG.delete(sleutel); } }
 async function stuurAntwoord(w, tekst){
-  tekst=String(tekst||"").trim(); if(!tekst||!DB||!w._id) return;
-  const act=document.activeElement; if(act&&act.classList&&act.classList.contains("antwoordtekst")){ act.value=""; act.blur(); }
-  const op=new Date().toISOString(); LOKAAL_ANTWOORD.set(w._id,{tekst,op}); plan();
-  try{
-    await DB.collection("wacht").doc(w._id).update({antwoord:tekst, antwoord_op:op, antwoord_verwerkt:false});
-    toon("Antwoord verstuurd; de regie zet het binnen 5 minuten door naar de sessie.", ()=>trekAntwoordIn(w));
-  }catch(e){ LOKAAL_ANTWOORD.delete(w._id); plan(); toon("Niet opgeslagen. Je antwoord staat weer open; probeer het opnieuw.", null, true); }
+  tekst=String(tekst||"").trim(); if(!tekst||!DB||!w._id) return; w=actueel(w); if(!kanAntwoorden(w)||beantwoord(w)) return;
+  await eenTegelijk("w:"+w._id, async()=>{
+    for(const t of document.querySelectorAll(".antwoordtekst")) if(t.closest('[data-id="w:'+CSS.escape(w._id)+'"]')){ t.value=""; t.blur(); }
+    const op=new Date().toISOString(); LOKAAL_ANTWOORD.set(w._id,{tekst,op}); plan();
+    try{
+      await DB.collection("wacht").doc(w._id).update({antwoord:tekst, antwoord_op:op, antwoord_verwerkt:false});
+      toon("Antwoord verstuurd; de regie zet het binnen 5 minuten door naar de sessie.", ()=>trekAntwoordIn(w));
+    }catch(e){ LOKAAL_ANTWOORD.delete(w._id); plan(); toon("Niet opgeslagen. Je antwoord staat weer open; probeer het opnieuw.", null, true); }
+  });
 }
+/* Intrekken kan alleen zolang de regie het antwoord nog niet heeft doorgestuurd. */
 async function trekAntwoordIn(w){
-  LOKAAL_ANTWOORD.delete(w._id); plan();
-  try{ await DB.collection("wacht").doc(w._id).update({antwoord:null, antwoord_op:null, antwoord_verwerkt:null}); toon("Antwoord ingetrokken."); }
-  catch(e){ toon("Intrekken lukte niet; de regie kan het al hebben doorgestuurd.", null, true); }
+  if(!DB||!w._id) return;
+  await eenTegelijk("w:"+w._id, async()=>{
+    try{
+      const s=await DB.collection("wacht").doc(w._id).get(); const d=s&&s.exists?s.data():{};
+      if(d.antwoord_verwerkt===true){ toon("Niet ingetrokken: de regie heeft je antwoord al doorgestuurd naar de sessie.", null, true); return; }
+      LOKAAL_ANTWOORD.delete(w._id); plan();
+      await DB.collection("wacht").doc(w._id).update({antwoord:null, antwoord_op:null, antwoord_verwerkt:null}); toon("Antwoord ingetrokken.");
+    }catch(e){ toon("Intrekken lukte niet; de regie kan het al hebben doorgestuurd.", null, true); }
+  });
 }
 function antwoordBlok(w){
   const box=el("div","antwoordblok"); box.append(el("div","antwoordkop","Jouw antwoord"));
@@ -930,8 +966,30 @@ function antwoordBlok(w){
   return box;
 }
 function lopendeActies(){ return S.wacht.filter(w=>w.status!=="afgehandeld"&&loopt(w)&&inProject(w)); }
+/* Parkeren: een actie verdwijnt tot `geparkeerd_tot` uit je lijst en komt daarna vanzelf terug. Parkeren is uitstellen,
+   nooit een akkoord. Parkeren tot een mijlpaal of afhankelijkheid (`geparkeerd_tot_voorwaarde`) bewaakt de regie. */
+function geparkeerd(w){ const d=parse(w.geparkeerd_tot); return (!!d && d.getTime()>Date.now()) || (!!w.geparkeerd_tot_voorwaarde && !w.geparkeerd_vrij); }
+async function parkeer(w, totIso){
+  if(!DB||!w._id) return; w=actueel(w);
+  await eenTegelijk("w:"+w._id, async()=>{
+    try{ await DB.collection("wacht").doc(w._id).update(totIso?{geparkeerd_tot:totIso, geparkeerd_op:new Date().toISOString()}:{geparkeerd_tot:null, geparkeerd_tot_voorwaarde:null, geparkeerd_op:null});
+      toon(totIso?("Geparkeerd tot "+datumLang(totIso)+"; daarna staat het weer in je lijst."):"Weer in je lijst gezet.", totIso?()=>parkeer(w,null):null); }
+    catch(e){ toon("Niet opgeslagen; probeer het opnieuw.", null, true); }
+  });
+}
+function ochtendOver(dagen){ const d=new Date(Date.now()+dagen*864e5); return new Date(dagSleutel(d)+"T08:00:00").toISOString(); }
+function parkeerKnop(w){
+  const d=el("details","tech"); d.dataset.vast="parkeer"; d.append(el("summary",null,"Parkeren"));
+  const rij=el("div","inbox-rij"); rij.style.marginTop="6px";
+  for(const [l,n] of [["Tot morgen",1],["Een week",7]]){ const b=el("button","gedaan",l); b.type="button"; b.addEventListener("click",()=>parkeer(w,ochtendOver(n))); rij.append(b); }
+  const lbl=el("label","gedaan"); lbl.append("Tot "); const inp=el("input"); inp.type="date"; inp.min=dagSleutel(new Date(Date.now()+864e5)); inp.style.cssText="border:0;background:none;font:inherit";
+  inp.addEventListener("change",()=>{ if(inp.value) parkeer(w,new Date(inp.value+"T08:00:00").toISOString()); }); lbl.append(inp); rij.append(lbl);
+  d.append(rij, el("div","meta","Parkeren is uitstellen, geen besluit. Tot een mijlpaal of afhankelijkheid parkeren regelt de regie."));
+  return d;
+}
+function geparkeerdeActies(){ return S.wacht.filter(w=>w.status!=="afgehandeld"&&inProject(w)&&geparkeerd(w)); }
 function openActies(){
-  return S.wacht.filter(w=>w.status!=="afgehandeld"&&!gemeld(w)&&klaarVoor(w)&&!loopt(w)&&inProject(w)).sort((a,b)=>
+  return S.wacht.filter(w=>w.status!=="afgehandeld"&&!gemeld(w)&&klaarVoor(w)&&!loopt(w)&&inProject(w)&&!geparkeerd(w)).sort((a,b)=>
     (a.prioriteit??9)-(b.prioriteit??9) ||
     String(a.uiterlijk_iso||"9999").localeCompare(String(b.uiterlijk_iso||"9999")) ||
     String(a.sinds||"").localeCompare(String(b.sinds||"")));
@@ -974,7 +1032,7 @@ function actieRij(w, open){
     li.append(st);
   }
   if(kanAntwoorden(w) && DB && w._id && !gemeld(w)) li.append(antwoordBlok(w));
-  else if(/akkoord/i.test(String(w.soort||""))) li.append(el("div","akkoordnoot","Dit akkoord (commit, merge, uitrol of database) geef je in de chat van de sessie of op GitHub; de beveiliging van Claude laat dat niet via het bord lopen."));
+  else if(altijdMens(w)) li.append(el("div","akkoordnoot","Dit akkoord (commit, merge, uitrol, database of kosten) geef je in de chat van de sessie of op GitHub; de beveiliging van Claude laat dat niet via het bord lopen."));
   const onder=el("div","onder");
   if(gemeld(w)){
     const g=el("span","gemeld"); g.append(svg("check"), "Gemeld als gedaan "+(relatief(w.gemeld_op)||"")+" · de regie controleert en zet hem in Historie"); onder.append(g);
@@ -984,6 +1042,11 @@ function actieRij(w, open){
     const b=el("button","gedaan"); b.type="button"; b.append(svg("check"), "Gedaan");
     b.addEventListener("click", ()=>zetGedaan(w,true));
     onder.append(b);
+  }
+  if(DB && w._id && !gemeld(w) && !beantwoord(w)){
+    if(geparkeerd(w)){ const g=el("span","gemeld"); g.style.color="var(--zacht)"; g.append(svg("klok"), w.geparkeerd_tot?"Geparkeerd tot "+datumLang(w.geparkeerd_tot):"Geparkeerd tot: "+w.geparkeerd_tot_voorwaarde); onder.append(g);
+      const b=el("button","gedaan","Nu oppakken"); b.type="button"; b.addEventListener("click",()=>parkeer(w,null)); onder.append(b); }
+    else onder.append(parkeerKnop(w));
   }
   const vk=el("div","vakken");
   for(const v of [vak("advies","lamp","Advies",w.advies), vak("","vraag","Waarom",w.waarom), vak("","zandloper","Als je wacht",w.als_wachten), vak("","kalender","Planning",w.planning)]) if(v) vk.append(v);
@@ -1037,8 +1100,17 @@ function tekenControle(){
   const c=controleActies(); const blok=document.getElementById("controle-blok"); blok.hidden=!c.length;
   document.getElementById("n-controle").textContent=c.length;
   const ul=document.getElementById("controle"); ul.replaceChildren(); for(const w of c) ul.append(actieRij(w));
+  const g=geparkeerdeActies(); document.getElementById("geparkeerd-blok").hidden=!g.length; document.getElementById("n-geparkeerd").textContent=g.length;
+  const ug=document.getElementById("geparkeerd"); ug.replaceChildren(); for(const w of g) ug.append(actieRij(w));
 }
-function typtIets(){ const a=document.activeElement; return !!(a&&a.classList&&(a.classList.contains("antwoordtekst")||a.classList.contains("testopm"))&&a.value); }
+/* Niet opnieuw tekenen zolang er ergens onopgeslagen invoer staat (ook zonder focus, bijvoorbeeld tijdens het kiezen
+   van een foto op de iPhone): een eigen antwoord, een gewijzigde testopmerking of een gekozen schermafdruk. */
+function typtIets(){
+  for(const t of document.querySelectorAll("textarea.antwoordtekst")) if(t.value.trim()) return true;
+  for(const t of document.querySelectorAll("textarea.testopm")) if(t.value!==(t.dataset.orig||"")) return true;
+  for(const i of document.querySelectorAll('.testkaart input[type="file"]')) if(i.files&&i.files.length) return true;
+  return false;
+}
 function tekenTodo(){
   tekenControle();
   const alles=openActies();
@@ -1132,7 +1204,7 @@ function tekenAutonoom(){
   const a=S.autonoom||{}; const k=document.getElementById("autonoom"); k.setAttribute("aria-checked",String(!!a.aan)); k.disabled=!DB;
   const s=document.getElementById("autonoom-stand");
   if(!a.gezet_op){ s.textContent="Nog niet ingesteld. Zolang dit uit staat werkt alles zoals nu."; return; }
-  const gezien=a.regie_gezien_iso && String(a.regie_gezien_iso)>=String(a.gezet_op);
+  const gezien=!!a.regie_gezien_iso && !later(a.gezet_op, a.regie_gezien_iso);
   s.textContent=(a.aan?"Aan":"Uit")+" sinds "+relatief(a.gezet_op)+" · "+(gezien?"de regie heeft dit overgenomen ("+relatief(a.regie_gezien_iso)+").":"wacht op bevestiging door de regie in de volgende ronde.");
 }
 document.getElementById("autonoom").addEventListener("click", async ()=>{
@@ -1144,9 +1216,12 @@ document.getElementById("autonoom").addEventListener("click", async ()=>{
 
 /* ---------- regietijd: meten, niet schatten ---------- */
 /* Telt de seconden dat Bas dit bord echt gebruikt: pagina zichtbaar én binnen 90 seconden aangeraakt of getypt.
-   Per dag en per apparaat één document regietijd/<dag>_<apparaat>. Tijd in chats en op GitHub telt hier niet mee. */
+   Per dag en per tabblad één document regietijd/<dag>_<apparaat>-<tabblad>, zodat twee open tabbladen elkaar niet
+   overschrijven (aanraken telt alleen in het tabblad dat je gebruikt). Tijd in chats en op GitHub telt hier niet mee. */
 const NORM_MIN=15, ACTIEF_MS=90000, TIK_MS=5000;
-const APPARAAT=(()=>{ let a=opslag("regie-apparaat"); if(!a){ a=Math.random().toString(36).slice(2,10); opslag("regie-apparaat",a); } return a; })();
+const APPARAAT=(()=>{ let a=opslag("regie-apparaat"); if(!a){ a=Math.random().toString(36).slice(2,10); opslag("regie-apparaat",a); }
+  let t=null; try{ t=sessionStorage.getItem("regie-tabblad"); if(!t){ t=Math.random().toString(36).slice(2,6); sessionStorage.setItem("regie-tabblad",t); } }catch(e){ t=Math.random().toString(36).slice(2,6); }
+  return a+"-"+t; })();
 let actiefTot=Date.now()+ACTIEF_MS, tijdDag=dagSleutel(new Date()), tijdBasis=null, tijdLokaal=0, tijdGeschreven=-1, MAG_METEN=false;
 for(const ev of ["pointerdown","keydown","touchstart","wheel"]) addEventListener(ev,()=>{ actiefTot=Date.now()+ACTIEF_MS; },{passive:true,capture:true});
 setInterval(()=>{
@@ -1397,9 +1472,11 @@ function tekenHistorie(){
 function testUitslagKnop(t, wie, waarde, label){
   const veld="uitslag_"+wie; const b=el("button","uitslag "+waarde+(t[veld]===waarde?" aan":""),label); b.type="button";
   b.setAttribute("aria-pressed",String(t[veld]===waarde));
-  b.addEventListener("click", async()=>{ if(!DB||!t._id) return; const nieuw=t[veld]===waarde?null:waarde; b.disabled=true;
-    try{ await DB.collection("acceptatie").doc(t._id).update({[veld]:nieuw, [veld+"_op"]:new Date().toISOString()}); }
-    catch(e){ toon("Niet opgeslagen; probeer opnieuw.", null, true); } finally{ b.disabled=false; } });
+  b.addEventListener("click", ()=>{ if(!DB||!t._id) return; const nieuw=t[veld]===waarde?null:waarde; b.disabled=true;
+    eenTegelijk("t:"+t._id, async()=>{
+      try{ await DB.collection("acceptatie").doc(t._id).update({[veld]:nieuw, [veld+"_op"]:new Date().toISOString()}); }
+      catch(e){ toon("Niet opgeslagen; probeer opnieuw.", null, true); }
+    }).finally(()=>{ b.disabled=false; }); });
   return b;
 }
 function testKaart(t){
@@ -1416,13 +1493,17 @@ function testKaart(t){
     const g=el("div","testrij"); g.append(el("span","wie",naam), testUitslagKnop(t,wie,"geslaagd","Geslaagd"), testUitslagKnop(t,wie,"mislukt","Mislukt")); knoppen.append(g); }
   li.append(knoppen);
   const d=el("details","tech"); d.dataset.vast="opm"; d.append(el("summary",null,t.opmerking||(t.bijlagen&&t.bijlagen.length)?"Opmerking en schermafdrukken":"Opmerking of schermafdruk toevoegen"));
-  const ta=el("textarea","testopm"); ta.rows=2; ta.value=t.opmerking||""; ta.placeholder="Wat deed je, wat zag je, op welk toestel?";
+  const ta=el("textarea","testopm"); ta.rows=2; ta.value=t.opmerking||""; ta.dataset.orig=t.opmerking||""; ta.placeholder="Wat deed je, wat zag je, op welk toestel?";
   const rij=el("div","inbox-rij"); const opslaan=el("button","kopieer","Opslaan"); opslaan.type="button";
   const lbl=el("label","bijlage"); const inp=el("input"); inp.type="file"; inp.accept="image/*"; inp.multiple=true; lbl.append(inp, el("span",null,"Schermafdruk")); if(!ASSETS) lbl.hidden=true;
-  opslaan.addEventListener("click", async()=>{ if(!DB||!t._id) return; opslaan.disabled=true; opslaan.textContent="Bezig…";
-    try{ const bijl=[...(t.bijlagen||[])]; for(const f of [...inp.files]){ const x=await ASSETS.upload(f); bijl.push({id:x.id,naam:f.name}); }
-      await DB.collection("acceptatie").doc(t._id).update({opmerking:ta.value.trim(), bijlagen:bijl, opmerking_op:new Date().toISOString()}); inp.value=""; toon("Opgeslagen.");
-    }catch(e){ toon("Niet opgeslagen; je tekst staat er nog.", null, true); } finally{ opslaan.disabled=false; opslaan.textContent="Opslaan"; } });
+  opslaan.addEventListener("click", ()=>{ if(!DB||!t._id) return;
+    if(ta.value.trim()===(t.opmerking||"").trim() && !inp.files.length){ toon("Niets gewijzigd."); return; }
+    opslaan.disabled=true; opslaan.textContent="Bezig…";
+    eenTegelijk("t:"+t._id, async()=>{
+      try{ const bijl=[...(t.bijlagen||[])]; for(const f of [...inp.files]){ const x=await ASSETS.upload(f); bijl.push({id:x.id,naam:f.name}); }
+        await DB.collection("acceptatie").doc(t._id).update({opmerking:ta.value.trim(), bijlagen:bijl, opmerking_op:new Date().toISOString()}); inp.value=""; ta.dataset.orig=ta.value.trim(); toon("Opgeslagen."); plan();
+      }catch(e){ toon("Niet opgeslagen; je tekst staat er nog.", null, true); }
+    }).finally(()=>{ opslaan.disabled=false; opslaan.textContent="Opslaan"; }); });
   rij.append(lbl, opslaan); d.append(ta, rij);
   if(Array.isArray(t.bijlagen)&&t.bijlagen.length){ const bl=el("div","bijl"); for(const x of t.bijlagen){ if(!x||!x.id) continue; const a=el("a",null,x.naam||"schermafdruk"); a.href="/_blob/"+encodeURIComponent(x.id); a.target="_blank"; a.rel="noopener noreferrer"; bl.append(a);} d.append(bl); }
   li.append(d);
@@ -1441,9 +1522,13 @@ function tekenTesten(){
 }
 
 /* ---------- vensters ---------- */
-let laatsteFocus=null;
-function openVenster(id){ laatsteFocus=document.activeElement; const v=document.getElementById(id); v.hidden=false; document.body.style.overflow="hidden"; }
-function sluitVenster(id){ const v=document.getElementById(id); if(v.hidden) return; v.hidden=true; if(![...document.querySelectorAll(".venster")].some(x=>!x.hidden)) document.body.style.overflow=""; if(id==="focus"){ FOCUS=null; plan(); } try{ laatsteFocus&&laatsteFocus.focus(); }catch(e){} }
+/* Vensters: de pagina erachter is `inert` (geen Tab-focus, niet aan te tikken), met een stapel voor de vorige focus. */
+const FOCUSSTAPEL=[];
+function openVenster(id){ const v=document.getElementById(id); if(!v.hidden) return; FOCUSSTAPEL.push(document.activeElement); v.hidden=false; document.querySelector(".wrap").inert=true; document.body.style.overflow="hidden"; }
+function sluitVenster(id){ const v=document.getElementById(id); if(v.hidden) return; v.hidden=true;
+  if(![...document.querySelectorAll(".venster")].some(x=>!x.hidden)){ document.body.style.overflow=""; document.querySelector(".wrap").inert=false; }
+  if(id==="focus"){ FOCUS=null; plan(); }
+  const vorige=FOCUSSTAPEL.pop(); try{ vorige&&vorige.focus(); }catch(e){} }
 for(const v of document.querySelectorAll(".venster")){
   v.addEventListener("click",e=>{ if(e.target===v||e.target.closest("[data-sluit]")) sluitVenster(v.id); });
 }
@@ -1485,9 +1570,9 @@ document.getElementById("nieuw-form").addEventListener("submit", async e=>{
   if(!DB){ zet("nieuw-status","Niet verbonden. Open het regiebord op claude.ai en probeer opnieuw.","fout"); return; }
   const tekst=["NIEUW WERKPAKKET: "+titel,"Project: "+proj,doel?"Doel: "+doel:null,criteria?"Af als:\n"+criteria:null,"Werkwijze: "+({zelfstandig:"Zelfstandig",samen:"Samen",onderzoek:"Onderzoek en advies"})[modus]].filter(Boolean).join("\n");
   const sleutel=sleutelVan(tekst);
-  if(S.inbox.some(b=>b.sleutel===sleutel && b.status!=="klaar" && b.status!=="afgewezen")){ zet("nieuw-status","Dit werkpakket staat al in de inbox.","fout"); return; }
-  const k=document.getElementById("nieuw-verstuur"); k.disabled=true; zet("nieuw-status","Versturen…");
-  try{ await naarInbox({tekst, sleutel, soort:"werkpakket", project:proj, werkpakket:{titel, doel, criteria, modus, project:proj}}, []);
+  if(alInInbox(sleutel)){ zet("nieuw-status","Dit werkpakket staat al in de inbox.","fout"); return; }
+  const k=document.getElementById("nieuw-verstuur"); if(k.disabled) return; k.disabled=true; zet("nieuw-status","Versturen…");
+  try{ await naarInbox({tekst, sleutel, soort:"werkpakket", project:proj, werkpakket:{titel, doel, criteria, modus, project:proj}}, []); VERZONDEN.add(sleutel);
     for(const id of ["wp-titel","wp-doel","wp-criteria"]) document.getElementById(id).value="";
     sluitVenster("nieuw"); kiesTab("vandaag"); toon("Werkpakket naar de regie gestuurd; je ziet de status in de inbox.");
   }catch(err){ zet("nieuw-status","Niet verstuurd; je tekst staat er nog. Probeer het opnieuw.","fout"); }
@@ -1585,13 +1670,16 @@ function tekenRegieStatus(){
   else { const u=Math.floor(t.leeftijd/3600000); e.textContent="Regie stil · laatste ronde "+wanneer; e.className="stip weg";
     w.textContent="Let op: de regie heeft al "+u+" uur geen controle gedaan (laatste: "+wanneer+"). Inbox, Gedaan-meldingen en GitHub worden nu niet verwerkt. Controleer of de regiesessie en de Claude-app op je laptop open zijn."; w.hidden=false; }
 }
-async function controle(){ if(!DB) return; try{ const s=await DB.doc("meta/stand").get(); if(s&&s.exists) S.meta=s.data(); const r=await DB.doc("meta/regie").get(); if(r&&r.exists) S.regie=r.data(); opgehaald(true); plan(); }catch(e){ opgehaald(false); } }
+/* Controle elke 30 s: alleen opnieuw tekenen als meta/stand of meta/regie echt veranderde. */
+async function controle(){ if(!DB) return; try{ const s=await DB.doc("meta/stand").get(); const r=await DB.doc("meta/regie").get();
+  const m=s&&s.exists?s.data():S.meta, g=r&&r.exists?r.data():S.regie; const anders=JSON.stringify(m)!==JSON.stringify(S.meta)||JSON.stringify(g)!==JSON.stringify(S.regie);
+  S.meta=m; S.regie=g; opgehaald(true); if(anders) plan(); }catch(e){ opgehaald(false); } }
 
 tekenLegenda(); tekenSoortchips(); tabUitHash(); tekenAlles();
 (async()=>{
   const t=setTimeout(()=>{ opgehaald(false); },10000);
-  const db = window.claude ? await window.claude.use("db") : null;
-  if(!db){ clearTimeout(t); document.getElementById("opgehaald").textContent="Log in op claude.ai om de stand te zien."; S.geladen=true; plan(); return; }
+  let db=null; try{ db = window.claude ? await window.claude.use("db") : null; }catch(e){ db=null; }
+  if(!db){ clearTimeout(t); const o=document.getElementById("opgehaald"); o.textContent="Log in op claude.ai om de stand te zien."; o.className="stip weg"; S.geladen=true; plan(); return; }
   DB=db;
   const klaar=()=>{ clearTimeout(t); opgehaald(true); S.geladen=true; };
   const fout=()=>{ clearTimeout(t); opgehaald(false); };
@@ -1599,7 +1687,10 @@ tekenLegenda(); tekenSoortchips(); tabUitHash(); tekenAlles();
   for(const [pad,sleutel] of [["meta/regie","regie"],["meta/sessies","sessies"],["meta/autonoom","autonoom"],["meta/kosten","kosten"],["meta/snelkoppelingen","links"]])
     db.doc(pad).onSnapshot(s=>{ S[sleutel]=s.exists?s.data():null; plan(); }, ()=>{});
   for(const c of ["pakketten","speerpunten","wacht","migraties","historie","mijlpalen","inbox","acceptatie"])
-    db.collection(c).onSnapshot(q=>{ klaar(); S[c]=q.docs.map(d=>({...d.data(), _id:d.id})); plan(); }, fout);
+    db.collection(c).onSnapshot(q=>{ klaar(); S[c]=q.docs.map(d=>({...d.data(), _id:d.id}));
+      if(c==="wacht") ruimLokaalOp();
+      if(c==="inbox") for(const k of [...VERZONDEN]) if(S.inbox.some(b=>b.sleutel===k)) VERZONDEN.delete(k);
+      plan(); }, fout);
   /* Regietijd: alleen de eigenaar wordt gemeten (de pagina kan ook door anderen worden bekeken). */
   window.claude.use("user").then(async u=>{ MAG_METEN=!!(u && await u.isOwner()); plan(); }).catch(()=>{});
   const grens=dagSleutel(new Date(Date.now()-13*864e5));
@@ -1616,6 +1707,8 @@ tekenLegenda(); tekenSoortchips(); tabUitHash(); tekenAlles();
   setInterval(()=>{ if(document.visibilityState==="visible") controle(); }, 30000);
   document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") controle(); });
 })();
+/* Zodra onopgeslagen invoer weer leeg of opgeslagen is, alsnog een uitgestelde verversing doen. */
+document.addEventListener("input",e=>{ if(e.target.matches&&e.target.matches("textarea.antwoordtekst,textarea.testopm")&&!typtIets()) plan(); });
 /* minuten-klok: relatieve tijden ("vandaag 14:20") en de ophaaltijd actueel houden */
 setInterval(()=>{ opgehaald(); plan(); }, 60000);
 </script>
