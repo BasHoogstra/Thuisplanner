@@ -24,7 +24,7 @@ async function naarAgendaZonderDatum(user: ReturnType<typeof userEvent.setup>) {
 it('Texel: de stille regel, het label bij de taak, en niet in de Agenda of op het Overzicht', async () => {
   const user = userEvent.setup();
   render(<App />);
-  expect(within(blok()).getByRole('button', { name: 'In Agenda: 2 weken ervoor' })).toHaveAttribute('aria-expanded', 'false');
+  expect(within(blok()).getByRole('button', { name: 'Vakantietaken in Agenda en Overzicht · 2 weken vóór vertrek' })).toHaveAttribute('aria-expanded', 'false');
   expect(rijVan('Fietsen reserveren')).toHaveTextContent('in Agenda vanaf 10 dec');
   const zd = await naarAgendaZonderDatum(user);
   expect(zd).not.toHaveTextContent('Fietsen reserveren');
@@ -37,7 +37,7 @@ it('Texel: de stille regel, het label bij de taak, en niet in de Agenda of op he
 it('de standaard wijzigen: alles tegelijk, met één melding en Ongedaan maken (B3)', async () => {
   const user = userEvent.setup();
   render(<App />);
-  await user.click(within(blok()).getByRole('button', { name: 'In Agenda: 2 weken ervoor' }));
+  await user.click(within(blok()).getByRole('button', { name: 'Vakantietaken in Agenda en Overzicht · 2 weken vóór vertrek' }));
   expect(screen.getByText('In Agenda en op het Overzicht')).toBeInTheDocument();
   expect(screen.getByText('Met een eigen datum staat een taak in de kalender op die dag; in de lijsten vanaf dit moment, en altijd in de week ervoor.')).toBeInTheDocument();
   const keuzes = screen.getByRole('group', { name: 'Taken zonder datum in de Agenda vanaf' });
@@ -47,13 +47,13 @@ it('de standaard wijzigen: alles tegelijk, met één melding en Ongedaan maken (
   expect(screen.queryByRole('button', { name: 'Ook op de standaard zetten' })).not.toBeInTheDocument();
   await user.click(within(keuzes).getByRole('button', { name: 'Direct' }));
   expect(screen.getByRole('status')).toHaveTextContent('1 voorbereiding staat nu in de Agenda');
-  expect(within(blok()).getByRole('button', { name: 'In Agenda: direct' })).toBeInTheDocument();
+  expect(within(blok()).getByRole('button', { name: 'Vakantietaken in Agenda en Overzicht · direct' })).toBeInTheDocument();
   expect(rijVan('Fietsen reserveren')).not.toHaveTextContent('in Agenda');
   await user.click(screen.getByRole('button', { name: 'Ongedaan maken' }));
-  expect(within(blok()).getByRole('button', { name: 'In Agenda: 2 weken ervoor' })).toBeInTheDocument();
+  expect(within(blok()).getByRole('button', { name: 'Vakantietaken in Agenda en Overzicht · 2 weken vóór vertrek' })).toBeInTheDocument();
   expect(rijVan('Fietsen reserveren')).toHaveTextContent('in Agenda vanaf 10 dec');
   // "1 week": de melding zegt wanneer.
-  await user.click(within(blok()).getByRole('button', { name: 'In Agenda: 2 weken ervoor' }));
+  await user.click(within(blok()).getByRole('button', { name: 'Vakantietaken in Agenda en Overzicht · 2 weken vóór vertrek' }));
   await user.click(within(screen.getByRole('group', { name: 'Taken zonder datum in de Agenda vanaf' })).getByRole('button', { name: '1 week' }));
   expect(screen.getByRole('status')).toHaveTextContent('1 voorbereiding verschijnt vanaf 17 dec in de Agenda');
   expect(rijVan('Fietsen reserveren')).toHaveTextContent('in Agenda vanaf 17 dec');
@@ -81,7 +81,7 @@ it('de afwijking per taak in het taakvenster, en "Ook op de standaard zetten"', 
   await user.click(screen.getByRole('button', { name: /^Vakanties/ }));
   await user.click(screen.getByRole('button', { name: /^Kerst op Texel/ }));
   // Het paneel meldt de afwijking; "Ook op de standaard zetten" zet haar terug.
-  await user.click(within(blok()).getByRole('button', { name: 'In Agenda: 2 weken ervoor' }));
+  await user.click(within(blok()).getByRole('button', { name: 'Vakantietaken in Agenda en Overzicht · 2 weken vóór vertrek' }));
   expect(screen.getByText(/1 voorbereiding heeft een eigen keuze/)).toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: 'Ook op de standaard zetten' }));
   expect(screen.getByRole('status')).toHaveTextContent('1 voorbereiding volgt weer de vakantie');
@@ -139,7 +139,7 @@ it('toevoegen: de melding zegt waar de taak heen gaat; zonder vertrekdatum wacht
   await user.click(screen.getByRole('link', { name: 'Meer' }));
   await user.click(screen.getByRole('button', { name: /^Vakanties/ }));
   await user.click(screen.getByRole('button', { name: /^Noorwegen/ }));
-  expect(within(blok()).getByRole('button', { name: 'In Agenda: 2 weken ervoor (zodra er een vertrekdatum is)' })).toBeInTheDocument();
+  expect(within(blok()).getByRole('button', { name: 'Vakantietaken in Agenda en Overzicht · 2 weken vóór vertrek (zodra er een vertrekdatum is)' })).toBeInTheDocument();
   expect(within(blok()).getByText('Wat moet er vóór vertrek gebeuren? Het verschijnt twee weken vóór vertrek ook in de Agenda.')).toBeInTheDocument();
   await user.type(screen.getByRole('textbox', { name: 'Voorbereiding toevoegen' }), 'Visum{Enter}');
   expect(screen.getByRole('status')).toHaveTextContent('Visum staat bij de voorbereidingen · in de Agenda zodra er een vertrekdatum is');
@@ -155,7 +155,7 @@ it('een nieuwe vakantie begint op 2 weken (B2); het venster "Nieuwe vakantie" he
   expect(within(v).queryByText(/In Agenda/)).not.toBeInTheDocument();
   await user.type(within(v).getByLabelText('Naam'), 'Zweden');
   await user.click(within(v).getByRole('button', { name: 'Vakantie toevoegen' }));
-  expect(within(blok()).getByRole('button', { name: 'In Agenda: 2 weken ervoor (zodra er een vertrekdatum is)' })).toBeInTheDocument();
+  expect(within(blok()).getByRole('button', { name: 'Vakantietaken in Agenda en Overzicht · 2 weken vóór vertrek (zodra er een vertrekdatum is)' })).toBeInTheDocument();
 });
 
 it('regressie acceptatietest 30 nov: een voorbereiding mét eigen datum wacht in de lijsten op het moment van de vakantie', async () => {

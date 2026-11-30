@@ -161,11 +161,11 @@ test('alles tegelijk (B3): "Direct" → "2 weken" haalt alle volgende taken uit 
   await page.getByRole('textbox', { name: 'Voorbereiding toevoegen' }).fill('Veerboot boeken');
   await page.getByRole('textbox', { name: 'Voorbereiding toevoegen' }).press('Enter');
   const kies = async (huidig: string, knop: string) => {
-    await page.getByRole('button', { name: `In Agenda: ${huidig}` }).click();
+    await page.getByRole('button', { name: `Vakantietaken in Agenda en Overzicht · ${huidig}` }).click();
     await page.getByRole('group', { name: 'Taken zonder datum in de Agenda vanaf' }).getByRole('button', { name: knop }).click();
   };
   // Eerst op "Direct" (zoals een bestaande vakantie na de migratie): beide staan in de Agenda.
-  await kies('2 weken ervoor', 'Direct');
+  await kies('2 weken vóór vertrek', 'Direct');
   await expect(page.getByRole('status')).toContainText('2 voorbereidingen staan nu in de Agenda');
   let zd = await agendaTaken(page);
   await expect(zd).toContainText('Fietsen reserveren');
@@ -175,7 +175,7 @@ test('alles tegelijk (B3): "Direct" → "2 weken" haalt alle volgende taken uit 
   await kies('direct', '2 weken');
   await expect(page.getByRole('status')).toContainText('2 voorbereidingen verschijnen vanaf 10 dec in de Agenda');
   await page.getByRole('button', { name: 'Ongedaan maken' }).click();
-  await expect(page.getByRole('button', { name: 'In Agenda: direct' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Vakantietaken in Agenda en Overzicht · direct' })).toBeVisible();
   await kies('direct', '2 weken');
   zd = await agendaTaken(page);
   await expect(zd).not.toContainText('Fietsen reserveren');
@@ -188,7 +188,7 @@ test('alles tegelijk (B3): "Direct" → "2 weken" haalt alle volgende taken uit 
   await d.getByRole('button', { name: 'Opslaan' }).click();
   await expect(await agendaTaken(page)).toContainText('Veerboot boeken');
   await naarVakantie(page, 'Kerst op Texel');
-  await page.getByRole('button', { name: 'In Agenda: 2 weken ervoor' }).click();
+  await page.getByRole('button', { name: 'Vakantietaken in Agenda en Overzicht · 2 weken vóór vertrek' }).click();
   await expect(page.getByText('1 voorbereiding heeft een eigen keuze')).toBeVisible();
   await page.getByRole('button', { name: 'Ook op de standaard zetten' }).click();
   await expect(page.getByRole('status')).toContainText('1 voorbereiding volgt weer de vakantie');
@@ -200,10 +200,10 @@ test('op 320 px passen alle keuzes (minstens 44 px), in het blok Voorbereidingen
   await page.setViewportSize({ width: 320, height: 700 });
   await page.emulateMedia({ colorScheme: 'dark' });
   await naarVakantie(page, 'Kerst op Texel');
-  await page.getByRole('button', { name: 'In Agenda: 2 weken ervoor' }).click();
+  await page.getByRole('button', { name: 'Vakantietaken in Agenda en Overzicht · 2 weken vóór vertrek' }).click();
   await knoppenPassen(page, page.getByRole('group', { name: 'Taken zonder datum in de Agenda vanaf' }), 7);
   await geenHorizontaleScroll(page, 'blok Voorbereidingen 320 px');
-  const kop = page.getByRole('button', { name: 'In Agenda: 2 weken ervoor' });
+  const kop = page.getByRole('button', { name: 'Vakantietaken in Agenda en Overzicht · 2 weken vóór vertrek' });
   expect((await kop.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await kop.click();
   const d = await taakVenster(page, 'Fietsen reserveren');
@@ -224,7 +224,7 @@ test('regressie acceptatietest 30 nov (mobiel en desktop): een voorbereiding mé
   await expect(await overzicht(page)).not.toContainText('Fietsen reserveren');
   // "Direct" bij de vakantie: dan staat ze er wel (later dan 7 dagen: in Komende dagen).
   await naarVakantie(page, 'Kerst op Texel');
-  await page.getByRole('button', { name: 'In Agenda: 2 weken ervoor' }).click();
+  await page.getByRole('button', { name: 'Vakantietaken in Agenda en Overzicht · 2 weken vóór vertrek' }).click();
   await page.getByRole('group', { name: 'Taken zonder datum in de Agenda vanaf' }).getByRole('button', { name: 'Direct' }).click();
   await expect((await agendaTaken(page)).getByRole('list', { name: 'Komende dagen' })).toContainText('Fietsen reserveren');
 });

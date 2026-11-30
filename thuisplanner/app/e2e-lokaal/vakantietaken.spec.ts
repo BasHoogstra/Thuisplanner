@@ -49,18 +49,18 @@ test('twee telefoons: de standaard en de keuze per taak, met het seintje bij de 
   // Eva: "Ver weg" op "Direct"; bij Thomas verschijnt de taak vanzelf. Ongedaan maken: weer weg.
   await naarVakantie(e.p, 'Ver weg');
   await expect(e.p.getByRole('button', { name: 'Huisdieroppas regelen openen' })).toContainText(/in Agenda vanaf \d+ \w+/);
-  await e.p.getByRole('button', { name: 'In Agenda: 2 weken ervoor' }).click();
+  await e.p.getByRole('button', { name: 'Vakantietaken in Agenda en Overzicht · 2 weken vóór vertrek' }).click();
   await e.p.getByRole('group', { name: 'Taken zonder datum in de Agenda vanaf' }).getByRole('button', { name: 'Direct' }).click();
   await expect(e.p.getByRole('status')).toContainText('1 voorbereiding staat nu in de Agenda', SYNC);
   await expect(bijThomas).toContainText('Huisdieroppas regelen', SYNC);
   await e.p.getByRole('button', { name: 'Ongedaan maken' }).click();
-  await expect(e.p.getByRole('button', { name: 'In Agenda: 2 weken ervoor' })).toBeVisible(SYNC);
+  await expect(e.p.getByRole('button', { name: 'Vakantietaken in Agenda en Overzicht · 2 weken vóór vertrek' })).toBeVisible(SYNC);
   await expect(bijThomas).not.toContainText('Huisdieroppas regelen', SYNC);
   expect(moet(await eva.from('trips').select('task_visibility').eq('id', nieuw))[0].task_visibility).toBe('two_weeks');
 
   // Eva: de bestaande vakantie van "Direct" naar "2 weken": bij Thomas verdwijnt Visum.
   await naarVakantie(e.p, 'Al lang gepland');
-  await e.p.getByRole('button', { name: 'In Agenda: direct' }).click();
+  await e.p.getByRole('button', { name: 'Vakantietaken in Agenda en Overzicht · direct' }).click();
   await e.p.getByRole('group', { name: 'Taken zonder datum in de Agenda vanaf' }).getByRole('button', { name: '2 weken' }).click();
   await expect(e.p.getByRole('status')).toContainText(/1 voorbereiding verschijnt vanaf \d+ \w+( \d{4})? in de Agenda/, SYNC);
   await expect(bijThomas).not.toContainText('Visum aanvragen', SYNC);
@@ -74,7 +74,7 @@ test('twee telefoons: de standaard en de keuze per taak, met het seintje bij de 
   await expect(bijThomas).toContainText('Visum aanvragen', SYNC);
 
   // "Ook op de standaard zetten": de afwijking weer leeg; bij Thomas weg.
-  await e.p.getByRole('button', { name: 'In Agenda: 2 weken ervoor' }).click();
+  await e.p.getByRole('button', { name: 'Vakantietaken in Agenda en Overzicht · 2 weken vóór vertrek' }).click();
   await e.p.getByRole('button', { name: 'Ook op de standaard zetten' }).click();
   await expect(e.p.getByRole('status')).toContainText('1 voorbereiding volgt weer de vakantie', SYNC);
   await expect.poll(() => db(visum), SYNC).toBe(null);
@@ -97,14 +97,14 @@ test('de standaard blijft bewaard na opnieuw openen, en een voorbereiding mét d
   const e = await telefoon(browser, 'Eva');
   await expect(await zonderDatum(e.p)).toContainText('Regenjassen kopen', SYNC);
   await naarVakantie(e.p, 'Herfst');
-  await e.p.getByRole('button', { name: 'In Agenda: direct' }).click();
+  await e.p.getByRole('button', { name: 'Vakantietaken in Agenda en Overzicht · direct' }).click();
   await e.p.getByRole('group', { name: 'Taken zonder datum in de Agenda vanaf' }).getByRole('button', { name: '2 weken' }).click();
   await expect.poll(async () => moet(await eva.from('trips').select('task_visibility').eq('id', herfst))[0].task_visibility, SYNC).toBe('two_weeks');
   // Opnieuw openen (herladen): de keuze staat er nog, en de voorbereiding staat niet in de lijsten.
   await e.p.reload();
   await expect(e.p.locator('.sync-status')).toHaveText('Verbonden', SYNC);
   await naarVakantie(e.p, 'Herfst');
-  await expect(e.p.getByRole('button', { name: 'In Agenda: 2 weken ervoor' })).toBeVisible(SYNC);
+  await expect(e.p.getByRole('button', { name: 'Vakantietaken in Agenda en Overzicht · 2 weken vóór vertrek' })).toBeVisible(SYNC);
   await expect(await zonderDatum(e.p)).not.toContainText('Regenjassen kopen', SYNC);
   await nav(e.p, 'Overzicht');
   await expect(e.p.locator('.overzicht')).not.toContainText('Regenjassen kopen');
