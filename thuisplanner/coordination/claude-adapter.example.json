@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "provider": "claude-subscription",
+  "enabled": false,
+  "extraUsageDisabledConfirmed": false,
+  "executable": "VUL_HET_ABSOLUTE_PAD_NAAR_CLAUDE_EXE_IN"
+}

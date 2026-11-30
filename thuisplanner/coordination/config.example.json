@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "repository": "BasHoogstra/Thuisplanner",
+  "tasks": [
+    {
+      "id": "review-instructions",
+      "owner": "claude",
+      "pr": 74,
+      "paths": ["AGENTS.md", "SECURITY.md"],
+      "requiredWorkflows": [],
+      "dependsOn": []
+    }
+  ]
+}
