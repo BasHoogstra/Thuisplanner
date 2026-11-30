@@ -177,6 +177,7 @@ function IngelogdeApp({ sessie, snap, uitnodigingen }: { sessie: Sessie; snap: M
   const lokaal: LokaalContext = {
     omgeving: sessie.config.omgeving,
     plannen: !!sessie.config.plannen,
+    sessiediagnose: !!sessie.config.sessiediagnose,
     beheer: {
       client: sessie.client,
       huishouden: snap.huishouden!,

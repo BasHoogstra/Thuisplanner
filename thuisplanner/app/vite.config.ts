@@ -22,7 +22,11 @@ export default defineConfig(({ mode }) => {
     base: './',
     plugins: [react(), ontwerp(), bewaking(mode, env, opties)],
     // De omgeving staat vast in de bundel: een bèta- of productiebuild kan daardoor nooit als demo starten (N4).
-    define: omgeving ? { 'import.meta.env.VITE_OMGEVING': JSON.stringify(omgeving) } : undefined,
+    // De app-versie voor het sessielogboek (P1): de commit van Cloudflare Pages, anders "lokaal". Geen geheim.
+    define: {
+      ...(omgeving ? { 'import.meta.env.VITE_OMGEVING': JSON.stringify(omgeving) } : {}),
+      'import.meta.env.VITE_BUILD_VERSIE': JSON.stringify((process.env.CF_PAGES_COMMIT_SHA ?? '').slice(0, 7) || 'lokaal'),
+    },
     // De sync-module staat naast de app (../sync); Vite mag die map lezen.
     server: { host: '127.0.0.1', port: 5180, strictPort: true, fs: { allow: ['..'] }, proxy },
     preview: { host: '127.0.0.1', port: 5181, strictPort: true, proxy },

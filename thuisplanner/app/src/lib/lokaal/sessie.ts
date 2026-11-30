@@ -13,6 +13,7 @@ import { foutTekst, TOEGANG_TEKSTEN } from '../foutcodes';
 import { bewaarAanvraagVooraf, bewaarToestel, controleerBijServer, leesToestel, vergeetAanvraag, vergeetToestellen } from './code';
 import { isOnlineOmgeving, onlineFouten, type OnlineOmgeving } from '../omgeving';
 import { vergeetCaches as vergeetVoorkeuren } from '../voorkeuren';
+import { bewaardeSessie, noteer, veiligeCode, vraagBlijvendeOpslag, type Gebeurtenis } from '../sessielogboek';
 
 export { foutTekst };
 
@@ -47,6 +48,11 @@ export interface LokaleConfig {
    * database: zonder die schakelaar is er online geen instellingenscherm en geldt overal de standaard.
    */
   voorkeuren?: boolean;
+  /**
+   * Sessiediagnose aan (VITE_SESSIEDIAGNOSE=aan in de build; P1 sessiebehoud iPhone): een logboek op dit toestel van
+   * start, herstel, vernieuwen en afmelden (src/lib/sessielogboek.ts), zichtbaar onder Meer. Nooit tokens of adressen.
+   */
+  sessiediagnose?: boolean;
 }
 
 // Alleen een Supabase op dit toestel of in het eigen netwerk (voor de test met twee telefoons). Nooit een
@@ -70,7 +76,7 @@ export function lokaleConfig(env: Record<string, string | undefined> = import.me
   if (!isLokaalAdres(url)) throw new Error('Weigering: de app praat alleen met een lokale Supabase (dit toestel of het eigen netwerk).');
   let accounts: DemoAccount[] = [];
   try { accounts = JSON.parse(env.VITE_DEMO_ACCOUNTS || '[]'); } catch { accounts = []; }
-  return { omgeving: 'lokaal', url, anonKey, accounts, wachtwoord: env.VITE_DEMO_WACHTWOORD || undefined, spullen: env.VITE_SPULLEN === 'aan', plannen: env.VITE_PLANNEN === 'aan', voorkeuren: env.VITE_VOORKEUREN === 'aan' };
+  return { omgeving: 'lokaal', url, anonKey, accounts, wachtwoord: env.VITE_DEMO_WACHTWOORD || undefined, spullen: env.VITE_SPULLEN === 'aan', plannen: env.VITE_PLANNEN === 'aan', voorkeuren: env.VITE_VOORKEUREN === 'aan', sessiediagnose: env.VITE_SESSIEDIAGNOSE === 'aan' };
 }
 
 const WEIGERING: Record<OnlineOmgeving, string> = { staging: 'Weigering (testomgeving)', beta: 'Weigering (bèta)', productie: 'Weigering (productie)' };
@@ -87,7 +93,7 @@ export function appConfig(env: Record<string, string | undefined> = import.meta.
     const fouten = onlineFouten(env, omgeving);
     if (fouten.length) throw new Error(WEIGERING[omgeving] + ': ' + fouten[0]);
     return { omgeving, url: env.VITE_SUPABASE_URL as string, anonKey: env.VITE_SUPABASE_ANON_KEY as string, accounts: [],
-      turnstile: env.VITE_TURNSTILE_SITEKEY || undefined, spullen: env.VITE_SPULLEN === 'aan', plannen: env.VITE_PLANNEN === 'aan', voorkeuren: env.VITE_VOORKEUREN === 'aan' };
+      turnstile: env.VITE_TURNSTILE_SITEKEY || undefined, spullen: env.VITE_SPULLEN === 'aan', plannen: env.VITE_PLANNEN === 'aan', voorkeuren: env.VITE_VOORKEUREN === 'aan', sessiediagnose: env.VITE_SESSIEDIAGNOSE === 'aan' };
   }
   if (omgeving && omgeving !== 'lokaal') throw new Error('Weigering: onbekende omgeving ' + omgeving + '.');
   return lokaleConfig(env);
@@ -251,6 +257,29 @@ export class Sessie {
       auth: authOpties(config),
     })))(config.url, config.anonKey);
     this.maakSyncFn = f.maakSync ?? maakSync;
+    if (config.sessiediagnose) this.volgVoorDiagnose();
+  }
+
+  /** Sessiediagnose: een regel in het logboek op dit toestel (alleen met VITE_SESSIEDIAGNOSE=aan). */
+  private log(g: Gebeurtenis) { if (this.config.sessiediagnose) void noteer(g); }
+  /** Een afmelding die de app zelf doet (uitloggen of de toegangspoort); anders is SIGNED_OUT van Supabase zelf. */
+  private eigenAfmelding = 0;
+  private volgVoorDiagnose() {
+    try {
+      // Alleen noteren: in deze callback nooit een andere auth-aanroep (die zou op de lock van supabase-js wachten).
+      this.client.auth.onAuthStateChange?.(gebeurtenis => {
+        if (gebeurtenis === 'TOKEN_REFRESHED') this.log({ soort: 'vernieuwd' });
+        else if (gebeurtenis === 'SIGNED_OUT' && this.eigenAfmelding === 0) this.log({ soort: 'afgemeld', reden: 'supabase' });
+      });
+      globalThis.document?.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') this.log({ soort: 'zichtbaar' });
+      });
+    } catch { /* diagnose mag de app nooit hinderen */ }
+  }
+  /** Een eigen afmelding: SIGNED_OUT die daarbij hoort, telt niet als "door Supabase". */
+  private async eigenSignOut<T>(f: () => Promise<T>): Promise<T> {
+    this.eigenAfmelding++;
+    try { return await f(); } finally { this.eigenAfmelding--; }
   }
 
   abonneer = (f: () => void) => { this.luisteraars.add(f); return () => { this.luisteraars.delete(f); }; };
@@ -305,8 +334,13 @@ export class Sessie {
     this.herstelBezig ??= (async () => {
       if (this.snap.fase !== 'start') return;
       const g = ++this.generatie;
+      if (this.config.sessiediagnose) this.log({ soort: 'start', ...bewaardeSessie(this.bewaardeSessieRuw()) });
       const { data, error } = await this.inRij(() => this.client.auth.getSession());
       if (!this.actueel(g)) return;
+      this.log(data.session ? { soort: 'herstel', uitkomst: 'sessie' }
+        : isNetwerkfout(error) ? { soort: 'herstel', uitkomst: 'netwerkfout', foutcode: veiligeCode(error) }
+          : error ? { soort: 'herstel', uitkomst: 'geweigerd', foutcode: veiligeCode(error) }
+            : { soort: 'herstel', uitkomst: 'geen' });
       if (data.session) await this.begin(g, data.session.user.id, data.session.user.email ?? '');
       // Geen netwerk, maar wel een opgeslagen inlogsessie: niet uitloggen, maar wachten en opnieuw proberen.
       else if (isNetwerkfout(error) && this.heeftOpgeslagenSessie()) this.wachtOpVerbinding(g);
@@ -316,7 +350,10 @@ export class Sessie {
   }
 
   private heeftOpgeslagenSessie(): boolean {
-    try { return !!authOpties(this.config).storage?.getItem('thuisplanner-auth'); } catch { return false; }
+    return !!this.bewaardeSessieRuw();
+  }
+  private bewaardeSessieRuw(): string | null {
+    try { return authOpties(this.config).storage?.getItem('thuisplanner-auth') ?? null; } catch { return null; }
   }
 
   private verbindingsklok: ReturnType<typeof setTimeout> | null = null;
@@ -365,7 +402,8 @@ export class Sessie {
     const stand = typeof toegang.data === 'string' ? toegang.data : null;
     if (stand === 'code-nodig' || stand === 'sessie-ingetrokken') {
       void this.stopSync();
-      await this.inRij(() => this.client.auth.signOut({ scope: 'local' })).catch(() => undefined);
+      this.log({ soort: 'afgemeld', reden: stand === 'code-nodig' ? 'TPA01' : 'TPA02' });
+      await this.inRij(() => this.eigenSignOut(() => this.client.auth.signOut({ scope: 'local' }))).catch(() => undefined);
       if (this.actueel(g)) this.zet({ ...LEEG, fase: 'uitgelogd', fout: TOEGANG_TEKSTEN[stand === 'code-nodig' ? 'TPA01' : 'TPA02'] });
       return;
     }
@@ -455,6 +493,7 @@ export class Sessie {
     if (!this.actueel(g)) return { ok: true, waarde: undefined };
     if (v.error || !v.data.user) return { ok: false, fout: 'Inloggen lukte nu niet. Vraag een nieuwe code aan.', code: 'TPK04' };
     vergeetAanvraag();
+    if (this.config.sessiediagnose) void vraagBlijvendeOpslag();
     await this.begin(g, v.data.user.id, v.data.user.email ?? adres);
     return { ok: true, waarde: undefined };
   }
@@ -518,7 +557,8 @@ export class Sessie {
     vergeetVoorkeuren();   // besluit 20: de kopie van de persoonlijke voorkeuren hoort niet op een afgemeld toestel
     const g = ++this.generatie;
     this.zet({ ...LEEG, fase: 'uitgelogd' });
-    const afmelding = this.inRij(() => this.client.auth.signOut({ scope: 'global' }));
+    this.log({ soort: 'afgemeld', reden: 'gebruiker-overal' });
+    const afmelding = this.inRij(() => this.eigenSignOut(() => this.client.auth.signOut({ scope: 'global' })));
     void this.stopSync();
     await afmelding.catch(() => undefined);
     if (this.actueel(g)) this.zet({ ...LEEG, fase: 'uitgelogd' });
@@ -610,7 +650,8 @@ export class Sessie {
     this.zet({ ...LEEG, fase: 'uitgelogd' });
     // Het afmelden direct in de auth-rij zetten, vóór het (mogelijk trage) stoppen van de sync. Anders kan een
     // nieuwe inlog dit uitloggen inhalen en wist het late signOut het token van die nieuwe gebruiker.
-    const afmelding = this.inRij(() => this.client.auth.signOut({ scope: 'local' }));
+    this.log({ soort: 'afgemeld', reden: 'gebruiker' });
+    const afmelding = this.inRij(() => this.eigenSignOut(() => this.client.auth.signOut({ scope: 'local' })));
     void this.stopSync();   // de sync stopt meteen; op het afmelden van het kanaal wacht niets
     await afmelding.catch(() => undefined);   // lokaal afmelden; een fout mag de rest niet tegenhouden
     if (this.actueel(g)) this.zet({ ...LEEG, fase: 'uitgelogd' });

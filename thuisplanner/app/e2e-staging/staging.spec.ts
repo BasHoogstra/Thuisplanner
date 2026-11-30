@@ -5,6 +5,10 @@ import { PROJECT, proef, sessie } from './hulp';
 
 const EIGEN = '127.0.0.1:5182';
 const PROJECTHOST = new URL(PROJECT).host;
+// De opslag zonder het sessielogboek (P1-diagnose staat in deze build aan; dat logboek bevat nooit een sessie of adres,
+// zie de sessiediagnose-test hieronder). Alle andere sleutels tellen gewoon mee.
+const LOGBOEK = 'thuisplanner-sessielogboek';
+const opslagSleutels = (page: import('@playwright/test').Page) => page.evaluate(l => Object.keys(localStorage).filter(k => k !== l), LOGBOEK);
 
 test('testomgeving: duidelijke markering, geen demo-accounts, geen wachtwoordveld, en de CSP laat niets anders toe', async ({ page }) => {
   const p = await proef(page, () => ({ status: 500, json: {} }));
@@ -62,7 +66,7 @@ test('een foute code: een nette melding, geen sessie op het toestel; alleen de a
   await page.getByRole('button', { name: 'Stuur code' }).click();
   await page.getByLabel('Code uit de mail').fill('000000');
   await expect(page.getByRole('alert')).toContainText('Deze code klopt niet');
-  expect(await page.evaluate(() => Object.keys(localStorage))).toEqual(['thuisplanner-code-aanvraag']);
+  expect(await opslagSleutels(page)).toEqual(['thuisplanner-code-aanvraag']);
   // De code gaat in de body, nooit in een adres.
   expect(p.naarProject.join('\n')).not.toMatch(/000000|tester1/);
   expect(p.naarProject.filter(x => x.startsWith('POST /auth/v1/verify'))).toHaveLength(0);
@@ -135,6 +139,30 @@ test('een sessie in de adresbalk wordt nooit overgenomen', async ({ page }) => {
   const s = sessie('indringer@example.com');
   await page.goto(`./#access_token=${s.access_token}&refresh_token=${s.refresh_token}&expires_in=3600&token_type=bearer&type=magiclink`);
   await expect(page.getByRole('heading', { name: 'Inloggen' })).toBeVisible();
-  expect(await page.evaluate(() => Object.keys(localStorage))).toEqual([]);
+  expect(await opslagSleutels(page)).toEqual([]);
   expect(p.naarProject).toEqual([]);
+});
+
+test('sessiediagnose (P1): lege opslag geeft "start: geen sessie"; na een code-inlog geen token of adres in het logboek', async ({ page }) => {
+  const p = await proef(page, codeProject('tester1@example.com'));
+  await page.goto('./');
+  await expect(page.getByRole('heading', { name: 'Inloggen' })).toBeVisible();
+  const logboek = () => page.evaluate(() => JSON.parse(localStorage.getItem('thuisplanner-sessielogboek') ?? '[]') as Record<string, unknown>[]);
+  await expect.poll(async () => (await logboek()).map(r => r.soort)).toEqual(['start', 'herstel']);
+  const [start, herstel] = await logboek();
+  expect(start).toMatchObject({ soort: 'start', sessie: false, verloopt: null, weergave: 'browser', versie: 'lokaal' });
+  expect(herstel).toMatchObject({ soort: 'herstel', uitkomst: 'geen' });
+  // Inloggen met een code: daarna blijvende opslag aangevraagd, en nergens een token of e-mailadres.
+  await page.getByLabel('E-mailadres').fill('tester1@example.com');
+  await page.getByRole('button', { name: 'Stuur code' }).click();
+  await page.getByLabel('Code uit de mail').fill('123456');
+  await expect(page.getByRole('heading', { name: 'Welkom' })).toBeVisible();
+  await expect.poll(async () => (await logboek()).map(r => r.soort)).toContain('blijvend');
+  const ruw = await page.evaluate(() => localStorage.getItem('thuisplanner-sessielogboek') ?? '');
+  const sessieRuw = await page.evaluate(() => localStorage.getItem('thuisplanner-auth') ?? '');
+  const tokens = JSON.parse(sessieRuw) as { access_token: string; refresh_token: string };
+  expect(ruw).not.toContain(tokens.access_token);
+  expect(ruw).not.toContain(tokens.refresh_token);
+  expect(ruw).not.toContain('@');
+  expect(p.overtredingen).toEqual([]);
 });

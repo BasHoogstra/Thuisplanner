@@ -155,6 +155,28 @@ wat er gebeurt als de Access-sessie verlopen is (dan komt eerst de inlog van Acc
 Na de proef: **Opzeggen** op elk toestel en de abonnementbestanden verwijderen (wie het JSON heeft, kan dat toestel
 meldingen sturen).
 
+## Sessiediagnose (P1 sessiebehoud iPhone)
+
+Waarom vraagt de app onverwacht om in te loggen? Zie `docs/thuisplanner-p1-vervolg-voorstel.md` §1 (concept in de
+werkmap van de regie). Alleen in een build met **`VITE_SESSIEDIAGNOSE=aan`**, eerst alleen op staging (Cloudflare Pages,
+project `thuisplanner-staging`, omgeving Production; een eigen akkoord). Zonder die variabele is de app precies als
+daarvoor.
+
+- `src/lib/sessielogboek.ts`: een logboek **op dit toestel** (localStorage `thuisplanner-sessielogboek`, de laatste 50
+  regels). Per regel: tijd, app-versie (de commit van Pages, anders `lokaal`), weergave (`standalone` = beginscherm-app,
+  of `browser`), of de opslag blijvend is, en de gebeurtenis: `start` (sessie in de opslag ja/nee, verloopmoment van het
+  toegangstoken), `herstel` (sessie / geen / netwerkfout / geweigerd, met de foutcode van Supabase), `vernieuwd`,
+  `afgemeld` (gebruiker, gebruiker-overal, TPA01, TPA02 of supabase), `zichtbaar` en `blijvend` (na een code-inlog
+  `navigator.storage.persist()` aangevraagd, met de uitkomst).
+- **Nooit** tokens, e-mailadressen, namen of inhoud: alleen vaste woorden, tijden, ja/nee en een korte foutcode (letters,
+  cijfers en `_`; nooit de melding zelf). Er wordt niets verstuurd. Uitloggen wist het logboek niet, zodat het ook na
+  een onverwacht inlogscherm nog te lezen is.
+- Inzien: **Meer → Over deze app → Diagnose**, met **Kopieer** (klembord, anders via een tekstvak) om het in de inbox van
+  het regiebord te plakken.
+- Haken in `src/lib/lokaal/sessie.ts`: `herstel`, `begin` (toegangspoort), `controleerCode` (blijvende opslag),
+  `uitloggen`, `uitloggenOveral` en `onAuthStateChange` (alleen noteren, nooit een auth-aanroep in de callback).
+- Tests: `tests/sessielogboek.test.ts`, `tests/diagnose.test.tsx` en in `e2e-staging` "sessiediagnose (P1)".
+
 ## Opbouw
 
 ```

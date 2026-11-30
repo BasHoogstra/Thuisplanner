@@ -25,6 +25,8 @@ export default defineConfig({
       VITE_SUPABASE_URL: `https://${NEP_REF}.supabase.co`,
       VITE_SUPABASE_ANON_KEY: jwt({ iss: 'supabase', role: 'anon', ref: NEP_REF }),
       KG_E2E_NEPPROJECT: '1',
+      // Sessiediagnose (P1) staat op staging aan; de bèta-e2e test de build zonder.
+      VITE_SESSIEDIAGNOSE: 'aan',
     },
   },
   projects: [
