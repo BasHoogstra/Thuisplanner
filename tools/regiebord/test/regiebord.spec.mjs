@@ -253,6 +253,32 @@ test.describe("regiebord", () => {
     await expect(page.locator("#start-tel")).toHaveText("4");
   });
 
+  test("Codex-review: alleen het bovenste venster is bedienbaar en meldingen blijven bereikbaar", async ({ page }) => {
+    await openBord(page);
+    // parkeren vanuit Start mijn acties: het actievenster eronder is inert
+    await page.locator("#startknop:visible, #startknop-mobiel:visible").first().click();
+    await page.locator("#focus").getByRole("button", { name: "Parkeer" }).click();
+    await expect(page.locator("#focus")).toHaveJSProperty("inert", true);
+    await expect(page.locator("#parkeer")).toHaveJSProperty("inert", false);
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#parkeer")).toBeHidden();
+    await expect(page.locator("#focus")).toHaveJSProperty("inert", false);
+    await page.keyboard.press("Escape");
+    // vaak openen en sluiten: de stapeling loopt niet op tot boven de meldingen
+    for (let i = 0; i < 12; i++) { await page.locator("#zoekknop").click(); await page.keyboard.press("Escape"); }
+    await page.locator("#startknop:visible, #startknop-mobiel:visible").first().click();
+    const z = await page.locator("#focus").evaluate((e) => Number(getComputedStyle(e).zIndex));
+    const t = await page.locator("#toast").evaluate((e) => Number(getComputedStyle(e).zIndex));
+    expect(z).toBeLessThan(t);
+  });
+
+  test("Codex-review: projectknop houdt de toetsenbordfocus na kiezen", async ({ page }) => {
+    await openBord(page);
+    await page.locator('#projectchips [data-project="Regiebord"]').focus();
+    await page.keyboard.press("Enter");
+    await expect(page.locator('#projectchips [data-project="Regiebord"]')).toBeFocused();
+  });
+
   test("thema wisselen naar licht en terug", async ({ page }) => {
     await openBord(page);
     await expect(page.locator("html")).not.toHaveAttribute("data-theme", "light");

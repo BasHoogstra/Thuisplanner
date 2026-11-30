@@ -412,7 +412,7 @@ tr:last-child td{border-bottom:0}
 .zoekgroep{font:700 .68rem var(--kop);letter-spacing:.08em;text-transform:uppercase;color:var(--flauw);padding:10px 12px 4px}
 @media (max-width:760px){.venster{align-items:flex-end;padding:0}.vensterkaart{max-width:none;border-radius:24px 24px 0 0;max-height:92vh;padding-bottom:env(safe-area-inset-bottom,0px)}}
 
-.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + var(--onderbalk));z-index:60;display:flex;align-items:center;gap:12px;max-width:calc(100% - 32px);background:var(--fg);color:var(--bg);border-radius:14px;padding:11px 15px;font-size:.88rem;box-shadow:var(--zweef)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + var(--onderbalk));z-index:90;display:flex;align-items:center;gap:12px;max-width:calc(100% - 32px);background:var(--fg);color:var(--bg);border-radius:14px;padding:11px 15px;font-size:.88rem;box-shadow:var(--zweef)}
 .toast.fout{background:var(--stop);color:#fff}
 .toastknop{font:700 .84rem var(--kop);background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;white-space:nowrap;padding:4px}
 footer{color:var(--flauw);font-size:.78rem;margin-top:28px;display:grid;gap:5px}
@@ -836,12 +836,15 @@ function alleProjecten(){ const s=new Set(["Thuisplanner","Regiebord"]); for(con
 function zetProject(p){ project=p; opslag("regie-project",p); tekenAlles(); }
 function tekenProjectkeuze(){
   const lijst=alleProjecten(); if(project!=="alle"&&!lijst.includes(project)) project="alle";
-  const box=document.getElementById("projectchips"); box.replaceChildren(); const bewaar=project;
+  /* Toetsenbordfocus op een projectknop blijft behouden bij het opnieuw tekenen. */
+  const box=document.getElementById("projectchips"); const focusOp=box.contains(document.activeElement)?document.activeElement.dataset.project:null;
+  box.replaceChildren(); const bewaar=project;
   const tel={}; for(const p of ["alle",...lijst]){ project=p; tel[p]=openActies().length; } project=bewaar;
   for(const p of ["alle",...lijst]){
     const b=el("button","projectchip"); b.type="button"; b.dataset.project=p; b.setAttribute("aria-pressed",String(project===p));
     b.append(el("span",null,p==="alle"?"Alle projecten":p)); if(tel[p]) b.append(el("span","tel",tel[p])); else b.append(el("span","rustig","✓"));
     b.title=tel[p]?tel[p]+" actie(s) voor jou":"Niets voor jou"; b.addEventListener("click",()=>zetProject(p)); box.append(b);
+    if(focusOp===p) b.focus({preventScroll:true});
   }
   const wp=document.getElementById("wp-project"); if(wp.options.length!==lijst.length){ wp.replaceChildren(); for(const p of lijst){ const o=el("option",null,p); o.value=p; wp.append(o);} }
 }
@@ -1621,17 +1624,22 @@ function tekenTesten(){
 /* ---------- vensters ---------- */
 /* Vensters: de pagina erachter is `inert` (geen Tab-focus, niet aan te tikken), met een stapel voor de vorige focus. */
 const FOCUSSTAPEL=[];
+/* Stapeling volgt de diepte (aantal open vensters), niet een teller die steeds oploopt: de meldingen (z-index 90)
+   blijven altijd boven elk venster. Alleen het bovenste venster is bedienbaar; de pagina en onderliggende vensters
+   zijn `inert`. */
 let VENSTERTELLER=0;
-function openVenster(id){ const v=document.getElementById(id); if(!v.hidden) return; FOCUSSTAPEL.push(document.activeElement); v.dataset.volgorde=++VENSTERTELLER; v.style.zIndex=50+VENSTERTELLER; v.hidden=false; document.querySelector(".wrap").inert=true; document.body.style.overflow="hidden"; }
-function sluitVenster(id){ const v=document.getElementById(id); if(v.hidden) return; v.hidden=true;
-  if(![...document.querySelectorAll(".venster")].some(x=>!x.hidden)){ document.body.style.overflow=""; document.querySelector(".wrap").inert=false; }
+function openVensters(){ return [...document.querySelectorAll(".venster")].filter(x=>!x.hidden).sort((a,b)=>Number(a.dataset.volgorde||0)-Number(b.dataset.volgorde||0)); }
+function zetVensterlagen(){ const open=openVensters(); open.forEach((v,i)=>{ v.style.zIndex=String(50+i); v.inert=i<open.length-1; }); document.querySelector(".wrap").inert=open.length>0; }
+function openVenster(id){ const v=document.getElementById(id); if(!v.hidden) return; FOCUSSTAPEL.push(document.activeElement); v.dataset.volgorde=++VENSTERTELLER; v.hidden=false; zetVensterlagen(); document.body.style.overflow="hidden"; }
+function sluitVenster(id){ const v=document.getElementById(id); if(v.hidden) return; v.hidden=true; v.inert=false; zetVensterlagen();
+  if(!openVensters().length) document.body.style.overflow="";
   if(id==="focus"){ FOCUS=null; plan(); }
   const vorige=FOCUSSTAPEL.pop(); try{ vorige&&vorige.focus(); }catch(e){} }
 for(const v of document.querySelectorAll(".venster")){
   v.addEventListener("click",e=>{ if(e.target===v||e.target.closest("[data-sluit]")) sluitVenster(v.id); });
 }
 document.addEventListener("keydown",e=>{
-  const open=[...document.querySelectorAll(".venster")].filter(x=>!x.hidden).sort((a,b)=>Number(a.dataset.volgorde||0)-Number(b.dataset.volgorde||0)).pop();
+  const open=openVensters().pop();
   if(e.key==="Escape"&&open){ sluitVenster(open.id); e.preventDefault(); return; }
   const a=document.activeElement; const typt=a&&(a.tagName==="INPUT"||a.tagName==="TEXTAREA"||a.tagName==="SELECT"||a.isContentEditable);
   if(!open&&((e.key==="/"&&!typt)||((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"))){ e.preventDefault(); openZoek(); }
