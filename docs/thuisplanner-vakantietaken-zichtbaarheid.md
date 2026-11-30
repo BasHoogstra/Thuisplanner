@@ -553,3 +553,20 @@ gemigreerd op staging of uitgerold.
   de migratie, dan de app.
 - **Niet gedaan:** de generale repetitie op een kopie van de laatste staging-export en de controles op staging (§6.5);
   de migratie is getest op een lokale stack met bestaande, lokaal aangemaakte gegevens.
+
+## 10. Acceptatietest 30 november 2026 en besluit van Bas
+
+- **Bevinding (staging, Bas):** bij de herfstvakantie (15–22 oktober 2027) op "2 weken ervoor" bleven de voorbereidingen
+  op het Overzicht staan.
+- **Oorzaak (aangetoond met een alleen-lezende controle op staging):** de instelling was wel opgeslagen
+  (`task_visibility = two_weeks`, versie 1 → 2). Alle acht voorbereidingen hebben een eigen datum (11 oktober 2027), en
+  volgens §2/R4b werd een taak met datum nooit verborgen: ze stonden in de Overzicht-groep "later" en in Agenda → Taken
+  bij "Komende dagen". Geen opslag- of synchronisatiefout; laptop en iPhone gebruiken dezelfde code.
+- **Besluit Bas (30 november):** het gekozen moment geldt in de lijsten ook voor vakantietaken mét eigen datum, met
+  vangnet. Uitwerking: de soort `vakantie-datum-later` in laag 1 (`taakSoort`): een vakantietaak met datum na de komende
+  7 dagen (`VANGNET_DAGEN`) waarvan het moment nog niet bereikt is. Laag 2 toont die soort niet in de lijsten
+  (`TAAKWEERGAVE_STANDAARD`), via `taakGroep` (Overzicht) en de lijst "Komende dagen" (Agenda → Taken). Te laat, vandaag
+  en de komende 7 dagen staan er altijd; een afgelopen of verwijderde vakantie verandert een taak met datum niet; Dag,
+  Week en Maand ongewijzigd. De rij "In Agenda" in het taakvenster staat nu ook bij een vakantietaak met datum.
+- **Open:** de tekst van de regel in het blok Voorbereidingen ("Zichtbaarheid vakantietaken" of "Vakantietaken in Agenda
+  en Overzicht"); botst met K4 en wacht op Bas.

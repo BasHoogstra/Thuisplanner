@@ -228,12 +228,25 @@ export type TaakSoort =
   | 'plan-zonder-datum'    // taak uit een plan, zonder datum
   | 'vakantie-actueel'     // vakantietaak zonder datum, moment bereikt, vakantie niet afgelopen
   | 'vakantie-toekomst'    // vakantietaak zonder datum, moment nog niet bereikt (of alleen bij de vakantie, of geen vertrek)
-  | 'vakantie-afgelopen';  // vakantietaak zonder datum, vakantie afgelopen (B8)
+  | 'vakantie-afgelopen'   // vakantietaak zonder datum, vakantie afgelopen (B8)
+  | 'vakantie-datum-later'; // vakantietaak mét eigen datum, later dan de komende 7 dagen, moment nog niet bereikt (besluit Bas 30 nov)
+
+/** Het vangnet (besluit Bas, 30 november 2026): een taak die te laat is, vandaag speelt of binnen zoveel dagen valt, staat
+ * altijd in de lijsten, ook als het moment van haar vakantie nog niet bereikt is. Gelijk aan de groep "deze week" van het
+ * Overzicht (besluit 19). */
+export const VANGNET_DAGEN = 7;
 
 export function taakSoort(t: Pick<Taak, 'datum' | 'planId' | 'vakantieId' | 'inAgenda'>, vakanties: readonly Vakantie[], vandaag: Datum): TaakSoort {
-  if (t.datum) return 'met-datum';
+  const v = t.vakantieId && !t.planId ? vakanties.find(x => x.id === t.vakantieId) : undefined;
+  if (t.datum) {
+    // Besluit Bas (30 november 2026): de keuze van de vakantie geldt in de lijsten ook voor een voorbereiding mét datum.
+    // Vangnet: te laat, vandaag en de komende 7 dagen altijd; een afgelopen vakantie verandert een taak met datum niet (B8);
+    // een verwijderde of onbekende vakantie verbergt nooit. In Dag, Week en Maand staat een taak met datum altijd op haar dag.
+    if (!v || t.datum <= plusDagen(vandaag, VANGNET_DAGEN) || fase(v, vandaag) === 'eerder') return 'met-datum';
+    const z = actueelVanaf(momentVanTaak(t, v), v);
+    return z === 'altijd' || (z !== null && z <= vandaag) ? 'met-datum' : 'vakantie-datum-later';
+  }
   if (t.planId) return 'plan-zonder-datum';
-  const v = t.vakantieId ? vakanties.find(x => x.id === t.vakantieId) : undefined;
   if (!v) return 'zonder-datum';                       // geen vakantie, of verwijderd/onbekend: nooit wegstoppen
   if (fase(v, vandaag) === 'eerder') return 'vakantie-afgelopen';
   const z = actueelVanaf(momentVanTaak(t, v), v);
@@ -245,8 +258,8 @@ export type TaakWeergave = Readonly<Record<Exclude<TaakSoort, 'met-datum'>, bool
 
 /** Het gedrag van P7c, voor iedereen gelijk. Later de standaard van persoonlijke instellingen (§4.7). */
 export const TAAKWEERGAVE_STANDAARD = {
-  agenda: { 'zonder-datum': true, 'plan-zonder-datum': true, 'vakantie-actueel': true, 'vakantie-toekomst': false, 'vakantie-afgelopen': false },
-  overzicht: { 'zonder-datum': true, 'plan-zonder-datum': false, 'vakantie-actueel': true, 'vakantie-toekomst': false, 'vakantie-afgelopen': false },
+  agenda: { 'zonder-datum': true, 'plan-zonder-datum': true, 'vakantie-actueel': true, 'vakantie-toekomst': false, 'vakantie-afgelopen': false, 'vakantie-datum-later': false },
+  overzicht: { 'zonder-datum': true, 'plan-zonder-datum': false, 'vakantie-actueel': true, 'vakantie-toekomst': false, 'vakantie-afgelopen': false, 'vakantie-datum-later': false },
 } as const satisfies Record<'agenda' | 'overzicht', TaakWeergave>;
 
 export const toonInLijst = (s: TaakSoort, w: TaakWeergave): boolean => s === 'met-datum' || w[s];

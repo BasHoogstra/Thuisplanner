@@ -107,7 +107,8 @@ test('per taak: "Direct" toont meteen, "Zoals de vakantie" verbergt weer; een da
   await d.getByRole('group', { name: 'In Agenda vanaf' }).getByRole('button', { name: 'Alleen bij de vakantie' }).click();
   await d.getByRole('button', { name: /^Dag/ }).click();
   await d.getByRole('button', { name: 'Morgen', exact: true }).click();
-  await expect(d.getByRole('button', { name: /^In Agenda/ })).toHaveCount(0);
+  // Besluit 30 november: ook met een datum blijft de keuze staan; morgen valt binnen het vangnet (7 dagen).
+  await expect(d.getByRole('button', { name: /^In Agenda/ })).toContainText('Alleen bij de vakantie');
   await d.getByRole('button', { name: 'Opslaan' }).click();
   await expect((await agendaTaken(page)).getByRole('list', { name: 'Komende dagen' })).toContainText('Fietsen reserveren');
   // De datum weer weg: de afwijking ("alleen hier") geldt weer.
@@ -209,4 +210,21 @@ test('op 320 px passen alle keuzes (minstens 44 px), in het blok Voorbereidingen
   await d.getByRole('button', { name: /^In Agenda/ }).click();
   await knoppenPassen(page, d.getByRole('group', { name: 'In Agenda vanaf' }), 8);
   await geenHorizontaleScroll(page, 'taakvenster 320 px');
+});
+
+test('regressie acceptatietest 30 nov (mobiel en desktop): een voorbereiding mét eigen datum wacht in de lijsten op het moment van de vakantie', async ({ page }) => {
+  await naarVakantie(page, 'Kerst op Texel');
+  const d = await taakVenster(page, 'Fietsen reserveren');
+  await d.getByRole('button', { name: /^Dag/ }).click();
+  await d.getByLabel('Andere datum').fill('2026-12-20');
+  await expect(d.getByRole('button', { name: /^In Agenda/ })).toContainText('Zoals de vakantie (vanaf 10 dec)');
+  await d.getByRole('button', { name: 'Opslaan' }).click();
+  await expect(rij(page, 'Fietsen reserveren')).toContainText('20 dec');
+  await expect(await agendaTaken(page)).not.toContainText('Fietsen reserveren');
+  await expect(await overzicht(page)).not.toContainText('Fietsen reserveren');
+  // "Direct" bij de vakantie: dan staat ze er wel (later dan 7 dagen: in Komende dagen).
+  await naarVakantie(page, 'Kerst op Texel');
+  await page.getByRole('button', { name: 'In Agenda: 2 weken ervoor' }).click();
+  await page.getByRole('group', { name: 'Taken zonder datum in de Agenda vanaf' }).getByRole('button', { name: 'Direct' }).click();
+  await expect((await agendaTaken(page)).getByRole('list', { name: 'Komende dagen' })).toContainText('Fietsen reserveren');
 });

@@ -85,3 +85,28 @@ test('twee telefoons: de standaard en de keuze per taak, met het seintje bij de 
   await e.ctx.close();
   await t.ctx.close();
 });
+
+test('de standaard blijft bewaard na opnieuw openen, en een voorbereiding mét datum volgt haar in de lijsten', async ({ browser }) => {
+  const eva = await alsEva();
+  const moet = <T,>(r: { data: T | null; error: { message: string } | null }): T => { if (r.error) throw new Error(r.error.message); return r.data as T; };
+  const hh = moet(await eva.from('household_members').select('household_id').limit(1))[0].household_id as string;
+  const herfst = randomUUID();
+  // Zoals op staging (30 nov): een vakantie over ruim een half jaar, nog op "Direct", met een voorbereiding 4 dagen vóór vertrek.
+  moet(await eva.from('trips').insert({ id: herfst, household_id: hh, name: 'Herfst', start_date: over(200), end_date: over(207), task_visibility: 'immediately' }).select('id'));
+  moet(await eva.from('tasks').insert({ household_id: hh, title: 'Regenjassen kopen', trip_id: herfst, due_date: over(196) }).select('id'));
+  const e = await telefoon(browser, 'Eva');
+  await expect(await zonderDatum(e.p)).toContainText('Regenjassen kopen', SYNC);
+  await naarVakantie(e.p, 'Herfst');
+  await e.p.getByRole('button', { name: 'In Agenda: direct' }).click();
+  await e.p.getByRole('group', { name: 'Taken zonder datum in de Agenda vanaf' }).getByRole('button', { name: '2 weken' }).click();
+  await expect.poll(async () => moet(await eva.from('trips').select('task_visibility').eq('id', herfst))[0].task_visibility, SYNC).toBe('two_weeks');
+  // Opnieuw openen (herladen): de keuze staat er nog, en de voorbereiding staat niet in de lijsten.
+  await e.p.reload();
+  await expect(e.p.locator('.sync-status')).toHaveText('Verbonden', SYNC);
+  await naarVakantie(e.p, 'Herfst');
+  await expect(e.p.getByRole('button', { name: 'In Agenda: 2 weken ervoor' })).toBeVisible(SYNC);
+  await expect(await zonderDatum(e.p)).not.toContainText('Regenjassen kopen', SYNC);
+  await nav(e.p, 'Overzicht');
+  await expect(e.p.locator('.overzicht')).not.toContainText('Regenjassen kopen');
+  await e.ctx.close();
+});

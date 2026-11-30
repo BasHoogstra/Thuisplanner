@@ -252,8 +252,8 @@ export function DetailVenster({ item, reeks, sluit, allesBewerken, terugNaar }: 
               </div>
             </div>
           )}
-          {taak && !plan && !dag && gekozenVakantie && rij('inAgenda', 'In Agenda', inAgendaTekst(gekozenVakantie))}
-          {taak && !plan && !dag && gekozenVakantie && paneel === 'inAgenda' && (
+          {taak && !plan && gekozenVakantie && rij('inAgenda', 'In Agenda', inAgendaTekst(gekozenVakantie))}
+          {taak && !plan && gekozenVakantie && paneel === 'inAgenda' && (
             <div className="paneel">
               <MomentKeuze gekozen={inAgenda} zoalsVakantie label="In Agenda vanaf" kies={m => { zetInAgenda(m); zetPaneel(null); }} />
             </div>

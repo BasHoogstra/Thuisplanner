@@ -14,7 +14,7 @@ import { lidKleur, TaakRij, WeekAfspraakRij, WeekTaakRij } from '../components/R
 import { RestVanDeWeek, Weekstrip } from '../components/Weekstrip';
 import { ZonderDatum } from '../components/ZonderDatum';
 import { IcKoffer, IcLinks, IcPijl, IcPlus } from '../components/Iconen';
-import { TAAKWEERGAVE_STANDAARD, vakantiesOp } from '../lib/vakantie';
+import { TAAKWEERGAVE_STANDAARD, taakSoort, toonInLijst, vakantiesOp } from '../lib/vakantie';
 
 /**
  * F8: een dunne regel met de vakantie op deze dag (zonder terugdatum alleen op de vertrekdag). Tik opent de vakantie.
@@ -144,7 +144,10 @@ function TakenWeergave() {
   const taken = staat.items.filter(isTaak).filter(t => taakPast(t, agenda.filter));
   const metDatum = taken.filter(t => t.datum).sort((a, b) => a.datum!.localeCompare(b.datum!));
   const open = metDatum.filter(t => !t.klaar);
-  const teLaat = open.filter(t => t.datum! < vandaag), nu = open.filter(t => t.datum === vandaag), later = open.filter(t => t.datum! > vandaag);
+  const teLaat = open.filter(t => t.datum! < vandaag), nu = open.filter(t => t.datum === vandaag), later = open.filter(t => t.datum! > vandaag)
+    // Besluit Bas (30 november): een vakantietaak na de komende 7 dagen wacht in deze lijst op het moment van haar vakantie
+    // (in Dag, Week en Maand staat ze altijd op haar dag).
+    .filter(t => toonInLijst(taakSoort(t, staat.vakanties, vandaag), TAAKWEERGAVE_STANDAARD.agenda));
   const weekGeleden = plusDagen(vandaag, -7);
   const klaar = metDatum.filter(t => t.klaar && (t.klaarOp ?? t.datum!) >= weekGeleden);
   // P7c: alleen wat Zonder datum ook toont (een verborgen voorbereiding telt niet als open taak).
