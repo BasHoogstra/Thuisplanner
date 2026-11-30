@@ -1,0 +1,82 @@
+/* Nagebootste claude.ai-omgeving voor lokale tests van het regiebord.
+   Bootst alleen na wat de pagina gebruikt: claude.use("db" | "assets" | "user" | "dictation") met
+   doc()/collection()/where()/onSnapshot()/get()/set()/update()/add(). Gegevens komen uit window.__REGIE_FIXTURE
+   (een fictieve testset, of lokaal een eigen momentopname); elke schrijfactie komt in window.__writes. */
+(() => {
+  const fixture = window.__REGIE_FIXTURE || { meta: {} };
+  const opties = window.__REGIE_OPTIES || {};
+  const store = new Map(); // "collectie/id" -> data
+  for (const [col, docs] of Object.entries(fixture)) for (const [id, data] of Object.entries(docs)) store.set(col + "/" + id, structuredClone(data));
+  const writes = (window.__writes = []);
+  const docListeners = new Map(); // pad -> Set(cb)
+  const colListeners = new Set(); // {col, filter, cb}
+  let teller = 0;
+  const kopie = (v) => (v === undefined ? undefined : structuredClone(v));
+  const docSnap = (pad) => ({ id: pad.split("/").pop(), exists: store.has(pad), data: () => kopie(store.get(pad)) });
+  const colSnap = (col, filter) => ({
+    docs: [...store.keys()]
+      .filter((k) => k.startsWith(col + "/") && k.split("/").length === col.split("/").length + 1)
+      .map((k) => ({ id: k.split("/").pop(), data: () => kopie(store.get(k)) }))
+      .filter((d) => !filter || filter(d.data())),
+  });
+  const melding = (pad) => {
+    setTimeout(() => {
+      for (const cb of docListeners.get(pad) || []) cb(docSnap(pad));
+      const col = pad.split("/").slice(0, -1).join("/");
+      for (const l of colListeners) if (l.col === col) l.cb(colSnap(col, l.filter));
+    }, 0);
+  };
+  const vergelijk = { ">=": (a, b) => a >= b, "<=": (a, b) => a <= b, "==": (a, b) => a === b, ">": (a, b) => a > b, "<": (a, b) => a < b };
+  function samenvoegen(doel, bron) {
+    for (const [k, v] of Object.entries(bron)) {
+      if (v && typeof v === "object" && !Array.isArray(v) && doel[k] && typeof doel[k] === "object" && !Array.isArray(doel[k])) samenvoegen(doel[k], v);
+      else doel[k] = kopie(v);
+    }
+    return doel;
+  }
+  function docRef(pad) {
+    return {
+      id: pad.split("/").pop(),
+      get: async () => docSnap(pad),
+      onSnapshot(cb) {
+        if (!docListeners.has(pad)) docListeners.set(pad, new Set());
+        docListeners.get(pad).add(cb);
+        setTimeout(() => cb(docSnap(pad)), opties.vertraging || 0);
+        return () => docListeners.get(pad).delete(cb);
+      },
+      async set(data) {
+        if (opties.weigerSchrijven) throw Object.assign(new Error("geweigerd"), { code: "permission_denied" });
+        writes.push({ op: "set", pad, data: kopie(data) });
+        store.set(pad, kopie(data));
+        melding(pad);
+      },
+      async update(data) {
+        if (opties.weigerSchrijven) throw Object.assign(new Error("geweigerd"), { code: "permission_denied" });
+        if (!store.has(pad)) throw Object.assign(new Error("bestaat niet"), { code: "invalid_argument" });
+        writes.push({ op: "update", pad, data: kopie(data) });
+        store.set(pad, samenvoegen(store.get(pad), data));
+        melding(pad);
+      },
+      async delete() { writes.push({ op: "delete", pad }); store.delete(pad); melding(pad); },
+    };
+  }
+  function colRef(col, filter) {
+    return {
+      doc: (id) => docRef(col + "/" + (id || "auto" + ++teller)),
+      async add(data) { const r = docRef(col + "/auto" + ++teller); await r.set(data); return r; },
+      where(veld, op, waarde) { const f = (d) => vergelijk[op](d[veld], waarde); return colRef(col, filter ? (d) => filter(d) && f(d) : f); },
+      onSnapshot(cb) {
+        const l = { col, filter, cb };
+        colListeners.add(l);
+        setTimeout(() => cb(colSnap(col, filter)), opties.vertraging || 0);
+        return () => colListeners.delete(l);
+      },
+    };
+  }
+  const db = { doc: docRef, collection: (c) => colRef(c) };
+  const assets = { upload: async (f) => { const id = "a" + ++teller; writes.push({ op: "upload", naam: f.name }); return { id, url: "/_blob/" + id, contentType: f.type }; } };
+  const user = { isOwner: async () => opties.eigenaar !== false, canEdit: async () => true };
+  const namen = { db, assets, user, dictation: null };
+  if (opties.geenClaude) return;
+  window.claude = { use: (naam) => new Promise((res) => setTimeout(() => res(opties.geenDb && naam === "db" ? null : namen[naam] ?? null), 0)) };
+})();
