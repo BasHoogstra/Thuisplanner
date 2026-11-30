@@ -1,0 +1,6 @@
+node_modules/
+test-results/
+playwright-report/
+# eigen momentopnamen van het echte bord nooit committen (de repository is openbaar)
+momentopname/
+*.momentopname.json

@@ -1,0 +1,29 @@
+# Regiebord: browsertests van de bordpagina (tools/regiebord) op desktop- en iPhone-breedte.
+# Fictieve testgegevens, geen secrets, geen backend, geen deploy. Draait alleen bij wijzigingen in tools/regiebord.
+name: Regiebord
+
+on:
+  pull_request:
+    paths:
+      - 'tools/regiebord/**'
+      - '.github/workflows/regiebord.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bord:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: tools/regiebord
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test

@@ -1,0 +1,12 @@
+{
+  "name": "regiebord",
+  "private": true,
+  "type": "module",
+  "description": "Bron en lokale tests van het regiebord (claude.ai-artifact). Geen echte bordgegevens in deze map.",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.56.1"
+  }
+}
