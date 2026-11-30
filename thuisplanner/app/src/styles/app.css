@@ -1071,3 +1071,10 @@ body.geen-scroll .melding-plek { opacity: 0; clip-path: inset(50%); }
 .instellingen-voet { margin: 10px 2px 0; font-size: 14px; }
 .instellingen-reden { margin: 10px 2px 0; }
 .segment.vier { grid-template-columns: repeat(4, 1fr); }
+
+/* Meer → Over deze app → Diagnose (P1, VITE_SESSIEDIAGNOSE=aan): het sessielogboek, rustig en ingeklapt. */
+.diagnose { margin-top: 8px; }
+.diagnose summary { cursor: pointer; color: var(--inkt-2); font-size: 15px; padding: 8px 0; }
+.diagnose > * + * { margin-top: 8px; }
+.diagnose-logboek { margin: 0; padding: 12px; max-height: 320px; overflow: auto; white-space: pre-wrap; word-break: break-word;
+  font-size: 12px; line-height: 1.5; background: var(--vlak-2); border-radius: var(--radius-klein); }

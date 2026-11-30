@@ -69,6 +69,8 @@ export interface LokaalContext {
   omgeving: 'lokaal' | OnlineOmgeving;
   /** Plannen aan (VITE_PLANNEN=aan, met migratie 20261111120000). Anders is Plannen online niet zichtbaar. */
   plannen?: boolean;
+  /** Sessiediagnose (VITE_SESSIEDIAGNOSE=aan; P1): Meer → Over deze app → Diagnose. */
+  sessiediagnose?: boolean;
   /** Huishoudbeheer (KG-5H): het huidige huishouden met je rol, je andere huishoudens en de leden. */
   beheer: {
     client: SupabaseClient;
