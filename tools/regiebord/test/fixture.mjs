@@ -35,6 +35,11 @@ export function maakFixture(nu = new Date()) {
         wat: "Zet een instelling aan in het dashboard", actie: "Instelling aanzetten", soort: "Actie Bas", status: "open", prioriteit: 3,
         uiterlijk_iso: dag(5), sinds: "gisteren", van: "Regie", waar: "In het dashboard", stuur_tekst: "Instelling staat aan", bijgewerkt: iso(-30),
       },
+      // akkoord mét keuzes en een te laag niveau: moet tóch "Jouw besluit" blijven, zonder antwoordknoppen
+      "akkoord-keuzes": {
+        wat: "Uitrol naar productie", soort: "Akkoord (uitrol)", niveau: "een_klik", status: "open", prioriteit: 6,
+        keuzes: [{ label: "Ja", tekst: "Ja, uitrollen." }], advies: "Uitrollen", bijgewerkt: iso(-4),
+      },
       "lopend": { wat: "Uitrol staging", soort: "Akkoord (uitrol)", status: "open", stap: "uitvoering", loopt_tekst: "loopt nu", prioriteit: 2, bijgewerkt: iso(-1) },
       "kosten-open": { wat: "Extra opslag (€5 per maand)?", soort: "Kosten", status: "open", prioriteit: 4, uiterlijk_iso: dag(10), bijgewerkt: iso(-5) },
       "kosten-besloten": { wat: "Databaseabonnement", soort: "Kosten", status: "afgehandeld", besluit: "Akkoord, maandelijks.", besloten_op: iso(-48), bijgewerkt: iso(-48) },

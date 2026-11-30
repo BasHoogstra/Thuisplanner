@@ -30,14 +30,14 @@ const writes = (page) => page.evaluate(() => window.__writes);
 test.describe("regiebord", () => {
   test("dagstart toont echte tellingen en geen fouten", async ({ page }) => {
     const fouten = await openBord(page);
-    await expect(page.locator("#dagtitel")).toHaveText("4 acties wachten op jou");
-    await expect(page.locator("#start-tel")).toHaveText("4");
+    await expect(page.locator("#dagtitel")).toHaveText("5 acties wachten op jou");
+    await expect(page.locator("#start-tel")).toHaveText("5");
     await expect(page.locator("#dagzin")).toContainText("Testsamenvatting");
     await expect(page.locator("#opgehaald")).toContainText("Live");
     await expect(page.locator("#regie-actief")).toContainText("Regie actief");
     // vier soorten werk: jouw acties, loopt zelfstandig, blokkades, vandaag afgerond
     const soorten = page.locator("#soorten .soort .n");
-    await expect(soorten).toHaveText(["4", "3", "1", "1"]);
+    await expect(soorten).toHaveText(["5", "3", "1", "1"]);
     // hoogstens drie acties bovenaan, urgentste eerst
     await expect(page.locator("#aandacht > li")).toHaveCount(3);
     await expect(page.locator("#aandacht > li").first()).toContainText("Kleurkeuze voor de knop");
@@ -65,14 +65,14 @@ test.describe("regiebord", () => {
     await page.locator("#startknop").click();
     const venster = page.locator("#focus");
     await expect(venster).toBeVisible();
-    await expect(page.locator("#focus-teller")).toHaveText("1 van 4");
+    await expect(page.locator("#focus-teller")).toHaveText("1 van 5");
     await venster.getByRole("button", { name: /Groen/ }).click();
     await expect.poll(async () => (await writes(page)).find((w) => w.pad === "wacht/besluit-kleur")?.data.antwoord).toBe("Groen, zoals geadviseerd.");
     // het beantwoorde besluit verdwijnt; de volgende staat klaar
-    await expect(page.locator("#focus-teller")).toContainText("1 van 3");
+    await expect(page.locator("#focus-teller")).toContainText("1 van 4");
     await expect(page.locator("#focus-teller")).toContainText("1 afgehandeld");
     await page.locator("#focus-later").click();
-    await expect(page.locator("#focus-teller")).toContainText("2 van 3");
+    await expect(page.locator("#focus-teller")).toContainText("2 van 4");
     await page.keyboard.press("Escape");
     await expect(venster).toBeHidden();
   });
@@ -157,6 +157,82 @@ test.describe("regiebord", () => {
     expect(w.data.seconden).toBeLessThanOrEqual(175);
     expect(w.data.dag).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     await expect(page.locator("#regietijd .getal")).toContainText(/^\d+ /);
+  });
+
+  test("een akkoord met keuzes blijft jouw besluit zonder antwoordknoppen", async ({ page }) => {
+    await openBord(page);
+    await page.locator("#todo").getByText("Uitrol naar productie").scrollIntoViewIfNeeded();
+    const rij = page.locator('#todo [data-id="w:akkoord-keuzes"]');
+    await expect(rij.locator(".pil.n-mens")).toHaveText("Jouw besluit");
+    await expect(rij.locator(".keuze")).toHaveCount(0);
+    await expect(rij.locator(".akkoordnoot")).toContainText("in de chat van de sessie of op GitHub");
+  });
+
+  test("intrekken weigert als de regie het antwoord al doorstuurde", async ({ page }) => {
+    await openBord(page);
+    await page.locator('#aandacht [data-id="w:besluit-kleur"]').getByRole("button", { name: /Blauw/ }).click();
+    await expect(page.locator("#loopt-blok")).toBeVisible();
+    await page.evaluate(() => window.__zetDoc("wacht/besluit-kleur", { antwoord_verwerkt: true }));
+    await page.evaluate(() => window.__zetDoc("wacht/besluit-kleur", { antwoord_verwerkt: true }));
+    // de regie heeft het verwerkt: de pagina mag het antwoord niet meer wissen
+    await page.locator("#toast-knop").click();
+    await expect(page.locator("#toast-tekst")).toContainText("al doorgestuurd");
+    expect((await writes(page)).some((w) => w.pad === "wacht/besluit-kleur" && w.data.antwoord === null)).toBe(false);
+  });
+
+  test("een half getypt antwoord blijft staan als de gegevens verversen", async ({ page }) => {
+    await openBord(page);
+    const veld = page.locator('#aandacht [data-id="w:besluit-kleur"] textarea.antwoordtekst');
+    await veld.fill("Paars, graag");
+    await veld.blur();
+    await page.evaluate(() => window.__zetDoc("meta/stand", { dag_samenvatting: "Nieuwe samenvatting" }));
+    await page.waitForTimeout(200);
+    await expect(page.locator('#aandacht [data-id="w:besluit-kleur"] textarea.antwoordtekst')).toHaveValue("Paars, graag");
+    // na versturen wordt het bord weer bijgewerkt
+    await page.locator('#aandacht [data-id="w:besluit-kleur"]').getByRole("button", { name: "Verstuur" }).click();
+    await expect(page.locator("#dagzin")).toHaveText("Nieuwe samenvatting");
+  });
+
+  test("snel twee keer versturen geeft één inboxbericht", async ({ page }, info) => {
+    test.skip(info.project.name === "iphone", "op de iPhone verstuurt Enter niet");
+    await openBord(page);
+    await page.locator("#inbox-tekst").fill("Dubbel-test");
+    await page.locator("#inbox-tekst").press("Enter");
+    await page.locator("#inbox-tekst").fill("Dubbel-test");
+    await page.locator("#inbox-tekst").press("Enter");
+    await page.waitForTimeout(200);
+    expect((await writes(page)).filter((w) => w.pad.startsWith("inbox/")).length).toBe(1);
+  });
+
+  test("vensters maken de pagina erachter onbereikbaar en geven de focus terug", async ({ page }) => {
+    await openBord(page);
+    await page.locator("#zoekknop").click();
+    await expect(page.locator(".wrap")).toHaveJSProperty("inert", true);
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".wrap")).toHaveJSProperty("inert", false);
+    await expect(page.locator("#zoekknop")).toBeFocused();
+  });
+
+  test("parkeren tot morgen haalt een actie uit de lijst en zet hem bij Geparkeerd", async ({ page }) => {
+    await openBord(page);
+    const rij = page.locator('#aandacht [data-id="w:actie-instelling"]');
+    await rij.locator("summary", { hasText: "Parkeren" }).click();
+    await rij.getByRole("button", { name: "Tot morgen" }).click();
+    await expect.poll(async () => (await writes(page)).find((w) => w.pad === "wacht/actie-instelling")?.data.geparkeerd_tot ?? null).not.toBeNull();
+    await expect(page.locator("#start-tel")).toHaveText("4");
+    await expect(page.locator("#geparkeerd-blok")).toBeVisible();
+    // een geparkeerd akkoord blijft een akkoord: parkeren schrijft geen antwoord
+    expect((await writes(page)).every((w) => w.data?.antwoord === undefined)).toBe(true);
+    await page.locator("#geparkeerd-blok > summary").click();
+    await page.locator("#geparkeerd").getByRole("button", { name: "Nu oppakken" }).click();
+    await expect(page.locator("#start-tel")).toHaveText("5");
+  });
+
+  test("geweigerde database: duidelijke melding in plaats van eeuwig laden", async ({ page }) => {
+    const fouten = await openBord(page, { opties: { dbFout: true } });
+    await expect(page.locator("#opgehaald")).toContainText("Log in op claude.ai");
+    await expect(page.locator("#dagtitel")).not.toContainText("geladen");
+    expect(fouten).toEqual([]);
   });
 
   test("lege database: eerlijke lege toestanden, geen fouten", async ({ page }) => {
