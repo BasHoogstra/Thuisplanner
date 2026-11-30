@@ -69,7 +69,8 @@ Status: ✔ gereed (in deze branch, wacht op akkoord voor publicatie) · ◐ dee
 
 | Pakket | Inhoud | Status |
 | --- | --- | --- |
-| RB-V1 Vormgeving | Gemini-richting: rustige zandtinten, salie-groen, ronde kaarten, dagstart met serif-kop, duimbalk onderaan op de iPhone, donkere modus | ✔ |
+| RB-V1 Vormgeving | definitieve richting (30 nov): het futuristische ontwerp, met donkere glazen HUD-kaarten, cyaan- en mintaccenten en Space Grotesk + IBM Plex Mono, standaard donker; een licht thema is een keuze (voor leesbaarheid buiten); duimbalk en compacte actieknop op de iPhone | ✔ |
+| RB-V1b Projectfilter | knoppen met het aantal open acties per project; een ✓ als er niets voor je is | ✔ |
 | RB-V2 Dagstart | samenvatting van de regie, geschatte regietijd (vuistregel, als schatting benoemd), "Start mijn acties", drie inzichten (afgelopen 24 uur, sessies, bèta-koers) | ✔ |
 | RB-V3 Start mijn acties | alle open acties één voor één, met antwoordknoppen, Gedaan, links en "Later" | ✔ |
 | RB-V4 Vier soorten werk | jouw acties · loopt zelfstandig · blokkades · vandaag afgerond, elk met definitie en doorklik | ✔ |
@@ -83,7 +84,7 @@ Status: ✔ gereed (in deze branch, wacht op akkoord voor publicatie) · ◐ dee
 | RB-V12 Kosten | besloten en open kostenvragen; posten uit `meta/kosten` zodra de regie die bijhoudt; AI-verbruik: niet beschikbaar | ◐ |
 | RB-V13 Snelkoppelingen | GitHub, CI, staging, website, Supabase, Cloudflare, regiesessie (laptop) | ✔ |
 | RB-V14 Zelfstandig doorwerken | schakelaar (`meta/autonoom`); de regie bevestigt; verandert geen goedkeuringsregel | ◐ pagina klaar, regie moet de vlag gaan lezen |
-| RB-V15 Parkeren | tot morgen, een week of een datum; komt vanzelf terug; blok "Geparkeerd" met "Nu oppakken" | ✔ |
+| RB-V15 Parkeren | eigen venster: tot morgen, een week, een datum, een mijlpaal (krijgt de mijlpaaldatum en komt dan vanzelf terug) of een afhankelijkheid (de regie zet `geparkeerd_vrij`); blok "Geparkeerd" met "Nu oppakken" | ✔ |
 | RB-V16 Reviewpunten | akkoord met keuzes blijft "Jouw besluit" zonder antwoordknoppen; invoer blijft staan bij verversen; één schrijfactie tegelijk per document; geen dubbel inboxbericht; intrekken alleen vóór doorsturen; vensters `inert` | ✔ |
 | RB-M Meting regietijd | actieve tijd op het bord per dag en apparaat, 7-dagenoverzicht tegen de norm van 15 minuten | ◐ pagina meet; chattijd telt nog niet mee |
 
