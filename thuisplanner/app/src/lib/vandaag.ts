@@ -191,6 +191,8 @@ export interface GroepOpties {
  */
 export function taakGroep(t: Taak, vandaag: Datum, { dagen = 7, vakanties = [], weergave = TAAKWEERGAVE_STANDAARD.overzicht }: GroepOpties = {}): TaakGroep | null {
   if (t.datum === null) return toonInLijst(taakSoort(t, vakanties, vandaag), weergave) ? 'zonder-datum' : null;
+  // Besluit Bas (30 november): een vakantietaak met datum na de komende 7 dagen wacht ook op het moment van haar vakantie.
+  if (!toonInLijst(taakSoort(t, vakanties, vandaag), weergave)) return null;
   if (t.datum < vandaag) return 'te-laat';
   if (t.datum === vandaag) return 'vandaag';
   return t.datum <= plusDagen(vandaag, dagen) ? 'week' : 'later';

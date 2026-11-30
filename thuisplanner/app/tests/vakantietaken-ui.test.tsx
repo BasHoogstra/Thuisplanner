@@ -39,7 +39,7 @@ it('de standaard wijzigen: alles tegelijk, met één melding en Ongedaan maken (
   render(<App />);
   await user.click(within(blok()).getByRole('button', { name: 'In Agenda: 2 weken ervoor' }));
   expect(screen.getByText('In Agenda en op het Overzicht')).toBeInTheDocument();
-  expect(screen.getByText('Datum gekozen? Dan staat de taak op die dag.')).toBeInTheDocument();
+  expect(screen.getByText('Met een eigen datum staat een taak in de kalender op die dag; in de lijsten vanaf dit moment, en altijd in de week ervoor.')).toBeInTheDocument();
   const keuzes = screen.getByRole('group', { name: 'Taken zonder datum in de Agenda vanaf' });
   expect(within(keuzes).getAllByRole('button').map(b => b.textContent)).toEqual(['Direct', '1 maand', '2 weken', '1 week', '1 dag', 'Op de vertrekdag', 'Alleen bij de vakantie']);
   expect(within(keuzes).getByRole('button', { name: '2 weken' })).toHaveAttribute('aria-pressed', 'true');
@@ -88,7 +88,7 @@ it('de afwijking per taak in het taakvenster, en "Ook op de standaard zetten"', 
   expect(rijVan('Fietsen reserveren')).toHaveTextContent('in Agenda vanaf 10 dec');
   zd = await naarAgendaZonderDatum(user);
   expect(zd).not.toHaveTextContent('Fietsen reserveren');
-  // Met een datum staat de rij er niet; de taak staat dan op die dag.
+  // Besluit 30 november: ook met een datum geldt de keuze (in de lijsten), dus de rij blijft staan.
   naar('#/vakanties/v-texel');
   await user.click(screen.getByRole('link', { name: 'Meer' }));
   await user.click(screen.getByRole('button', { name: /^Vakanties/ }));
@@ -97,7 +97,7 @@ it('de afwijking per taak in het taakvenster, en "Ook op de standaard zetten"', 
   d = screen.getByRole('dialog', { name: 'Taak' });
   await user.click(within(d).getByRole('button', { name: /^Dag/ }));
   await user.click(within(d).getByRole('button', { name: 'Morgen' }));
-  expect(within(d).queryByRole('button', { name: /^In Agenda/ })).not.toBeInTheDocument();
+  expect(within(d).getByRole('button', { name: /^In Agenda/ })).toHaveTextContent('Zoals de vakantie (vanaf 10 dec)');
 });
 
 it('een afwijking blijft bewaard als de taak een datum krijgt, en geldt weer zonder datum; loskoppelen maakt haar leeg', async () => {
@@ -156,4 +156,29 @@ it('een nieuwe vakantie begint op 2 weken (B2); het venster "Nieuwe vakantie" he
   await user.type(within(v).getByLabelText('Naam'), 'Zweden');
   await user.click(within(v).getByRole('button', { name: 'Vakantie toevoegen' }));
   expect(within(blok()).getByRole('button', { name: 'In Agenda: 2 weken ervoor (zodra er een vertrekdatum is)' })).toBeInTheDocument();
+});
+
+it('regressie acceptatietest 30 nov: een voorbereiding mét eigen datum wacht in de lijsten op het moment van de vakantie', async () => {
+  // Texel vertrekt 24 december (standaard 2 weken: vanaf 10 december). "Fietsen reserveren" krijgt 20 december als datum.
+  const user = userEvent.setup();
+  render(<App />);
+  await user.click(rijVan('Fietsen reserveren'));
+  const d = screen.getByRole('dialog', { name: 'Taak' });
+  await user.click(within(d).getByRole('button', { name: /^Dag/ }));
+  await user.type(within(d).getByLabelText('Andere datum'), '2026-12-20');
+  expect(within(d).getByRole('button', { name: /^In Agenda/ })).toHaveTextContent('Zoals de vakantie (vanaf 10 dec)');
+  await user.click(within(d).getByRole('button', { name: 'Opslaan' }));
+  // Bij de vakantie: altijd, met de datum.
+  expect(rijVan('Fietsen reserveren')).toHaveTextContent('20 dec');
+  // Agenda → Taken: niet bij Komende dagen; Overzicht: niet (ook niet in de telregel als "later").
+  await user.click(screen.getByRole('link', { name: 'Agenda' }));
+  await user.click(screen.getByRole('tab', { name: /^Taken$/ }));
+  expect(document.querySelector('.taken-weergave')).not.toHaveTextContent('Fietsen reserveren');
+  await user.click(screen.getByRole('link', { name: 'Overzicht' }));
+  expect(document.querySelector('.overzicht')).not.toHaveTextContent('Fietsen reserveren');
+  // In de kalender staat ze wel op haar dag (de weekweergave van 20 december).
+  await user.click(screen.getByRole('link', { name: 'Agenda' }));
+  await user.click(screen.getByRole('tab', { name: /^Week$/ }));
+  for (let i = 0; i < 8; i++) await user.click(screen.getByRole("button", { name: "Volgende week" }));
+  expect(screen.getByRole('button', { name: 'Fietsen reserveren openen' })).toBeInTheDocument();
 });

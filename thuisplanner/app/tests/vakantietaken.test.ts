@@ -48,9 +48,41 @@ describe('laag 1: de rekenregel (taakSoort)', () => {
     });
   }
 
-  it('een eigen datum wint altijd, ook bij "alleen bij de vakantie" en ook na de vakantie of te laat', () => {
-    expect(taakSoort(taak({ datum: dag(60), inAgenda: 'alleen-vakantie' }), [vak(dag(90), { takenInAgenda: 'alleen-vakantie' })], VANDAAG)).toBe('met-datum');
+  it('een eigen datum (besluit 30 nov): wacht in de lijsten op het moment van de vakantie, met vangnet; na de vakantie of te laat gewoon', () => {
+    // Na de komende 7 dagen en het moment nog niet bereikt: wacht.
+    expect(taakSoort(taak({ datum: dag(60), inAgenda: 'alleen-vakantie' }), [vak(dag(90), { takenInAgenda: 'alleen-vakantie' })], VANDAAG)).toBe('vakantie-datum-later');
+    expect(taakSoort(taak({ datum: dag(60) }), [vak(dag(90), { takenInAgenda: 'twee-weken' })], VANDAAG)).toBe('vakantie-datum-later');
+    // Het moment bereikt (of "direct"): gewoon met datum.
+    expect(taakSoort(taak({ datum: dag(9) }), [vak(dag(10), { takenInAgenda: 'twee-weken' })], VANDAAG)).toBe('met-datum');
+    expect(taakSoort(taak({ datum: dag(60) }), [vak(dag(90), { takenInAgenda: 'direct' })], VANDAAG)).toBe('met-datum');
+    expect(taakSoort(taak({ datum: dag(60), inAgenda: 'direct' }), [vak(dag(90), { takenInAgenda: 'alleen-vakantie' })], VANDAAG)).toBe('met-datum');
+    // Vangnet: te laat, vandaag en de komende 7 dagen altijd, ook bij "alleen bij de vakantie".
+    for (const n of [-3, 0, 1, 7]) expect(taakSoort(taak({ datum: dag(n), inAgenda: 'alleen-vakantie' }), [vak(dag(90), { takenInAgenda: 'alleen-vakantie' })], VANDAAG), `${n} dagen`).toBe('met-datum');
+    expect(taakSoort(taak({ datum: dag(8), inAgenda: 'alleen-vakantie' }), [vak(dag(90), { takenInAgenda: 'alleen-vakantie' })], VANDAAG)).toBe('vakantie-datum-later');
+    // Een afgelopen vakantie (B8) of een verwijderde vakantie verandert een taak met datum niet; een plan-taak ook niet.
     expect(taakSoort(taak({ datum: dag(-5) }), [vak(dag(-10), { terug: dag(-1) })], VANDAAG)).toBe('met-datum');
+    expect(taakSoort(taak({ datum: dag(60), vakantieId: 'v-weg' }), [vak(dag(90), { takenInAgenda: 'alleen-vakantie' })], VANDAAG)).toBe('met-datum');
+    expect(taakSoort(taak({ datum: dag(60), vakantieId: null, planId: 'p' }), [], VANDAAG)).toBe('met-datum');
+  });
+
+  it('regressie acceptatietest 30 nov: herfstvakantie 15–22 okt 2027 op "2 weken", acht voorbereidingen op 11 okt 2027', () => {
+    // De gegevens zoals ze op staging staan (alleen datums en codes).
+    const herfst: Vakantie = { id: 'v-herfst', naam: 'Herfstvakantie', vertrek: '2027-10-15', terug: '2027-10-22', takenInAgenda: 'twee-weken' };
+    const taken: Taak[] = Array.from({ length: 8 }, (_, i) => taak({ id: `t-${i}`, titel: `Voorbereiding ${i}`, datum: '2027-10-11', vakantieId: 'v-herfst', inAgenda: null }));
+    const gewoon = taak({ id: 't-gewoon', titel: 'Gewone taak later', datum: '2027-10-11', vakantieId: null });
+    const items: Item[] = [...taken, gewoon];
+    const lijst = (vandaag: string) => takenOverzicht(items, vandaag, 50, { vakanties: [herfst] }).zichtbaar.map(z => z.taak.id);
+    // 30 november 2026: niet op het Overzicht (en dus ook niet in de telregel); een gewone taak met datum wel.
+    expect(lijst('2026-11-30')).toEqual(['t-gewoon']);
+    expect(takenOverzicht(items, '2026-11-30', 5, { vakanties: [herfst] }).rest.later).toBe(0);
+    // Vanaf het moment (1 oktober 2027, twee weken vóór vertrek): erbij.
+    expect(lijst('2027-09-30')).toEqual(['t-gewoon']);
+    expect(lijst('2027-10-01')).toHaveLength(9);
+    // Op "Direct" meteen; op "Alleen bij de vakantie" pas in de week ervoor (vangnet: vanaf 4 oktober).
+    expect(takenOverzicht(items, '2026-11-30', 50, { vakanties: [{ ...herfst, takenInAgenda: 'direct' }] }).zichtbaar).toHaveLength(9);
+    const alleen = { ...herfst, takenInAgenda: 'alleen-vakantie' as const };
+    expect(takenOverzicht(items, '2027-10-03', 50, { vakanties: [alleen] }).zichtbaar).toHaveLength(1);
+    expect(takenOverzicht(items, '2027-10-04', 50, { vakanties: [alleen] }).zichtbaar).toHaveLength(9);
   });
 
   it('afwijking null volgt de vakantie; een afwijking wint van de vakantie', () => {
@@ -117,14 +149,14 @@ describe('laag 1: de rekenregel (taakSoort)', () => {
 });
 
 describe('laag 2: de weergave', () => {
-  const SOORTEN: TaakSoort[] = ['met-datum', 'zonder-datum', 'plan-zonder-datum', 'vakantie-actueel', 'vakantie-toekomst', 'vakantie-afgelopen'];
-  const SLEUTELS = ['zonder-datum', 'plan-zonder-datum', 'vakantie-actueel', 'vakantie-toekomst', 'vakantie-afgelopen'] as const;
-  /** Alle 32 mogelijke weergaven. */
-  const alle: TaakWeergave[] = Array.from({ length: 32 }, (_, i) => Object.fromEntries(SLEUTELS.map((k, b) => [k, !!(i & (1 << b))])) as TaakWeergave);
+  const SOORTEN: TaakSoort[] = ['met-datum', 'zonder-datum', 'plan-zonder-datum', 'vakantie-actueel', 'vakantie-toekomst', 'vakantie-afgelopen', 'vakantie-datum-later'];
+  const SLEUTELS = ['zonder-datum', 'plan-zonder-datum', 'vakantie-actueel', 'vakantie-toekomst', 'vakantie-afgelopen', 'vakantie-datum-later'] as const;
+  /** Alle 64 mogelijke weergaven. */
+  const alle: TaakWeergave[] = Array.from({ length: 64 }, (_, i) => Object.fromEntries(SLEUTELS.map((k, b) => [k, !!(i & (1 << b))])) as TaakWeergave);
 
   it('de standaard van P7c, per scherm', () => {
-    expect(TAAKWEERGAVE_STANDAARD.agenda).toEqual({ 'zonder-datum': true, 'plan-zonder-datum': true, 'vakantie-actueel': true, 'vakantie-toekomst': false, 'vakantie-afgelopen': false });
-    expect(TAAKWEERGAVE_STANDAARD.overzicht).toEqual({ 'zonder-datum': true, 'plan-zonder-datum': false, 'vakantie-actueel': true, 'vakantie-toekomst': false, 'vakantie-afgelopen': false });
+    expect(TAAKWEERGAVE_STANDAARD.agenda).toEqual({ 'zonder-datum': true, 'plan-zonder-datum': true, 'vakantie-actueel': true, 'vakantie-toekomst': false, 'vakantie-afgelopen': false, 'vakantie-datum-later': false });
+    expect(TAAKWEERGAVE_STANDAARD.overzicht).toEqual({ 'zonder-datum': true, 'plan-zonder-datum': false, 'vakantie-actueel': true, 'vakantie-toekomst': false, 'vakantie-afgelopen': false, 'vakantie-datum-later': false });
   });
 
   it('"met-datum" is met geen enkele weergave te verbergen; de andere soorten volgen precies de weergave', () => {

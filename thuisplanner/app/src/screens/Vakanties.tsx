@@ -3,13 +3,13 @@
 // het helpt, grote tikvlakken; alleen de bestaande ontwerptokens. Gedrag, koppelingen en ongedaan maken ongewijzigd.
 import { useEffect, useRef, useState, type ReactNode, type TouchEvent } from 'react';
 import { useApp } from '../lib/context';
-import { dagLabel, verschilInDagen } from '../lib/datum';
+import { dagLabel, plusDagen, verschilInDagen } from '../lib/datum';
 import { splitsBoodschappen } from '../lib/boodschappen';
 import { nieuwId } from '../lib/store';
 import { isBoodschap, isTaak } from '../lib/vandaag';
 import type { Boodschap, PakDoel, Pakitem, Taak, TaakMoment, Vakantie, VakantieKoppeling } from '../lib/types';
 import {
-  actueelVanaf, aftelling, doelSleutel, fase, groepen, inAgendaRegel, inDoel, isVoorbij, legeVoorbereidingTekst, leesVoorkeur, MOMENT_NAAM,
+  actueelVanaf, VANGNET_DAGEN, aftelling, doelSleutel, fase, groepen, inAgendaRegel, inDoel, isVoorbij, legeVoorbereidingTekst, leesVoorkeur, MOMENT_NAAM,
   momentVanVakantie, overneemBronnen, pakGroepen, periode, taakSoort, wanneerInAgenda, zelfdeDoel, zetVoorkeur,
 } from '../lib/vakantie';
 import { MomentKeuze } from '../components/Keuzepanelen';
@@ -268,7 +268,8 @@ function MomentStandaard({ v, taken }: { v: Vakantie; taken: Taak[] }) {
   function kies(m: TaakMoment | null) {
     zetOpen(false);
     if (!m || m === huidig) return;
-    const volgend = taken.filter(t => !t.klaar && !t.datum && t.inAgenda == null).length;
+    // Wat de standaard volgt: open, zonder eigen keuze, zonder datum of met een datum na de komende 7 dagen (besluit 30 nov).
+    const volgend = taken.filter(t => !t.klaar && t.inAgenda == null && (!t.datum || t.datum > plusDagen(vandaag, VANGNET_DAGEN))).length;
     app.vakantieStandaardZetten(v, m, standaardMelding(v, m, volgend, vandaag));
   }
   return (
@@ -281,7 +282,7 @@ function MomentStandaard({ v, taken }: { v: Vakantie; taken: Taak[] }) {
           <p className="vak-moment-kop">In Agenda en op het Overzicht</p>
           <p>Taken zonder datum verschijnen daar vanaf:</p>
           <MomentKeuze gekozen={huidig} kies={kies} label="Taken zonder datum in de Agenda vanaf" />
-          <p className="vak-noot">Datum gekozen? Dan staat de taak op die dag.</p>
+          <p className="vak-noot">Met een eigen datum staat een taak in de kalender op die dag; in de lijsten vanaf dit moment, en altijd in de week ervoor.</p>
           {afwijkend.length > 0 && (
             <p className="vak-afwijkend">
               <span>{meervoud(afwijkend.length, 'voorbereiding heeft', 'voorbereidingen hebben')} een eigen keuze ·</span>
