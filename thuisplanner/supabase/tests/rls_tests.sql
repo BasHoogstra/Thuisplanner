@@ -3360,8 +3360,10 @@ set local role authenticated;
 -- search_path; niet uitvoerbaar voor PUBLIC.
 do $$ declare verwacht text; r text; begin
   reset role;
-  verwacht := case when to_regclass('supabase_migrations.schema_migrations') is null then null
-                   else (select max(version) from supabase_migrations.schema_migrations) end;
+  -- Dynamisch: in de nabootsing (zonder Supabase) bestaat de tabel niet, en PL/pgSQL plant een statische verwijzing vooraf.
+  if to_regclass('supabase_migrations.schema_migrations') is not null then
+    execute 'select max(version) from supabase_migrations.schema_migrations' into verwacht;
+  end if;
   set local role anon;
   r := public.schema_versie();
   if r is distinct from verwacht then raise exception 'KG-T101: anon krijgt een andere versie (% in plaats van %)', r, verwacht; end if;
