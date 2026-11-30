@@ -198,5 +198,5 @@ KG-T100|grant update (trip_visibility) on public.tasks to anon;
 KG-T101|create or replace function public.schema_versie() returns text language plpgsql stable security definer set search_path = '' as $$ begin return '20990101000000'; exception when others then raise exception using errcode = sqlstate, message = sqlerrm; end $$;
 KG-T101|grant execute on function public.schema_versie() to public;
 KG-T21|grant usage on schema private to anon;
-KG-T101|alter function public.schema_versie() reset search_path;
+KG-T21|alter function public.schema_versie() reset search_path;
 KG-T21|create function public.schema_versie(p_x integer) returns text language sql security definer set search_path = '' as $$ select 'x' $$;
