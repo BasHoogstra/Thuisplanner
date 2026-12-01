@@ -62,7 +62,8 @@ test.describe("regiebord", () => {
 
   test("Start mijn acties: één voor één, antwoord gaat naar de database", async ({ page }) => {
     await openBord(page);
-    await page.locator("#startknop").click();
+    // desktop: de grote knop in de dagstart; iPhone: de compacte knop in de kop
+    await page.locator("#startknop:visible, #startknop-mobiel:visible").first().click();
     const venster = page.locator("#focus");
     await expect(venster).toBeVisible();
     await expect(page.locator("#focus-teller")).toHaveText("1 van 5");
@@ -138,7 +139,11 @@ test.describe("regiebord", () => {
 
   test("projectfilter: Regiebord toont alleen regiebordwerk", async ({ page }) => {
     await openBord(page);
-    await page.locator("#project").selectOption("Regiebord");
+    // projectknoppen tonen het aantal open acties; Regiebord heeft er geen
+    await expect(page.locator('#projectchips [data-project="Thuisplanner"] .tel')).toHaveText("5");
+    await expect(page.locator('#projectchips [data-project="Regiebord"] .tel')).toHaveCount(0);
+    await page.locator('#projectchips [data-project="Regiebord"]').click();
+    await expect(page.locator('#projectchips [data-project="Regiebord"]')).toHaveAttribute("aria-pressed", "true");
     await expect(page.locator("#dagtitel")).toHaveText("Je hoeft nu niets te doen");
     await page.locator("#t-werk").click();
     await expect(page.locator("#sporen .spoorkaart")).toHaveCount(1);
@@ -216,8 +221,10 @@ test.describe("regiebord", () => {
   test("parkeren tot morgen haalt een actie uit de lijst en zet hem bij Geparkeerd", async ({ page }) => {
     await openBord(page);
     const rij = page.locator('#aandacht [data-id="w:actie-instelling"]');
-    await rij.locator("summary", { hasText: "Parkeren" }).click();
-    await rij.getByRole("button", { name: "Tot morgen" }).click();
+    await rij.getByRole("button", { name: "Parkeer" }).click();
+    await expect(page.locator("#parkeer")).toBeVisible();
+    await page.locator("#parkeer").getByRole("button", { name: "Tot morgen" }).click();
+    await expect(page.locator("#parkeer")).toBeHidden();
     await expect.poll(async () => (await writes(page)).find((w) => w.pad === "wacht/actie-instelling")?.data.geparkeerd_tot ?? null).not.toBeNull();
     await expect(page.locator("#start-tel")).toHaveText("4");
     await expect(page.locator("#geparkeerd-blok")).toBeVisible();
@@ -226,6 +233,59 @@ test.describe("regiebord", () => {
     await page.locator("#geparkeerd-blok > summary").click();
     await page.locator("#geparkeerd").getByRole("button", { name: "Nu oppakken" }).click();
     await expect(page.locator("#start-tel")).toHaveText("5");
+  });
+
+  test("parkeren tot een mijlpaal en tot een afhankelijkheid", async ({ page }) => {
+    await openBord(page);
+    // tot een mijlpaal: krijgt de mijlpaaldatum, zodat het vanzelf terugkomt
+    await page.locator('#aandacht [data-id="w:actie-instelling"]').getByRole("button", { name: "Parkeer" }).click();
+    await page.locator("#parkeer").getByRole("button", { name: /Testmijlpaal/ }).click();
+    await expect.poll(async () => (await writes(page)).findLast((w) => w.pad === "wacht/actie-instelling")?.data.geparkeerd_tot_voorwaarde).toBe("mijlpaal Testmijlpaal");
+    expect((await writes(page)).findLast((w) => w.pad === "wacht/actie-instelling").data.geparkeerd_tot).toBeTruthy();
+    // tot een afhankelijkheid: alleen de voorwaarde; de regie zet het terug
+    await page.locator('#aandacht [data-id="w:akkoord-merge"]').getByRole("button", { name: "Parkeer" }).click();
+    await page.locator("#parkeer-af").fill("#2 is gemerged");
+    await page.locator("#parkeer").getByRole("button", { name: "Parkeer", exact: true }).click();
+    await expect.poll(async () => (await writes(page)).findLast((w) => w.pad === "wacht/akkoord-merge")?.data.geparkeerd_tot_voorwaarde).toBe("#2 is gemerged");
+    await expect(page.locator("#start-tel")).toHaveText("3");
+    // de regie geeft het vrij: dan staat het weer in de lijst
+    await page.evaluate(() => window.__zetDoc("wacht/akkoord-merge", { geparkeerd_vrij: true }));
+    await expect(page.locator("#start-tel")).toHaveText("4");
+  });
+
+  test("Codex-review: alleen het bovenste venster is bedienbaar en meldingen blijven bereikbaar", async ({ page }) => {
+    await openBord(page);
+    // parkeren vanuit Start mijn acties: het actievenster eronder is inert
+    await page.locator("#startknop:visible, #startknop-mobiel:visible").first().click();
+    await page.locator("#focus").getByRole("button", { name: "Parkeer" }).click();
+    await expect(page.locator("#focus")).toHaveJSProperty("inert", true);
+    await expect(page.locator("#parkeer")).toHaveJSProperty("inert", false);
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#parkeer")).toBeHidden();
+    await expect(page.locator("#focus")).toHaveJSProperty("inert", false);
+    await page.keyboard.press("Escape");
+    // vaak openen en sluiten: de stapeling loopt niet op tot boven de meldingen
+    for (let i = 0; i < 12; i++) { await page.locator("#zoekknop").click(); await page.keyboard.press("Escape"); }
+    await page.locator("#startknop:visible, #startknop-mobiel:visible").first().click();
+    const z = await page.locator("#focus").evaluate((e) => Number(getComputedStyle(e).zIndex));
+    const t = await page.locator("#toast").evaluate((e) => Number(getComputedStyle(e).zIndex));
+    expect(z).toBeLessThan(t);
+  });
+
+  test("Codex-review: projectknop houdt de toetsenbordfocus na kiezen", async ({ page }) => {
+    await openBord(page);
+    await page.locator('#projectchips [data-project="Regiebord"]').focus();
+    await page.keyboard.press("Enter");
+    await expect(page.locator('#projectchips [data-project="Regiebord"]')).toBeFocused();
+  });
+
+  test("thema wisselen naar licht en terug", async ({ page }) => {
+    await openBord(page);
+    await expect(page.locator("html")).not.toHaveAttribute("data-theme", "light");
+    await page.locator("#themaknop").click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    await page.reload();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   });
 
   test("geweigerde database: duidelijke melding in plaats van eeuwig laden", async ({ page }) => {
