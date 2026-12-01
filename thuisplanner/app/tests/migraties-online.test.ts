@@ -55,10 +55,10 @@ describe('het oordeel', () => {
 
 // Een nagebootste PostgREST op 127.0.0.1: per test een antwoord.
 let server: Server, url = '', antwoord: { status: number; body: string } = { status: 200, body: '"20261201120000"' };
-const gezien: { sleutel?: string; pad?: string }[] = [];
+const gezien: { sleutel?: string; pad?: string; bearer?: string }[] = [];
 beforeAll(async () => {
   server = createServer((req, res) => {
-    gezien.push({ sleutel: req.headers.apikey as string, pad: req.url });
+    gezien.push({ sleutel: req.headers.apikey as string, pad: req.url, bearer: req.headers.authorization });
     res.writeHead(antwoord.status, { 'Content-Type': 'application/json' }).end(antwoord.body);
   });
   await new Promise<void>(r => server.listen(0, '127.0.0.1', r));
@@ -70,7 +70,14 @@ describe('lezen van de online stand', () => {
   it('een versie: via rpc/schema_versie, met de publieke sleutel', async () => {
     antwoord = { status: 200, body: '"20261127120000"' };
     expect(await leesOnlineVersie({ url, sleutel: 'publiek' })).toEqual({ versie: '20261127120000' });
-    expect(gezien.at(-1)).toEqual({ sleutel: 'publiek', pad: '/rest/v1/rpc/schema_versie' });
+    expect(gezien.at(-1)).toEqual({ sleutel: 'publiek', pad: '/rest/v1/rpc/schema_versie', bearer: undefined });
+  });
+  it('de klassieke anon-sleutel (JWT) gaat ook als Bearer mee; een publishable key alleen als apikey', async () => {
+    antwoord = { status: 200, body: '"20261127120000"' };
+    await leesOnlineVersie({ url, sleutel: 'eyJhbGciOiJIUzI1NiJ9.x.y' });
+    expect(gezien.at(-1)?.bearer).toBe('Bearer eyJhbGciOiJIUzI1NiJ9.x.y');
+    await leesOnlineVersie({ url, sleutel: 'sb_publishable_abc' });
+    expect(gezien.at(-1)).toMatchObject({ sleutel: 'sb_publishable_abc', bearer: undefined });
   });
   it('de functie bestaat niet (PGRST202): ontbreekt', async () => {
     antwoord = { status: 404, body: '{"code":"PGRST202","message":"x"}' };
