@@ -495,6 +495,7 @@ details.blok > summary{font-family:var(--kop)}
     <span id="bijgewerkt"></span>
   </div>
   <div class="regie-waarschuwing" id="regie-waarschuwing" role="alert" hidden></div>
+  <div class="regie-waarschuwing" id="schrijfrecht" role="alert" hidden style="background:var(--let-z);color:var(--let)">Je bekijkt dit bord niet als eigenaar. Lezen kan, maar versturen, antwoorden en "Gedaan" worden door claude.ai geweigerd. Open het bord via je eigen claude.ai-account (op de iPhone in de Claude-app of ingelogd in Safari).</div>
 
   <nav class="tabs" aria-label="Onderdelen"><div class="tablijst" role="tablist" id="tablijst"></div></nav>
 
@@ -918,10 +919,37 @@ document.getElementById("inbox-tekst").addEventListener("paste",e=>{
 /* Enter verstuurt; Shift+Enter een nieuwe regel. Niet tijdens het samenstellen van tekens (IME). Op de iPhone geeft Enter een nieuwe regel. */
 document.getElementById("inbox-tekst").addEventListener("keydown",e=>{ if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing&&!OP_TELEFOON){ e.preventDefault(); document.getElementById("inbox-form").requestSubmit(); } });
 document.getElementById("inbox-bestand").addEventListener("change",e=>{ for(const f of [...e.target.files]) GEPLAKT.push(f); e.target.value=""; toonBestanden(); });
-async function naarInbox(velden, files){
-  const bijlagen=[];
-  if(files.length){ if(!ASSETS) throw new Error("bijlagen"); for(const f of files){ const r=await ASSETS.upload(f); bijlagen.push({id:r.id, naam:f.name, type:r.contentType}); } }
-  await DB.collection("inbox").add({ ...velden, bijlagen, status:"nieuw", verstuurd_op:new Date().toISOString() });
+/* ---------- betrouwbaar schrijven ----------
+   De database weigert schrijfacties van elke weergave die niet als eigenaar is ingelogd (code invalid_argument; het bord
+   is met een link gedeeld) en na een wijziging van het delen terwijl de pagina openstaat (code revoked). Daarom: vooraf
+   controleren of je als eigenaar kijkt, per foutcode een duidelijke uitleg, één automatische herhaling bij een tijdelijke
+   storing, en per bericht één vaste document-id met een controle vóór een nieuwe poging (nooit dubbel). */
+let EIGENAAR=null; // null = nog onbekend
+function foutUitleg(err){
+  const c=err&&err.code;
+  if(c==="invalid_argument") return "Geweigerd: je bekijkt het bord niet als eigenaar. Open het via je eigen claude.ai-account (op de iPhone in de Claude-app of ingelogd in Safari) en probeer opnieuw. (code: invalid_argument)";
+  if(c==="revoked"||c==="not_granted") return "De toegang tot het bord is intussen gewijzigd. Herlaad de pagina en probeer opnieuw. (code: "+c+")";
+  if(c==="quota_exceeded") return "Het bord is vol; de regie moet oude berichten opruimen. (code: quota_exceeded)";
+  if(c==="resource_exhausted"||c==="unavailable") return "Tijdelijke storing bij claude.ai. Probeer het over een minuut opnieuw. (code: "+c+")";
+  return "Niet gelukt"+(c?" (code: "+c+")":"")+". Probeer het opnieuw.";
+}
+const wachtEven=ms=>new Promise(r=>setTimeout(r,ms));
+async function metHerhaling(stap){ try{ return await stap(); }catch(e){ if(e&&(e.code==="unavailable"||e.code==="resource_exhausted")){ await wachtEven(700+Math.random()*900); return await stap(); } throw e; } }
+function nieuwId(){ return "i"+Date.now().toString(36)+Math.random().toString(36).slice(2,8); }
+function tekenSchrijfrecht(){ document.getElementById("schrijfrecht").hidden=EIGENAAR!==false; const k=document.getElementById("inbox-verstuur"); if(!INBOX_BEZIG) k.disabled=EIGENAAR===false; }
+/* Per bericht één vaste id: een nieuwe poging schrijft hetzelfde document, nooit een tweede. */
+let INBOX_POGING=null;
+async function naarInbox(velden, files, sleutel){
+  if(EIGENAAR===false) throw {code:"invalid_argument"};
+  if(!INBOX_POGING||INBOX_POGING.sleutel!==sleutel||files.length) INBOX_POGING={sleutel, id:nieuwId()};
+  const ref=DB.collection("inbox").doc(INBOX_POGING.id);
+  const al=await metHerhaling(()=>ref.get()).catch(()=>null);
+  if(!(al&&al.exists)){
+    const bijlagen=[];
+    if(files.length){ if(!ASSETS) throw new Error("bijlagen"); for(const f of files){ const r=await ASSETS.upload(f); bijlagen.push({id:r.id, naam:f.name, type:r.contentType}); } }
+    await metHerhaling(()=>ref.set({ ...velden, bijlagen, status:"nieuw", verstuurd_op:new Date().toISOString() }));
+  }
+  INBOX_POGING=null;
 }
 /* Tegen dubbel versturen (Enter tijdens uploaden, dubbel tikken): één verzending tegelijk, en de sleutel van een
    verzonden bericht telt als "al in de inbox" tot de database het bericht terugmeldt. */
@@ -939,12 +967,12 @@ document.getElementById("inbox-form").addEventListener("submit", async e=>{
   INBOX_BEZIG=true; knop.disabled=true; zet("inbox-status", files.length?"Bijlagen uploaden…":"Versturen…");
   try{
     const velden={ tekst, sleutel }; if(inboxSoort) velden.soort=inboxSoort; if(project!=="alle") velden.project=project;
-    await naarInbox(velden, files); if(tekst) VERZONDEN.add(sleutel);
+    await naarInbox(velden, files, sleutel); if(tekst) VERZONDEN.add(sleutel);
     ta.value=""; GEPLAKT.length=0; toonBestanden(); inboxSoort=null; tekenSoortchips();
-    zet("inbox-status","Verzonden. De regie bevestigt de ontvangst hieronder.","ok");
+    zet("inbox-status","Verzonden en opgeslagen. De regie bevestigt de ontvangst hieronder.","ok");
   }catch(err){
-    zet("inbox-status", err&&err.message==="bijlagen" ? "Bijlagen kunnen hier niet worden opgeslagen. Verstuur zonder bijlage of open het bord als eigenaar." : "Niet verstuurd. Je tekst staat er nog; probeer het opnieuw.","fout");
-  }finally{ knop.disabled=false; INBOX_BEZIG=false; }
+    zet("inbox-status", err&&err.message==="bijlagen" ? "Bijlagen kunnen hier niet worden opgeslagen. Verstuur zonder bijlage of open het bord als eigenaar." : "Niet verstuurd; je tekst staat er nog. "+foutUitleg(err),"fout");
+  }finally{ INBOX_BEZIG=false; knop.disabled=EIGENAAR===false; }
 });
 /* Inspreken: alleen waar het toestel het aanbiedt (de `dictation`-mogelijkheid). Op de iPhone werkt de microfoon van het toetsenbord altijd. */
 let DICT=null, dicteert=false, dictBasis="";
@@ -979,7 +1007,7 @@ async function zetGedaan(w, aan){
       else toon("Teruggezet in je actielijst.");
     }catch(e){
       LOKAAL_GEDAAN.delete(w._id); plan();
-      toon("Niet opgeslagen. De actie staat weer in je lijst; probeer het opnieuw.", null, true);
+      toon("Niet opgeslagen; de actie staat weer in je lijst. "+foutUitleg(e), null, true);
     }
   });
   if(!gestart) toon("Even geduld: de vorige wijziging wordt nog opgeslagen.");
@@ -1015,10 +1043,14 @@ async function stuurAntwoord(w, tekst){
   await eenTegelijk("w:"+w._id, async()=>{
     for(const t of document.querySelectorAll(".antwoordtekst")) if(t.closest('[data-id="w:'+CSS.escape(w._id)+'"]')){ t.value=""; t.blur(); }
     const op=new Date().toISOString(); LOKAAL_ANTWOORD.set(w._id,{tekst,op}); plan();
+    const ref=DB.collection("wacht").doc(w._id);
     try{
-      await DB.collection("wacht").doc(w._id).update({antwoord:tekst, antwoord_op:op, antwoord_verwerkt:false});
-      toon("Antwoord verstuurd; de regie zet het binnen 5 minuten door naar de sessie.", ()=>trekAntwoordIn(w));
-    }catch(e){ LOKAAL_ANTWOORD.delete(w._id); plan(); toon("Niet opgeslagen. Je antwoord staat weer open; probeer het opnieuw.", null, true); }
+      if(EIGENAAR===false) throw {code:"invalid_argument"};
+      /* Vóór een (her)poging: staat dit antwoord er al? Dan niet opnieuw schrijven (de regie stuurt het nooit dubbel). */
+      await metHerhaling(async()=>{ const s=await ref.get().catch(()=>null); const d=s&&s.exists?s.data():null;
+        if(d && d.antwoord===tekst && d.antwoord_op) return; await ref.update({antwoord:tekst, antwoord_op:op, antwoord_verwerkt:false}); });
+      toon("Antwoord opgeslagen; de regie zet het binnen 5 minuten letterlijk door naar de sessie.", ()=>trekAntwoordIn(w));
+    }catch(e){ LOKAAL_ANTWOORD.delete(w._id); plan(); toon("Niet opgeslagen; je antwoord staat weer open. "+foutUitleg(e), null, true); }
   });
 }
 /* Intrekken kan alleen zolang de regie het antwoord nog niet heeft doorgestuurd. */
@@ -1030,7 +1062,7 @@ async function trekAntwoordIn(w){
       if(d.antwoord_verwerkt===true){ toon("Niet ingetrokken: de regie heeft je antwoord al doorgestuurd naar de sessie.", null, true); return; }
       LOKAAL_ANTWOORD.delete(w._id); plan();
       await DB.collection("wacht").doc(w._id).update({antwoord:null, antwoord_op:null, antwoord_verwerkt:null}); toon("Antwoord ingetrokken.");
-    }catch(e){ toon("Intrekken lukte niet; de regie kan het al hebben doorgestuurd.", null, true); }
+    }catch(e){ toon("Intrekken lukte niet. "+foutUitleg(e), null, true); }
   });
 }
 function antwoordBlok(w){
@@ -1679,10 +1711,10 @@ document.getElementById("nieuw-form").addEventListener("submit", async e=>{
   const sleutel=sleutelVan(tekst);
   if(alInInbox(sleutel)){ zet("nieuw-status","Dit werkpakket staat al in de inbox.","fout"); return; }
   const k=document.getElementById("nieuw-verstuur"); if(k.disabled) return; k.disabled=true; zet("nieuw-status","Versturen…");
-  try{ await naarInbox({tekst, sleutel, soort:"werkpakket", project:proj, werkpakket:{titel, doel, criteria, modus, project:proj}}, []); VERZONDEN.add(sleutel);
+  try{ await naarInbox({tekst, sleutel, soort:"werkpakket", project:proj, werkpakket:{titel, doel, criteria, modus, project:proj}}, [], sleutel); VERZONDEN.add(sleutel);
     for(const id of ["wp-titel","wp-doel","wp-criteria"]) document.getElementById(id).value="";
     sluitVenster("nieuw"); kiesTab("vandaag"); toon("Werkpakket naar de regie gestuurd; je ziet de status in de inbox.");
-  }catch(err){ zet("nieuw-status","Niet verstuurd; je tekst staat er nog. Probeer het opnieuw.","fout"); }
+  }catch(err){ zet("nieuw-status","Niet verstuurd; je tekst staat er nog. "+foutUitleg(err),"fout"); }
   finally{ k.disabled=false; }
 });
 
@@ -1735,7 +1767,7 @@ function tekenAlles(){
   const open=new Set([...document.querySelectorAll("main details[open]")].map(sleutelD));
   const y=window.scrollY;
   const m=S.meta||{}; const b=document.getElementById("bijgewerkt"); const r=relatief(m.bijgewerkt_iso); b.textContent=r?("Stand bijgewerkt "+r):(m.bijgewerkt?("Stand bijgewerkt "+m.bijgewerkt):"");
-  tekenProjectkeuze(); tekenRegieStatus(); tekenDagstart(); tekenInbox(); tekenTodo(); tekenRisico(); tekenProjecten(); tekenAutonoom(); tekenRegietijd(); tekenLinks(); tekenKosten();
+  tekenProjectkeuze(); tekenRegieStatus(); tekenSchrijfrecht(); tekenDagstart(); tekenInbox(); tekenTodo(); tekenRisico(); tekenProjecten(); tekenAutonoom(); tekenRegietijd(); tekenLinks(); tekenKosten();
   tekenTabs(); tekenTelefoon(); tekenWerk(); tekenMigraties(); tekenOmgeving(); tekenSchema(); tekenPlanning(); tekenVandaag(); tekenBesluiten(); tekenHistorie(); tekenTesten(); tekenFocus();
   for(const d of document.querySelectorAll("main details")) if(open.has(sleutelD(d))) d.open=true;
   if(Math.abs(window.scrollY-y)>1) window.scrollTo(0,y);
@@ -1799,7 +1831,7 @@ tekenLegenda(); tekenSoortchips(); tabUitHash(); tekenAlles();
       if(c==="inbox") for(const k of [...VERZONDEN]) if(S.inbox.some(b=>b.sleutel===k)) VERZONDEN.delete(k);
       plan(); }, fout);
   /* Regietijd: alleen de eigenaar wordt gemeten (de pagina kan ook door anderen worden bekeken). */
-  window.claude.use("user").then(async u=>{ MAG_METEN=!!(u && await u.isOwner()); plan(); }).catch(()=>{});
+  window.claude.use("user").then(async u=>{ const o=u?!!(await u.isOwner()):null; EIGENAAR=o; MAG_METEN=!!o; plan(); }).catch(()=>{});
   const grens=dagSleutel(new Date(Date.now()-13*864e5));
   db.collection("regietijd").where("dag",">=",grens).onSnapshot(q=>{ S.regietijd=q.docs.map(d=>({...d.data(), _id:d.id}));
     if(tijdBasis===null){ const eigen=S.regietijd.find(r=>r._id===tijdDag+"_"+APPARAAT); tijdBasis=Number(eigen?.seconden)||0; }
