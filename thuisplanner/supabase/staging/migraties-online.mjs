@@ -73,7 +73,8 @@ export async function leesOnlineVersie({ url, sleutel, fetchImpl = globalThis.fe
   let r;
   try {
     r = await fetchImpl(`${url.replace(/\/$/, '')}/rest/v1/rpc/schema_versie`, {
-      method: 'POST', headers: { apikey: sleutel, Authorization: `Bearer ${sleutel}`, 'Content-Type': 'application/json' }, body: '{}',
+      // De klassieke anon-sleutel (een JWT) mag ook als Bearer; een nieuwe publishable key (sb_publishable_…) alleen als apikey.
+      method: 'POST', headers: { apikey: sleutel, ...(sleutel.startsWith('eyJ') ? { Authorization: `Bearer ${sleutel}` } : {}), 'Content-Type': 'application/json' }, body: '{}',
       signal: AbortSignal.timeout(20_000),
     });
   } catch (e) { throw new Error(`Supabase niet bereikbaar (${e?.name ?? 'fout'}).`); }
