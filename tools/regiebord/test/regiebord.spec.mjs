@@ -365,6 +365,37 @@ test.describe("regiebord", () => {
     await expect(page.locator("#focus-teller")).toContainText("2 van 4");
   });
 
+  test("ontwerp v5: aanbevolen en gevolg op de kaart, uitstellen in één tik, weekoverzicht", async ({ page }, info) => {
+    await openBord(page);
+    const kaart = page.locator('#aandacht [data-id="w:besluit-kleur"]');
+    await expect(kaart.locator(".aanbevolen")).toContainText("Groen past bij de huisstijl.");
+    // één tik: volgende week
+    await page.locator('#aandacht [data-id="w:actie-instelling"]').getByRole("button", { name: "Volgende week" }).click();
+    await expect.poll(async () => (await writes(page)).find((w) => w.pad === "wacht/actie-instelling")?.data.geparkeerd_tot ?? null).not.toBeNull();
+    const tot = new Date((await writes(page)).find((w) => w.pad === "wacht/actie-instelling").data.geparkeerd_tot);
+    expect(tot.getDay()).toBe(1); // maandag
+    expect(tot.getTime()).toBeGreaterThan(Date.now());
+    await expect(page.locator("#start-tel")).toHaveText("4");
+    // weekoverzicht via het snelmenu, met echte tellingen en eerlijk "niet beschikbaar"
+    await page.keyboard.press("Control+k");
+    await page.locator("#zoekveld").fill("weekoverzicht");
+    await page.locator("#zoekres button", { hasText: "Weekoverzicht" }).click();
+    await expect(page.locator("#week")).toBeVisible();
+    await expect(page.locator("#week-lijf")).toContainText("besluiten genomen");
+    await expect(page.locator("#week-lijf")).toContainText("Niet beschikbaar");
+    await expect(page.locator("#week-lijf")).toContainText("1");
+  });
+
+  test("ontwerp v5: S stelt uit tot morgenochtend in Start mijn acties", async ({ page }, info) => {
+    test.skip(info.project.name === "iphone", "sneltoetsen zijn voor het toetsenbord");
+    await openBord(page);
+    await page.locator("#startknop").click();
+    await page.locator("#focus-lijf").click({ position: { x: 5, y: 5 } });
+    await page.keyboard.press("s");
+    await expect.poll(async () => (await writes(page)).find((w) => w.pad === "wacht/besluit-kleur")?.data.geparkeerd_tot ?? null).not.toBeNull();
+    await expect(page.locator("#focus-teller")).toContainText("van 4");
+  });
+
   test("thema wisselen naar licht en terug", async ({ page }) => {
     await openBord(page);
     await expect(page.locator("html")).not.toHaveAttribute("data-theme", "light");

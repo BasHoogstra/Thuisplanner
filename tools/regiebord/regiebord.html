@@ -463,6 +463,14 @@ details.blok > summary{font-family:var(--kop)}
 .alleenmobiel{display:none}
 @media (max-width:760px){.alleenmobiel{display:inline-flex}.startknop{display:none}}
 /* Rustmodus, logboek en lopende taken (ontwerp v4) */
+.aanbevolen{grid-column:2 / -1;display:grid;gap:3px;font-size:.86rem;border-left:3px solid var(--mint-rand);padding:2px 0 2px 10px;min-width:0;overflow-wrap:anywhere}
+.aanbevolen b{font:600 .7rem var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--mint)}
+.aanbevolen .gevolg{color:var(--zacht)}
+.aanbevolen .gevolg b{color:var(--zacht)}
+.weektegels{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+@media (max-width:560px){.weektegels{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.weektegel{background:var(--vlak2);border:1px solid var(--lijn);border-radius:16px;padding:12px;display:grid;gap:2px}
+#week .ilbl{font:700 .66rem/1.2 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--zacht)}
 .tabkort{display:none}
 @media (max-width:760px){.tablang{display:none}.tabkort{display:inline}}
 body.rust .zijkolom{display:none}
@@ -496,6 +504,7 @@ body.rust .vandaag-grid{grid-template-columns:minmax(0,1fr)}
     </div>
     <div class="kopacties">
       <button type="button" class="knop hoofd alleenmobiel" id="startknop-mobiel" aria-label="Start mijn acties"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg>Acties <span class="tel" id="start-tel-mobiel">0</span></button>
+      <button type="button" class="knop stil alleencomputer" id="weekknop" title="Weekoverzicht"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg><span class="tekstlabel">Week</span></button>
       <button type="button" class="knop stil alleencomputer" id="rustknop" aria-pressed="false" aria-label="Rustmodus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></svg></button>
       <button type="button" class="knop stil" id="themaknop" aria-label="Licht of donker thema"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
       <button type="button" class="knop stil" id="zoekknop" aria-label="Zoeken"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><span class="tekstlabel">Zoeken</span> <span class="toets">/</span></button>
@@ -751,6 +760,14 @@ body.rust .vandaag-grid{grid-template-columns:minmax(0,1fr)}
   <div class="vensterkaart" style="max-width:520px">
     <div class="vensterkop"><span class="vtitel" id="parkeer-titel">Parkeren</span><button type="button" class="sluit" data-sluit aria-label="Sluiten">✕</button></div>
     <div class="vensterlijf" id="parkeer-lijf"></div>
+  </div>
+</div>
+
+<!-- Weekoverzicht (ontwerp v5, echte gegevens) -->
+<div class="venster" id="week" hidden role="dialog" aria-modal="true" aria-labelledby="week-titel">
+  <div class="vensterkaart" style="max-width:600px">
+    <div class="vensterkop"><span class="vtitel" id="week-titel">Weekoverzicht · afgelopen 7 dagen</span><button type="button" class="sluit" data-sluit aria-label="Sluiten">✕</button></div>
+    <div class="vensterlijf" id="week-lijf"></div>
   </div>
 </div>
 
@@ -1139,7 +1156,15 @@ function openParkeer(w){
   const ar=el("div","inbox-rij"); ar.append(ai,ab); av.append(al,ar,el("div","hulp","De regie zet het besluit terug in je lijst zodra dit klaar is.")); lijf.append(av);
   openVenster("parkeer"); snel.querySelector("button").focus();
 }
-function parkeerKnop(w){ const b=el("button","gedaan"); b.type="button"; b.append(svg("klok"),"Parkeer"); b.addEventListener("click",()=>openParkeer(w)); return b; }
+/* Uitstellen in één tik (ontwerp v5): morgenochtend 08:00 of volgende week maandag 08:00; "Meer…" opent het parkeervenster. */
+function volgendeMaandag(){ const nu=new Date(); const dag=new Date(dagSleutel(nu)+"T08:00:00"); const wd=dag.getDay(); dag.setDate(dag.getDate()+(((8-wd)%7)||7)); return dag.toISOString(); }
+function parkeerKnop(w){
+  const f=document.createDocumentFragment();
+  const m=el("button","gedaan"); m.type="button"; m.append(svg("klok"),"Morgenochtend"); m.title="Uitstellen tot morgen 08:00"; m.addEventListener("click",()=>parkeer(w,ochtendOver(1)));
+  const v=el("button","gedaan"); v.type="button"; v.append(svg("kalender"),"Volgende week"); v.title="Uitstellen tot maandag 08:00"; v.addEventListener("click",()=>parkeer(w,volgendeMaandag()));
+  const x=el("button","gedaan","Parkeer…"); x.type="button"; x.title="Tot een datum, mijlpaal of afhankelijkheid"; x.addEventListener("click",()=>openParkeer(w));
+  f.append(m,v,x); return f;
+}
 function geparkeerdeActies(){ return S.wacht.filter(w=>w.status!=="afgehandeld"&&inProject(w)&&geparkeerd(w)); }
 function openActies(){
   return S.wacht.filter(w=>w.status!=="afgehandeld"&&!gemeld(w)&&klaarVoor(w)&&!loopt(w)&&inProject(w)&&!geparkeerd(w)).sort((a,b)=>
@@ -1184,6 +1209,11 @@ function actieRij(w, open){
     }
     li.append(st);
   }
+  /* Ontwerp v5: het advies en het gevolg van wachten staan direct op de kaart (kort), de rest achter de uitklapper. */
+  if((w.advies||w.als_wachten) && !open){ const ag=el("div","aanbevolen");
+    if(w.advies){ const r=el("div"); r.append(el("b",null,"Aanbevolen: "), w.advies); ag.append(r); }
+    if(w.als_wachten){ const r=el("div","gevolg"); r.append(el("b",null,"Als je wacht: "), w.als_wachten); ag.append(r); }
+    li.append(ag); }
   if(kanAntwoorden(w) && DB && w._id && !gemeld(w)) li.append(antwoordBlok(w));
   else if(altijdMens(w)) li.append(el("div","akkoordnoot","Dit akkoord (commit, merge, uitrol, database of kosten) geef je in de chat van de sessie of op GitHub; de beveiliging van Claude laat dat niet via het bord lopen."));
   const onder=el("div","onder");
@@ -1202,7 +1232,7 @@ function actieRij(w, open){
     else onder.append(parkeerKnop(w));
   }
   const vk=el("div","vakken");
-  for(const v of [vak("advies","lamp","Advies",w.advies), vak("","vraag","Waarom",w.waarom), vak("","zandloper","Als je wacht",w.als_wachten), vak("","kalender","Planning",w.planning)]) if(v) vk.append(v);
+  for(const v of [open?vak("advies","lamp","Advies",w.advies):null, vak("","vraag","Waarom",w.waarom), open?vak("","zandloper","Als je wacht",w.als_wachten):null, vak("","kalender","Planning",w.planning)]) if(v) vk.append(v);
   const extra=tech([["Toelichting",w.toelichting],["Van",w.van],["Sinds",w.sinds],["Soort",w.soort]]);
   if(vk.childNodes.length||extra){
     if(open){ if(vk.childNodes.length) onder.append(vk); if(extra) onder.append(extra); }
@@ -1714,6 +1744,7 @@ document.addEventListener("keydown",e=>{
     const w=focusLijst()[FOCUS.i]; if(!w) return; const k=e.key.toLowerCase();
     if(k==="l"){ e.preventDefault(); document.getElementById("focus-later").click(); }
     else if(k==="p"){ e.preventDefault(); openParkeer(w); }
+    else if(k==="s"){ e.preventDefault(); parkeer(w, ochtendOver(1)); }
     else if(e.key==="Enter"&&!(e.target&&e.target.closest&&e.target.closest("button,a"))){ const adv=adviesKeuze(w); if(adv){ e.preventDefault(); stuurAntwoord(w, adv); } }
   }
 });
@@ -1737,7 +1768,7 @@ function tekenFocus(){
   const ul=el("ul","acties"); ul.append(actieRij(l[FOCUS.i], true)); lijf.append(ul);
   document.getElementById("focus-vorige").disabled=FOCUS.i===0;
   document.getElementById("focus-later").textContent=l.length>1?"Later, volgende →":"Later";
-  if(!OP_TELEFOON){ const adv=adviesKeuze(l[FOCUS.i]); lijf.append(el("div","meta",(adv?"Enter = geadviseerd antwoord · ":"")+"L = later · P = parkeren · Esc = sluiten")); }
+  if(!OP_TELEFOON){ const adv=adviesKeuze(l[FOCUS.i]); lijf.append(el("div","meta",(adv?"Enter = geadviseerd antwoord · ":"")+"S = morgenochtend · L = later · P = parkeren · Esc = sluiten")); }
 }
 document.getElementById("startknop").addEventListener("click",startFocus);
 document.getElementById("startknop-mobiel").addEventListener("click",startFocus);
@@ -1785,6 +1816,7 @@ function snelacties(){ return [
   ["Nieuw werkpakket", ()=>document.getElementById("nieuwknop").click(), "nieuw werkpakket opdracht"],
   ...TABS.map(([k,l],i)=>["Ga naar "+l+" ("+(i+1)+")", ()=>kiesTab(k), "ga naar "+l]),
   [RUST?"Rustmodus uit":"Rustmodus aan", ()=>zetRust(!RUST), "rustmodus rust focus zijbalk"],
+  ["Weekoverzicht", ()=>openWeek(), "weekoverzicht week samenvatting"],
   ["Thema wisselen (licht/donker)", ()=>document.getElementById("themaknop").click(), "thema licht donker"],
 ]; }
 function toonZoek(q){
@@ -1803,6 +1835,28 @@ function toonZoek(q){
 document.getElementById("zoekveld").addEventListener("input",e=>toonZoek(e.target.value));
 document.getElementById("zoekveld").addEventListener("keydown",e=>{ if(e.key==="Enter"){ const b=document.querySelector("#zoekres button"); if(b){ e.preventDefault(); b.click(); } } });
 document.getElementById("zoekknop").addEventListener("click",openZoek);
+/* Weekoverzicht: alleen echte gegevens uit de afgelopen 7 dagen. Wat geen bron heeft, staat er als niet beschikbaar. */
+function openWeek(){
+  const lijf=document.getElementById("week-lijf"); lijf.replaceChildren(); const grens=Date.now()-7*864e5;
+  const binnen=iso=>(parse(iso)?.getTime()||0)>=grens;
+  const af=S.historie.filter(h=>inProject(h)&&binnen(h.datum)&&h.soort!=="besluit");
+  const bes=besluiten().filter(b=>binnen(b.iso));
+  const uit=geparkeerdeActies();
+  const per=minutenPerDag(); const dagen=[]; for(let i=1;i<=7;i++){ const d=dagSleutel(new Date(Date.now()-i*864e5)); if(per[d]) dagen.push(per[d]/60); }
+  const gem=dagen.length?Math.round(dagen.reduce((s,x)=>s+x,0)/dagen.length):null;
+  const tegels=el("div","weektegels");
+  const tegel=(n,l,sub)=>{ const t=el("div","weektegel"); t.append(el("div","getal",n), el("div","meta",l)); if(sub) t.append(el("div","zijnoot",sub)); tegels.append(t); };
+  tegel(String(af.length),"afgerond, uitgerold of live");
+  tegel(String(bes.length),"besluiten genomen");
+  tegel(gem!=null?gem+" min":"–","gem. regietijd per dag", gem!=null?("gemeten op "+dagen.length+(dagen.length===1?" dag":" dagen")+" · norm "+NORM_MIN):"nog geen metingen");
+  tegel(String(uit.length),"uitgesteld (geparkeerd)");
+  lijf.append(tegels);
+  if(af.length){ lijf.append(el("div","ilbl","Belangrijkste resultaten")); const ul=el("div","logboek"); for(const h of af.sort((a,b)=>String(b.datum).localeCompare(String(a.datum))).slice(0,6)) ul.append(gebeurtenis(h,false)); lijf.append(ul); }
+  if(uit.length){ lijf.append(el("div","ilbl","Doorgeschoven")); const ul=el("ul","lijst"); for(const w of uit.slice(0,5)){ const li=el("li","kort"); li.append(el("b",null,(w.actie||w.wat||w.vraag)+" — "), parkeerTekst(w)); ul.append(li);} lijf.append(ul); }
+  lijf.append(el("div","zijnoot","Niet beschikbaar: \"fouten zelf hersteld\" — daar is nog geen bron voor (komt met het overdrachtslogboek, RA-6). Regietijd telt alleen de tijd op dit bord."));
+  openVenster("week");
+}
+document.getElementById("weekknop").addEventListener("click",openWeek);
 /* Rustmodus: verbergt de zijkolom (inbox, projecten, meting, links, kosten) op de computer; per browser onthouden. */
 let RUST=opslag("regie-rust")==="1";
 function zetRust(aan){ RUST=!!aan; opslag("regie-rust",RUST?"1":"0"); document.body.classList.toggle("rust",RUST); const k=document.getElementById("rustknop"); k.setAttribute("aria-pressed",String(RUST)); k.title=RUST?"Rustmodus uit":"Rustmodus aan (zijkolom verbergen)"; }
