@@ -114,6 +114,8 @@ describe('het script, zoals de GitHub-job en de build het aanroepen', { timeout:
     const r = await draai(['--basis', 'HEAD']);
     expect(r.status, r.stderr).toBe(0);
     expect(r.stdout).toContain('schema_versie');
+    expect(r.stdout).toContain('doorgelaten zonder vergelijking');
+    expect(r.stdout).not.toContain('staan online');
   });
   it('schema_versie ontbreekt zonder basis (de build): exit 1', async () => {
     antwoord = { status: 404, body: '{"code":"PGRST202"}' };
