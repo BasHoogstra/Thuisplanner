@@ -279,6 +279,44 @@ test.describe("regiebord", () => {
     await expect(page.locator('#projectchips [data-project="Regiebord"]')).toBeFocused();
   });
 
+  test("antwoordfunctie: niet-eigenaar krijgt vooraf uitleg en de knop is uit", async ({ page }) => {
+    await openBord(page, { opties: { eigenaar: false, schrijfFout: "invalid_argument" } });
+    await expect(page.locator("#schrijfrecht")).toBeVisible();
+    await expect(page.locator("#inbox-verstuur")).toBeDisabled();
+  });
+
+  test("antwoordfunctie: weigering noemt oorzaak en code, tekst blijft staan", async ({ page }) => {
+    await openBord(page, { opties: { schrijfFout: "invalid_argument" } });
+    await page.evaluate(() => { EIGENAAR = null; });
+    await page.locator("#inbox-tekst").fill("Geweigerd bericht");
+    await page.locator("#inbox-verstuur").click();
+    await expect(page.locator("#inbox-status")).toContainText("niet als eigenaar");
+    await expect(page.locator("#inbox-status")).toContainText("invalid_argument");
+    await expect(page.locator("#inbox-tekst")).toHaveValue("Geweigerd bericht");
+    // antwoordknop: zelfde uitleg
+    await page.locator('#aandacht [data-id="w:besluit-kleur"] .keuze').first().click();
+    await expect(page.locator("#toast-tekst")).toContainText("invalid_argument");
+  });
+
+  test("antwoordfunctie: tijdelijke storing wordt één keer automatisch herhaald, zonder dubbel", async ({ page }) => {
+    await openBord(page, { opties: { eenmaalFout: "unavailable" } });
+    await page.locator("#inbox-tekst").fill("Storing-test");
+    await page.locator("#inbox-verstuur").click();
+    await expect(page.locator("#inbox-status")).toContainText("opgeslagen", { timeout: 5000 });
+    expect((await writes(page)).filter((w) => w.pad.startsWith("inbox/") && w.op === "set").length).toBe(1);
+  });
+
+  test("antwoordfunctie: na een mislukte poging schrijft opnieuw proberen hetzelfde document", async ({ page }) => {
+    await openBord(page, { opties: { eenmaalFout: "revoked" } });
+    await page.locator("#inbox-tekst").fill("Herhaal-test");
+    await page.locator("#inbox-verstuur").click();
+    await expect(page.locator("#inbox-status")).toContainText("Herlaad");
+    await page.locator("#inbox-verstuur").click();
+    await expect(page.locator("#inbox-status")).toContainText("opgeslagen");
+    const paden = new Set((await writes(page)).filter((w) => w.pad.startsWith("inbox/")).map((w) => w.pad));
+    expect(paden.size).toBe(1);
+  });
+
   test("thema wisselen naar licht en terug", async ({ page }) => {
     await openBord(page);
     await expect(page.locator("html")).not.toHaveAttribute("data-theme", "light");
