@@ -386,6 +386,38 @@ test.describe("regiebord", () => {
     await expect(page.locator("#week-lijf")).toContainText("1");
   });
 
+  test("Codex #83: Enter op een uitklapper verstuurt geen besluit", async ({ page }, info) => {
+    test.skip(info.project.name === "iphone", "sneltoetsen zijn voor het toetsenbord");
+    await openBord(page);
+    await page.locator("#startknop").click();
+    const summary = page.locator("#focus-lijf summary").first();
+    await summary.focus();
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(300);
+    expect((await writes(page)).some((w) => w.pad === "wacht/besluit-kleur")).toBe(false);
+  });
+
+  test("Codex #83: geen herhaalde schrijfactie als de controlelezing mislukt", async ({ page }) => {
+    await openBord(page);
+    // eerste update komt 'unavailable' terug, en elke lezing daarna faalt: de pagina mag niet blind opnieuw schrijven
+    await page.evaluate(() => {
+      const echteUse = window.claude.use;
+      window.claude.use = async (n) => {
+        const ns = await echteUse(n);
+        if (n !== "db") return ns;
+        let eersteUpdate = true;
+        const wrap = (ref) => ({ ...ref,
+          get: async () => { throw Object.assign(new Error("x"), { code: "unavailable" }); },
+          update: async (d) => { await ref.update(d); if (eersteUpdate) { eersteUpdate = false; throw Object.assign(new Error("x"), { code: "unavailable" }); } } });
+        return { ...ns, collection: (c) => ({ ...ns.collection(c), doc: (id) => wrap(ns.collection(c).doc(id)) }) };
+      };
+    });
+    await page.evaluate(async () => { DB = await window.claude.use("db"); });
+    await page.locator('#aandacht [data-id="w:besluit-kleur"] .keuze').first().click();
+    await page.waitForTimeout(2500);
+    expect((await writes(page)).filter((w) => w.pad === "wacht/besluit-kleur" && w.data.antwoord).length).toBe(0);
+  });
+
   test("ontwerp v5: S stelt uit tot morgenochtend in Start mijn acties", async ({ page }, info) => {
     test.skip(info.project.name === "iphone", "sneltoetsen zijn voor het toetsenbord");
     await openBord(page);

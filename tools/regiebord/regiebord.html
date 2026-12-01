@@ -982,11 +982,15 @@ async function naarInbox(velden, files, sleutel){
   if(EIGENAAR===false) throw {code:"invalid_argument"};
   if(!INBOX_POGING||INBOX_POGING.sleutel!==sleutel||files.length) INBOX_POGING={sleutel, id:nieuwId()};
   const ref=DB.collection("inbox").doc(INBOX_POGING.id);
-  const al=await metHerhaling(()=>ref.get()).catch(()=>null);
-  if(!(al&&al.exists)){
+  /* Codex #83: de bestaanscontrole hoort bij elke poging, ook de automatische herhaling; mislukt die controle, dan
+     niet schrijven (anders zou een tweede set de voortgang van de regie overschrijven met status "nieuw"). */
+  const al=await metHerhaling(()=>ref.get());
+  if(!al.exists){
     const bijlagen=[];
     if(files.length){ if(!ASSETS) throw new Error("bijlagen"); for(const f of files){ const r=await ASSETS.upload(f); bijlagen.push({id:r.id, naam:f.name, type:r.contentType}); } }
-    await metHerhaling(()=>ref.set({ ...velden, bijlagen, status:"nieuw", verstuurd_op:new Date().toISOString() }));
+    let eerste=true;
+    await metHerhaling(async()=>{ if(!eerste){ const s=await ref.get(); if(s.exists) return; } eerste=false;
+      await ref.set({ ...velden, bijlagen, status:"nieuw", verstuurd_op:new Date().toISOString() }); });
   }
   INBOX_POGING=null;
 }
@@ -1086,7 +1090,8 @@ async function stuurAntwoord(w, tekst){
     try{
       if(EIGENAAR===false) throw {code:"invalid_argument"};
       /* Vóór een (her)poging: staat dit antwoord er al? Dan niet opnieuw schrijven (de regie stuurt het nooit dubbel). */
-      await metHerhaling(async()=>{ const s=await ref.get().catch(()=>null); const d=s&&s.exists?s.data():null;
+      /* Codex #83: een mislukte controlelezing stopt de poging (geen schrijfactie zonder bevestiging). */
+      await metHerhaling(async()=>{ const s=await ref.get(); const d=s.exists?s.data():null;
         if(d && d.antwoord===tekst && d.antwoord_op) return; await ref.update({antwoord:tekst, antwoord_op:op, antwoord_verwerkt:false}); });
       toon("Antwoord opgeslagen; de regie zet het binnen 5 minuten letterlijk door naar de sessie.", ()=>trekAntwoordIn(w));
     }catch(e){ LOKAAL_ANTWOORD.delete(w._id); plan(); toon("Niet opgeslagen; je antwoord staat weer open. "+foutUitleg(e), null, true); }
@@ -1745,7 +1750,8 @@ document.addEventListener("keydown",e=>{
     if(k==="l"){ e.preventDefault(); document.getElementById("focus-later").click(); }
     else if(k==="p"){ e.preventDefault(); openParkeer(w); }
     else if(k==="s"){ e.preventDefault(); parkeer(w, ochtendOver(1)); }
-    else if(e.key==="Enter"&&!(e.target&&e.target.closest&&e.target.closest("button,a"))){ const adv=adviesKeuze(w); if(adv){ e.preventDefault(); stuurAntwoord(w, adv); } }
+    /* Codex #83: Enter op een uitklapper, knop, link of ander bedienbaar element doet wat dat element doet, nooit een besluit. */
+    else if(e.key==="Enter"&&!(e.target&&e.target.closest&&e.target.closest("button,a,summary,details,input,textarea,select,label,[role=button],[tabindex]:not([tabindex='-1'])"))){ const adv=adviesKeuze(w); if(adv){ e.preventDefault(); stuurAntwoord(w, adv); } }
   }
 });
 /* Het geadviseerde antwoord van een één-klik-besluit, of null (akkoorden en besluiten zonder advieskeuze nooit). */
