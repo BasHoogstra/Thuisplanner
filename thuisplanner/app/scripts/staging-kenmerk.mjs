@@ -63,9 +63,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   } catch (e) {
     migratieFouten = [`De migraties online zijn niet te controleren: ${e.message}`];
   }
+  // Exitcode zetten in plaats van process.exit(): zo sluit Node netjes af, ook met een lopende fetch-timer (Windows).
   if (migratieFouten.length) {
     console.error(`${BUILDNAAM[omgeving]} geweigerd (de vorige uitrol blijft staan):\n- ` + migratieFouten.join('\n- '));
-    process.exit(1);
-  }
-  console.log(`Migraties van ${NAAM[omgeving]}: alle migraties van deze stand staan online.`);
+    process.exitCode = 1;
+  } else console.log(`Migraties van ${NAAM[omgeving]}: alle migraties van deze stand staan online.`);
 }
