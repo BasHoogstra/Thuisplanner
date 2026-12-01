@@ -317,6 +317,54 @@ test.describe("regiebord", () => {
     expect(paden.size).toBe(1);
   });
 
+  test("ontwerp v4: snelmenu, sneltoetsen, rustmodus en logboek", async ({ page }, info) => {
+    await openBord(page);
+    // snelmenu toont acties; "Nieuw werkpakket" opent het venster
+    await page.keyboard.press("Control+k");
+    await expect(page.locator("#zoekres")).toContainText("Start mijn acties");
+    await page.locator("#zoekveld").fill("nieuw werk");
+    await page.locator("#zoekres button", { hasText: "Nieuw werkpakket" }).click();
+    await expect(page.locator("#nieuw")).toBeVisible();
+    await page.keyboard.press("Escape");
+    // sneltoets 4 = Planning, met het blok 'Altijd jouw akkoord'
+    await page.locator("body").click({ position: { x: 5, y: 5 } });
+    await page.keyboard.press("4");
+    await expect(page.locator("#p-planning")).toBeVisible();
+    await expect(page.locator("#p-planning")).toContainText("Altijd jouw akkoord");
+    await page.keyboard.press("1");
+    // logboek 24 uur klapt uit op de dagstart
+    await page.locator("#inzichten .inzicht").first().click();
+    await expect(page.locator("#logboek")).toBeVisible();
+    await expect(page.locator("#logboek")).toContainText("PR #1 gemerged (test)");
+    // lopende taken op het overzicht
+    await expect(page.locator("#lopend-kort")).toContainText("Formulier (test)");
+    if (info.project.name === "desktop") {
+      await page.locator("#rustknop").click();
+      await expect(page.locator(".zijkolom")).toBeHidden();
+      await page.locator("#rustknop").click();
+      await expect(page.locator(".zijkolom")).toBeVisible();
+    }
+  });
+
+  test("ontwerp v4: Enter kiest alleen het advies bij een één-klik-besluit, nooit bij een akkoord", async ({ page }, info) => {
+    test.skip(info.project.name === "iphone", "sneltoetsen zijn voor het toetsenbord");
+    await openBord(page);
+    await page.locator("#startknop").click();
+    await expect(page.locator("#focus-teller")).toHaveText("1 van 5");
+    await page.locator("#focus-lijf").click({ position: { x: 5, y: 5 } });
+    await page.keyboard.press("Enter");
+    await expect.poll(async () => (await writes(page)).find((w) => w.pad === "wacht/besluit-kleur")?.data.antwoord).toBe("Groen, zoals geadviseerd.");
+    // volgende is het merge-akkoord: Enter doet niets
+    await expect(page.locator("#focus-lijf")).toContainText("Merge #1 op GitHub");
+    await expect(page.locator("#focus-lijf")).not.toContainText("Enter = geadviseerd antwoord");
+    await page.locator("#focus-lijf").click({ position: { x: 5, y: 5 } });
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(300);
+    expect((await writes(page)).some((w) => w.pad === "wacht/akkoord-merge")).toBe(false);
+    await page.keyboard.press("l");
+    await expect(page.locator("#focus-teller")).toContainText("2 van 4");
+  });
+
   test("thema wisselen naar licht en terug", async ({ page }) => {
     await openBord(page);
     await expect(page.locator("html")).not.toHaveAttribute("data-theme", "light");
