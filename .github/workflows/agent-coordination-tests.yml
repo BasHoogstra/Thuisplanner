@@ -1,0 +1,21 @@
+name: Thuisplanner agent coordination tests
+on:
+  pull_request:
+    paths:
+      - 'thuisplanner/coordination/**'
+      - '.github/workflows/agent-coordination-tests.yml'
+permissions:
+  contents: read
+jobs:
+  coordination:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Offline tests, no model calls or databases
+        run: node --test thuisplanner/coordination/tests/*.test.mjs
