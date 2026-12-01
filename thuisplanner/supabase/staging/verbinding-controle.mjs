@@ -235,13 +235,20 @@ export const SCHEMA_PER_STAND = Object.freeze({
     Object.freeze({ schema: 'private', relaties: 12, functies: 143, policies: 0 }),
     Object.freeze({ schema: 'public', relaties: 21, functies: 51, policies: 46 }),
   ]),
-  // Plus wanneer vakantietaken zichtbaar worden (P7c, migratie 20261127120000; nog niet online): alleen twee kolommen
+  // Plus wanneer vakantietaken zichtbaar worden (P7c, migratie 20261127120000; op staging sinds 30 november): alleen twee kolommen
   // (trips.task_visibility, tasks.trip_visibility), twee checks en kolomrechten. Geen relatie, functie of policy erbij:
   // dezelfde aantallen als de stand ervoor (P2). Gemeten op een geïsoleerde lokale database met alle 27 migraties
   // (28 november 2026).
   '20261127120000': Object.freeze([
     Object.freeze({ schema: 'private', relaties: 12, functies: 143, policies: 0 }),
     Object.freeze({ schema: 'public', relaties: 21, functies: 51, policies: 46 }),
+  ]),
+  // Plus de uitrolblokkade (migratie 20261201120000; nog niet online): precies +1 functie in public
+  // (schema_versie, security definer, uitvoerbaar voor anon en authenticated). Gemeten op een geïsoleerde lokale database
+  // met alle 28 migraties (30 november 2026).
+  '20261201120000': Object.freeze([
+    Object.freeze({ schema: 'private', relaties: 12, functies: 143, policies: 0 }),
+    Object.freeze({ schema: 'public', relaties: 21, functies: 52, policies: 46 }),
   ]),
 });
 
@@ -352,7 +359,9 @@ export async function leesNa(client) {
       and (has_table_privilege('anon', c.oid, 'select') or has_table_privilege('anon', c.oid, 'insert')
         or has_table_privilege('anon', c.oid, 'update') or has_table_privilege('anon', c.oid, 'delete')) order by 1`)).map(r => r.relname);
     const anonPrivate = (await alle(`select has_schema_privilege('anon', 'private', 'usage') as er`))[0].er;
-    const definerPubliek = (await alle(`select proname from pg_proc where pronamespace = 'public'::regnamespace and prosecdef order by 1`)).map(r => r.proname);
+    // De ene bewuste uitzondering: public.schema_versie() zonder argumenten (de uitrolblokkade, migratie 20261201120000).
+    const definerPubliek = (await alle(`select proname from pg_proc where pronamespace = 'public'::regnamespace and prosecdef
+      and not (proname = 'schema_versie' and pronargs = 0) order by 1`)).map(r => r.proname);
     const realtime = await alle(`select polname, polcmd, array(select rolname::text from pg_roles where oid = any (polroles)) as rollen
       from pg_policy where polrelid = 'realtime.messages'::regclass order by 1`);
     const cron = to_regnamespace_bestaat(await alle(`select to_regnamespace('cron') is not null as er`))

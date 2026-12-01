@@ -66,6 +66,10 @@ test('de referenties per stand: staging (16 migraties) ongewijzigd; Vakanties pr
   const [p9, u9] = SCHEMA_PER_STAND['20261127120000'];
   assert.deepEqual([p9.relaties - p8.relaties, p9.functies - p8.functies, p9.policies - p8.policies], [0, 0, 0]);
   assert.deepEqual([u9.relaties - u8.relaties, u9.functies - u8.functies, u9.policies - u8.policies], [0, 0, 0]);
+  // De uitrolblokkade, ná P7c: alleen public.schema_versie() erbij.
+  const [p10, u10] = SCHEMA_PER_STAND['20261201120000'];
+  assert.deepEqual([p10.relaties - p9.relaties, p10.functies - p9.functies, p10.policies - p9.policies], [0, 0, 0]);
+  assert.deepEqual([u10.relaties - u9.relaties, u10.functies - u9.functies, u10.policies - u9.policies], [0, 1, 0]);
   // Elke referentie hoort bij een migratie die in de repository staat, en een onbekende stand is een fout.
   for (const v of Object.keys(SCHEMA_PER_STAND)) assert.ok(repoVersies().includes(v), `referentie voor onbekende migratie ${v}`);
   assert.throws(() => verwachtSchemaVoor(['20261009120000']), /geen schemareferentie/);

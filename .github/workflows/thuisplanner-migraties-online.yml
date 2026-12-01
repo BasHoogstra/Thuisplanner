@@ -1,0 +1,36 @@
+# Thuisplanner · De uitrolblokkade, laag 1 (docs/thuisplanner-uitrolblokkade.md): een PR naar thuisplanner-staging mag
+# alleen migraties bevatten die al online staan. Een merge naar die tak is meteen een uitrol (Cloudflare Pages), dus de
+# volgorde is altijd: eerst de migratie (verbinding.ps1 -Bijwerken, met akkoord), dan de merge. Zie het incident met #68
+# (29 november 2026).
+#
+# Leest de online stand met public.schema_versie() en de publieke (anon-)sleutel van staging: geen databasewachtwoord en
+# geen service-rolsleutel. De sleutel staat in de repositoryvariabele (of het secret) THUISPLANNER_STAGING_ANON_KEY; zonder
+# sleutel faalt de job met een duidelijke melding.
+#
+# Bewust zonder paths-filter: als verplichte check in de ruleset moet de job op elke PR draaien (een overgeslagen
+# verplichte check blijft anders hangen). Na het toepassen van de migratie: deze job opnieuw starten (Re-run).
+name: Thuisplanner migraties online
+
+on:
+  pull_request:
+    branches: [thuisplanner-staging]
+
+permissions:
+  contents: read
+
+jobs:
+  migraties-online:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # de basis van de PR is nodig om te zien welke migraties deze PR toevoegt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Staan alle migraties van deze PR al op staging?
+        env:
+          THUISPLANNER_ANON_KEY: ${{ vars.THUISPLANNER_STAGING_ANON_KEY || secrets.THUISPLANNER_STAGING_ANON_KEY }}
+          BASIS: ${{ github.event.pull_request.base.sha }}
+        run: node thuisplanner/supabase/staging/migraties-online.mjs --omgeving staging --basis "$BASIS"

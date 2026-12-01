@@ -183,10 +183,14 @@ const checks = {
     const sql = migraties().map(f => sqlZonderCommentaar(fs.readFileSync(path.join(MIG, f), 'utf8'))).join('\n');
     const bad = [];
     let n = 0;
+    // Eén bewuste uitzondering (uitrolblokkade, migratie 20261201120000): public.schema_versie() leest als security definer
+    // alleen de hoogste migratieversie, zodat de controles vóór merge en build de online stand met de publieke sleutel kunnen
+    // lezen. Elke andere security definer in public blijft een fout.
+    const UITZONDERING_DEFINER = new Set(['schema_versie']);
     for (const m of sql.matchAll(/create (?:or replace )?function (public|private)\.([a-z_]+)\s*\(([\s\S]*?)\$\$/gi)) {
       n++;
       const kop = m[3];
-      if (m[1].toLowerCase() === 'public' && !/security invoker/i.test(kop)) bad.push('public.' + m[2] + ' is niet security invoker');
+      if (m[1].toLowerCase() === 'public' && !/security invoker/i.test(kop) && !(UITZONDERING_DEFINER.has(m[2].toLowerCase()) && /security definer/i.test(kop))) bad.push('public.' + m[2] + ' is niet security invoker');
       if (!/set search_path = ''/i.test(kop)) bad.push(m[1] + '.' + m[2] + ' zonder vast, leeg search_path');
     }
     assert(n >= 20, 'Te weinig functies gevonden (' + n + '); klopt de controle nog?');

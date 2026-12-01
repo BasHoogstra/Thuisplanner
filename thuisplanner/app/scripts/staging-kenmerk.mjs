@@ -7,7 +7,13 @@
 // Dezelfde controle zit ook in de build zelf (scripts/staging-build.ts: controleerOmgeving, L8), zodat een losse
 // `vite build --mode beta` ook weigert. Dit script geeft de melding alleen eerder, vóór de typecontrole. De regels zijn
 // die van supabase/staging/verbinding-controle.mjs (omgevingFouten): staging, bèta en productie nooit door elkaar.
+//
+// Het vangnet van de uitrolblokkade (docs/thuisplanner-uitrolblokkade.md, laag 2): staat een migratie van deze stand nog
+// niet online, dan stopt de build en blijft de vorige uitrol staan. De online stand komt uit public.schema_versie(), met de
+// publieke sleutel van de build (VITE_SUPABASE_ANON_KEY). Is die stand niet te lezen, dan stopt de build ook (veilige kant).
+// Alleen voor de tests mag KG_MIGRATIES_ONLINE_URL een nagebootste server op 127.0.0.1 aanwijzen; een uitschakelaar is er niet.
 import { readFileSync } from 'node:fs';
+import { leesOnlineVersie, migratieOordeel, migratieVersies } from '../../supabase/staging/migraties-online.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -48,4 +54,18 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const fouten = kenmerkFouten(env.VITE_SUPABASE_URL, leesOmgevingen(), omgeving);
   if (fouten.length) { console.error(`${BUILDNAAM[omgeving]} geweigerd:\n- ` + fouten.join('\n- ')); process.exit(1); }
   console.log(`Project van ${NAAM[omgeving]}: het vastgelegde kenmerk uit omgevingen.json.`);
+  const nep = process.env.KG_MIGRATIES_ONLINE_URL;
+  if (nep && !/^http:\/\/127\.0\.0\.1:\d+$/.test(nep)) { console.error(`${BUILDNAAM[omgeving]} geweigerd:\n- KG_MIGRATIES_ONLINE_URL mag alleen naar 127.0.0.1 wijzen.`); process.exit(1); }
+  let migratieFouten;
+  try {
+    const online = await leesOnlineVersie({ url: nep || env.VITE_SUPABASE_URL, sleutel: env.VITE_SUPABASE_ANON_KEY });
+    migratieFouten = migratieOordeel({ repo: migratieVersies(), online }).fouten;
+  } catch (e) {
+    migratieFouten = [`De migraties online zijn niet te controleren: ${e.message}`];
+  }
+  if (migratieFouten.length) {
+    console.error(`${BUILDNAAM[omgeving]} geweigerd (de vorige uitrol blijft staan):\n- ` + migratieFouten.join('\n- '));
+    process.exit(1);
+  }
+  console.log(`Migraties van ${NAAM[omgeving]}: alle migraties van deze stand staan online.`);
 }

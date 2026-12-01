@@ -477,8 +477,10 @@ do $$ declare r record; begin
            where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity loop
     raise exception 'KG-T21: tabel public.% heeft geen RLS', r.relname;
   end loop;
+  -- Eén bewuste uitzondering: public.schema_versie() (de uitrolblokkade, zonder argumenten; KG-T101 bewaakt haar).
   for r in select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-           where n.nspname = 'public' and p.prosecdef loop
+           where n.nspname = 'public' and p.prosecdef
+             and not (p.proname = 'schema_versie' and p.pronargs = 0) loop
     raise exception 'KG-T21: functie public.% is security definer', r.proname;
   end loop;
   for r in select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
@@ -1180,7 +1182,8 @@ reset role;
 do $$ declare r record; begin
   for r in select p.proname, l.lanname, pg_get_functiondef(p.oid) as def, p.prosecdef
            from pg_proc p join pg_language l on l.oid = p.prolang where p.pronamespace = 'public'::regnamespace loop
-    if r.prosecdef then raise exception 'KG-T46: public.% is security definer', r.proname; end if;
+    -- De ene bewuste uitzondering: public.schema_versie() (de uitrolblokkade; KG-T21 en KG-T101).
+    if r.prosecdef and r.proname <> 'schema_versie' then raise exception 'KG-T46: public.% is security definer', r.proname; end if;
     if r.lanname <> 'plpgsql' or position('exception when others then' in r.def) = 0
        or position('raise exception using errcode = sqlstate, message = sqlerrm' in r.def) = 0 then
       raise exception 'KG-T46: public.% geeft fouten door met DETAIL/HINT', r.proname;
@@ -3351,6 +3354,36 @@ do $$ declare h uuid := current_setting('test.hv')::uuid; vt uuid := gen_random_
 end $$;
 set local role authenticated;
 
+-- KG-T101 (uitrolblokkade, migratie 20261201120000) public.schema_versie(): voor anon en authenticated uitvoerbaar, geeft
+-- precies de hoogste migratieversie (of null zonder migratiegeschiedenis, zoals in de nabootsing), schrijft niets en geeft
+-- anon geen andere toegang: geen rijen, geen andere functies, geen schema private. Security definer met een vast, leeg
+-- search_path; niet uitvoerbaar voor PUBLIC.
+do $$ declare verwacht text; r text; begin
+  reset role;
+  -- Dynamisch: in de nabootsing (zonder Supabase) bestaat de tabel niet, en PL/pgSQL plant een statische verwijzing vooraf.
+  if to_regclass('supabase_migrations.schema_migrations') is not null then
+    execute 'select max(version) from supabase_migrations.schema_migrations' into verwacht;
+  end if;
+  set local role anon;
+  r := public.schema_versie();
+  if r is distinct from verwacht then raise exception 'KG-T101: anon krijgt een andere versie (% in plaats van %)', r, verwacht; end if;
+  if has_schema_privilege('anon', 'private', 'usage') then raise exception 'KG-T101: anon heeft toegang tot het schema private'; end if;
+  if not pg_temp.faalt('select 1 from public.households') then raise exception 'KG-T101: anon leest huishoudens'; end if;
+  reset role;
+  set local role authenticated;
+  if public.schema_versie() is distinct from verwacht then raise exception 'KG-T101: authenticated krijgt een andere versie'; end if;
+  reset role;
+  if not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                 where n.nspname = 'public' and p.proname = 'schema_versie' and p.prosecdef and p.provolatile = 's'
+                   and p.proconfig @> array['search_path=""']) then raise exception 'KG-T101: geen security definer, stable met een leeg search_path'; end if;
+  if has_function_privilege('public', 'public.schema_versie()', 'execute') then raise exception 'KG-T101: uitvoerbaar voor PUBLIC'; end if;
+  if (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname = 'public' and p.prosecdef) <> 1 then raise exception 'KG-T101: meer security definer-functies in public dan alleen schema_versie'; end if;
+  set local role authenticated;
+  perform pg_temp.ok('KG-T101');
+end $$;
+set local role authenticated;
+
 -- KG-T94 Persoonlijk volgt het account, en de seintjes verraden niets: geen seintje over een persoonlijke rij; gedeelde
 -- seintjes alleen {t, id, v, op}; een gearchiveerd lid ziet niets; ontkoppelen, de bewaartermijn en een verwijderd
 -- account wissen de persoonlijke spullen en documenten.
@@ -3431,7 +3464,8 @@ insert into kg_zonder_poort values
   ('private.clean_name', 'zuivere tekstfunctie, leest geen tabel'),
   ('private.geldige_veldstatus', 'zuivere controle op een jsonb-waarde (check op possessions.field_status), leest geen tabel'),
   ('private.lock_household', 'alleen een rijslot, geeft niets terug; private is niet via de API bereikbaar (nacontrole)'),
-  ('private.lock_household_shared', 'idem');
+  ('private.lock_household_shared', 'idem'),
+  ('public.schema_versie', 'de uitrolblokkade: geeft alleen de hoogste migratieversie terug (geen gegevens); de controles hebben alleen de publieke sleutel (KG-T101)');
 do $$ declare r record; begin
   for r in select n.nspname || '.' || p.proname as naam from pg_proc p join pg_namespace n on n.oid = p.pronamespace
            where pg_temp.eigen_schema(n.nspname) and p.prokind = 'f' and p.prorettype <> 'trigger'::regtype
@@ -3465,6 +3499,6 @@ do $$ declare r record; begin
 end $$;
 set local role authenticated;
 
-select 'KG-RLS-tests geslaagd: ' || current_setting('test.aantal') || ' van 100' as resultaat;
+select 'KG-RLS-tests geslaagd: ' || current_setting('test.aantal') || ' van 101' as resultaat;
 
 rollback;
