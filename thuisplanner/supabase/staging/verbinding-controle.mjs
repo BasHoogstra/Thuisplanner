@@ -330,6 +330,16 @@ export function schemaFouten(status, body) {
 }
 
 /**
+ * Vraagt de blootgestelde schema's op met de publieke sleutel en geeft schemaFouten. Bewust via een gewoon tabel-adres en
+ * niet via het hoofdadres /rest/v1/: dat geeft Supabase sinds december 2026 alleen nog aan de service-rol (401 met de
+ * anon-sleutel). PostgREST controleert het schema (Accept-Profile) vóór de tabel, dus de tabel hoeft niet te bestaan.
+ */
+export async function leesSchemaFouten({ basis, anon, fetchImpl = globalThis.fetch }) {
+  const s = await fetchImpl(`${basis.replace(/\/$/, '')}/rest/v1/thuisplanner_schemacontrole?limit=0`, { headers: { apikey: anon, 'Accept-Profile': 'private' } });
+  return schemaFouten(s.status, await s.json().catch(() => null));
+}
+
+/**
  * De instellingen van Supabase Auth, zoals GET /auth/v1/settings ze geeft (deel 2): alleen e-mail, nooit automatisch
  * bevestigen, geen anonieme accounts, geen telefoon, SAML of passkeys. Aanmelden blijft aan: een nieuw adres krijgt een
  * code (de besloten test zit in de database, niet in Auth). Leeg = in orde.
@@ -548,8 +558,7 @@ async function hoofd() {
       const r = await fetch(`https://${process.env.KG_REF}.supabase.co/auth/v1/settings`, { headers: { apikey: anon } });
       if (!r.ok) f.push(`Auth-instellingen niet te lezen (${r.status})`);
       else f.push(...authFouten(await r.json()));
-      const s = await fetch(`https://${process.env.KG_REF}.supabase.co/rest/v1/`, { headers: { apikey: anon, 'Accept-Profile': 'private' } });
-      f.push(...schemaFouten(s.status, await s.json().catch(() => null)));
+      f.push(...await leesSchemaFouten({ basis: `https://${process.env.KG_REF}.supabase.co`, anon }));
     } else console.log('Auth-instellingen en blootgestelde schema\'s: OVERGESLAGEN (zet KG_ANON_KEY om ze te controleren)');
     if (f.length) { console.log('AFWIJKING na de push (niets hersteld):\n- ' + f.join('\n- ')); process.exit(1); }
     console.log('IN ORDE: migratiegeschiedenis, RLS en policies, rechten, Realtime-policy, geplande taken, opruiming van e-mailadressen, schakelaars van de poort en opslag zoals bedoeld');
