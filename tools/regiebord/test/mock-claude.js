@@ -34,6 +34,15 @@
     }
     return doel;
   }
+  /* Foutgedrag zoals claude.ai: `schrijfFout` (altijd deze code, bv. "invalid_argument" voor een niet-eigenaar),
+     `eenmaalFout` (eerste schrijfactie faalt met deze code, bv. "unavailable" of "revoked"),
+     `schrijfVertraging` (ms per schrijfactie, om dubbelklikken te testen). */
+  let eenmaalGebruikt = false;
+  async function schrijfControle() {
+    if (opties.schrijfVertraging) await new Promise((r) => setTimeout(r, opties.schrijfVertraging));
+    if (opties.schrijfFout) throw Object.assign(new Error(opties.schrijfFout), { code: opties.schrijfFout });
+    if (opties.eenmaalFout && !eenmaalGebruikt) { eenmaalGebruikt = true; throw Object.assign(new Error(opties.eenmaalFout), { code: opties.eenmaalFout }); }
+  }
   function docRef(pad) {
     return {
       id: pad.split("/").pop(),
@@ -45,13 +54,15 @@
         return () => docListeners.get(pad).delete(cb);
       },
       async set(data) {
-        if (opties.weigerSchrijven) throw Object.assign(new Error("geweigerd"), { code: "permission_denied" });
+        if (opties.weigerSchrijven) throw Object.assign(new Error("geweigerd"), { code: "invalid_argument" });
+        await schrijfControle();
         writes.push({ op: "set", pad, data: kopie(data) });
         store.set(pad, kopie(data));
         melding(pad);
       },
       async update(data) {
-        if (opties.weigerSchrijven) throw Object.assign(new Error("geweigerd"), { code: "permission_denied" });
+        if (opties.weigerSchrijven) throw Object.assign(new Error("geweigerd"), { code: "invalid_argument" });
+        await schrijfControle();
         if (!store.has(pad)) throw Object.assign(new Error("bestaat niet"), { code: "invalid_argument" });
         writes.push({ op: "update", pad, data: kopie(data) });
         store.set(pad, samenvoegen(store.get(pad), data));

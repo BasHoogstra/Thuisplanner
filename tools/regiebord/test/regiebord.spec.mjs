@@ -279,6 +279,155 @@ test.describe("regiebord", () => {
     await expect(page.locator('#projectchips [data-project="Regiebord"]')).toBeFocused();
   });
 
+  test("antwoordfunctie: niet-eigenaar krijgt vooraf uitleg en de knop is uit", async ({ page }) => {
+    await openBord(page, { opties: { eigenaar: false, schrijfFout: "invalid_argument" } });
+    await expect(page.locator("#schrijfrecht")).toBeVisible();
+    await expect(page.locator("#inbox-verstuur")).toBeDisabled();
+  });
+
+  test("antwoordfunctie: weigering noemt oorzaak en code, tekst blijft staan", async ({ page }) => {
+    await openBord(page, { opties: { schrijfFout: "invalid_argument" } });
+    await page.evaluate(() => { EIGENAAR = null; });
+    await page.locator("#inbox-tekst").fill("Geweigerd bericht");
+    await page.locator("#inbox-verstuur").click();
+    await expect(page.locator("#inbox-status")).toContainText("niet als eigenaar");
+    await expect(page.locator("#inbox-status")).toContainText("invalid_argument");
+    await expect(page.locator("#inbox-tekst")).toHaveValue("Geweigerd bericht");
+    // antwoordknop: zelfde uitleg
+    await page.locator('#aandacht [data-id="w:besluit-kleur"] .keuze').first().click();
+    await expect(page.locator("#toast-tekst")).toContainText("invalid_argument");
+  });
+
+  test("antwoordfunctie: tijdelijke storing wordt één keer automatisch herhaald, zonder dubbel", async ({ page }) => {
+    await openBord(page, { opties: { eenmaalFout: "unavailable" } });
+    await page.locator("#inbox-tekst").fill("Storing-test");
+    await page.locator("#inbox-verstuur").click();
+    await expect(page.locator("#inbox-status")).toContainText("opgeslagen", { timeout: 5000 });
+    expect((await writes(page)).filter((w) => w.pad.startsWith("inbox/") && w.op === "set").length).toBe(1);
+  });
+
+  test("antwoordfunctie: na een mislukte poging schrijft opnieuw proberen hetzelfde document", async ({ page }) => {
+    await openBord(page, { opties: { eenmaalFout: "revoked" } });
+    await page.locator("#inbox-tekst").fill("Herhaal-test");
+    await page.locator("#inbox-verstuur").click();
+    await expect(page.locator("#inbox-status")).toContainText("Herlaad");
+    await page.locator("#inbox-verstuur").click();
+    await expect(page.locator("#inbox-status")).toContainText("opgeslagen");
+    const paden = new Set((await writes(page)).filter((w) => w.pad.startsWith("inbox/")).map((w) => w.pad));
+    expect(paden.size).toBe(1);
+  });
+
+  test("ontwerp v4: snelmenu, sneltoetsen, rustmodus en logboek", async ({ page }, info) => {
+    await openBord(page);
+    // snelmenu toont acties; "Nieuw werkpakket" opent het venster
+    await page.keyboard.press("Control+k");
+    await expect(page.locator("#zoekres")).toContainText("Start mijn acties");
+    await page.locator("#zoekveld").fill("nieuw werk");
+    await page.locator("#zoekres button", { hasText: "Nieuw werkpakket" }).click();
+    await expect(page.locator("#nieuw")).toBeVisible();
+    await page.keyboard.press("Escape");
+    // sneltoets 4 = Planning, met het blok 'Altijd jouw akkoord'
+    await page.locator("body").click({ position: { x: 5, y: 5 } });
+    await page.keyboard.press("4");
+    await expect(page.locator("#p-planning")).toBeVisible();
+    await expect(page.locator("#p-planning")).toContainText("Altijd jouw akkoord");
+    await page.keyboard.press("1");
+    // logboek 24 uur klapt uit op de dagstart
+    await page.locator("#inzichten .inzicht").first().click();
+    await expect(page.locator("#logboek")).toBeVisible();
+    await expect(page.locator("#logboek")).toContainText("PR #1 gemerged (test)");
+    // lopende taken op het overzicht
+    await expect(page.locator("#lopend-kort")).toContainText("Formulier (test)");
+    if (info.project.name === "desktop") {
+      await page.locator("#rustknop").click();
+      await expect(page.locator(".zijkolom")).toBeHidden();
+      await page.locator("#rustknop").click();
+      await expect(page.locator(".zijkolom")).toBeVisible();
+    }
+  });
+
+  test("ontwerp v4: Enter kiest alleen het advies bij een één-klik-besluit, nooit bij een akkoord", async ({ page }, info) => {
+    test.skip(info.project.name === "iphone", "sneltoetsen zijn voor het toetsenbord");
+    await openBord(page);
+    await page.locator("#startknop").click();
+    await expect(page.locator("#focus-teller")).toHaveText("1 van 5");
+    await page.locator("#focus-lijf").click({ position: { x: 5, y: 5 } });
+    await page.keyboard.press("Enter");
+    await expect.poll(async () => (await writes(page)).find((w) => w.pad === "wacht/besluit-kleur")?.data.antwoord).toBe("Groen, zoals geadviseerd.");
+    // volgende is het merge-akkoord: Enter doet niets
+    await expect(page.locator("#focus-lijf")).toContainText("Merge #1 op GitHub");
+    await expect(page.locator("#focus-lijf")).not.toContainText("Enter = geadviseerd antwoord");
+    await page.locator("#focus-lijf").click({ position: { x: 5, y: 5 } });
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(300);
+    expect((await writes(page)).some((w) => w.pad === "wacht/akkoord-merge")).toBe(false);
+    await page.keyboard.press("l");
+    await expect(page.locator("#focus-teller")).toContainText("2 van 4");
+  });
+
+  test("ontwerp v5: aanbevolen en gevolg op de kaart, uitstellen in één tik, weekoverzicht", async ({ page }, info) => {
+    await openBord(page);
+    const kaart = page.locator('#aandacht [data-id="w:besluit-kleur"]');
+    await expect(kaart.locator(".aanbevolen")).toContainText("Groen past bij de huisstijl.");
+    // één tik: volgende week
+    await page.locator('#aandacht [data-id="w:actie-instelling"]').getByRole("button", { name: "Volgende week" }).click();
+    await expect.poll(async () => (await writes(page)).find((w) => w.pad === "wacht/actie-instelling")?.data.geparkeerd_tot ?? null).not.toBeNull();
+    const tot = new Date((await writes(page)).find((w) => w.pad === "wacht/actie-instelling").data.geparkeerd_tot);
+    expect(tot.getDay()).toBe(1); // maandag
+    expect(tot.getTime()).toBeGreaterThan(Date.now());
+    await expect(page.locator("#start-tel")).toHaveText("4");
+    // weekoverzicht via het snelmenu, met echte tellingen en eerlijk "niet beschikbaar"
+    await page.keyboard.press("Control+k");
+    await page.locator("#zoekveld").fill("weekoverzicht");
+    await page.locator("#zoekres button", { hasText: "Weekoverzicht" }).click();
+    await expect(page.locator("#week")).toBeVisible();
+    await expect(page.locator("#week-lijf")).toContainText("besluiten genomen");
+    await expect(page.locator("#week-lijf")).toContainText("Niet beschikbaar");
+    await expect(page.locator("#week-lijf")).toContainText("1");
+  });
+
+  test("Codex #83: Enter op een uitklapper verstuurt geen besluit", async ({ page }, info) => {
+    test.skip(info.project.name === "iphone", "sneltoetsen zijn voor het toetsenbord");
+    await openBord(page);
+    await page.locator("#startknop").click();
+    const summary = page.locator("#focus-lijf summary").first();
+    await summary.focus();
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(300);
+    expect((await writes(page)).some((w) => w.pad === "wacht/besluit-kleur")).toBe(false);
+  });
+
+  test("Codex #83: geen herhaalde schrijfactie als de controlelezing mislukt", async ({ page }) => {
+    await openBord(page);
+    // eerste update komt 'unavailable' terug, en elke lezing daarna faalt: de pagina mag niet blind opnieuw schrijven
+    await page.evaluate(() => {
+      const echteUse = window.claude.use;
+      window.claude.use = async (n) => {
+        const ns = await echteUse(n);
+        if (n !== "db") return ns;
+        let eersteUpdate = true;
+        const wrap = (ref) => ({ ...ref,
+          get: async () => { throw Object.assign(new Error("x"), { code: "unavailable" }); },
+          update: async (d) => { await ref.update(d); if (eersteUpdate) { eersteUpdate = false; throw Object.assign(new Error("x"), { code: "unavailable" }); } } });
+        return { ...ns, collection: (c) => ({ ...ns.collection(c), doc: (id) => wrap(ns.collection(c).doc(id)) }) };
+      };
+    });
+    await page.evaluate(async () => { DB = await window.claude.use("db"); });
+    await page.locator('#aandacht [data-id="w:besluit-kleur"] .keuze').first().click();
+    await page.waitForTimeout(2500);
+    expect((await writes(page)).filter((w) => w.pad === "wacht/besluit-kleur" && w.data.antwoord).length).toBe(0);
+  });
+
+  test("ontwerp v5: S stelt uit tot morgenochtend in Start mijn acties", async ({ page }, info) => {
+    test.skip(info.project.name === "iphone", "sneltoetsen zijn voor het toetsenbord");
+    await openBord(page);
+    await page.locator("#startknop").click();
+    await page.locator("#focus-lijf").click({ position: { x: 5, y: 5 } });
+    await page.keyboard.press("s");
+    await expect.poll(async () => (await writes(page)).find((w) => w.pad === "wacht/besluit-kleur")?.data.geparkeerd_tot ?? null).not.toBeNull();
+    await expect(page.locator("#focus-teller")).toContainText("van 4");
+  });
+
   test("thema wisselen naar licht en terug", async ({ page }) => {
     await openBord(page);
     await expect(page.locator("html")).not.toHaveAttribute("data-theme", "light");
