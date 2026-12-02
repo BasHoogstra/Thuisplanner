@@ -80,5 +80,13 @@ met een eigen akkoord. Dan krijgt de job ook die tak, met de sleutel van de bèt
   online staat, bij een ontbrekende functie, een verkeerde sleutel, een serverfout, geen verbinding of geen sleutel. De
   testingang `KG_MIGRATIES_ONLINE_URL` werkt alleen naar 127.0.0.1; een uitschakelaar is er niet.
 - `supabase/tests/rls_tests.sql`: KG-T101 met 4 tegenproeven. De nacontrole kent de nieuwe stand: public +1 functie.
-- Op een lokale stack: de volgorde (de app-build tegen een database zonder en met de migratie) en de achterwaartse
-  compatibiliteit (de bestaande app op de database met `schema_versie`).
+- Op een lokale stack (1 december 2026), in de volgorde van een echte uitrol:
+  - **zonder `schema_versie`** (27 migraties): de job houdt de PR met `20261201120000` tegen, laat een PR zonder nieuwe
+    migraties door ("doorgelaten zonder vergelijking"), en de build weigert;
+  - **na de migratie** (28): `anon` leest `"20261201120000"`; de job en de build zijn groen; met een verkeerde sleutel
+    weigert de build (401);
+  - **de repository vóór online** (een tijdelijke extra migratie): de job en de build weigeren beide, met precies die
+    versie in de melding; zonder die migratie weer groen;
+  - **achterwaartse compatibiliteit:** de RLS-matrix 101 van 101 (KG-T101 met een echte migratiegeschiedenis), nacontrole
+    en integratie 15 van 15 (waaronder "anon krijgt niets"), en de lokale e2e van de app (synchronisatie en vakantietaken)
+    15 geslaagd op de database met `schema_versie`.

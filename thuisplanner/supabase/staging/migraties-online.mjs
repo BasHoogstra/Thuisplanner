@@ -73,7 +73,8 @@ export async function leesOnlineVersie({ url, sleutel, fetchImpl = globalThis.fe
   let r;
   try {
     r = await fetchImpl(`${url.replace(/\/$/, '')}/rest/v1/rpc/schema_versie`, {
-      method: 'POST', headers: { apikey: sleutel, Authorization: `Bearer ${sleutel}`, 'Content-Type': 'application/json' }, body: '{}',
+      // De klassieke anon-sleutel (een JWT) mag ook als Bearer; een nieuwe publishable key (sb_publishable_…) alleen als apikey.
+      method: 'POST', headers: { apikey: sleutel, ...(sleutel.startsWith('eyJ') ? { Authorization: `Bearer ${sleutel}` } : {}), 'Content-Type': 'application/json' }, body: '{}',
       signal: AbortSignal.timeout(20_000),
     });
   } catch (e) { throw new Error(`Supabase niet bereikbaar (${e?.name ?? 'fout'}).`); }
@@ -108,11 +109,13 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const nieuwInPr = basis ? nieuweVersies(basis) : undefined;
     const { fouten, waarschuwingen } = migratieOordeel({ repo, online, nieuwInPr });
     for (const w of waarschuwingen) console.log(`Let op: ${w}`);
-    if (fouten.length) { console.error(`Migraties niet online (${omgeving}):\n- ` + fouten.join('\n- ')); process.exit(1); }
-    console.log(`Migraties online (${omgeving}): alle ${repo.length} migraties van deze stand staan online`
-      + (online.versie ? ` (hoogste online: ${online.versie}).` : '.'));
+    // Exitcode zetten in plaats van process.exit(): zo sluit Node netjes af, ook met een lopende fetch-timer (Windows).
+    if (fouten.length) { console.error(`Migraties niet online (${omgeving}):\n- ` + fouten.join('\n- ')); process.exitCode = 1; }
+    else console.log(online.ontbreekt
+      ? `Migraties online (${omgeving}): doorgelaten zonder vergelijking. Deze PR voegt geen migraties toe, en de online stand is nog niet te lezen.`
+      : `Migraties online (${omgeving}): alle ${repo.length} migraties van deze stand staan online (hoogste online: ${online.versie}).`);
   } catch (e) {
     console.error(`Migraties online (${omgeving}): niet te controleren. ${e.message}`);
-    process.exit(1);
+    process.exitCode = 1;
   }
 }
