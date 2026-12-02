@@ -1231,7 +1231,8 @@ async function zetGedaan(w, aan){
   const gestart=await eenTegelijk("w:"+w._id, async()=>{
     LOKAAL_GEDAAN.set(w._id, aan); plan();
     try{
-      await DB.collection("wacht").doc(w._id).update(aan?{gemeld_gereed:true, gemeld_op:new Date().toISOString()}:{gemeld_gereed:false, gemeld_op:null});
+      const terug=aan?null:voortgangZonderLaatste(w); if(terug) LOKAAL_VOORTGANG.set(w._id, terug);
+      await DB.collection("wacht").doc(w._id).update(aan?{gemeld_gereed:true, gemeld_op:new Date().toISOString()}:{gemeld_gereed:false, gemeld_op:null, ...(terug?{voortgang:terug}:{})});
       if(aan) toon("Gemeld als gedaan: "+(w.actie||w.wat||w.vraag), ()=>zetGedaan(w,false));
       else toon("Teruggezet in je actielijst.");
     }catch(e){
@@ -2017,7 +2018,7 @@ function eersteOpen(w){ const st=stappenVan(w); const i=st.findIndex(s=>!stapKla
 function aantalKlaar(w){ return stappenVan(w).filter(s=>stapKlaar(stapStand(w,s))).length; }
 
 async function zetStap(w, sid, aan){
-  if(!DB||!w._id) return; w=actueel(w);
+  if(!DB||!w._id) return false; w=actueel(w); let gelukt=false;
   const nu=new Date().toISOString(); const st={...stapVoortgang(w)}; if(aan) st[sid]=nu; else delete st[sid];
   const voortgang={stappen:st, bijgewerkt:nu};
   await eenTegelijk("w:"+w._id, async()=>{
@@ -2027,10 +2028,18 @@ async function zetStap(w, sid, aan){
       /* Laatste stap gedaan en alles klaar zonder controle door de regie: meteen melden als gedaan, zodat de actie verdwijnt. */
       const klaarNa=stappenVan(w).every(s=>s.id===sid?(aan&&s.controle!=="regie"):stapKlaar(stapStand({...w,voortgang},s)));
       if(aan&&klaarNa&&!gemeld(w)){ velden.gemeld_gereed=true; velden.gemeld_op=nu; LOKAAL_GEDAAN.set(w._id,true); }
-      await DB.collection("wacht").doc(w._id).update(velden);
+      await DB.collection("wacht").doc(w._id).update(velden); gelukt=true;
       if(velden.gemeld_gereed){ toon("Alle stappen gedaan; de actie is uit je lijst. De regie controleert en zet hem in Historie.", ()=>zetGedaan(w,false)); }
-    }catch(e){ LOKAAL_VOORTGANG.delete(w._id); LOKAAL_GEDAAN.delete(w._id); plan(); toon("Niet opgeslagen. "+foutUitleg(e), null, true); }
+    }catch(e){ LOKAAL_VOORTGANG.delete(w._id); LOKAAL_GEDAAN.delete(w._id); plan(); toon("Niet opgeslagen; de stap staat nog open. "+foutUitleg(e), null, true); }
   });
+  return gelukt;
+}
+/* Codex #88: "Ongedaan maken" van een actie waarvan alle stappen klaar zijn, zet ook de laatst afgevinkte stap terug;
+   anders blijft de actie automatisch klaar en komt hij niet terug in de lijst. */
+function voortgangZonderLaatste(w){
+  if(!(Array.isArray(w.stappen)&&w.stappen.length)||!automatischKlaar({...w,gemeld_gereed:false})) return null;
+  const st={...stapVoortgang(w)}; const laatste=Object.entries(st).sort((a,b)=>String(b[1]).localeCompare(String(a[1])))[0];
+  if(!laatste) return null; delete st[laatste[0]]; return {stappen:st, bijgewerkt:new Date().toISOString()};
 }
 function ruimVoortgangOp(){ for(const [id,v] of LOKAAL_VOORTGANG){ const w=S.wacht.find(x=>x._id===id); if(!w||JSON.stringify(w.voortgang?.stappen||{})===JSON.stringify(v.stappen)) LOKAAL_VOORTGANG.delete(id); } }
 
@@ -2121,7 +2130,7 @@ function bundelRij(g){
   const li=el("li","actie bundelkaart u-mid"); li.dataset.id="bundel:"+g.bundel; li.append(el("span","urg"));
   const mid=el("div"); mid.style.minWidth="0";
   mid.append(el("div","wat",g.bundel), el("div","wanneer",g.leden.length+" samenhangende acties · samen in één keer af te handelen"));
-  const ul=el("ul","bundelleden"); for(const w of g.leden){ const x=el("li"); x.append(el("span",null,w.wat||w.vraag||w.actie)); const nv=niveauVan(w); x.append(el("span","pil n-"+nv,NIVEAU[nv])); ul.append(x); }
+  const ul=el("ul","bundelleden"); for(const w of g.leden){ const x=el("li"); if(w._id) x.dataset.id="w:"+w._id; x.append(el("span",null,w.wat||w.vraag||w.actie)); const nv=niveauVan(w); x.append(el("span","pil n-"+nv,NIVEAU[nv])); ul.append(x); }
   mid.append(ul); li.append(mid);
   const onder=el("div","onder"); const b=el("button","knop hoofd"); b.type="button"; b.append(svg("kompas"),"Handel de bundel af");
   b.addEventListener("click",()=>openGids(g.leden.map(w=>w._id))); onder.append(b); li.append(onder);
@@ -2137,7 +2146,7 @@ function openGids(ids){
   openVenster("gids"); tekenGids(); setTimeout(()=>document.getElementById("gids-lijf").querySelector("button,a,summary")?.focus(),0);
 }
 function gidsActie(){ if(!GIDS||GIDS.test) return null; return S.wacht.find(x=>x._id===GIDS.ids[GIDS.i])||null; }
-function gidsTyptIets(){ for(const t of document.querySelectorAll("#gids textarea")) if(t.value.trim()) return true; for(const i of document.querySelectorAll('#gids input[type="file"]')) if(i.files&&i.files.length) return true; return HULP_BESTANDEN.length>0; }
+function gidsTyptIets(){ for(const t of document.querySelectorAll("#gids textarea")){ if(t.classList.contains("testopm")){ if(t.value!==(t.dataset.orig||"")) return true; } else if(t.value.trim()) return true; } for(const i of document.querySelectorAll('#gids input[type="file"]')) if(i.files&&i.files.length) return true; return HULP_BESTANDEN.length>0; }
 function tekenGids(){
   if(!GIDS) return; const lijf=document.getElementById("gids-lijf");
   if(gidsTyptIets()) return;
@@ -2193,7 +2202,7 @@ function tekenActieGids(lijf,nav){
   nav.append(vorige, volgende);
 }
 function stapLijf(w,s,st,n,totaal){
-  const d=el("div","staplijf");
+  const d=el("div","staplijf"); if(w._id) d.dataset.id="w:"+w._id;
   if(s.uitleg) d.append(el("div","stapuitleg",maskeer(s.uitleg)));
   if(s.waar){ const q=el("div","waar"); q.append(el("b",null,"Waar: "), maskeer(s.waar)); d.append(q); }
   const sl=veiligeLink(s.link); if(sl) d.append(linkKnop({naam:s.link_tekst||"Open de plek", url:sl}));
@@ -2205,7 +2214,7 @@ function stapLijf(w,s,st,n,totaal){
     else if(DB&&w._id) d.append(antwoordBlok(w)); }
   else if(DB&&w._id){ const r=el("div","stapknoppen");
     if(st==="open"||st==="mislukt"){ const b=el("button","knop hoofd"); b.type="button"; b.append(svg("check"), st==="mislukt"?"Opnieuw gedaan":"Gedaan, volgende stap"); if(n===totaal-1) b.lastChild.textContent=st==="mislukt"?"Opnieuw gedaan":"Gedaan, laatste stap";
-      b.addEventListener("click",async()=>{ await zetStap(w,s.id,true); if(GIDS&&n<totaal-1&&GIDS.stap===n){ GIDS.stap=n+1; } tekenGids(); }); r.append(b); }
+      b.addEventListener("click",async()=>{ const ok=await zetStap(w,s.id,true); if(ok&&GIDS&&n<totaal-1&&GIDS.stap===n){ GIDS.stap=n+1; } tekenGids(); }); r.append(b); }
     else if(st==="gedaan"||st==="controle"){ const u=el("button","gedaan","Toch niet gedaan"); u.type="button"; u.addEventListener("click",()=>zetStap(w,s.id,false)); r.append(u); }
     if(r.childNodes.length) d.append(r); }
   for(const b of hulpvragen(w._id,s.id)) d.append(hulpKaart(b));

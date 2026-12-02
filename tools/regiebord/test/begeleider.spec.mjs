@@ -166,4 +166,57 @@ test.describe("actiebegeleider", () => {
     await page.locator("#test-gids").click();
     await expect(g.locator(".testkaart")).toContainText("Melding ontvangen");
   });
+
+  test("Codex #88: ongedaan maken na de laatste stap zet de actie én de stap terug", async ({ page }) => {
+    await openBord(page, { fixture: scenarioFixture() });
+    await kaart(page, "merge-9").getByRole("button", { name: /Begeleid mij/ }).click();
+    const g = gids(page);
+    await g.getByRole("button", { name: /Gedaan, volgende stap/ }).click();
+    await g.getByRole("button", { name: /Gedaan, laatste stap/ }).click();
+    await expect(g.locator("#gids-titel")).toHaveText("Klaar");
+    await page.locator("#toast-knop").click();
+    const w = (await writes(page)).filter((x) => x.pad === "wacht/merge-9").pop();
+    expect(w.data.gemeld_gereed).toBe(false);
+    expect(Object.keys(w.data.voortgang.stappen)).toEqual(["m1"]);
+    await g.getByRole("button", { name: "Sluiten" }).first().click();
+    await expect(page.locator("#dagtitel")).toHaveText("6 acties wachten op jou");
+    await expect(kaart(page, "merge-9").getByRole("button", { name: "Verder bij stap 2 van 2" })).toBeVisible();
+  });
+
+  test("Codex #88: mislukt opslaan houdt je bij dezelfde stap", async ({ page }) => {
+    await openBord(page, { fixture: scenarioFixture(), opties: { schrijfFout: "unavailable" } });
+    await kaart(page, "pushproef-vars").getByRole("button", { name: /Begeleid mij/ }).click();
+    await gids(page).getByRole("button", { name: /Gedaan, volgende stap/ }).click();
+    await expect(page.locator("#toast")).toContainText("de stap staat nog open");
+    await expect(gids(page).locator("#gids-teller")).toHaveText("stap 1 van 3");
+    await expect(gids(page).locator(".gidsstap.huidig .stappil")).toHaveText("Open");
+  });
+
+  test("Codex #88: een eigen antwoord in de begeleider gaat door naar de volgende bundelactie", async ({ page }) => {
+    await openBord(page, { fixture: scenarioFixture() });
+    await page.locator('#p-vandaag [data-id="bundel:Notities NT1–NT9"]').getByRole("button", { name: "Handel de bundel af" }).click();
+    const g = gids(page);
+    await g.locator("textarea.antwoordtekst").fill("Eerst met Sanne overleggen.");
+    await g.getByRole("button", { name: "Verstuur", exact: true }).click();
+    await expect(g.locator("#gids-titel")).toHaveText("Notities 2 van 3: pinnen en delen");
+    expect((await writes(page)).find((x) => x.pad === "wacht/nt-1").data.antwoord).toBe("Eerst met Sanne overleggen.");
+  });
+
+  test("Codex #88: zoeken vindt een actie binnen een bundel", async ({ page }) => {
+    await openBord(page, { fixture: scenarioFixture() });
+    await page.keyboard.press("Control+k");
+    await page.locator("#zoekveld").fill("pinnen en delen");
+    await page.locator("#zoek li button").filter({ hasText: "pinnen en delen" }).first().click();
+    await expect(page.locator('#p-vandaag [data-id="w:nt-2"]')).toBeInViewport();
+  });
+
+  test("Codex #88: een opgeslagen testopmerking blokkeert de testbegeleider niet", async ({ page }) => {
+    const f = scenarioFixture(); f.acceptatie.t1.opmerking = "Al opgeslagen opmerking.";
+    await openBord(page, { fixture: f, hash: "#testen" });
+    await page.locator("#test-gids").click();
+    const g = gids(page);
+    await expect(g.locator(".testkaart")).toContainText("Inloggen op de iPhone");
+    await g.getByRole("button", { name: "Volgende test →" }).click();
+    await expect(g.locator(".testkaart")).toContainText("Melding ontvangen");
+  });
 });
