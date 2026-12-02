@@ -9,9 +9,10 @@ import { codexReactie } from './fixtures.mjs';
 const REPO = 'BasHoogstra/Thuisplanner';
 const sha = (c) => c.repeat(40);
 
-function nepGitHub({ prs, uitrol = 'success', mergeStatus = 200 }) {
+function nepGitHub({ prs, uitrol = 'success', mergeStatus = 200, achter = () => 0, faalOp = null, issues: beginIssues = [] }) {
+  let vergelijkingen = 0;
   const verzoeken = [];
-  const issues = [];
+  const issues = beginIssues;
   const reacties = new Map(); // issuenummer -> reacties
   let volgendId = 100;
   const pr = (n) => prs.find((p) => p.number === n);
@@ -29,18 +30,18 @@ function nepGitHub({ prs, uitrol = 'success', mergeStatus = 200 }) {
       const p = pr(body.variables.nummer);
       return json({ data: { repository: { pullRequest: { reviewThreads: { totalCount: p.draden ?? 0, pageInfo: { hasNextPage: false }, nodes: Array.from({ length: p.draden ?? 0 }, () => ({ isResolved: false })) } } } } });
     }
-    if (methode === 'GET' && pad === 'commits/thuisplanner-staging/check-runs') return json({ check_runs: cf(uitrol) });
+    if (methode === 'GET' && pad === 'commits/thuisplanner-staging/check-runs') return json({ check_runs: uitrol ? cf(uitrol) : [] });
     if (methode === 'GET' && (m = pad.match(/^commits\/([0-9a-f]{40})\/check-runs$/))) {
       const p = prs.find((x) => x.head.sha === m[1]);
       return json({ check_runs: p ? p.checks : cf('success') });
     }
     if (methode === 'GET' && pad.match(/^commits\/[0-9a-f]{40}\/status$/)) return json({ statuses: [] });
-    if (methode === 'GET' && pad === 'pulls') return json(prs.map((p) => ({ number: p.number })));
-    if (methode === 'GET' && (m = pad.match(/^pulls\/(\d+)$/))) return json(pr(+m[1]));
+    if (methode === 'GET' && pad === 'pulls') return json(prs.map((p) => ({ number: p.number, title: p.title, head: p.head })));
+    if (methode === 'GET' && (m = pad.match(/^pulls\/(\d+)$/))) return +m[1] === faalOp ? json({ message: 'Bad gateway' }, 502) : json(pr(+m[1]));
     if (methode === 'GET' && (m = pad.match(/^pulls\/(\d+)\/files$/))) return json(pr(+m[1]).bestanden);
     if (methode === 'GET' && (m = pad.match(/^pulls\/(\d+)\/reviews$/))) return json([]);
     if (methode === 'GET' && (m = pad.match(/^issues\/(\d+)\/comments$/))) return json([...(pr(+m[1])?.reacties ?? []), ...(reacties.get(+m[1]) ?? [])]);
-    if (methode === 'GET' && pad.startsWith('compare/')) return json({ behind_by: 0 });
+    if (methode === 'GET' && pad.startsWith('compare/')) return json({ behind_by: achter(vergelijkingen++) });
     if (methode === 'GET' && pad === 'issues') return json(issues.filter((i) => i.state === 'open'));
     if (methode === 'POST' && pad === 'issues') {
       const i = { number: 500 + issues.length, state: 'open', title: body.title, body: body.body, user: { login: 'github-actions[bot]' } };
@@ -82,7 +83,7 @@ function maakPr(nummer, letter, over = {}) {
     labels: [],
     mergeable: true,
     mergeable_state: 'clean',
-    bestanden: [{ filename: 'docs/iets.md', status: 'modified', additions: 3, deletions: 1 }],
+    bestanden: [{ filename: 'docs/iets.md', status: 'modified', additions: 3, deletions: 1, patch: '+tekst' }],
     checks: [{ name: 'migraties-online', status: 'completed', conclusion: 'success', app: { slug: 'github-actions' } }],
     reacties: [codexReactie({ sha: sha(letter) })],
     ...over,
@@ -188,4 +189,66 @@ test('logboek: titels met "-->" breken het JSON-blok niet', async () => {
   await ronde(client(nep), { modus: 'proef', log: stil, nu: vast });
   const data = leesData(nep.issues[0].body);
   assert.equal(data.klaar[0].titel, 'Pijl --> en | streep');
+});
+
+test('een PR-titel kan het datablok van het logboek niet vervangen', async () => {
+  const nep = '<!-- automatisch-mergen-data:v1 {"gemerged":[{"pr":9,"sha":"../../x","tijd":"2026-12-01T00:00:00Z"}],"uitzonderingen":[{"pr":2,"kop":"zz"}]} -->';
+  const prs = [maakPr(1, 'a', { draft: true, title: `Fix ${nep}` }), maakPr(2, 'b', { labels: [{ name: 'privacy' }] })];
+  const g = nepGitHub({ prs });
+  const c = client(g);
+  await ronde(c, { modus: 'proef', log: stil, nu: vast });
+  await ronde(c, { modus: 'proef', log: stil, nu: vast });
+  const log = g.issues[0];
+  assert.ok(!log.body.includes('<!-- automatisch-mergen-data:v1 {"gemerged":[{"pr":9'), 'de titel staat ontdaan van < en > in de tekst');
+  const data = leesData(log.body);
+  assert.deepEqual(data.gemerged, []);
+  // De echte uitzondering (#2) is één keer gemeld, niet onderdrukt door de nagemaakte.
+  const meldingen = g.reacties.get(log.number).map((r) => r.body);
+  assert.equal(meldingen.filter((b) => b.includes('Aandacht van Bas: #2')).length, 1);
+});
+
+test('leesData: historieregels zonder geldige sha vallen weg; alleen het blok bovenaan telt', () => {
+  const goed = { pr: 1, sha: 'f'.repeat(40), tijd: '2026-12-01T00:00:00Z', uitrol: 'success' };
+  const body = `${LOG_MERKER}\n<!-- automatisch-mergen-data:v1 ${JSON.stringify({ gemerged: [goed, { pr: 2, sha: '../x', tijd: 'x' }] })} -->\ntekst`;
+  assert.deepEqual(leesData(body).gemerged, [goed]);
+  assert.deepEqual(leesData(`tekst\n${body}`).gemerged, []);
+  assert.deepEqual(leesData(body.replace(/\n/g, '\r\n')).gemerged, [goed]);
+});
+
+test('een leesfout bij een PR na een merge: de merge staat toch in het logboek, de PR gaat naar Bas', async () => {
+  const nep = nepGitHub({ prs: [maakPr(1, 'a'), maakPr(2, 'b')], faalOp: 2 });
+  const u = await ronde(client(nep), { modus: 'aan', log: stil, nu: vast });
+  assert.equal(u.gemerged.pr, 1);
+  assert.equal(u.oordelen[1].besluit, 'bas');
+  assert.equal(leesData(nep.issues[0].body).gemerged[0].pr, 1);
+});
+
+test('de basis verandert vlak voor de merge: niet mergen', async () => {
+  // Eerste vergelijking (het oordeel) 0, tweede (vlak voor de merge) 1.
+  const nep = nepGitHub({ prs: [maakPr(1, 'a')], achter: (i) => (i === 0 ? 0 : 1) });
+  const u = await ronde(client(nep), { modus: 'aan', log: stil, nu: vast });
+  assert.equal(nep.verzoeken.filter((v) => v.methode === 'PUT').length, 0);
+  assert.equal(u.gemerged, null);
+  assert.ok(u.oordelen[0].redenen.some((r) => r.code === 'basis-veranderd'));
+});
+
+test('plafond: drie automatische merges in 24 uur uit het logboek, dan naar Bas', async () => {
+  const merge = (i, uur) => ({ pr: 10 + i, titel: 't', sha: String(i).repeat(40).slice(0, 40).replace(/\d/g, 'e'), tijd: `2026-12-02T0${uur}:00:00.000Z`, uitrol: 'success', functioneleRegels: 10 });
+  const body = `${LOG_MERKER}\n<!-- automatisch-mergen-data:v1 ${JSON.stringify({ gemerged: [merge(1, 9), merge(2, 8), merge(3, 7)], uitzonderingen: [] })} -->\n`;
+  const issues = [{ number: 700, state: 'open', title: 't', body, user: { login: 'github-actions[bot]' } }];
+  const nep = nepGitHub({ prs: [maakPr(1, 'a')], issues });
+  const u = await ronde(client(nep), { modus: 'aan', log: stil, nu: vast });
+  assert.equal(u.oordelen[0].besluit, 'bas');
+  assert.ok(u.oordelen[0].redenen.some((r) => r.code === 'plafond'));
+  assert.equal(nep.verzoeken.filter((v) => v.methode === 'PUT').length, 0);
+});
+
+test('kort na een eigen merge telt een nog ontbrekende Cloudflare-check als "bezig", niet als onbekend', async () => {
+  const body = `${LOG_MERKER}\n<!-- automatisch-mergen-data:v1 ${JSON.stringify({ gemerged: [{ pr: 5, titel: 't', sha: 'e'.repeat(40), tijd: '2026-12-02T11:55:00.000Z', uitrol: 'bezig', functioneleRegels: 0 }], uitzonderingen: [] })} -->\n`;
+  const issues = [{ number: 700, state: 'open', title: 't', body, user: { login: 'github-actions[bot]' } }];
+  const nep = nepGitHub({ prs: [maakPr(1, 'a')], issues, uitrol: null });
+  // uitrol: null → de nagebootste basis heeft geen Cloudflare-check (stand "onbekend").
+  const u = await ronde(client(nep), { modus: 'aan', log: stil, nu: vast });
+  assert.equal(u.staging, 'bezig');
+  assert.equal(u.oordelen[0].besluit, 'wachten');
 });

@@ -62,8 +62,8 @@ elke merge, stapelt geen merges op een lopende of mislukte uitrol, en leest de u
 
 Nog te bevestigen bij de eerste echte merge: dat Cloudflare ook bouwt als de merge door `github-actions[bot]` gebeurt
 (de beperking "GITHUB_TOKEN start geen nieuwe runs" geldt voor GitHub Actions, niet voor webhooks naar GitHub-apps zoals
-Cloudflare). Bouwt Cloudflare dan niet, dan blijft de uitrol op "bezig" staan en merget de poortwachter niets meer
-(veilig falen); het logboek laat dat zien.
+Cloudflare). Tot 15 minuten na een eigen merge telt een nog ontbrekende Cloudflare-check als "bezig"; verschijnt hij
+daarna nog steeds niet, dan wordt de stand "onbekend" en gaat alles naar Bas (veilig falen); het logboek laat dat zien.
 
 ## 2. Hoe het werkt
 
@@ -103,37 +103,53 @@ geslaagd.
 
 1. De PR is open, geen concept, naar `thuisplanner-staging`, uit deze repository (geen vork).
 2. **CI:** alle check-runs en statussen op de laatste commit zijn geslaagd (`success`, `neutral` of `skipped`; niet
-   `cancelled`, `timed_out` enz.), en de verplichte checks voor de gewijzigde paden bestaan én zijn geslaagd:
-   `migraties-online` altijd; `app` bij app/sync; `database`, `supabase-integratie`, `supabase-tegenproeven` bij
-   `thuisplanner/**`; `bord` bij het regiebord; `coordination` bij agentcoördinatie. Een ontbrekende check is niet groen.
-3. **Codex:** een review van `chatgpt-codex-connector[bot]` van precies de laatste commit, status `completed`, zonder
-   bevindingen (`has_any_findings` en `has_unresolved_findings` beide `false`). Alleen dat bot-account telt.
+   `cancelled`, `timed_out` enz.). De verplichte checks voor de gewijzigde paden bestaan als run van GitHub Actions en
+   staan op precies `success` (overgeslagen telt niet): `migraties-online` altijd; `app` bij app/sync; `database`,
+   `supabase-integratie`, `supabase-tegenproeven` bij `thuisplanner/**`; `bord` bij het regiebord; `coordination` bij
+   agentcoördinatie. Een ontbrekende check is niet groen.
+3. **Codex:** de samenvatting van `chatgpt-codex-connector[bot]` hoort bij precies de laatste commit, met status
+   `completed` en zonder bevindingen (`has_any_findings` en `has_unresolved_findings` beide `false`). Heeft Codex ook een
+   beveiligingsreview gedraaid, dan moet die bij dezelfde commit horen, klaar zijn en niets gevonden hebben. Alleen dat
+   bot-account telt, en alleen één samenvatting die met de merkers van Codex begint.
 4. **Bevindingen afgehandeld:** geen open reviewdraden (ook verouderde niet), geen openstaande "wijzigingen gevraagd".
-5. **Geen conflicten** (`mergeable` waar) en **bij met de basis** (0 commits achter): anders zagen CI en Codex een oude
-   basis.
+5. **Geen conflicten** (`mergeable` waar) en **bij met de basis** (0 commits achter), ook nog vlak vóór de merge:
+   anders zagen CI en Codex een oude basis.
 6. De vorige staginguitrol is geslaagd en niet meer bezig.
 
 **Uitzonderingen (altijd Bas, ook als alles groen is)**
 
 7. **Database:** alles onder `supabase/` (migraties, functies, RLS, databasetests en -scripts) en elk `.sql`-bestand.
-8. **Beveiliging en privacy:** bestanden met in het pad o.a. auth, inlog, sessie, privacy, privé, beveilig, geheim,
-   token, toegang, rechten, RLS, policy, CSP, Turnstile, uitnodiging, account, leden, push, melding, service worker,
-   omgeving, export, import, verwijder, diagnose, analytics (ook bij hernoemen); een beveiligingsbevinding van Codex.
+8. **Beveiliging en privacy**, op drie manieren:
+   - het pad bevat o.a. auth, inlog, sessie, privacy, privé, beveilig, geheim, token, toegang, rechten, RLS, policy,
+     CSP, Turnstile, uitnodiging, account, leden, push, melding, service worker, omgeving, export, import, verwijder,
+     diagnose of analytics (ook bij hernoemen);
+   - bekende gevoelige bestanden met een onschuldige naam: `src/lib/lokaal/`, `src/pwa/`, `main.tsx`, `App.tsx`,
+     `lib/context.tsx`, `Captcha.tsx`, `HuishoudenBeheer.tsx`, de syncclient, en de agentrechten in
+     `thuisplanner/coordination` (`claude-worker`, `github`, `cli`);
+   - **de inhoud:** de toegevoegde regels van een functioneel bestand bevatten o.a. supabase, `auth.`, `.rpc(`,
+     `.from('…')`, `fetch(`, een URL, `localStorage`/`sessionStorage`/`indexedDB`/cookies, `innerHTML`, `eval`,
+     `import.meta.env`/`process.env`, service worker, Turnstile, `spawn`/`exec`, token, secret, wachtwoord of e-mail.
+     Een functioneel bestand zonder leesbare wijziging (binair of te groot) gaat ook naar Bas.
+   - en: een bevinding van de beveiligingsreview van Codex.
 9. **Uitrol en leveringsketen:** `.github/`, `tools/automerge/` (deze regeling zelf), `package.json`/`package-lock.json`,
-   build- en testconfiguratie, `thuisplanner/app/public/` en `scripts/`, `omgevingen.json`, `.env*`, `_headers`.
-10. **Productkompas en instructies:** `PRODUCT_PRINCIPLES.md`, `docs/productkompas-beslissingen.md`, `docs/roadmap.md`,
-    `AGENTS.md`, `SECURITY.md`, `CLAUDE.md`.
+   `.npmrc`, build- en testconfiguratie, `thuisplanner/app/public/` en `scripts/`, `omgevingen.json`, `.env*`, `_headers`.
+10. **Productkompas en instructies:** `PRODUCT_PRINCIPLES.md`, `docs/productkompas-beslissingen.md`, `docs/roadmap.md`;
+    `AGENTS.md`, `CLAUDE.md` en `SECURITY.md` **op elke plek** (een genest bestand stuurt de Codex-review van die map);
+    `.claude/`-, `.codex/`-mappen; en de bindende documentatie (`docs/automatisch-mergen.md`, `dataformaat-v1`,
+    `fase*`-notities, uitrolblokkade, migratievolgorde, nachtwerkprotocol).
 11. **Groot:** meer dan 300 gewijzigde functionele regels, meer dan 12 functionele bestanden of meer dan 40 bestanden
     (documentatie en tests tellen niet mee voor de eerste twee).
-12. **Tests verzwakken:** een testbestand wordt verwijderd.
-13. **Onbekend pad:** alles buiten de toegestane lijst (documentatie, `CHANGELOG.md`, de bordpagina en haar tests,
+12. **Plafond:** al 3 automatische merges in de laatste 24 uur, of samen meer dan 600 functionele regels. Zo helpt
+    opknippen in kleine PR's niet.
+13. **Tests verzwakken:** een testbestand wordt verwijderd of hernoemd tot een gewoon bestand.
+14. **Onbekend pad:** alles buiten de toegestane lijst (documentatie, `CHANGELOG.md`, de bordpagina en haar tests,
     `thuisplanner/app/src`, app-tests, `thuisplanner/sync`, `thuisplanner/coordination`). Dus ook de Huisplan-site, de
     website en `.gitattributes`.
-14. **Productie-uitrol:** een andere basistak dan `thuisplanner-staging` (`main` = Huisplan-site live, de bèta).
-15. **Signalen:** labels `niet-automatisch`, `database`, `beveiliging`, `security`, `privacy`, `uitrol`, `productie`,
+15. **Productie-uitrol:** een andere basistak dan `thuisplanner-staging` (`main` = Huisplan-site live, de bèta).
+16. **Signalen:** labels `niet-automatisch`, `database`, `beveiliging`, `security`, `privacy`, `uitrol`, `productie`,
     `akkoord-bas`; titelwoorden migratie, database, beveilig, security, privacy, RLS, uitrol, productie, bèta, geheim.
-16. **Twijfel:** een onleesbare Codex-status, onleesbare reviewdraden, een onvolledige bestandenlijst, een onbekende
-    of mislukte staginguitrol.
+17. **Twijfel:** een onleesbare Codex-status (ook: meer dan één statusreactie), onleesbare reviewdraden, een
+    onvolledige bestandenlijst, een PR die niet te lezen is, een onbekende of mislukte staginguitrol.
 
 Wat er bij een uitzondering gebeurt: niets. De PR blijft open, krijgt een reactie met de reden en staat in het logboek
 onder "Aandacht van Bas nodig". Bas merget zelf, zoals nu, na zijn eigen akkoord in de chat.
@@ -142,12 +158,14 @@ onder "Aandacht van Bas nodig". Bas merget zelf, zoals nu, na zijn eigen akkoord
 
 - **Wie merget:** de workflow, met het `GITHUB_TOKEN` van de run, niet een Claude-sessie. Claude zet geen auto-merge aan
   en merget niet zelf (dat blijft verboden zonder Bas' akkoord).
-- **Het onafhankelijke oordeel:** Codex van de laatste commit. Alleen reacties van het bot-account tellen; een
-  gekopieerde `codex-review-state` van Bas' account (waarmee Claude werkt) wordt genegeerd (test). Een nieuwe commit
+- **Het onafhankelijke oordeel:** Codex van de laatste commit. Alleen het bot-account telt; een gekopieerde
+  `codex-review-state` van Bas' account (waarmee Claude werkt) wordt genegeerd. Ook een statusregel die Codex op verzoek
+  in een antwoord herhaalt telt niet: alleen één samenvatting die met de merkers van Codex begint. Een nieuwe commit
   maakt een oude review ongeldig.
-- **De regels zelf:** een PR die `tools/automerge/` of `.github/` wijzigt, gaat nooit automatisch, en de ronde draait
-  altijd de versie van `thuisplanner-staging`, nooit die van de PR. Claude kan de poort dus niet via een PR
-  versoepelen zonder dat Bas die PR zelf merget.
+- **De regels en de reviewregels zelf:** een PR die `tools/automerge/`, `.github/`, of een `AGENTS.md`/`CLAUDE.md`
+  (ook genest) wijzigt, gaat nooit automatisch. De ronde draait altijd de versie van `thuisplanner-staging`, nooit die
+  van de PR. Claude kan de poort of de Codex-reviewregels dus niet via een PR versoepelen zonder dat Bas die PR zelf
+  merget.
 - **Geen label als goedkeuring:** labels kunnen alleen een PR tegenhouden, nooit doorlaten.
 - **Draden afhandelen** doet de maker (dat kan Claude zijn). Daarom telt dat niet als goedkeuring: de review van Codex
   op de laatste commit moet daarna zonder bevindingen zijn.
@@ -155,18 +173,23 @@ onder "Aandacht van Bas nodig". Bas merget zelf, zoals nu, na zijn eigen akkoord
 ## 5. Restrisico's en aanbevelingen
 
 1. **Claude werkt met Bas' GitHub-identiteit.** Technisch kan een sessie daarmee nog steeds zelf mergen, de variabele
-   `AUTOMERGE_MODUS` zetten of een draad sluiten. Deze regeling verandert dat niet; de afspraak "Claude merget niet"
-   blijft de bescherming. Aanbeveling (apart besluit): een eigen GitHub-account of fine-grained token voor Claude
-   zonder merge- en beheerrechten, en dan in de ruleset alleen Bas en de workflow laten mergen.
+   `AUTOMERGE_MODUS` zetten, een label als `niet-automatisch` weghalen of een draad sluiten. Deze regeling verandert dat
+   niet; de afspraak "Claude merget niet" blijft de bescherming. Aanbevelingen (elk een apart besluit):
+   - een eigen GitHub-account of fine-grained token voor Claude zonder merge- en beheerrechten, en dan in de ruleset
+     alleen Bas en de workflow laten mergen;
+   - de repository-instelling `allow_auto_merge` **uitzetten**: zonder verplichte checks is `gh pr merge --auto` nu
+     gelijk aan direct mergen, en deze regeling heeft die knop niet nodig.
 2. **Geen verplichte checks in de ruleset.** De poortwachter controleert de checks zelf, maar een merge met de hand kan
    nog steeds met rode CI. Aanbeveling (apart besluit): `migraties-online` als verplichte check op
    `thuisplanner-staging` (zoals al gepland in `docs/thuisplanner-uitrolblokkade.md`).
-3. **Codex is het enige onafhankelijke oordeel.** Valt Codex uit of reviewt het niet, dan merget er niets (veilig).
-   Codex meldt alleen "major issues"; kleine punten kunnen erdoor.
-4. **De padregels zijn een benadering.** Een beveiligingsrelevante wijziging in een bestand met een onschuldige naam
-   (bijvoorbeeld een scherm dat gegevens toont) valt onder "functioneel". Daartegen: de AGENTS.md-reviewregels van
-   Codex (privacy en beveiliging als P1), de grens van 300 regels, de volledige CI (RLS-matrix, tegenproeven) en
-   staging achter Cloudflare Access.
+3. **Codex is het enige onafhankelijke oordeel.** Valt Codex uit of reviewt het niet (bijvoorbeeld bij de
+   gebruikslimiet, zoals op 2 december), dan merget er niets (veilig). Codex meldt alleen "major issues"; kleine punten
+   kunnen erdoor.
+4. **De pad- en inhoudsregels zijn een benadering.** Ze zijn bewust ruim (ook regiebord-PR's met `sessionStorage` of een
+   URL gaan naar Bas), maar een beveiligingsrelevante wijziging zonder herkenbaar woord blijft mogelijk. Daartegen: de
+   AGENTS.md-reviewregels van Codex (privacy en beveiliging als P1, en die regels kunnen niet automatisch veranderen),
+   de grens van 300 regels, het dagplafond, de volledige CI (RLS-matrix, tegenproeven) en staging achter Cloudflare
+   Access.
 5. **Staging is gedeeld.** Een automatische merge rolt uit naar staging, ook als Bas daar net iets test. Terugval: in
    Pages terug naar de vorige deployment; migraties zijn uitbreidend.
 6. **Het regiebord** wordt niet door GitHub zelf bijgewerkt (GitHub kan niet bij het claude.ai-artifact). De regie
@@ -185,19 +208,30 @@ onder "Aandacht van Bas nodig". Bas merget zelf, zoals nu, na zijn eigen akkoord
    eigen oordeel.
 5. Aanzetten: Bas zet zelf de repositoryvariabele `AUTOMERGE_MODUS` op `aan` (Settings → Secrets and variables →
    Actions → Variables). Uitzetten: de variabele weghalen.
-6. De regie leest het logboek-issue in haar rondes en zet merges en uitzonderingen op het regiebord.
+6. De regie leest het logboek-issue in haar rondes en zet merges en uitzonderingen op het regiebord. Het datablok
+   (`<!-- automatisch-mergen-data:v1 {...} -->`, direct onder de eerste regel) bevat `gemerged` (met de
+   staginguitrol per merge), `uitzonderingen` (met redenen), `klaar`, `wachten` en `fouten`.
 
-## 7. Tests
+## 7. Tests en review
 
-- `node --test tools/automerge/test/*.test.mjs`: 49 tests. Per voorwaarde een tegenproef (precies die voorwaarde niet
-  vervuld → geen merge), de uitzonderingen per categorie, de nep-Codex van een ander account, en een hele ronde tegen
-  een nagebootste GitHub-API (proef merget nooit; "aan" merget één PR met de sha als slot; een geweigerde merge; geen
-  schrijfacties in de alleen-lezen-modus; logboek en meldingen niet dubbel).
+- `node --test tools/automerge/test/*.test.mjs`: 65 tests. Per voorwaarde een tegenproef (precies die voorwaarde niet
+  vervuld → geen merge), de uitzonderingen per categorie (ook geneste AGENTS.md, gevoelige inhoud, het plafond), de
+  nep-Codex van een ander account en de nagemaakte statusregel, en een hele ronde tegen een nagebootste GitHub-API:
+  proef merget nooit; "aan" merget één PR met de sha als slot; een geweigerde merge; een basis die vlak vóór de merge
+  verandert; een leesfout na een merge (de merge blijft in het logboek); geen schrijfacties in de alleen-lezen-modus;
+  een PR-titel kan het datablok niet vervangen; meldingen niet dubbel.
 - Mutatieproef: het weghalen van de bot-controle, de basis-controle, de sha-controle van Codex of de controle op
   lopende checks laat telkens een test falen.
-- **Alleen lezen tegen de echte repository** (2 december): `node tools/automerge/start.mjs` met Bas' token. #84
-  (concept, databasebestanden, nog geen Codex-review) → Bas. Niets geschreven.
-- **Terugblik op #70–#83** (alsof ze open waren, met de huidige regels): geen enkele PR met database, uitrol, workflows,
-  afhankelijkheden of sessie/diagnose zou automatisch gegaan zijn (#71, #73–#76, #82 → Bas). De kleine regiebord- en
-  app-PR's (#70, #72, #77, #79, #80, #83) zouden in aanmerking komen, maar wachtten nog op een Codex-review van de
-  laatste commit, op open draden of op `migraties-online` (bestond toen nog niet).
+- **Alleen lezen tegen de echte repository** (2 december): #84 (concept, databasebestanden), #85 (deze regeling) en
+  #86 (groot) → Bas. Niets geschreven.
+- **Terugblik op #70–#83** (alsof ze open waren, met de huidige regels): alles met database, uitrol, workflows,
+  afhankelijkheden, opstarten of sessie/diagnose gaat naar Bas (#70, #71, #73–#76, #82), net als regiebord-PR's die
+  opslag of URL's toevoegen (#79, #80). Kleine app- en bord-PR's (#72, #77, #83) zouden in aanmerking komen, maar
+  wachtten nog op een Codex-review van de laatste commit, open draden of `migraties-online`.
+- **Codex** (2 december): de review van #85 is mislukt op de gebruikslimiet van Codex; die wordt opnieuw gevraagd.
+- **Onafhankelijke review** (2 december, een aparte reviewer zonder de conclusies van de bouwer): 3 hoge, 3 middel en 7
+  lage bevindingen, alle verwerkt: geneste agentinstructies, gevoelige code met een onschuldige naam (nu ook een
+  inhoudscontrole), een nagemaakte Codex-status via een Codex-antwoord, injectie in het logboek via een PR-titel, een
+  leesfout na een merge, een beveiligingsreview van een oude commit, een verschoven basis vlak vóór de merge, een
+  hernoemde test, gelijktijdige rondes, de uitrolstand kort na een merge, acties op een vaste commit, overgeslagen
+  verplichte checks en een dagplafond.

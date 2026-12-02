@@ -29,6 +29,11 @@ permissions:
   checks: read
   statuses: read
 
+# Ook hier: nooit twee rondes tegelijk (anders kunnen twee rondes elk een PR mergen of twee logboeken aanmaken).
+concurrency:
+  group: automatisch-mergen-start
+  cancel-in-progress: false
+
 jobs:
   ronde:
     # Bij issue_comment alleen voor reacties van de Codex-bot op een PR; al het andere start altijd.

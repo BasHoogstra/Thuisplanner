@@ -14,34 +14,53 @@ import {
   CLOUDFLARE_APP,
   CODEX_BOT,
   GESLAAGD,
+  GEVOELIGE_INHOUD,
   GEVOELIGE_PADWOORDEN,
   GRENZEN,
   LABELS_BAS,
+  PLAFOND_PER_DAG,
+  VERPLICHT_GESLAAGD,
   TITELWOORDEN_BAS,
   TOEGESTAAN,
   VERPLICHTE_CHECKS,
 } from './regels.mjs';
 
 const CODEX_STAAT = /<!--\s*codex-review-state:v1\s+(\{[\s\S]*?\})\s*-->/;
+// De echte samenvatting van Codex begint met deze twee merkers. Een antwoord van Codex dat (op verzoek) een
+// statusregel ergens in de tekst herhaalt, heeft die vorm niet.
+const CODEX_SAMENVATTING = /^\s*<!--\s*codex-pull-request-review-summary\s*-->\s*<!--\s*codex-review-state:v1\s+(\{[\s\S]*?\})\s*-->/;
+const IS_TEST = /(\.test\.[cm]?[jt]sx?$|\.spec\.[cm]?[jt]sx?$|(^|\/)(tests?|e2e[^/]*)\/)/;
 
 /**
- * Leest de laatste `codex-review-state` uit de reacties van de Codex-bot. Reacties van iemand anders (ook van Bas'
- * account, waarmee Claude werkt) tellen niet: anders zou een gekopieerde regel een review kunnen nabootsen.
- * @returns {{code_review?: object, security_review?: object, bijgewerkt?: string} | null}
+ * Leest de `codex-review-state` uit de samenvatting van de Codex-bot. Reacties van iemand anders (ook van Bas'
+ * account, waarmee Claude werkt) tellen niet. Codex werkt precies één samenvatting bij; staat de statusregel in meer dan
+ * één bot-reactie, of niet aan het begin van de samenvatting (bijvoorbeeld in een antwoord dat Codex op verzoek gaf),
+ * dan is de stand onleesbaar (= Bas).
+ * @returns {{code_review?: object, security_review?: object} | {onleesbaar: true} | null}
  */
 export function codexStaat(reacties) {
   const vanCodex = (reacties ?? []).filter(
     (r) => r?.user?.login === CODEX_BOT && r?.user?.type === 'Bot' && typeof r.body === 'string' && CODEX_STAAT.test(r.body),
   );
   if (vanCodex.length === 0) return null;
-  vanCodex.sort((a, b) => String(a.updated_at ?? a.created_at).localeCompare(String(b.updated_at ?? b.created_at)));
-  const laatste = vanCodex[vanCodex.length - 1];
+  if (vanCodex.length > 1) return { onleesbaar: true };
+  const treffer = vanCodex[0].body.match(CODEX_SAMENVATTING);
+  if (!treffer) return { onleesbaar: true };
   try {
-    const staat = JSON.parse(laatste.body.match(CODEX_STAAT)[1]);
-    return { ...staat, bijgewerkt: laatste.updated_at ?? laatste.created_at };
+    const staat = JSON.parse(treffer[1]);
+    return staat && typeof staat === 'object' ? staat : { onleesbaar: true };
   } catch {
     return { onleesbaar: true };
   }
+}
+
+/** Alleen de toegevoegde regels uit een unified diff (zonder de +++-kop). */
+export function toegevoegdeRegels(patch) {
+  return String(patch ?? '')
+    .split('\n')
+    .filter((r) => r.startsWith('+') && !r.startsWith('+++'))
+    .map((r) => r.slice(1))
+    .join('\n');
 }
 
 /** Indeling van één bestand: { soort: 'documentatie' | 'test' | 'functioneel', bas?: reden }. */
@@ -67,6 +86,15 @@ export function deelIn(bestand) {
   }
   if (soort === 'test' && bestand.status === 'removed') {
     return { soort: 'bas', bas: `${pad}: een testbestand wordt verwijderd` };
+  }
+  if (bestand.previous_filename && IS_TEST.test(bestand.previous_filename) && !IS_TEST.test(pad)) {
+    return { soort: 'bas', bas: `${bestand.previous_filename}: een testbestand wordt hernoemd tot geen-test` };
+  }
+  if (soort === 'functioneel') {
+    // De inhoud: de padregels zijn een benadering. Zonder patch (binair of te groot) is niet te zien wat er verandert.
+    if (typeof bestand.patch !== 'string') return { soort: 'bas', bas: `${pad}: de wijziging is niet te lezen (geen patch)` };
+    const treffer = toegevoegdeRegels(bestand.patch).match(GEVOELIGE_INHOUD);
+    if (treffer) return { soort: 'bas', bas: `${pad}: gevoelige code in de wijziging ("${treffer[0]}")` };
   }
   return { soort };
 }
@@ -94,6 +122,7 @@ function verplichteChecks(bestanden) {
  * @param {number|null} g.onopgelosteDraden aantal open reviewdraden (null = onbekend)
  * @param {number|null} g.achterOpBasis    aantal commits van de basis die niet in de PR zitten (null = onbekend)
  * @param {object} g.staging     { uitrol: 'success' | 'failure' | 'bezig' | 'onbekend' } van de huidige basistak
+ * @param {object} [g.vandaag]   { merges, functioneleRegels } van de automatische merges in de laatste 24 uur
  */
 export function beoordeel(g) {
   const redenen = [];
@@ -144,8 +173,13 @@ export function beoordeel(g) {
     else if (cr.has_any_findings !== false || cr.has_unresolved_findings !== false) {
       wacht('codex-bevindingen', 'Codex heeft bevindingen op de laatste commit; verwerk ze en vraag een nieuwe review.');
     }
+    // De beveiligingsreview: niet gedraaid (alles null) is in orde; anders moet die bij de laatste commit horen en klaar zijn.
     const sr = codex.security_review ?? {};
+    const srGedraaid = sr.status != null || sr.commit_sha != null || sr.has_any_findings != null;
     if (sr.has_any_findings === true || sr.has_unresolved_findings === true) bas('codex-beveiliging', 'De beveiligingsreview van Codex heeft bevindingen.');
+    else if (srGedraaid && (sr.commit_sha !== kop || sr.status !== 'completed' || sr.has_any_findings !== false)) {
+      wacht('codex-beveiliging-bezig', 'De beveiligingsreview van Codex hoort niet bij de laatste commit of is nog niet klaar.');
+    }
   }
 
   // 5. Reviews en gesprekken: geen gevraagde wijzigingen en geen open draden.
@@ -162,6 +196,9 @@ export function beoordeel(g) {
     // Alleen een run van GitHub Actions telt: een andere app kan een check met dezelfde naam aanmaken.
     const bijNaam = runs.filter((r) => r.name === naam && r.app?.slug === CI_APP);
     if (bijNaam.length === 0) wacht('check-ontbreekt', `Verplichte check "${naam}" (GitHub Actions) ontbreekt op de laatste commit.`);
+    else if (bijNaam.some((r) => r.status === 'completed' && !VERPLICHT_GESLAAGD.has(r.conclusion))) {
+      wacht('check-niet-gedraaid', `Verplichte check "${naam}" is niet geslaagd (ook "overgeslagen" telt niet).`);
+    }
   }
   for (const r of runs) {
     if (r.status !== 'completed') wacht('check-bezig', `Check "${r.name}" loopt nog.`);
@@ -183,6 +220,13 @@ export function beoordeel(g) {
   if (uitrol === 'failure') bas('staging-mislukt', 'De laatste staginguitrol (Cloudflare Pages) is mislukt; eerst herstellen.');
   else if (uitrol === 'bezig') wacht('staging-bezig', 'De vorige staginguitrol loopt nog.');
   else if (uitrol !== 'success') bas('staging-onbekend', 'De stand van de laatste staginguitrol is niet te lezen.');
+
+  // 9. Plafond per 24 uur: veel kleine PR's samen zijn ook een grote wijziging.
+  const dag = g.vandaag ?? { merges: 0, functioneleRegels: 0 };
+  if (dag.merges >= PLAFOND_PER_DAG.merges) bas('plafond', `Al ${dag.merges} automatische merges in 24 uur (plafond ${PLAFOND_PER_DAG.merges}).`);
+  else if (dag.functioneleRegels + functioneleRegels > PLAFOND_PER_DAG.functioneleRegels) {
+    bas('plafond', `Samen met eerdere automatische merges meer dan ${PLAFOND_PER_DAG.functioneleRegels} functionele regels in 24 uur.`);
+  }
 
   const besluit = redenen.some((r) => r.soort === 'bas') ? 'bas' : redenen.length > 0 ? 'wachten' : 'mergen';
   return {

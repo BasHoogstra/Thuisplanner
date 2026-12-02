@@ -54,7 +54,20 @@ export const ALTIJD_BAS = [
   { patroon: /(^|\/)supabase\//, reden: 'databasewijziging (migraties, functies, RLS of databasetests)' },
   { patroon: /\.sql$/i, reden: 'databasewijziging (SQL)' },
   { patroon: /^(PRODUCT_PRINCIPLES\.md|docs\/productkompas-beslissingen\.md|docs\/roadmap\.md)$/, reden: 'productkompas of roadmap' },
-  { patroon: /^(AGENTS\.md|SECURITY\.md|CLAUDE\.md)$/, reden: 'instructies voor agents of beveiligingsbeleid' },
+  { patroon: /(^|\/)(AGENTS|CLAUDE|SECURITY|GEMINI)\.md$/i, reden: 'instructies voor agents of beveiligingsbeleid (ook genest: die sturen de Codex-review)' },
+  { patroon: /(^|\/)\.(claude|codex|cursor|agents)\//i, reden: 'agentinstellingen' },
+  {
+    patroon: /^docs\/(automatisch-mergen|dataformaat-v1|fase\d[^/]*|thuisplanner-uitrolblokkade|thuisplanner-migratievolgorde|claude-nachtwerk-protocol)\.(md|json)$/,
+    reden: 'bindende documentatie voor agents of uitrol',
+  },
+  { patroon: /(^|\/)\.npmrc$/, reden: 'leveringsketen (npm-instellingen)' },
+  // Bekende gevoelige bestanden waarvan de naam niets verraadt (onafhankelijke review, 2 december 2026).
+  {
+    patroon: /^thuisplanner\/app\/src\/(lib\/lokaal\/|pwa\/|main\.tsx$|App\.tsx$|lib\/context\.tsx$|components\/(Captcha|HuishoudenBeheer)\.tsx$)/,
+    reden: 'inloggen, sessie, opstarten, service worker of leden',
+  },
+  { patroon: /^thuisplanner\/sync\/thuisplanner-sync\./, reden: 'de databaseclient (Supabase)' },
+  { patroon: /^thuisplanner\/coordination\/(claude-worker|github|cli)\.mjs$/, reden: 'rechten van agents of tokens' },
   { patroon: /(^|\/)package(-lock)?\.json$/, reden: 'afhankelijkheden of scripts (leveringsketen)' },
   { patroon: /(^|\/)(vite|vitest|playwright)[^/]*\.config\.[cm]?[jt]s$/, reden: 'build- of testconfiguratie' },
   { patroon: /^thuisplanner\/app\/(public|scripts)\//, reden: 'uitrolbestanden (headers, service worker, buildcontroles)' },
@@ -68,6 +81,16 @@ export const ALTIJD_BAS = [
  */
 export const GEVOELIGE_PADWOORDEN =
   /(auth|inlog|login|logout|uitlog|sessie|session|privacy|priv[eé]|beveilig|security|secret|geheim|token|crypt|wachtwoord|password|toegang|access|rechten|permission|(^|[/_.-])rls|polic|csp|turnstile|uitnodig|invite|account|leden|member|push|melding|notif|service-?worker|(^|\/)sw\.|omgeving|environment|supabase|export|import|verwijder|delete|diagnose|analytics|telemetr)/i;
+
+/**
+ * Gevoelige code in de TOEGEVOEGDE regels van een functioneel bestand (de patch). Een treffer, of een functioneel
+ * bestand zonder patch (binair of te groot), gaat naar Bas: de padregels alleen zijn een benadering.
+ */
+export const GEVOELIGE_INHOUD =
+  /(supabase|\bauth\.|\.rpc\(|\.from\(\s*['"`]|\bfetch\(|XMLHttpRequest|WebSocket|sendBeacon|https?:\/\/|localStorage|sessionStorage|indexedDB|document\.cookie|innerHTML|dangerouslySetInnerHTML|\beval\(|new Function|import\.meta\.env|process\.env|serviceWorker|turnstile|--restricted|--safe-mode|child_process|\bspawn\(|\bexec(File|Sync)?\(|token|secret|password|wachtwoord|e-?mail)/i;
+
+/** Plafond: hoeveel automatische merges per 24 uur. Daarna gaat de rest naar Bas (opknippen in kleine PR's helpt niet). */
+export const PLAFOND_PER_DAG = { merges: 3, functioneleRegels: 600 };
 
 /** Labels die altijd naar Bas gaan. */
 export const LABELS_BAS = ['niet-automatisch', 'database', 'beveiliging', 'security', 'privacy', 'uitrol', 'productie', 'akkoord-bas'];
@@ -91,3 +114,6 @@ export const VERPLICHTE_CHECKS = [
 
 /** Conclusies van een check-run die als geslaagd tellen. Al het andere (ook "cancelled", "timed_out", "action_required") niet. */
 export const GESLAAGD = new Set(['success', 'neutral', 'skipped']);
+
+/** Een verplichte check telt alleen met precies "success" (een overgeslagen verplichte check is niet getest). */
+export const VERPLICHT_GESLAAGD = new Set(['success']);
