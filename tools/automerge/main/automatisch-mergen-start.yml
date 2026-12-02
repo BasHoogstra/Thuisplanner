@@ -1,0 +1,43 @@
+# Automatisch mergen: de starter. Dit bestand hoort op MAIN als .github/workflows/automatisch-mergen-start.yml
+# (een schedule, workflow_run en issue_comment lopen alleen vanaf de standaardbranch). Het roept de ronde aan die op
+# thuisplanner-staging staat; de logica en de regels staan dus op één plek (tools/automerge op thuisplanner-staging).
+# Zie docs/automatisch-mergen.md. Pas toevoegen aan main na het akkoord van Bas op de regels.
+#
+# Er wordt nooit code van een PR uitgecheckt of uitgevoerd (geen pwn-request): de ronde checkt alleen
+# thuisplanner-staging uit.
+name: Automatisch mergen
+
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'   # elk kwartier, als vangnet
+  workflow_run:                    # direct na een CI-run op een PR
+    workflows:
+      - Thuisplanner app (KG-2)
+      - Thuisplanner database en sync (thuisplanner)
+      - Thuisplanner migraties online
+      - Regiebord
+      - Thuisplanner agent coordination tests
+    types: [completed]
+  issue_comment:                   # direct na een (bijgewerkte) Codex-review
+    types: [created, edited]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  checks: read
+  statuses: read
+
+# Ook hier: nooit twee rondes tegelijk (anders kunnen twee rondes elk een PR mergen of twee logboeken aanmaken).
+concurrency:
+  group: automatisch-mergen-start
+  cancel-in-progress: false
+
+jobs:
+  ronde:
+    # Bij issue_comment alleen voor reacties van de Codex-bot op een PR; al het andere start altijd.
+    if: >-
+      github.event_name != 'issue_comment' ||
+      (github.event.issue.pull_request && github.event.comment.user.login == 'chatgpt-codex-connector[bot]')
+    uses: BasHoogstra/Thuisplanner/.github/workflows/automatisch-mergen.yml@thuisplanner-staging

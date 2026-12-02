@@ -1,0 +1,25 @@
+# Automatisch mergen: tests van de poortwachter (tools/automerge). Nagebootste GitHub-API, geen netwerk, geen secrets.
+name: Automatisch mergen (tests)
+
+on:
+  pull_request:
+    paths:
+      - 'tools/automerge/**'
+      - '.github/workflows/automatisch-mergen*.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  automerge:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Regels, oordeel en ronde
+        run: node --test tools/automerge/test/*.test.mjs
