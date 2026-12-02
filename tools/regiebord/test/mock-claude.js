@@ -1,5 +1,5 @@
 /* Nagebootste claude.ai-omgeving voor lokale tests van het regiebord.
-   Bootst alleen na wat de pagina gebruikt: claude.use("db" | "assets" | "user" | "dictation") met
+   Bootst alleen na wat de pagina gebruikt: claude.use("db" | "assets" | "user" | "dictation" | "sample") met
    doc()/collection()/where()/onSnapshot()/get()/set()/update()/add(). Gegevens komen uit window.__REGIE_FIXTURE
    (een fictieve testset, of lokaal een eigen momentopname); elke schrijfactie komt in window.__writes. */
 (() => {
@@ -89,7 +89,17 @@
   window.__zetDoc = (pad, data) => { store.set(pad, samenvoegen(store.get(pad) || {}, data)); melding(pad); };
   const assets = { upload: async (f) => { const id = "a" + ++teller; writes.push({ op: "upload", naam: f.name }); return { id, url: "/_blob/" + id, contentType: f.type }; } };
   const user = { isOwner: async () => opties.eigenaar !== false, canEdit: async () => true };
-  const namen = { db, assets, user, dictation: null };
+  /* Projectassistent: een vast testantwoord; elke vraag komt in window.__samples. `geenSample` = niet beschikbaar,
+     `sampleFout` = de aanroep wordt geweigerd met deze code. */
+  const samples = (window.__samples = []);
+  const sample = async (invoer, opts = {}) => {
+    samples.push(kopie(invoer));
+    if (opties.sampleFout) throw Object.assign(new Error(opties.sampleFout), { code: opties.sampleFout });
+    const text = "Testantwoord van de assistent.";
+    opts.onText?.({ text, delta: text });
+    return { text, truncated: false };
+  };
+  const namen = { db, assets, user, dictation: null, sample: opties.geenSample ? null : sample };
   if (opties.geenClaude) return;
   window.claude = { use: (naam) => new Promise((res, rej) => setTimeout(() => {
     if (opties.dbFout && naam === "db") return rej(Object.assign(new Error("geweigerd"), { code: "not_granted" }));
