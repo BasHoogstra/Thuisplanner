@@ -469,7 +469,9 @@ test.describe("regiebord", () => {
   test("geen horizontale scroll en bediening binnen duimbereik", async ({ page }, info) => {
     await openBord(page);
     await expect(page.locator("#dagtitel")).toHaveText(/acties wachten/);
-    for (const tab of ["vandaag", "werk", "testen", "planning", "historie"]) {
+    // iPhone: Historie zit niet in de duimbalk, Assistent wel (ontwerp v5.1); op de computer andersom
+    const tabs = info.project.name === "iphone" ? ["vandaag", "werk", "testen", "planning", "assistent"] : ["vandaag", "werk", "testen", "planning", "historie"];
+    for (const tab of tabs) {
       await page.locator("#t-" + tab).click();
       const breed = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       expect(breed, "horizontale scroll op " + tab).toBeLessThanOrEqual(0);
@@ -478,8 +480,157 @@ test.describe("regiebord", () => {
       const nav = await page.locator("nav.tabs").boundingBox();
       const hoogte = page.viewportSize().height;
       expect(nav.y + nav.height).toBeGreaterThan(hoogte - 2); // tabbalk onderaan
-      const knoppen = await page.locator("#tablijst .tab").evaluateAll((b) => b.map((x) => x.getBoundingClientRect().height));
+      const knoppen = await page.locator("#tablijst .tab:visible").evaluateAll((b) => b.map((x) => x.getBoundingClientRect().height));
+      expect(knoppen.length).toBe(5);
       for (const h of knoppen) expect(h).toBeGreaterThanOrEqual(44);
     }
   });
+
+  /* ---------- ontwerp v5.1 ---------- */
+  test("v5.1: stand van de app komt uit de werkpakketten, mijlpalen en tests", async ({ page }) => {
+    const fouten = await openBord(page);
+    const s = page.locator("#appstatus");
+    // fictieve set: Thuisplanner heeft 5 pakketten, waarvan 1 uitgerold; Regiebord 2, waarvan 1
+    await expect(s.locator("#h-appstatus")).toHaveText("Thuisplanner: 1 van 5 onderdelen uitgerold");
+    await expect(s.locator(".kopchip")).toContainText("1 harde blokkade");
+    await expect(s.locator(".subregel")).toContainText("Besloten bèta 1 maart");
+    await expect(s.locator(".subregel")).toContainText("eerstvolgende mijlpaal: Testmijlpaal");
+    await expect(s.locator(".projmeter")).toHaveText([/Thuisplanner\s*20%/, /Regiebord zelf\s*50%/]);
+    // mijlpaalstrip: mijlpalen plus acceptatietests (1 nu te testen, nog niet gedaan)
+    await expect(s.locator(".mstap").last()).toContainText("0 / 1 gedaan");
+    // verkeerslicht: geblokkeerd en wacht op akkoord eerst, met badge
+    await expect(s.locator(".onderdeel .badge").first()).toHaveText("Geblokkeerd");
+    await expect(s.locator(".onderdeel", { hasText: "Agenda (test)" }).locator(".badge")).toHaveText("Wacht op akkoord");
+    // klikken op een onderdeel opent het in Lopende taken
+    await s.locator(".onderdeel", { hasText: "Formulier (test)" }).click();
+    await expect(page.locator("#p-werk")).toBeVisible();
+    // projectmeter filtert op Regiebord
+    await page.locator("#t-vandaag").click();
+    await s.locator('.projmeter[data-project="Regiebord"]').click();
+    await expect(s.locator("#h-appstatus")).toHaveText("Regiebord zelf: 1 van 2 onderdelen uitgerold");
+    await expect(page.locator('.projectchip[data-project="Regiebord"]')).toHaveAttribute("aria-pressed", "true");
+    expect(fouten).toEqual([]);
+  });
+
+  test("v5.1: zonder gegevens geen verzonnen voortgang", async ({ page }) => {
+    await openBord(page, { fixture: { meta: {} } });
+    await expect(page.locator("#h-appstatus")).toHaveText("Thuisplanner: nog geen onderdelen vastgelegd");
+    await expect(page.locator("#appstatus .meter.groot")).toHaveCount(0);
+    await expect(page.locator("#appstatus .mstrip")).toHaveCount(0);
+  });
+
+  test("v5.1: projectassistent stuurt de vraag met de gegevens van het bord en schrijft niets", async ({ page }) => {
+    await openBord(page, { hash: "#assistent" });
+    const vraag = page.locator("#assist-vraag");
+    await expect(vraag).toBeVisible();
+    await page.locator("#vraagchips").getByRole("button", { name: "Hoe ver zijn we?" }).click();
+    await expect(page.locator("#chatlog .bel").last()).toHaveText("Testantwoord van de assistent.");
+    const s = await page.evaluate(() => window.__samples);
+    expect(s).toHaveLength(1);
+    expect(s[0][0].role).toBe("user");
+    expect(s[0][0].content).toContain("Formulier (test)");
+    expect(s[0][0].content).toContain("nooit een akkoord");
+    // vervolgvraag: gesprek wisselt af en eindigt met de nieuwe vraag
+    await vraag.fill("En de bèta?");
+    await vraag.press("Enter");
+    await expect(page.locator("#chatlog .bel")).toHaveCount(4);
+    const s2 = await page.evaluate(() => window.__samples[1]);
+    expect(s2.map((b) => b.role)).toEqual(["user", "assistant", "user"]);
+    expect(s2[2].content).toBe("En de bèta?");
+    expect(await writes(page)).toEqual([]);
+  });
+
+  test("v5.1: assistent is er niet voor een niet-eigenaar", async ({ page }) => {
+    await openBord(page, { opties: { eigenaar: false }, hash: "#assistent" });
+    await expect(page.locator("#assist-uitleg")).toContainText("als eigenaar");
+    await expect(page.locator("#assist-form")).toBeHidden();
+  });
+
+  test("v5.1: weigering van de assistent geeft een rustige melding", async ({ page }) => {
+    await openBord(page, { opties: { sampleFout: "rate_limited" }, hash: "#assistent" });
+    await page.locator("#vraagchips").getByRole("button").first().click();
+    await expect(page.locator("#chatlog .bel.fout")).toContainText("te veel vragen");
+  });
+
+  test("v5.1: losse ingeving wordt tijdens het typen ingedeeld en zo verstuurd", async ({ page }) => {
+    await openBord(page);
+    const ta = page.locator("#inbox-tekst");
+    await ta.fill("De agenda springt terug na opslaan, werkt niet");
+    await expect(page.locator("#routelabel")).toContainText("Thuisplanner");
+    await expect(page.locator("#routelabel")).toContainText("Bug");
+    await ta.fill("Kan de regie de inbox vaker lezen?");
+    await expect(page.locator("#routelabel")).toContainText("Regiebord zelf");
+    await expect(page.locator("#routelabel")).toContainText("Vraag");
+    await page.locator("#inbox-verstuur").click();
+    await expect(page.locator("#inbox-status")).toContainText("ingedeeld bij Regiebord zelf");
+    const w = (await writes(page)).find((x) => x.pad.startsWith("inbox/"));
+    expect(w.data).toMatchObject({ soort: "vraag", soort_auto: true, project: "Regiebord", project_auto: true, status: "nieuw" });
+  });
+
+  test("v5.1: zelf gekozen soort gaat voor de automatische indeling", async ({ page }) => {
+    await openBord(page);
+    await page.locator("#inbox-tekst").fill("Werkt niet: de knop");
+    await page.locator("#soortchips").getByRole("button", { name: "Idee" }).click();
+    await expect(page.locator("#routelabel")).toContainText("Idee");
+    await page.locator("#inbox-verstuur").click();
+    await expect(page.locator("#inbox-status")).toContainText("Verzonden");
+    const w = (await writes(page)).find((x) => x.pad.startsWith("inbox/"));
+    expect(w.data.soort).toBe("idee");
+    expect(w.data.soort_auto).toBeUndefined();
+  });
+
+  test("v5.1: Beide akkoord zet de test voor Bas en Sanne in één keer op geslaagd", async ({ page }) => {
+    await openBord(page, { hash: "#testen" });
+    await page.locator('[data-id="t:t1"]').getByRole("button", { name: "Beide akkoord" }).click();
+    await expect.poll(async () => (await writes(page)).find((w) => w.pad === "acceptatie/t1")?.data).toMatchObject({ uitslag_bas: "geslaagd", uitslag_sanne: "geslaagd" });
+    await expect(page.locator('[data-id="t:t1"]').getByRole("button", { name: "Beide akkoord" })).toHaveCount(0);
+  });
+
+  test("v5.1: mislukt geeft direct een melding dat de regie het doorzet", async ({ page }) => {
+    await openBord(page, { hash: "#testen" });
+    await page.locator('[data-id="t:t1"] .testrij').first().getByRole("button", { name: "Mislukt" }).click();
+    await expect(page.locator("#toast")).toContainText("verbeterpunt");
+  });
+
+  test("v5.1: voor en na uit de database, goedkeuren gaat als besluit naar de inbox", async ({ page }) => {
+    const f = maakFixture();
+    f.meta.ontwerp = { titel: "Startscherm (test)", toelichting: "Rustiger kop.", voor: { id: "a1", naam: "voor.png" }, na: { id: "a2", naam: "na.png" } };
+    await openBord(page, { fixture: f, hash: "#testen" });
+    await expect(page.locator("#h-ontwerp")).toHaveText("Voor en na: Startscherm (test)");
+    await page.locator("#ontwerp-vergelijk input[type=range]").fill("20");
+    await expect(page.locator("#ontwerp-vergelijk img.voor")).toHaveAttribute("style", /80%/);
+    await page.getByRole("button", { name: "Ontwerp goedkeuren" }).click();
+    await expect(page.locator("#toast")).toContainText("Goedkeuring");
+    const w = (await writes(page)).find((x) => x.pad.startsWith("inbox/"));
+    expect(w.data).toMatchObject({ soort: "besluit", bron: "ontwerp" });
+    expect(w.data.tekst).toContain("Geen akkoord voor merge");
+  });
+
+  test("v5.1: zonder ontwerp een eerlijke lege toestand", async ({ page }) => {
+    await openBord(page, { hash: "#testen" });
+    await expect(page.locator("#ontwerp-uitleg")).toContainText("geen ontwerpwijziging klaar");
+    await expect(page.locator("#ontwerp-vergelijk .vergelijk")).toHaveCount(0);
+  });
+
+  test("v5.1: planning toont Thuisplanner en Regiebord zelf als aparte tijdlijnen", async ({ page }) => {
+    await openBord(page, { hash: "#planning" });
+    await expect(page.locator("#mijlpalen > li")).toHaveCount(2);
+    await expect(page.locator("#rb-tijdlijn > li")).toHaveCount(2);
+    await expect(page.locator("#rb-tijdlijn")).toContainText("Regiebord 1 · Besluiten (test)");
+    await expect(page.locator("#p-planning")).toContainText("Productkeuzes");
+  });
+
+  test("v5.1: tabblad Ontwerp & Test en een levend bolletje bij Lopende taken", async ({ page }, info) => {
+    await openBord(page);
+    await expect(page.locator("#t-testen")).toContainText(info.project.name === "iphone" ? "Test" : "Ontwerp & Test");
+    await expect(page.locator("#t-werk .levend")).toHaveCount(1);
+    if (info.project.name === "iphone") {
+      await expect(page.locator("#t-historie")).toBeHidden();
+      await expect(page.locator("#t-assistent")).toBeVisible();
+    } else {
+      await expect(page.locator("#t-assistent")).toBeHidden();
+      await expect(page.locator("#zijkolom #sec-assistent")).toBeVisible();
+    }
+  });
 });
+

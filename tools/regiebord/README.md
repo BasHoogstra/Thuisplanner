@@ -31,8 +31,9 @@ Het live bord vervangen is een uitrol en vraagt Bas' eigen akkoord. Werkwijze:
    deed over in `regiebord.html`.
 2. Publiceer `regiebord.html` naar het bestaande artifact-adres (de gegevens blijven staan; alleen de pagina wisselt).
 3. Capabilities: de bestaande negen db-regels, plus `{"path":"regietijd","read":"view","write":"owner"}`, en
-   `assets: {}`, `user: {}` (eigenaar herkennen voor de regietijdmeting) en `dictation: {}` (inspreken waar het toestel
-   dat aanbiedt).
+   `assets: {}`, `user: {}` (eigenaar herkennen voor de regietijdmeting), `dictation: {}` (inspreken waar het toestel
+   dat aanbiedt) en, vanaf v5.1, `sample: {}` (de projectassistent; claude.ai vraagt de kijker bij de eerste vraag om
+   toestemming, en het verbruik telt mee op het account van die kijker).
 4. Terugdraaien kan door de vorige versie opnieuw te publiceren; de database verandert niet mee.
 
 ## Nieuwe, optionele velden
@@ -50,5 +51,17 @@ De pagina werkt zonder deze velden en toont dan "niet beschikbaar" of de oude we
 | `wacht.geparkeerd_tot` (+ `geparkeerd_op`) | tijdstip; tot dan staat de actie onder "Geparkeerd" | pagina |
 | `wacht.geparkeerd_tot_voorwaarde`, `geparkeerd_vrij` | mijlpaal of afhankelijkheid; de regie zet `geparkeerd_vrij` | regie |
 | `*.project` | projectnaam; zonder veld: spoor "Regiebord" → Regiebord, anders Thuisplanner | regie |
+| `inbox.soort_auto`, `inbox.project_auto` | `true` als het bord soort of project zelf heeft geraden (woordherkenning, geen AI); de regie mag het overrulen | pagina |
+| `meta/ontwerp` | `titel`, `toelichting`, `voor: {id, naam}`, `na: {id, naam}` (schermafdrukken in de bijlagenopslag), optioneel `besluit`, `project` | regie |
+
+## Ontwerp v5.1 (stand van de app)
+
+- **Stand van de app** bovenaan Overzicht: een onderdeel is een werkpakket, "gereed" is uitgerold (`fase: live`). De
+  voortgang is het aandeel uitgerolde onderdelen, met het aantal erbij; er komt geen percentage zonder bron. De strip
+  toont de laatst gehaalde en de volgende mijlpalen plus de acceptatietests.
+- **Projectassistent** (`sample`): alleen voor de eigenaar. Hij krijgt alleen de gegevens van dit bord mee, schrijft
+  niets en geeft nooit een akkoord. Op de iPhone heeft hij een eigen tabblad; Historie staat daar in het snelmenu.
+- **Voor en na** op Ontwerp & Test: uit `meta/ontwerp`, of met twee eigen beelden. Die blijven in de browser en worden
+  niet geüpload. Goedkeuren stuurt een inboxbericht met soort `besluit` en is nooit een akkoord voor merge of uitrol.
 
 Zie `docs/regiebord-werkpakketten.md` voor de planning en de verdeling tussen bord, regie en Codex.

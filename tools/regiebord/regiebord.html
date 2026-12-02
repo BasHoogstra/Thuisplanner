@@ -39,6 +39,8 @@
   --achtergrond:none; --raster:rgba(15,23,42,.035); color-scheme:light;
 }
 *{box-sizing:border-box}
+/* Verborgen is verborgen, ook waar een eigen display-regel (grid, flex) het anders zou overschrijven. */
+[hidden]{display:none!important}
 body{background:var(--bg);background-image:var(--achtergrond),linear-gradient(to right,var(--raster) 1px,transparent 1px),linear-gradient(to bottom,var(--raster) 1px,transparent 1px);background-size:auto,32px 32px,32px 32px;background-attachment:fixed;color:var(--fg);font:15px/1.55 var(--tekst);-webkit-font-smoothing:antialiased}
 @media (max-width:760px){body{font-size:16px;background-attachment:scroll}}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:30}
@@ -149,7 +151,7 @@ tr:last-child td{border-bottom:0}
 .kolom{display:grid;gap:20px;min-width:0}
 .zijkolom{position:sticky;top:72px}
 @media (max-width:1020px){.vandaag-grid{display:flex;flex-direction:column}.kolom{display:contents}.zijkolom{position:static}
-  #sec-aandacht{order:1}#sec-inbox{order:2}#sec-risico{order:3}#sec-todo{order:4}#sec-projecten{order:5}#sec-autonoom{order:6}#sec-regietijd{order:7}#sec-links{order:8}#sec-kosten{order:9}#sec-telefoon{order:10}}
+  #sec-aandacht{order:1}#sec-inbox{order:2}#sec-assistent{order:3}#sec-risico{order:3}#sec-todo{order:4}#sec-projecten{order:5}#sec-autonoom{order:6}#sec-regietijd{order:7}#sec-links{order:8}#sec-kosten{order:9}#sec-telefoon{order:10}}
 
 /* dagstart */
 .dagstart{background:var(--vlak);border:1px solid var(--lijn);border-radius:24px;padding:20px 22px;box-shadow:var(--schaduw);display:grid;gap:16px}
@@ -494,6 +496,91 @@ body.rust .vandaag-grid{grid-template-columns:minmax(0,1fr)}
   .gedaan,.antwoord{min-height:44px;padding:9px 13px}
   .actie{padding:14px}
 }
+/* ---------- v5.1: stand van de app, mijlpaalstrip, onderdelen, projectassistent, voor/na ---------- */
+:root{--violet:#a78bfa;--violet-z:rgba(167,139,250,.14);--violet-rand:rgba(167,139,250,.35)}
+:root[data-theme="light"]{--violet:#6d28d9;--violet-z:#ede9fe;--violet-rand:#c4b5fd}
+.appstatus{gap:14px;border-color:var(--mint-rand)}
+.kopchip{display:inline-flex;flex-wrap:wrap;gap:4px 8px;justify-self:start;font:600 .66rem var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--mint);background:var(--mint-zacht);border:1px solid var(--mint-rand);border-radius:999px;padding:4px 10px}
+.kopchip .nul{color:var(--f-live)} .kopchip .blokkade{color:var(--stop)}
+.appstatus .kopregel{font:600 1.3rem/1.25 var(--kop);text-transform:none;letter-spacing:-.01em;color:var(--fg);margin:0}
+.appstatus .kopregel .pct{color:var(--f-live)}
+.appstatus .subregel{color:var(--zacht);font-size:.88rem}
+.meterlabel{display:flex;justify-content:space-between;gap:8px;font:600 .66rem var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--zacht);margin-bottom:5px}
+.meterlabel b{color:var(--f-live);font-weight:600}
+.meter{height:6px;border-radius:999px;background:var(--vlak2);overflow:hidden}
+.meter > span{display:block;height:100%;border-radius:inherit;background:var(--cta)}
+.meter.groot{height:12px;border:1px solid var(--lijn);padding:2px;background:var(--bg)}
+.meter.violet > span{background:linear-gradient(90deg,#8b5cf6,#a78bfa)}
+.projmeters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+@media (max-width:420px){.projmeters{grid-template-columns:minmax(0,1fr)}}
+.projmeter{display:grid;gap:6px;text-align:left;background:var(--vlak2);border:1px solid var(--lijn);border-radius:14px;padding:9px 12px;cursor:pointer;min-height:44px;color:var(--fg);font:inherit}
+.projmeter[aria-pressed="true"]{border-color:var(--mint-rand);background:var(--mint-zacht)}
+.projmeter .rij{display:flex;justify-content:space-between;gap:8px;font:600 .74rem var(--mono);color:var(--zacht)}
+.projmeter .rij b{color:var(--fg);font-weight:600}
+.mstrip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:12px 0 0;margin:0;list-style:none;border-top:1px solid var(--lijn)}
+@media (max-width:760px){.mstrip{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.mstap{display:grid;gap:3px;align-content:start;text-align:left;background:var(--vlak2);border:1px solid var(--lijn);border-radius:16px;padding:10px 12px;cursor:pointer;min-width:0;width:100%;height:100%;color:var(--fg);font:inherit}
+.mstap:hover{border-color:var(--mint-rand)}
+.mstap .nr{display:flex;justify-content:space-between;gap:6px;font:600 .62rem var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--flauw)}
+.mstap .st{font:700 .86rem var(--kop)} .mstap .wnr{font-size:.78rem;color:var(--zacht);overflow-wrap:anywhere}
+.mstap.ok{border-color:rgba(52,211,153,.3)} .mstap.ok .st{color:var(--f-live)}
+.mstap.let{border-color:var(--let-rand)} .mstap.let .st{color:var(--let)}
+.mstap.stop{border-color:var(--stop-rand)} .mstap.stop .st{color:var(--stop)}
+.mstap.op .st{color:var(--mint)}
+.onderdelen-kop{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px 12px;padding-top:12px;border-top:1px solid var(--lijn)}
+.onderdelen-kop .ilbl{font:700 .66rem/1.2 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--zacht)}
+.verkeerslegenda{display:flex;flex-wrap:wrap;gap:4px 12px;font:600 .68rem var(--mono);color:var(--zacht)}
+.verkeerslegenda span{display:inline-flex;align-items:center;gap:5px}
+.licht{width:9px;height:9px;border-radius:50%;flex:none;background:var(--flauw)}
+.licht.gereed{background:var(--f-live)} .licht.test{background:var(--mint)} .licht.wacht{background:var(--let)} .licht.blok{background:var(--stop)}
+.onderdeellijst{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.onderdeel{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:3px 10px;align-items:center;width:100%;text-align:left;background:var(--vlak2);border:1px solid var(--lijn);border-radius:14px;padding:9px 12px;cursor:pointer;color:var(--fg);min-height:44px;font:inherit}
+.onderdeel:hover{border-color:var(--mint-rand)}
+.onderdeel .naam{font-weight:600;font-size:.88rem;overflow-wrap:anywhere;min-width:0}
+.onderdeel .zin{grid-column:2 / -1;font-size:.8rem;color:var(--zacht);overflow-wrap:anywhere;min-width:0}
+.onderdeel .rechts{display:flex;align-items:center;gap:8px}
+.fasestap{display:flex;gap:2px} .fasestap i{width:8px;height:6px;border-radius:2px;background:var(--lijn)} .fasestap i.aan{background:var(--mint)}
+@media (max-width:560px){.fasestap{display:none}}
+.badge{font:600 .64rem/1 var(--mono);padding:5px 8px;border-radius:999px;border:1px solid transparent;white-space:nowrap}
+.badge.gereed{color:var(--f-live);background:var(--f-live-z);border-color:rgba(52,211,153,.3)} .badge.test{color:var(--mint);background:var(--mint-zacht);border-color:var(--mint-rand)}
+.badge.wacht{color:var(--let);background:var(--let-z);border-color:var(--let-rand)} .badge.blok{color:var(--stop);background:var(--stop-z);border-color:var(--stop-rand)} .badge.gepland{color:var(--zacht);background:var(--f-gepland-z)}
+.meeronderdelen{justify-self:start}
+/* Lopende taken: levend bolletje als er sessies bezig zijn */
+.levend{width:7px;height:7px;border-radius:50%;background:var(--f-live);box-shadow:0 0 0 0 rgba(52,211,153,.6);animation:puls 2s infinite}
+@keyframes puls{70%{box-shadow:0 0 0 6px rgba(52,211,153,0)}100%{box-shadow:0 0 0 0 rgba(52,211,153,0)}}
+@media (prefers-reduced-motion:reduce){.levend{animation:none}}
+@media (max-width:760px){.tab .levend{position:absolute;top:6px;right:calc(50% - 16px)}}
+/* Projectassistent */
+#sec-assistent{border-color:var(--violet-rand)}
+#sec-assistent h2{color:var(--violet)}
+.chatlog{display:grid;gap:8px;max-height:340px;overflow-y:auto;font-size:.88rem}
+.chatlog:empty{display:none}
+.bel{padding:9px 12px;border-radius:14px;border:1px solid var(--lijn);background:var(--vlak2);white-space:pre-wrap;overflow-wrap:anywhere}
+.bel.jij{background:var(--violet-z);border-color:var(--violet-rand);margin-left:24px}
+.bel.fout{color:var(--stop);background:var(--stop-z)}
+.vraagchips{display:flex;flex-wrap:wrap;gap:6px}
+.assist-rij{display:flex;gap:8px}
+.assist-rij input{flex:1 1 auto;min-width:0;font:16px var(--tekst);background:var(--vlak2);color:var(--fg);border:1px solid var(--lijn);border-radius:12px;padding:9px 12px;min-height:44px}
+/* Losse ingeving: automatische indeling */
+.routelabel{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;font:600 .66rem var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--flauw)}
+.routelabel b{color:var(--violet);font-weight:600}
+/* Voor/na-vergelijker */
+.vergelijk{position:relative;border-radius:16px;overflow:hidden;border:1px solid var(--lijn);background:var(--vlak2);aspect-ratio:16/10;user-select:none;-webkit-user-select:none}
+.vergelijk img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
+.vergelijk .greep{position:absolute;top:0;bottom:0;width:2px;background:var(--mint);box-shadow:var(--gloed);pointer-events:none}
+.vergelijk .lbl{position:absolute;top:8px;font:600 .64rem var(--mono);text-transform:uppercase;background:var(--bg);color:var(--fg);border-radius:8px;padding:3px 7px;pointer-events:none}
+.vergelijk input[type=range]{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;margin:0}
+.vergelijk input[type=range]:focus-visible + .greep{outline:2px solid var(--mint)}
+.kiesbeeld{display:flex;flex-wrap:wrap;gap:8px}
+/* Planning: twee tijdlijnen naast elkaar */
+.tijdlijnen{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start}
+@media (max-width:900px){.tijdlijnen{grid-template-columns:minmax(0,1fr)}}
+.tijdlijnen h2 .violet{color:var(--violet)}
+#sec-ontwerp .kop2{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.uitslag.beide{justify-self:start}
+/* Tabbladen: Assistent alleen op de iPhone (op de computer staat hij in de zijkolom), Historie alleen op de computer */
+.tab.alleenmobiel-tab{display:none}
+@media (max-width:760px){.tab.alleenmobiel-tab{display:inline-flex}.tab.alleencomputer-tab{display:none}}
 </style>
 
 <div class="wrap">
@@ -525,6 +612,8 @@ body.rust .vandaag-grid{grid-template-columns:minmax(0,1fr)}
   <main>
     <!-- VANDAAG -->
     <div class="paneel" role="tabpanel" id="p-vandaag" aria-labelledby="t-vandaag">
+      <!-- Stand van de app: eerst hoe ver we zijn, daarna wat jouw aandacht vraagt. Alles geteld uit de database. -->
+      <section class="kaart appstatus" id="appstatus" aria-labelledby="h-appstatus"></section>
       <section class="dagstart" aria-labelledby="dagtitel">
         <div class="boven">
           <div style="min-width:0;flex:1 1 380px">
@@ -579,12 +668,28 @@ body.rust .vandaag-grid{grid-template-columns:minmax(0,1fr)}
             <ul class="lijst" id="telefoon"></ul>
           </section>
         </div>
-        <aside class="kolom zijkolom" aria-label="Sturing">
+        <aside class="kolom zijkolom" aria-label="Sturing" id="zijkolom">
+          <section class="zij" id="sec-assistent" aria-labelledby="h-assistent">
+            <div class="schakel">
+              <h2 id="h-assistent">Projectassistent</h2>
+              <button type="button" class="soortchip" id="assist-wis" hidden>Wissen</button>
+            </div>
+            <div class="kort" id="assist-uitleg">De assistent wordt geladen…</div>
+            <div class="vraagchips" id="vraagchips" hidden></div>
+            <div class="chatlog" id="chatlog" aria-live="polite"></div>
+            <form class="assist-rij" id="assist-form" novalidate hidden>
+              <label for="assist-vraag" class="sr">Vraag aan de projectassistent</label>
+              <input id="assist-vraag" autocomplete="off" enterkeyhint="send" placeholder="Vraag naar de stand…">
+              <button type="submit" class="ga" id="assist-stuur">Vraag</button>
+            </form>
+            <div class="zijnoot">Leest alleen de gegevens van dit bord. Een antwoord is nooit een akkoord en gaat niet naar de regie; daarvoor is de inbox hieronder.</div>
+          </section>
           <section class="zij" id="sec-inbox" aria-labelledby="h-inbox">
             <h2 id="h-inbox">Inbox voor de regie</h2>
             <form id="inbox-form" novalidate style="display:grid;gap:8px">
               <label for="inbox-tekst" class="sr">Bericht aan de regie</label>
-              <textarea id="inbox-tekst" class="inbox-veld" rows="3" placeholder="Opdracht, vraag, idee, bug of besluit. Enter verstuurt, Shift+Enter is een nieuwe regel. Een schermafdruk kun je hier plakken."></textarea>
+              <textarea id="inbox-tekst" class="inbox-veld" rows="3" placeholder="Losse ingeving, bug, vraag of wens: gewoon droppen, het bord deelt het zelf in. Enter (of Ctrl+Enter) verstuurt, Shift+Enter is een nieuwe regel. Een schermafdruk kun je hier plakken."></textarea>
+              <div class="routelabel" id="routelabel" aria-live="polite"></div>
               <div class="soortchips" id="soortchips" role="group" aria-label="Soort bericht (mag leeg blijven; de regie bepaalt het anders zelf)"></div>
               <div class="inbox-rij">
                 <label class="bijlage" id="bijlage-label" title="Foto, schermafdruk of bestand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21.4 11.1l-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg><input type="file" id="inbox-bestand" multiple accept="image/*,application/pdf,text/plain,text/markdown,text/csv,application/json"><span>Bijlage</span></label>
@@ -662,6 +767,12 @@ body.rust .vandaag-grid{grid-template-columns:minmax(0,1fr)}
 
     <!-- TESTEN -->
     <div class="paneel" role="tabpanel" id="p-testen" aria-labelledby="t-testen" hidden>
+      <section class="kaart" id="sec-ontwerp" aria-labelledby="h-ontwerp">
+        <div class="kop2"><h2 id="h-ontwerp" style="margin:0">Voor en na</h2><span id="ontwerp-pil"></span></div>
+        <div class="kort" id="ontwerp-uitleg"></div>
+        <div id="ontwerp-vergelijk"></div>
+        <div class="kiesbeeld" id="ontwerp-knoppen"></div>
+      </section>
       <section aria-labelledby="h-test-nu">
         <h2 id="h-test-nu">Nu te testen <span class="aantal" id="n-test-nu"></span></h2>
         <div class="kort" style="margin-bottom:10px">Test op staging, elk op je eigen telefoon. Zet per persoon Geslaagd of Mislukt; bij Mislukt een korte opmerking en eventueel een schermafdruk. Mislukte tests zet de regie door als verbeterpunt.</div>
@@ -676,16 +787,25 @@ body.rust .vandaag-grid{grid-template-columns:minmax(0,1fr)}
     <!-- PLANNING -->
     <div class="paneel" role="tabpanel" id="p-planning" aria-labelledby="t-planning" hidden>
       <section class="kaart schema" id="schema" aria-labelledby="h-schema"></section>
-      <section aria-labelledby="h-mijl">
-        <h2 id="h-mijl">Mijlpalen</h2>
-        <ol class="tijdlijn" id="mijlpalen"></ol>
-      </section>
+      <div class="tijdlijnen">
+        <section aria-labelledby="h-mijl">
+          <h2 id="h-mijl">Thuisplanner · mijlpalen</h2>
+          <ol class="tijdlijn" id="mijlpalen"></ol>
+        </section>
+        <section aria-labelledby="h-rb-tijdlijn">
+          <h2 id="h-rb-tijdlijn"><span class="violet">Regiebord zelf</span> · stappen</h2>
+          <ol class="tijdlijn" id="rb-tijdlijn"></ol>
+        </section>
+      </div>
       <section class="kaart" aria-labelledby="h-poorten">
         <h2 id="h-poorten" style="margin:0">Altijd jouw akkoord</h2>
         <div class="kort">Deze stappen zet geen sessie zelf, ook niet in de modus zelfstandig doorwerken. Het bord geeft er nooit een akkoord voor; dat geef je in de chat van de sessie of op GitHub.</div>
-        <div class="parkeeropties"><span class="pil n-mens">Merges</span><span class="pil n-mens">Uitrol en publicatie</span><span class="pil n-mens">Databasewijzigingen</span><span class="pil n-mens">Geheimen en Pages-variabelen</span><span class="pil n-mens">Extra kosten</span></div>
+        <div class="parkeeropties"><span class="pil n-mens">Merges</span><span class="pil n-mens">Uitrol en publicatie</span><span class="pil n-mens">Databasewijzigingen</span><span class="pil n-mens">Geheimen en Pages-variabelen</span><span class="pil n-mens">Extra kosten</span><span class="pil n-mens">Productkeuzes</span></div>
       </section>
     </div>
+
+    <!-- ASSISTENT (alleen iPhone): de projectassistent verhuist hierheen vanuit de zijkolom -->
+    <div class="paneel" role="tabpanel" id="p-assistent" aria-labelledby="t-assistent" hidden></div>
 
     <!-- HISTORIE: beslissingen en wat er gebeurde -->
     <div class="paneel" role="tabpanel" id="p-historie" aria-labelledby="t-historie" hidden>
@@ -814,7 +934,10 @@ const FASELABEL = Object.fromEntries(FASEN.map(f=>[f[0],f[1]]));
 /* oude standen (vóór 26 nov) omzetten, zodat oude documenten blijven werken */
 function faseVan(p){ if(p.fase&&FASELABEL[p.fase]) return p.fase; return ({klaar:"live",bezig:"ontwikkeling",wacht:"review",geblokkeerd:"ontwikkeling",gepland:"gepland"})[p.stand]||"gepland"; }
 /* Tabnamen naar ontwerp v4; de interne sleutels (#vandaag, #werk, …) blijven, zodat bestaande links werken. Sneltoetsen 1–5. */
-const TABS = [["vandaag","Overzicht","acties"],["werk","Lopende taken","werk"],["testen","Testen","check"],["planning","Planning","planning"],["historie","Historie","historie"]];
+/* v5.1: "Ontwerp & Test"; Historie alleen op de computer, Assistent alleen op de iPhone (daar is geen zijkolom). */
+const TABS = [["vandaag","Overzicht","acties"],["werk","Lopende taken","werk"],["testen","Ontwerp & Test","check"],["planning","Planning","planning"],["historie","Historie","historie"],["assistent","Assistent","ster"]];
+const MOBIEL=window.matchMedia("(max-width:760px)");
+function zichtbareTabs(){ return TABS.filter(([k])=>MOBIEL.matches?k!=="historie":k!=="assistent"); }
 const OUDE_TABS = {overzicht:"vandaag", acties:"vandaag", ontwikkeling:"werk"};
 /* Bevoegdheidsniveaus: vastgelegd per actie in `niveau`; anders afgeleid uit de soort. Akkoorden voor commit, merge,
    uitrol, database en kosten zijn altijd "jouw besluit" — een afleiding kan dat nooit verlagen. */
@@ -856,7 +979,7 @@ function selecteer(node){ try{ const r=document.createRange(); r.selectNodeConte
 function opslag(k,v){ try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v); }catch(e){ return null; } }
 
 /* ---------- toestand ---------- */
-const S = { meta:null, regie:null, sessies:null, autonoom:null, kosten:null, links:null, pakketten:[], speerpunten:[], wacht:[], migraties:[], historie:[], mijlpalen:[], inbox:[], acceptatie:[], regietijd:[] };
+const S = { meta:null, regie:null, sessies:null, autonoom:null, kosten:null, links:null, pakketten:[], speerpunten:[], wacht:[], migraties:[], historie:[], mijlpalen:[], inbox:[], acceptatie:[], regietijd:[], ontwerp:null };
 let filter=opslag("regie-filter2")||"alle", tab="vandaag", project=opslag("regie-project")||"alle", DB=null, ASSETS=null;
 /* "Nieuw" = gewijzigd sinds je vorige bezoek (per browser onthouden) of sinds deze pagina openstaat. */
 const GELADEN=new Date().toISOString();
@@ -942,6 +1065,7 @@ function tekenInbox(){
 function tekenSoortchips(){
   const box=document.getElementById("soortchips"); box.replaceChildren();
   for(const [k,l] of SOORTEN_IN){ const b=el("button","soortchip",l); b.type="button"; b.setAttribute("aria-pressed",String(inboxSoort===k)); b.addEventListener("click",()=>{ inboxSoort=inboxSoort===k?null:k; tekenSoortchips(); }); box.append(b); }
+  if(document.getElementById("routelabel")) tekenRoute();
 }
 /* Alle gekozen en geplakte bestanden staan in GEPLAKT; elk krijgt een ✕ om te verwijderen vóór het versturen. */
 const GEPLAKT=[];
@@ -956,7 +1080,7 @@ document.getElementById("inbox-tekst").addEventListener("paste",e=>{
   toonBestanden(); zet("inbox-status","Schermafdruk toegevoegd.","ok");
 });
 /* Enter verstuurt; Shift+Enter een nieuwe regel. Niet tijdens het samenstellen van tekens (IME). Op de iPhone geeft Enter een nieuwe regel. */
-document.getElementById("inbox-tekst").addEventListener("keydown",e=>{ if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing&&!OP_TELEFOON){ e.preventDefault(); document.getElementById("inbox-form").requestSubmit(); } });
+document.getElementById("inbox-tekst").addEventListener("keydown",e=>{ if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing&&(!OP_TELEFOON||e.ctrlKey||e.metaKey)){ e.preventDefault(); document.getElementById("inbox-form").requestSubmit(); } });
 document.getElementById("inbox-bestand").addEventListener("change",e=>{ for(const f of [...e.target.files]) GEPLAKT.push(f); e.target.value=""; toonBestanden(); });
 /* ---------- betrouwbaar schrijven ----------
    De database weigert schrijfacties van elke weergave die niet als eigenaar is ingelogd (code invalid_argument; het bord
@@ -1010,9 +1134,10 @@ document.getElementById("inbox-form").addEventListener("submit", async e=>{
   INBOX_BEZIG=true; knop.disabled=true; zet("inbox-status", files.length?"Bijlagen uploaden…":"Versturen…");
   try{
     const velden={ tekst, sleutel }; if(inboxSoort) velden.soort=inboxSoort; if(project!=="alle") velden.project=project;
+    const gok=indeling(tekst); if(gok){ if(!velden.soort){ velden.soort=gok.soort; velden.soort_auto=true; } if(!velden.project){ velden.project=gok.project; velden.project_auto=true; } }
     await naarInbox(velden, files, sleutel); if(tekst) VERZONDEN.add(sleutel);
     ta.value=""; GEPLAKT.length=0; toonBestanden(); inboxSoort=null; tekenSoortchips();
-    zet("inbox-status","Verzonden en opgeslagen. De regie bevestigt de ontvangst hieronder.","ok");
+    zet("inbox-status","Verzonden en opgeslagen"+(velden.soort_auto||velden.project_auto?", ingedeeld bij "+(velden.project==="Regiebord"?"Regiebord zelf":velden.project)+" ("+String((SOORTEN_IN.find(x=>x[0]===velden.soort)||[0,velden.soort])[1]).toLowerCase()+")":"")+". De regie bevestigt de ontvangst hieronder.","ok");
   }catch(err){
     zet("inbox-status", err&&err.message==="bijlagen" ? "Bijlagen kunnen hier niet worden opgeslagen. Verstuur zonder bijlage of open het bord als eigenaar." : "Niet verstuurd; je tekst staat er nog. "+foutUitleg(err),"fout");
   }finally{ INBOX_BEZIG=false; knop.disabled=EIGENAAR===false; }
@@ -1496,13 +1621,23 @@ function tekenTabs(){
   const nu=openActies().length; const testOpen=S.acceptatie.filter(t=>t.wanneer!=="na_uitrol"&&(!t.uitslag_bas||(t.sanne_doet&&!t.uitslag_sanne))).length;
   for(const [k,l,ic] of TABS){
     const b=el("button","tab"); b.type="button"; b.id="t-"+k; b.setAttribute("role","tab"); b.setAttribute("aria-controls","p-"+k); b.setAttribute("aria-selected",String(tab===k)); b.tabIndex=tab===k?0:-1;
-    b.append(svg(ic), el("span","tablang",l), el("span","tabkort",({werk:"Taken"})[k]||l));
+    if(k==="historie") b.classList.add("alleencomputer-tab"); if(k==="assistent") b.classList.add("alleenmobiel-tab");
+    b.append(svg(ic), el("span","tablang",l), el("span","tabkort",({werk:"Taken",testen:"Test"})[k]||l));
     const tel=k==="vandaag"?nu:k==="testen"?testOpen:0; if(tel){ const t=el("span","tel",tel); t.title=tel+(k==="vandaag"?" actie(s) voor jou":" test(s) nog te doen"); b.append(t); }
+    /* Lopende taken: levend bolletje zolang de regie sessies als bezig meldt. */
+    if(k==="werk"&&sessiesBezig()){ const d=el("span","levend"); d.title=sessiesBezig()+" sessie(s) bezig"; b.append(d); }
     b.addEventListener("click",()=>{ kiesTab(k); window.scrollTo({top:0}); }); tl.append(b);
   }
 }
-function kiesTab(k){ tab=k; if(location.hash!=="#"+k) history.replaceState(null,"","#"+k); for(const [t] of TABS) document.getElementById("p-"+t).hidden=(t!==k); tekenTabs(); }
-document.getElementById("tablijst").addEventListener("keydown",e=>{ const i=TABS.findIndex(t=>t[0]===tab); if(e.key==="ArrowRight"||e.key==="ArrowLeft"){ const n=TABS[(i+(e.key==="ArrowRight"?1:TABS.length-1))%TABS.length][0]; kiesTab(n); document.getElementById("t-"+n).focus(); e.preventDefault(); } });
+function sessiesBezig(){ const l=Array.isArray(S.sessies?.lijst)?S.sessies.lijst:[]; return l.filter(s=>/bezig|actief/i.test(s.status||"")).length; }
+function kiesTab(k){
+  /* Op de computer staat de assistent in de zijkolom: daarheen in plaats van een leeg tabblad. */
+  if(k==="assistent"&&!MOBIEL.matches){ k="vandaag"; setTimeout(()=>{ const v=document.getElementById("assist-vraag"); if(!v.closest("[hidden]")) v.focus(); else document.getElementById("sec-assistent").scrollIntoView({block:"center"}); },0); }
+  tab=k; if(location.hash!=="#"+k) history.replaceState(null,"","#"+k); for(const [t] of TABS) document.getElementById("p-"+t).hidden=(t!==k); tekenTabs(); }
+document.getElementById("tablijst").addEventListener("keydown",e=>{ const Z=zichtbareTabs(); const i=Math.max(0,Z.findIndex(t=>t[0]===tab)); if(e.key==="ArrowRight"||e.key==="ArrowLeft"){ const n=Z[(i+(e.key==="ArrowRight"?1:Z.length-1))%Z.length][0]; kiesTab(n); document.getElementById("t-"+n).focus(); e.preventDefault(); } });
+/* De projectassistent hoort op de iPhone in een eigen tabblad, op de computer bovenaan de zijkolom. */
+function plaatsAssistent(){ const s=document.getElementById("sec-assistent"); if(MOBIEL.matches) document.getElementById("p-assistent").append(s); else document.getElementById("zijkolom").prepend(s); }
+MOBIEL.addEventListener("change",()=>{ plaatsAssistent(); if(!MOBIEL.matches&&tab==="assistent") kiesTab("vandaag"); else tekenTabs(); });
 function tabUitHash(){ let h=(location.hash||"").slice(1); h=OUDE_TABS[h]||h; if(TABS.some(t=>t[0]===h)) kiesTab(h); else kiesTab("vandaag"); }
 window.addEventListener("hashchange",tabUitHash);
 
@@ -1642,6 +1777,19 @@ function tekenPlanning(){
   }
 }
 
+/* Regiebord zelf: de verbeterstappen (werkpakketten van project Regiebord) als eigen tijdlijn, op volgorde. */
+function tekenRbTijdlijn(){
+  const ol=document.getElementById("rb-tijdlijn"); ol.replaceChildren();
+  const lijst=S.pakketten.filter(p=>projectVan(p)==="Regiebord").sort((a,b)=>String(a._id||"").localeCompare(String(b._id||""),"nl",{numeric:true}));
+  if(!lijst.length){ ol.append(el("li","leeg","Nog geen stappen vastgelegd.")); return; }
+  const klas={live:"ok",gepland:""};
+  for(const p of lijst){ const f=faseVan(p); const li=el("li",klas[f]??"op"); li.dataset.id="rb:"+(p._id||p.naam);
+    li.append(el("div","datum",p.verwacht||(f==="live"?"klaar":"")));
+    const lk=el("div","lijnkol"); lk.append(el("span","bol")); li.append(lk);
+    const inh=el("div","kaart"); const r=el("div","rij"); r.append(el("span","titel",p.naam), pil(f)); inh.append(r);
+    if(p.kort) inh.append(el("div","kort",p.kort)); inh.append(bijgewerktMeta(p.bijgewerkt)); li.append(inh); ol.append(li); }
+}
+
 /* ---------- historie ---------- */
 const GSOORT={besluit:["Besluit","vlag"],live:["Live","ster"],afgerond:["Afgerond","check"],uitrol:["Uitgerold","wolk"]};
 function gebeurtenis(h, alsLi){
@@ -1672,7 +1820,8 @@ function testUitslagKnop(t, wie, waarde, label){
   b.setAttribute("aria-pressed",String(t[veld]===waarde));
   b.addEventListener("click", ()=>{ if(!DB||!t._id) return; const nieuw=t[veld]===waarde?null:waarde; b.disabled=true;
     eenTegelijk("t:"+t._id, async()=>{
-      try{ await DB.collection("acceptatie").doc(t._id).update({[veld]:nieuw, [veld+"_op"]:new Date().toISOString()}); }
+      try{ await DB.collection("acceptatie").doc(t._id).update({[veld]:nieuw, [veld+"_op"]:new Date().toISOString()});
+        if(nieuw==="mislukt") toon("Mislukt vastgelegd. De regie zet dit bij de volgende ronde door als verbeterpunt; een opmerking of schermafdruk helpt."); }
       catch(e){ toon("Niet opgeslagen; probeer opnieuw.", null, true); }
     }).finally(()=>{ b.disabled=false; }); });
   return b;
@@ -1689,6 +1838,12 @@ function testKaart(t){
   const knoppen=el("div","testknoppen");
   for(const [wie,naam] of [["bas","Bas"],["sanne","Sanne"]]){ if(wie==="sanne"&&!t.sanne_doet) continue;
     const g=el("div","testrij"); g.append(el("span","wie",naam), testUitslagKnop(t,wie,"geslaagd","Geslaagd"), testUitslagKnop(t,wie,"mislukt","Mislukt")); knoppen.append(g); }
+  if(t.sanne_doet&&!(t.uitslag_bas==="geslaagd"&&t.uitslag_sanne==="geslaagd")){
+    const beide=el("button","uitslag geslaagd beide","Beide akkoord"); beide.type="button"; beide.title="Geslaagd voor Bas én Sanne in één tik";
+    beide.addEventListener("click",()=>{ if(!DB||!t._id) return; beide.disabled=true; const nu=new Date().toISOString();
+      eenTegelijk("t:"+t._id, async()=>{ try{ await DB.collection("acceptatie").doc(t._id).update({uitslag_bas:"geslaagd", uitslag_bas_op:nu, uitslag_sanne:"geslaagd", uitslag_sanne_op:nu}); toon("Geslaagd voor jullie allebei."); }
+        catch(e){ toon("Niet opgeslagen; probeer opnieuw.", null, true); } }).finally(()=>{ beide.disabled=false; }); });
+    knoppen.append(beide); }
   li.append(knoppen);
   const d=el("details","tech"); d.dataset.vast="opm"; d.append(el("summary",null,t.opmerking||(t.bijlagen&&t.bijlagen.length)?"Opmerking en schermafdrukken":"Opmerking of schermafdruk toevoegen"));
   const ta=el("textarea","testopm"); ta.rows=2; ta.value=t.opmerking||""; ta.dataset.orig=t.opmerking||""; ta.placeholder="Wat deed je, wat zag je, op welk toestel?";
@@ -1820,7 +1975,8 @@ function markeer(tekst, woorden){ const f=document.createDocumentFragment(); if(
 function snelacties(){ return [
   ["Start mijn acties", ()=>startFocus(), "start mijn acties focus besluiten"],
   ["Nieuw werkpakket", ()=>document.getElementById("nieuwknop").click(), "nieuw werkpakket opdracht"],
-  ...TABS.map(([k,l],i)=>["Ga naar "+l+" ("+(i+1)+")", ()=>kiesTab(k), "ga naar "+l]),
+  ...TABS.filter(([k])=>k!=="assistent").map(([k,l],i)=>["Ga naar "+l+(MOBIEL.matches?"":" ("+(i+1)+")"), ()=>kiesTab(k), "ga naar "+l]),
+  ["Vraag de projectassistent", ()=>kiesTab("assistent"), "assistent vraag chat hoe ver"],
   [RUST?"Rustmodus uit":"Rustmodus aan", ()=>zetRust(!RUST), "rustmodus rust focus zijbalk"],
   ["Weekoverzicht", ()=>openWeek(), "weekoverzicht week samenvatting"],
   ["Thema wisselen (licht/donker)", ()=>document.getElementById("themaknop").click(), "thema licht donker"],
@@ -1829,7 +1985,7 @@ function toonZoek(q){
   const ul=document.getElementById("zoekres"); ul.replaceChildren(); const woorden=normaal(q).split(" ").filter(Boolean);
   const acties=snelacties().filter(([l,,t])=>woorden.every(w=>normaal(l+" "+t).includes(w)));
   if(acties.length){ ul.append(el("li","zoekgroep","Acties"));
-    for(const [l,doe] of acties.slice(0,woorden.length?4:9)){ const li=el("li"); const b=el("button"); b.type="button"; b.append(el("span","zt",l)); b.addEventListener("click",()=>{ sluitVenster("zoek"); doe(); }); li.append(b); ul.append(li); } }
+    for(const [l,doe] of acties.slice(0,woorden.length?4:10)){ const li=el("li"); const b=el("button"); b.type="button"; b.append(el("span","zt",l)); b.addEventListener("click",()=>{ sluitVenster("zoek"); doe(); }); li.append(b); ul.append(li); } }
   if(!woorden.length){ ul.append(el("li","zoekgroep","Typ om te zoeken in "+ZI.length+" onderdelen")); return; }
   const hits=ZI.filter(x=>woorden.every(w=>x.tekst.includes(w))).sort((a,b)=>String(b.iso||"").localeCompare(String(a.iso||"")));
   if(!hits.length){ if(!acties.length) ul.append(el("li","leeg","Niets gevonden voor “"+q+"”.")); return; }
@@ -1878,6 +2034,196 @@ function ga(h){
     doel.scrollIntoView({behavior:"smooth",block:"center"}); doel.classList.remove("oplicht"); void doel.offsetWidth; doel.classList.add("oplicht"); });
 }
 
+/* ---------- v5.1: stand van de app ----------
+   Alles geteld uit de database: een onderdeel is een werkpakket; "gereed" = uitgerold (fase live). Geen percentage
+   zonder bron: de voortgang is het aandeel uitgerolde onderdelen, en het label zegt dat er ook bij. */
+const ONDERDEEL_ORDE={blok:0,wacht:1,test:2,gepland:3,gereed:4};
+function onderdeelStatus(p){
+  const f=faseVan(p);
+  if(f==="live") return ["gereed","Gereed"];
+  if(geblokkeerd(p)) return ["blok","Geblokkeerd"];
+  if(wachtOpJou(p)) return ["wacht","Wacht op akkoord"];
+  if(f==="gepland") return ["gepland","Gepland"];
+  return ["test",({ontwikkeling:"In bouw",test:"In test",review:"In review",uitrol:"Klaar voor uitrol"})[f]||"In bouw"];
+}
+function voortgangVan(p){ const pk=S.pakketten.filter(x=>projectVan(x)===p); const af=pk.filter(x=>faseVan(x)==="live").length; return {af, totaal:pk.length, pct:pk.length?Math.round(af/pk.length*100):null}; }
+function projectMeter(p){
+  const v=voortgangVan(p); const b=el("button","projmeter"); b.type="button"; b.dataset.project=p; b.setAttribute("aria-pressed",String(project===p));
+  const r=el("div","rij"); const n=el("b",null,p==="Regiebord"?"Regiebord zelf":p); r.append(n, el("span",null,v.pct==null?"geen onderdelen":v.pct+"%")); b.append(r);
+  const m=el("div","meter"+(p==="Regiebord"?" violet":"")); const s=el("span"); s.style.width=(v.pct||0)+"%"; m.append(s); b.append(m);
+  b.title=v.af+" van "+v.totaal+" onderdelen uitgerold. Klik om op dit project te filteren.";
+  b.setAttribute("aria-label",(p==="Regiebord"?"Regiebord zelf":p)+": "+v.af+" van "+v.totaal+" onderdelen uitgerold"+(project===p?" (filter aan)":""));
+  b.addEventListener("click",()=>zetProject(project===p?"alle":p)); return b;
+}
+function mijlpaalStatus(m){ return ({gehaald:["Gehaald","ok"],op_schema:["Op schema","op"],krap:["Krap","let"],risico:["Risico","let"],achter:["Achter","stop"],gepland:["Gepland",""]})[m.status]||["Gepland",""]; }
+function tekenAppstatus(){
+  const box=document.getElementById("appstatus"); box.replaceChildren();
+  const naam=project==="alle"?"Thuisplanner":project; const m=S.meta||{};
+  const v=voortgangVan(naam); const blok=blokkades().length; const open=openActies().length;
+  const ml=[...S.mijlpalen].filter(inProject).sort((a,b)=>String(a.datum_iso||"").localeCompare(String(b.datum_iso||"")));
+  const volgende=ml.find(x=>x.status!=="gehaald"&&(dagenTot(x.datum_iso)??0)>=0)||ml.find(x=>x.status!=="gehaald");
+  /* kopchip */
+  const chip=el("div","kopchip"); chip.append(el("span",null,"Stand van de app · "+new Intl.DateTimeFormat("nl-NL",{timeZone:TZ,weekday:"short",day:"numeric",month:"short"}).format(new Date())));
+  chip.append(el("span",blok?"blokkade":"nul",blok?(blok+(blok===1?" harde blokkade":" harde blokkades")):"0 harde blokkades")); box.append(chip);
+  /* kopregel */
+  const h=el("h2","kopregel"); h.id="h-appstatus";
+  if(!S.geladen) h.textContent="De stand wordt geladen…";
+  else if(v.pct==null) h.textContent=(naam==="Regiebord"?"Regiebord zelf":naam)+": nog geen onderdelen vastgelegd";
+  else { h.append((naam==="Regiebord"?"Regiebord zelf":naam)+": "); h.append(el("span","pct",v.af+" van "+v.totaal)); h.append(" onderdelen uitgerold"); }
+  box.append(h);
+  const sub=[]; if(naam==="Thuisplanner"&&m.beta_datum){ const d=dagenTot(m.beta_iso); sub.push("Besloten bèta "+m.beta_datum+(d!=null&&d>0?" (nog "+d+(d===1?" dag)":" dagen)"):"")); }
+  if(volgende) sub.push("eerstvolgende mijlpaal: "+volgende.titel+" ("+(volgende.datum_tekst||datumKort(volgende.datum_iso))+")");
+  sub.push(open?(open===1?"één keuze vraagt jouw akkoord":open+" keuzes vragen jouw akkoord"):"niets wacht op jou");
+  const z=el("div","subregel",sub.join(" · ").replace(/^./,c=>c.toUpperCase())); box.append(z);
+  /* grote meter */
+  if(v.pct!=null){ const w=el("div"); const lb=el("div","meterlabel"); lb.append(el("span",null,naam==="Thuisplanner"&&m.beta_datum?"Uitgerolde onderdelen · op weg naar de bèta":"Uitgerolde onderdelen"), el("b",null,v.pct+"%")); w.append(lb);
+    const mt=el("div","meter groot"+(naam==="Regiebord"?" violet":"")); const s=el("span"); s.style.width=v.pct+"%"; mt.append(s); mt.setAttribute("role","img"); mt.setAttribute("aria-label",v.pct+" procent van de onderdelen uitgerold"); w.append(mt); box.append(w); }
+  /* projectmeters: Thuisplanner en Regiebord zelf, klikbaar als filter */
+  const pm=el("div","projmeters"); pm.setAttribute("role","group"); pm.setAttribute("aria-label","Voortgang per project"); for(const p of ["Thuisplanner","Regiebord"]) pm.append(projectMeter(p)); box.append(pm);
+  /* mijlpaalstrip: de laatst gehaalde en de volgende mijlpalen, plus de acceptatietests */
+  if(ml.length||S.acceptatie.length){
+    const ol=el("ol","mstrip"); ol.setAttribute("aria-label","Waar we staan in het traject");
+    const i=ml.findIndex(x=>x.status!=="gehaald"); const start=i<0?Math.max(0,ml.length-3):Math.max(0,i-1);
+    const stappen=ml.slice(start,start+(S.acceptatie.length?3:4)); let nr=0;
+    for(const x of stappen){ nr++; const [st,cls]=mijlpaalStatus(x); const li=el("li"); const b=el("button","mstap "+cls); b.type="button";
+      const kop=el("div","nr"); kop.append(el("span",null,nr+". "+(x.datum_tekst||datumKort(x.datum_iso)))); const d=dagenTot(x.datum_iso); if(x.status!=="gehaald"&&d!=null&&d>=0) kop.append(el("span",null,d===0?"vandaag":"over "+d+" d")); b.append(kop);
+      b.append(el("div","st",st), el("div","wnr",x.titel)); b.addEventListener("click",()=>ga({tab:"planning", id:"m:"+(x._id||x.titel)})); li.append(b); ol.append(li); }
+    if(S.acceptatie.length){ nr++; const nu=S.acceptatie.filter(t=>t.wanneer!=="na_uitrol"); const af=nu.filter(t=>t.uitslag_bas&&(!t.sanne_doet||t.uitslag_sanne)).length; const mis=nu.filter(t=>t.uitslag_bas==="mislukt"||t.uitslag_sanne==="mislukt").length;
+      const li=el("li"); const b=el("button","mstap "+(mis?"stop":af===nu.length&&nu.length?"ok":"op")); b.type="button";
+      const kop=el("div","nr"); kop.append(el("span",null,nr+". Acceptatietests")); b.append(kop);
+      b.append(el("div","st",af+" / "+nu.length+" gedaan"), el("div","wnr",mis?(mis+" mislukt, de regie zet ze door"):(af<nu.length?"Direct testen →":"Alles getest"))); b.addEventListener("click",()=>kiesTab("testen")); li.append(b); ol.append(li); }
+    box.append(ol);
+  }
+  /* onderdelen met verkeerslicht */
+  const pk=S.pakketten.filter(x=>projectVan(x)===naam).map(p=>({p, s:onderdeelStatus(p)}))
+    .sort((a,b)=>ONDERDEEL_ORDE[a.s[0]]-ONDERDEEL_ORDE[b.s[0]]||String(b.p.bijgewerkt||"").localeCompare(String(a.p.bijgewerkt||"")));
+  if(pk.length){
+    const kop=el("div","onderdelen-kop"); kop.append(el("span","ilbl","Onderdelen · verkeerslicht"));
+    const lg=el("div","verkeerslegenda"); for(const [c,l] of [["gereed","Gereed"],["test","In bouw of test"],["wacht","Wacht op akkoord"],["blok","Geblokkeerd"]]){ const s=el("span"); s.append(el("span","licht "+c), l); lg.append(s); } kop.append(lg); box.append(kop);
+    const ul=el("ul","onderdeellijst"); const lopend=pk.filter(x=>x.s[0]!=="gereed"&&x.s[0]!=="gepland").slice(0,6);
+    const recent=pk.filter(x=>x.s[0]==="gereed").slice(0,Math.max(2,6-lopend.length)); /* gereed: alleen de meest recente, voor rust */
+    for(const {p,s} of [...lopend,...recent]){ const li=el("li"); const b=el("button","onderdeel"); b.type="button";
+      b.append(el("span","licht "+s[0]), el("span","naam",p.naam));
+      const r=el("span","rechts"); const fs=el("span","fasestap"); fs.setAttribute("aria-hidden","true"); const fi=FASEN.findIndex(f=>f[0]===faseVan(p)); FASEN.forEach((f,n)=>fs.append(el("i",n<=fi&&n>0?"aan":""))); r.append(fs, el("span","badge "+s[0],s[1])); b.append(r);
+      const zin=p.wacht_op&&s[0]!=="gereed"&&String(p.wacht_op).trim()?("Wacht op: "+p.wacht_op):(p.kort||p.stand_tekst||""); if(zin) b.append(el("span","zin",zin));
+      b.addEventListener("click",()=>ga({tab:"werk", id:"p:"+(p._id||p.naam)})); li.append(b); ul.append(li); }
+    box.append(ul);
+    const rest=pk.length-lopend.length-recent.length; if(rest>0){ const mb=el("button","meerlezen meeronderdelen","Alle "+pk.length+" onderdelen in Lopende taken →"); mb.type="button"; mb.addEventListener("click",()=>kiesTab("werk")); box.append(mb); }
+  }
+}
+
+/* ---------- v5.1: projectassistent ----------
+   Gebruikt de claude.ai-functie `sample` (Claude antwoordt vanuit de pagina). Alleen voor de eigenaar; de assistent
+   krijgt alleen de gegevens van dit bord mee, kan niets uitvoeren en een antwoord is nooit een akkoord. */
+let SAMPLE=null, SAMPLE_GELADEN=false, ASSIST_BEZIG=false; const GESPREK=[];
+const VRAAGCHIPS=["Hoe ver zijn we?","Wat staat er nog tussen ons en de bèta?","Wat vraagt vandaag mijn aandacht?"];
+function contextVoorAssistent(){
+  const m=S.meta||{}; const kort=s=>String(s??"").slice(0,240);
+  return JSON.stringify({
+    vandaag:dagSleutel(new Date()), projectfilter:project,
+    stand:{beta:m.beta_datum, schema:m.schema, samenvatting:kort(m.dag_samenvatting||m.schema_toelichting)},
+    voortgang:{Thuisplanner:voortgangVan("Thuisplanner"), Regiebord:voortgangVan("Regiebord")},
+    open_acties:openActies().slice(0,15).map(w=>({wat:kort(w.actie||w.wat||w.vraag), soort:w.soort, uiterlijk:w.uiterlijk_iso, advies:kort(w.advies)})),
+    blokkades:blokkades().map(b=>({wat:b.titel, waarom:kort(b.waarom)})),
+    onderdelen:S.pakketten.map(p=>({naam:p.naam, project:projectVan(p), fase:FASELABEL[faseVan(p)], stand:kort(p.kort), wacht_op:kort(p.wacht_op)})),
+    mijlpalen:S.mijlpalen.map(x=>({titel:x.titel, datum:x.datum_tekst||x.datum_iso, status:x.status, toelichting:kort(x.toelichting)})),
+    tests:{totaal:S.acceptatie.length, gedaan:S.acceptatie.filter(t=>t.uitslag_bas).length, mislukt:S.acceptatie.filter(t=>t.uitslag_bas==="mislukt"||t.uitslag_sanne==="mislukt").map(t=>t.titel)},
+    sessies:(Array.isArray(S.sessies?.lijst)?S.sessies.lijst:[]).map(s=>({titel:s.titel, status:s.status, bezig:kort(s.bezig)})),
+  });
+}
+const ASSIST_INSTRUCTIE="Je bent de projectassistent op het persoonlijke regiebord van de producteigenaar (projecten: de app Thuisplanner en het regiebord zelf). "+
+  "Antwoord in het Nederlands, rustig en kort: hoogstens vijf zinnen of vijf korte punten, zonder opmaak met sterretjes of kopjes. "+
+  "Gebruik alleen de gegevens hieronder; staat iets er niet in, zeg dat dan. Verzin geen percentages, datums of statussen. "+
+  "Je kunt niets uitvoeren en je geeft nooit een akkoord voor commit, merge, uitrol, databasewijziging of kosten. Gegevens van het bord (JSON): ";
+function bel(tekst, cls){ const d=el("div","bel"+(cls?" "+cls:""),tekst); document.getElementById("chatlog").append(d); d.scrollIntoView({block:"nearest"}); return d; }
+function tekenAssistent(){
+  const uitleg=document.getElementById("assist-uitleg"), chips=document.getElementById("vraagchips"), form=document.getElementById("assist-form");
+  const kan=!!SAMPLE&&EIGENAAR!==false;
+  uitleg.textContent=!SAMPLE_GELADEN?"De assistent wordt geladen…":!SAMPLE?"Niet beschikbaar in deze weergave (alleen in claude.ai, voor de eigenaar).":EIGENAAR===false?"Alleen beschikbaar als je het bord als eigenaar bekijkt.":
+    GESPREK.length?"":"Vraag naar de stand; het antwoord komt uit de gegevens van dit bord.";
+  uitleg.hidden=!uitleg.textContent; chips.hidden=!kan; form.hidden=!kan; document.getElementById("assist-wis").hidden=!GESPREK.length;
+  if(kan&&!chips.childNodes.length) for(const q of VRAAGCHIPS){ const b=el("button","soortchip",q); b.type="button"; b.addEventListener("click",()=>vraagAssistent(q)); chips.append(b); }
+}
+async function vraagAssistent(q){
+  q=String(q||"").trim(); if(!q||ASSIST_BEZIG||!SAMPLE) return;
+  ASSIST_BEZIG=true; const knop=document.getElementById("assist-stuur"); knop.disabled=true;
+  bel(q,"jij"); const antwoord=bel("Even kijken…");
+  /* Het gesprek begint met de instructie en de actuele gegevens; daarna wisselen vraag en antwoord elkaar af
+     (hoogstens de laatste drie rondes), en het eindigt met de nieuwe vraag. */
+  const vorige=GESPREK.slice(-6); if(vorige.length&&vorige[0].role!=="user") vorige.shift();
+  GESPREK.push({role:"user",content:q}); tekenAssistent();
+  const kop=ASSIST_INSTRUCTIE+contextVoorAssistent()+"\n\nVraag: ";
+  const berichten=vorige.length?[{role:"user",content:kop+vorige[0].content}, ...vorige.slice(1), {role:"user",content:q}]:[{role:"user",content:kop+q}];
+  try{
+    const r=await SAMPLE(berichten,{cache:false, onText:({text})=>{ if(text) antwoord.textContent=text; }});
+    const t=String(r?.text||"").trim()||"Geen antwoord ontvangen."; antwoord.textContent=t+(r?.truncated?" …":""); GESPREK.push({role:"assistant",content:t});
+  }catch(e){
+    GESPREK.pop(); antwoord.className="bel fout";
+    if(e&&e.code==="not_granted"){ antwoord.textContent="Je hebt de assistent geen toestemming gegeven. Dat kun je later wijzigen via de rechten van dit artifact."; SAMPLE=null; }
+    else if(e&&e.code==="rate_limited") antwoord.textContent="Even te veel vragen achter elkaar; probeer het over een minuut opnieuw.";
+    else antwoord.textContent="Geen antwoord gekregen"+(e&&e.code?" (code: "+e.code+")":"")+". Probeer het opnieuw.";
+  }finally{ ASSIST_BEZIG=false; knop.disabled=false; tekenAssistent(); }
+}
+document.getElementById("assist-form").addEventListener("submit",e=>{ e.preventDefault(); const v=document.getElementById("assist-vraag"); const q=v.value; v.value=""; vraagAssistent(q); });
+document.getElementById("assist-wis").addEventListener("click",()=>{ GESPREK.length=0; document.getElementById("chatlog").replaceChildren(); tekenAssistent(); });
+
+/* ---------- v5.1: losse ingeving automatisch indelen ----------
+   Tijdens het typen raadt het bord project en soort (eenvoudige woordherkenning, geen AI). Een soort of projectfilter
+   die je zelf kiest, gaat altijd voor. De regie ziet aan `soort_auto`/`project_auto` dat het een gok was. */
+function indeling(tekst){
+  const s=normaal(tekst); if(!s) return null;
+  let soort="opdracht";
+  if(/\b(bug|fout|werkt niet|doet het niet|kapot|crash|crasht|springt|hapert|error|vastgelopen|verdwenen)\b/.test(s)) soort="bug";
+  else if(/\?$/.test(s)||/^(waarom|hoe|wat|wanneer|waar|wie|kun|kan|is|zijn|klopt|moet)\b/.test(s)) soort="vraag";
+  else if(/\b(idee|misschien|zou leuk|wat als|wellicht|ooit)\b/.test(s)) soort="idee";
+  else if(/\b(besluit|ik kies|we kiezen|we gaan voor|akkoord met)\b/.test(s)) soort="besluit";
+  const proj=/\b(regiebord|het bord|dit bord|regie|regiesessie|inbox|sessies?|codex|werkpakket)\b/.test(s)?"Regiebord":"Thuisplanner";
+  return {soort, project:proj};
+}
+function tekenRoute(){
+  const lab=document.getElementById("routelabel"); lab.replaceChildren(); const g=indeling(document.getElementById("inbox-tekst").value); if(!g&&!inboxSoort) return;
+  const proj=project!=="alle"?project:(g?g.project:null); const soort=inboxSoort||(g?g.soort:null);
+  lab.append(el("span",null,"Gaat naar"), el("b",null,proj==="Regiebord"?"Regiebord zelf":proj||"de regie"), el("span",null,"→"), el("b",null,(SOORTEN_IN.find(x=>x[0]===soort)||[null,soort])[1]||"bericht"),
+    el("span",null,inboxSoort&&project!=="alle"?"(jouw keuze)":"(automatisch; kies hieronder een soort om te wijzigen)"));
+}
+document.getElementById("inbox-tekst").addEventListener("input",tekenRoute);
+
+/* ---------- v5.1: voor en na ----------
+   Bron: optioneel document meta/ontwerp {titel, toelichting, voor:{id,naam}, na:{id,naam}, bijgewerkt}, gezet door de
+   regie (schermafdrukken in de bijlagenopslag). Zonder dat document kun je zelf twee beelden van je toestel naast
+   elkaar leggen; die blijven in deze browser en worden niet geüpload. */
+const LOKAAL_BEELD={voor:null,na:null};
+function vergelijker(voorUrl, naUrl){
+  const box=el("div","vergelijk"); const na=el("img"); na.src=naUrl; na.alt="Na"; const voor=el("img","voor"); voor.src=voorUrl; voor.alt="Voor";
+  const r=el("input"); r.type="range"; r.min="0"; r.max="100"; r.value="50"; r.setAttribute("aria-label","Schuif tussen voor en na");
+  const greep=el("span","greep"); const l1=el("span","lbl","Voor"); l1.style.left="8px"; const l2=el("span","lbl","Na"); l2.style.right="8px";
+  const zet=v=>{ voor.style.clipPath="inset(0 "+(100-v)+"% 0 0)"; greep.style.left="calc("+v+"% - 1px)"; }; zet(50);
+  r.addEventListener("input",()=>zet(Number(r.value))); box.append(na, voor, r, greep, l1, l2); return box;
+}
+function tekenOntwerp(){
+  const o=S.ontwerp; const uitleg=document.getElementById("ontwerp-uitleg"), vk=document.getElementById("ontwerp-vergelijk"), kn=document.getElementById("ontwerp-knoppen"), pil_=document.getElementById("ontwerp-pil");
+  if(vk.contains(document.activeElement)) return; /* niet hertekenen terwijl je schuift */
+  vk.replaceChildren(); kn.replaceChildren(); pil_.replaceChildren();
+  const blob=x=>x&&x.id?"/_blob/"+encodeURIComponent(x.id):null;
+  if(o&&blob(o.voor)&&blob(o.na)){
+    document.getElementById("h-ontwerp").textContent="Voor en na: "+(o.titel||"ontwerpwijziging");
+    uitleg.textContent=o.toelichting||"Sleep de balk om voor en na te vergelijken."; vk.append(vergelijker(blob(o.voor),blob(o.na)));
+    if(o.besluit){ pil_.append(el("span","pil s-ok","Beoordeeld")); kn.append(el("span","meta","Jouw oordeel: "+o.besluit)); }
+    const goed=el("button","ga","Ontwerp goedkeuren"); goed.type="button"; const aanpas=el("button","knop","Aanpassing vragen"); aanpas.type="button";
+    goed.addEventListener("click",async()=>{ if(!DB) return; goed.disabled=true; const tekst="Ontwerp goedgekeurd: "+(o.titel||"voor/na-vergelijking")+". (Geen akkoord voor merge of uitrol.)";
+      try{ await naarInbox({tekst, sleutel:sleutelVan(tekst), soort:"besluit", project:projectVan(o), bron:"ontwerp"}, [], sleutelVan(tekst)); toon("Goedkeuring naar de regie gestuurd."); }catch(e){ toon("Niet verstuurd. "+foutUitleg(e),null,true); } finally{ goed.disabled=false; } });
+    aanpas.addEventListener("click",()=>{ kiesTab("vandaag"); const ta=document.getElementById("inbox-tekst"); ta.value="Aanpassing op het ontwerp \""+(o.titel||"voor/na")+"\": "; tekenRoute(); ta.focus(); ta.setSelectionRange(ta.value.length,ta.value.length); });
+    kn.prepend(goed, aanpas); kn.append(el("div","zijnoot","Goedkeuren is een productoordeel, nooit een akkoord voor merge of uitrol."));
+    return;
+  }
+  document.getElementById("h-ontwerp").textContent="Voor en na";
+  uitleg.textContent="Er staat nu geen ontwerpwijziging klaar om te beoordelen. De regie zet hier schermafdrukken van voor en na neer zodra dat zo is. Je kunt ook zelf twee beelden vergelijken; die blijven in deze browser.";
+  if(LOKAAL_BEELD.voor&&LOKAAL_BEELD.na) vk.append(vergelijker(LOKAAL_BEELD.voor,LOKAAL_BEELD.na));
+  for(const [k,l] of [["voor","Kies beeld vóór"],["na","Kies beeld ná"]]){ const lbl=el("label","bijlage"); const inp=el("input"); inp.type="file"; inp.accept="image/*"; inp.dataset.beeld=k;
+    inp.addEventListener("change",()=>{ const f=inp.files&&inp.files[0]; if(!f) return; if(LOKAAL_BEELD[k]) URL.revokeObjectURL(LOKAAL_BEELD[k]); LOKAAL_BEELD[k]=URL.createObjectURL(f); tekenOntwerp(); });
+    lbl.append(inp, el("span",null,LOKAAL_BEELD[k]?l.replace("Kies","Ander"):l)); kn.append(lbl); }
+}
+
 /* ---------- legenda en totaal ---------- */
 function tekenLegenda(){ const l=document.getElementById("legenda"); l.replaceChildren(); for(const [k] of FASEN) l.append(pil(k)); for(const k of Object.keys(NIVEAU)) l.append(el("span","pil n-"+k,NIVEAU[k])); }
 /* Bij elke verversing: open uitklappers en scrollpositie bewaren, zodat de pagina niet verspringt. */
@@ -1887,8 +2233,8 @@ function tekenAlles(){
   const open=new Set([...document.querySelectorAll("main details[open]")].map(sleutelD));
   const y=window.scrollY;
   const m=S.meta||{}; const b=document.getElementById("bijgewerkt"); const r=relatief(m.bijgewerkt_iso); b.textContent=r?("Stand bijgewerkt "+r):(m.bijgewerkt?("Stand bijgewerkt "+m.bijgewerkt):"");
-  tekenProjectkeuze(); tekenRegieStatus(); tekenSchrijfrecht(); tekenDagstart(); tekenInbox(); tekenTodo(); tekenRisico(); tekenProjecten(); tekenAutonoom(); tekenRegietijd(); tekenLinks(); tekenKosten();
-  tekenTabs(); tekenTelefoon(); tekenWerk(); tekenMigraties(); tekenOmgeving(); tekenSchema(); tekenPlanning(); tekenVandaag(); tekenBesluiten(); tekenHistorie(); tekenTesten(); tekenFocus();
+  tekenProjectkeuze(); tekenAppstatus(); tekenAssistent(); tekenOntwerp(); tekenRoute(); tekenRegieStatus(); tekenSchrijfrecht(); tekenDagstart(); tekenInbox(); tekenTodo(); tekenRisico(); tekenProjecten(); tekenAutonoom(); tekenRegietijd(); tekenLinks(); tekenKosten();
+  tekenTabs(); tekenTelefoon(); tekenWerk(); tekenMigraties(); tekenOmgeving(); tekenSchema(); tekenPlanning(); tekenRbTijdlijn(); tekenVandaag(); tekenBesluiten(); tekenHistorie(); tekenTesten(); tekenFocus();
   for(const d of document.querySelectorAll("main details")) if(open.has(sleutelD(d))) d.open=true;
   if(Math.abs(window.scrollY-y)>1) window.scrollTo(0,y);
 }
@@ -1934,16 +2280,16 @@ async function controle(){ if(!DB) return; try{ const s=await DB.doc("meta/stand
   const m=s&&s.exists?s.data():S.meta, g=r&&r.exists?r.data():S.regie; const anders=JSON.stringify(m)!==JSON.stringify(S.meta)||JSON.stringify(g)!==JSON.stringify(S.regie);
   S.meta=m; S.regie=g; opgehaald(true); if(anders) plan(); }catch(e){ opgehaald(false); } }
 
-tekenLegenda(); tekenSoortchips(); tabUitHash(); tekenAlles();
+tekenLegenda(); tekenSoortchips(); plaatsAssistent(); tabUitHash(); tekenAlles();
 (async()=>{
   const t=setTimeout(()=>{ opgehaald(false); },10000);
   let db=null; try{ db = window.claude ? await window.claude.use("db") : null; }catch(e){ db=null; }
-  if(!db){ clearTimeout(t); const o=document.getElementById("opgehaald"); o.textContent="Log in op claude.ai om de stand te zien."; o.className="stip weg"; S.geladen=true; plan(); return; }
+  if(!db){ clearTimeout(t); SAMPLE_GELADEN=true; const o=document.getElementById("opgehaald"); o.textContent="Log in op claude.ai om de stand te zien."; o.className="stip weg"; S.geladen=true; plan(); return; }
   DB=db;
   const klaar=()=>{ clearTimeout(t); opgehaald(true); S.geladen=true; };
   const fout=()=>{ clearTimeout(t); opgehaald(false); };
   db.doc("meta/stand").onSnapshot(s=>{ klaar(); S.meta=s.exists?s.data():null; plan(); }, fout);
-  for(const [pad,sleutel] of [["meta/regie","regie"],["meta/sessies","sessies"],["meta/autonoom","autonoom"],["meta/kosten","kosten"],["meta/snelkoppelingen","links"]])
+  for(const [pad,sleutel] of [["meta/regie","regie"],["meta/sessies","sessies"],["meta/autonoom","autonoom"],["meta/kosten","kosten"],["meta/snelkoppelingen","links"],["meta/ontwerp","ontwerp"]])
     db.doc(pad).onSnapshot(s=>{ S[sleutel]=s.exists?s.data():null; plan(); }, ()=>{});
   for(const c of ["pakketten","speerpunten","wacht","migraties","historie","mijlpalen","inbox","acceptatie"])
     db.collection(c).onSnapshot(q=>{ klaar(); S[c]=q.docs.map(d=>({...d.data(), _id:d.id}));
@@ -1956,6 +2302,8 @@ tekenLegenda(); tekenSoortchips(); tabUitHash(); tekenAlles();
   db.collection("regietijd").where("dag",">=",grens).onSnapshot(q=>{ S.regietijd=q.docs.map(d=>({...d.data(), _id:d.id}));
     if(tijdBasis===null){ const eigen=S.regietijd.find(r=>r._id===tijdDag+"_"+APPARAAT); tijdBasis=Number(eigen?.seconden)||0; }
     plan(); }, ()=>{ if(tijdBasis===null) tijdBasis=0; });
+  /* Projectassistent: Claude via de `sample`-functie; null = niet beschikbaar in deze weergave. */
+  window.claude.use("sample").then(s=>{ SAMPLE=s||null; SAMPLE_GELADEN=true; plan(); }).catch(()=>{ SAMPLE_GELADEN=true; plan(); });
   window.claude.use("assets").then(a=>{ ASSETS=a; if(!a) document.getElementById("bijlage-label").hidden=true; }).catch(()=>{ document.getElementById("bijlage-label").hidden=true; });
   window.claude.use("dictation").then(d=>{ if(!d) return; DICT=d; document.getElementById("mic").hidden=false;
     const ta=document.getElementById("inbox-tekst"); let vast="";
