@@ -1,6 +1,10 @@
 # Thuisplanner: definitieve pushmeldingen (ontwerp, bouwplan en acceptatiecriteria)
 
-- **Status:** ontwerp ter beoordeling, 2 december 2026. Alleen documentatie: er is niets gebouwd. Er zijn geen
+- **Status:** ontwerp, 2 december 2026. Gemerged in PR #87. De Codex-review van PR #87 (1 × P1, 5 × P2) is
+  verwerkt: rechten opnieuw bij `meldingen_pak` (§3.7, §6.5, tegenproef 13), de ontvangers bij een afspraak met
+  alleen een kind (§3.5), een zoekvenster per soort (§6.2), de TTL naar de resterende geldigheid (§3.8), alleen een
+  echte toewijzingswijziging (§3.6) en een meting van de aankomst op het toestel (§8, fase 2). Alleen documentatie: er
+  is niets gebouwd. Er zijn geen
   migraties, Supabase-geheimen, Pages-variabelen of uitrol gedaan. Elke stap daarvan vraagt een eigen akkoord van Bas
   (§9).
 - **Opdracht:** werkpakket "definitieve pushmeldingen" van Bas (2 december 2026). Voorlopig alleen onderzoek, ontwerp en
@@ -253,7 +257,10 @@ Eén SQL-functie geeft per minuut de **kandidaten**: `(user_id, soort, item_id, 
   regressieset van fase A mee.
 - **Ontvangers van een afspraak:**
   - de accounts van de deelnemers (`event_participants` → `household_members.user_id`, actief, volwassen);
-  - zonder deelnemers: alle actieve volwassen accounts van het huishouden;
+  - zonder deelnemers, of als **geen enkele deelnemer een account heeft** (bijvoorbeeld alleen een kind): alle
+    actieve volwassen accounts van het huishouden. Zo krijgen ouders de zwemles van hun kind;
+  - met minstens één deelnemer met een account: alleen de deelnemers met een account. Een kind zonder account maakt
+    de kring dan niet groter;
   - een **privé-afspraak**: alleen de eigenaar (`owner_user_id`), nooit een ander.
 - **Ontvangers van een vakantie:** alle actieve volwassen accounts. Vakanties hebben geen deelnemerslijst.
 - **Meerdaagse afspraak:** alleen een herinnering bij de start, niet elke dag.
@@ -263,6 +270,9 @@ Eén SQL-functie geeft per minuut de **kandidaten**: `(user_id, soort, item_id, 
 - Een trigger `after insert or update of assignee_member_id on tasks` schrijft
   `(household_id, soort 'toegewezen', task_id, assignee_member_id, actor_user_id = auth.uid(), aangemaakt)`.
 - De trigger schrijft **geen titel en geen inhoud**.
+- Bij een update alleen als de verantwoordelijke **echt verandert**:
+  `OLD.assignee_member_id IS DISTINCT FROM NEW.assignee_member_id`. De app stuurt het veld bij elke bewerking mee
+  (`naarTaakVelden` in `lib/lokaal/omzetten.ts`), en `UPDATE OF` vuurt ook bij een ongewijzigde waarde.
 - Er is geen rij als:
   - de nieuwe verantwoordelijke geen account heeft (een kind);
   - de actor dezelfde is als de verantwoordelijke ("nooit over een eigen actie");
@@ -284,7 +294,8 @@ Eén SQL-functie geeft per minuut de **kandidaten**: `(user_id, soort, item_id, 
 | `id`, `user_id`, `device_id` | – |
 | `soort`, `item_id` (null bij bundels), `voorkomen date`, `variant text` | Wat. `variant` = het moment van het item op het moment van plannen (bijvoorbeeld `2026-12-17T15:00`) |
 | `fire_at`, `status` (`geclaimd`, `verzonden`, `gemist`, `mislukt`, `overgeslagen`), `pogingen`, `claim_token`, `claim_tot`, `fout` (alleen een code) | Afhandeling, zelfde regels als de uitnodigingsmail |
-| `payload jsonb` | `{title, body, url, tag}`, opgebouwd in SQL. Wordt **leeggemaakt zodra de status definitief is** (§7.2) |
+| `payload jsonb` | `{title, body, url, tag}`, opgebouwd in SQL **in `meldingen_pak`, op het moment van uitgeven aan de functie**, na een nieuwe rechtencontrole (§6.5). Bij een herhaling wordt de tekst opnieuw gecontroleerd en opgebouwd. Wordt **leeggemaakt zodra de status definitief is** (§7.2) |
+| `geldig_tot timestamptz` | Het laatste moment waarop de melding nog zin heeft (§6.2). Bepaalt de `TTL` |
 | **uniek** (`device_id`, `soort`, `coalesce(item_id, nil)`, `voorkomen`, `variant`) | De idempotentiesleutel |
 
 - Bewaartermijn 14 dagen (pg_cron, dagelijks), alleen tellingen blijven. De app kan het log niet lezen.
@@ -313,7 +324,10 @@ Eén SQL-functie geeft per minuut de **kandidaten**: `(user_id, soort, item_id, 
   - aes128gcm (RFC 8291) en VAPID ES256 (RFC 8292) met WebCrypto, omgezet uit `pushproef-stuur.mjs`. Er komt geen
     npm-pakket bij.
   - Het VAPID-token wordt per pushdienst-origin hergebruikt, met een geldigheid van 12 uur.
-  - `TTL` is 15 minuten (gemist is gemist, §6.2) en `Urgency: normal`. Voor afspraken met tijd geldt `high`.
+  - `TTL` per verzending: de resterende geldigheid, `geldig_tot − nu`, afgerond naar beneden en hoogstens 15 minuten.
+    Is die ≤ 0, dan gaat de melding niet weg (`gemist`). Zo toont een toestel dat offline was een herinnering nooit
+    na de start van de afspraak (§6.2).
+  - `Urgency: normal`; voor afspraken met tijd `high`.
 - **Uitkomsten:**
 
 | Antwoord pushdienst | Gevolg |
@@ -634,11 +648,22 @@ In het bestaande detailvenster (`DetailVenster`) komt **één regel**, onder de 
 
 ### 6.2 Gemist is gemist
 
-- Het venster van de planner is (nu − 10 min, nu + 1 min].
-- Komt een melding door een storing meer dan 10 minuten te laat, dan krijgt ze de status `gemist` en wordt ze **niet**
-  verstuurd. Zo komt er geen stortvloed na een storing.
-- Bundels (S2, S4, S5) hebben een venster van 60 minuten. Een ochtendbundel om 8:40 is nog nuttig; om 11:00 niet meer.
-- De pushdienst krijgt `TTL` 15 minuten: een toestel dat langer offline is, krijgt een oude herinnering niet meer.
+- **Het zoekvenster verschilt per soort.** De planner zoekt in (nu − terugkijken, nu + 1 min], met het
+  terugkijken gelijk aan het vervalvenster. Er is niets vooruit ingepland, dus een uitgevallen ronde kan alleen zo
+  worden ingehaald:
+
+  | Soort | Terugkijken = vervalvenster | `geldig_tot` |
+  | --- | --- | --- |
+  | S1 afspraak met tijd | 10 min | het vroegste van `fire_at` + 10 min en de start van de afspraak |
+  | S1 hele dag, S2, S4, S5 (bundels en dagmomenten) | 60 min | `fire_at` + 60 min |
+  | S3 aan jou gegeven | 30 min (vanaf de outboxrij) | aangemaakt + 30 min |
+  | Eigen moment (`item_reminders`) | 10 min, of 60 min zonder tijd van een afspraak | idem |
+
+- Wat na `geldig_tot` nog niet verstuurd is, krijgt de status `gemist` en gaat **niet** meer weg. Zo komt er geen
+  stortvloed na een storing. Een ochtendbundel om 8:40 is nog nuttig; om 11:00 niet meer.
+- De pushdienst krijgt `TTL` = `geldig_tot − nu` (hoogstens 15 min, §3.8). Een toestel dat langer offline is, krijgt
+  een vervallen herinnering dus nooit meer. De service worker kan een ontvangen push niet weggooien
+  (`userVisibleOnly`); daarom is de `TTL` de enige plek waar dit kan.
 
 ### 6.3 Stille uren
 
@@ -668,7 +693,10 @@ In het bestaande detailvenster (`DetailVenster`) komt **één regel**, onder de 
 
 ### 6.5 Rechten op het moment van verzenden
 
-- Vlak vóór de claim, en opnieuw bij het opbouwen van de tekst, gelden vier controles:
+- Op **drie** momenten gelden vier controles: vlak vóór de claim, in `meldingen_pak` bij het uitgeven aan de functie
+  (ook bij een herhaling of een oude claim), en bij het opbouwen van de tekst, die pas in `meldingen_pak` gebeurt.
+  Faalt een controle in `meldingen_pak`, dan krijgt de rij de status `overgeslagen` en wordt een eventuele tekst
+  gewist. Een titel die net privé werd, kan dus niet meer weg via een tekst die eerder was opgebouwd:
   1. het account is **nu** actief lid van het huishouden van het item;
   2. het lid is volwassen en niet gearchiveerd;
   3. het account mag het item zien (dezelfde logica als `event_details_visible` / `can_read`);
@@ -744,6 +772,13 @@ Elke tegenproef wordt een keer bewust stukgemaakt en moet dan falen.
 10. De outbox bevat geen titel of inhoud.
 11. `kort` bevat geen titel en geen naam (controle op alle soorten).
 12. Een kind zonder account krijgt nooit een toestel, voorkeur of melding.
+13. **Intrekken tussen claim en verzenden:** claim een melding met `details` voor een gedeelde afspraak. Maak de
+    afspraak dan privé, archiveer het lid of haal het account uit het huishouden, en roep pas daarna `meldingen_pak`
+    aan (ook als herhaling van een oude claim). Er gaat niets weg, de rij is `overgeslagen` en `payload` is leeg.
+14. **Ontvangers:** een gedeelde afspraak met alleen een kind als deelnemer gaat naar alle volwassen accounts. Een
+    afspraak met een kind en één ouder gaat alleen naar die ouder.
+15. **Toewijzing:** een titel- of datumwijziging door een ander aan een taak van jou (met hetzelfde
+    `assignee_member_id` meegestuurd) geeft geen outboxrij.
 
 ### 7.3 Beveiliging
 
@@ -852,8 +887,16 @@ akkoordvraag.
    - **0** dubbele meldingen op één toestel;
    - **0** meldingen in de stille uren (behalve A7);
    - **0** titels bij `kort`.
-3. Herinneringen komen binnen 1 minuut (afspraken) en binnen 5 minuten (bundels) van het moment, bij ≥ 95% van de
-   meldingen in het dagoverzicht.
+3. **Aankomst op het toestel, niet alleen overdracht.** `verzonden` (HTTP 201/202) bewijst alleen dat de pushdienst
+   het bericht aannam. Daarom is er een aparte proefreeks:
+   - ten minste 20 geplande herinneringen per iPhone, verspreid over de dagen en de toestanden (open, achtergrond,
+     dicht, vergrendeld, na een herstart);
+   - per melding het verwachte moment (uit het log) en het waargenomen moment op het toestel, bijgehouden in de
+     checklist;
+   - norm: ≥ 95% komt binnen 1 minuut (afspraken) of 5 minuten (bundels) aan, en er wordt **geen** melding gemist.
+   
+   Het dagoverzicht telt daarnaast de serveruitkomsten (verzonden, gemist, mislukt). Die tellingen zijn een signaal,
+   geen bewijs van aankomst.
 4. Een afspraak verplaatsen, verwijderen, één keer overslaan of een reeks inkorten levert precies het gedrag van §6.4.
    Dat is handmatig nagelopen met de checklist.
 5. Uitloggen, toestemming intrekken, de app verwijderen van het beginscherm: het toestel is aantoonbaar binnen één
