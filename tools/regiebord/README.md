@@ -53,6 +53,13 @@ De pagina werkt zonder deze velden en toont dan "niet beschikbaar" of de oude we
 | `*.project` | projectnaam; zonder veld: spoor "Regiebord" → Regiebord, anders Thuisplanner | regie |
 | `inbox.soort_auto`, `inbox.project_auto` | `true` als het bord soort of project zelf heeft geraden (woordherkenning, geen AI); de regie mag het overrulen | pagina |
 | `meta/ontwerp` | `titel`, `toelichting`, `voor: {id, naam}`, `na: {id, naam}` (schermafdrukken in de bijlagenopslag), optioneel `besluit`, `project` | regie |
+| `wacht.stappen` | `[{id, titel, uitleg, waar, link, link_tekst, waarden: [{label, waarde} \| {label, geheim: true, bron}], controle: "regie"?, controle_tekst, sessie, sessie_id}]` (P1) | regie |
+| `wacht.links` | `[{naam, url}]` extra directe links (alleen https); PR-nummers (#57) in de tekst worden vanzelf een GitHub-link | regie |
+| `wacht.bundel` | naam; acties met dezelfde bundel staan als één kaart en worden achter elkaar begeleid | regie |
+| `wacht.geverifieerd_iso`, `wacht.vervalt_iso`, `wacht.actueel` | wanneer de regie nakeek of de actie nog nodig is; na `vervalt_iso` of bij `actueel: false` verdwijnt de actie | regie |
+| `wacht.voortgang` | `{stappen: {<stap-id>: tijdstip}, bijgewerkt}`; bij de laatste stap zonder regiecontrole ook `gemeld_gereed` | pagina |
+| `wacht.controles` | `{<stap-id>: {uitkomst: "ok" \| "mislukt", tekst, op}}`; zijn alle stappen klaar, dan verdwijnt de actie vanzelf | regie |
+| `inbox` met `soort: "hulpvraag"` | `actie_id` (of `test:<id>`), `stap_id`, `stap_titel`, `sessie`, `sessie_id`; de regie stuurt door en zet `antwoord` (+ `beantwoord_door`) en `status: klaar` | pagina; regie antwoordt |
 
 ## Ontwerp v5.1 (stand van de app)
 
@@ -63,5 +70,26 @@ De pagina werkt zonder deze velden en toont dan "niet beschikbaar" of de oude we
   niets en geeft nooit een akkoord. Op de iPhone heeft hij een eigen tabblad; Historie staat daar in het snelmenu.
 - **Voor en na** op Ontwerp & Test: uit `meta/ontwerp`, of met twee eigen beelden. Die blijven in de browser en worden
   niet geüpload. Goedkeuren stuurt een inboxbericht met soort `besluit` en is nooit een akkoord voor merge of uitrol.
+
+## Actiebegeleider (P1)
+
+- **Zelfverklarend.** Elke actie heeft een knop "Begeleid mij" (of "Hoe doe ik dit?"). Die toont wat, waarom, waar en hoe,
+  directe links, het advies en wat er gebeurt als je wacht. Wat de regie niet invulde, staat er eerlijk als "niet
+  ingevuld". Zonder `stappen` maakt de pagina de stappen uit `actie`, `waar`, `link`, `stuur_tekst` en `keuzes`.
+- **Stap voor stap** met kopieerbare waarden. De voortgang staat in de database: later verder gaan kan op elk toestel
+  ("Verder bij stap 2 van 3").
+- **Ik kom er niet uit** staat bij elke stap en elke acceptatietest, met vraag en schermafdruk. Het bericht gaat als
+  inbox-`hulpvraag` naar de verantwoordelijke sessie, en het antwoord verschijnt bij dezelfde stap.
+- **Automatisch klaar.** Een stap met `controle: "regie"` blijft op "Regie controleert" staan tot de regie `controles`
+  zet. Zijn alle stappen klaar, dan verdwijnt de actie uit de lijst. Een actie die niet meer nodig is
+  (`actueel: false`, `vervalt_iso`), toont het bord niet.
+- **Bundels.** Acties met dezelfde `bundel` (bijvoorbeeld de notitiebesluiten NT1–NT9) staan als één kaart in de lijst
+  en worden achter elkaar afgehandeld.
+- **Geen geheimen.** Tekst die op een token, sleutel of wachtwoord lijkt, toont het bord als "[verborgen]" en kan niet
+  worden verstuurd: niet via de inbox, een antwoord, een hulpvraag of een testopmerking. Een waarde met `geheim: true`
+  verschijnt nooit; het bord noemt alleen waar die vandaan komt (`bron`). Schermafdrukken controleert het bord niet;
+  daarvoor staat er een waarschuwing bij.
+- De begeleider geeft nooit een akkoord. Merge, uitrol, database en kosten blijven "Jouw besluit" op GitHub of in de
+  chat.
 
 Zie `docs/regiebord-werkpakketten.md` voor de planning en de verdeling tussen bord, regie en Codex.
