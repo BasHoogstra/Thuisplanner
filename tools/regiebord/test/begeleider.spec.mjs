@@ -244,4 +244,18 @@ test.describe("actiebegeleider", () => {
     await g.getByRole("button", { name: /Vorige/ }).click();
     await expect(g.locator("#gids-titel")).toHaveText("Notities 1 van 3: bouwen en wanneer");
   });
+
+  test("Codex #88: met getypte tekst blijft de begeleider op dezelfde stap", async ({ page }) => {
+    await openBord(page, { fixture: scenarioFixture() });
+    await kaart(page, "pushproef-vars").getByRole("button", { name: /Begeleid mij/ }).click();
+    const g = gids(page);
+    await g.locator(".gidsstap.huidig summary").click();
+    await g.locator("textarea.hulptekst").fill("Nog niet verstuurd");
+    await g.getByRole("button", { name: "Volgende stap →" }).click();
+    await g.getByRole("button", { name: "Volgende stap →" }).click();
+    await expect(page.locator("#toast")).toContainText("Verstuur of wis eerst");
+    await g.locator("textarea.hulptekst").fill("");
+    await g.getByRole("button", { name: "Volgende stap →" }).click();
+    await expect(g.locator("#gids-teller")).toHaveText("stap 2 van 3");
+  });
 });

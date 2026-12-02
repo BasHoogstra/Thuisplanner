@@ -1229,14 +1229,15 @@ function actueel(w){ return S.wacht.find(x=>x._id===w._id)||w; }
 async function zetGedaan(w, aan){
   if(!DB||!w._id) return; w=actueel(w); if(gemeld(w)===aan) return;
   const gestart=await eenTegelijk("w:"+w._id, async()=>{
-    LOKAAL_GEDAAN.set(w._id, aan); plan();
+    LOKAAL_GEDAAN.set(w._id, aan); plan(); let herstelVoortgang=()=>{};
     try{
-      const terug=aan?null:voortgangZonderLaatste(w); if(terug) LOKAAL_VOORTGANG.set(w._id, terug);
+      const terug=aan?null:voortgangZonderLaatste(w); const vorigeLokaal=LOKAAL_VOORTGANG.get(w._id); if(terug) LOKAAL_VOORTGANG.set(w._id, terug);
+      herstelVoortgang=()=>{ if(!terug) return; if(vorigeLokaal) LOKAAL_VOORTGANG.set(w._id, vorigeLokaal); else LOKAAL_VOORTGANG.delete(w._id); };
       await DB.collection("wacht").doc(w._id).update(aan?{gemeld_gereed:true, gemeld_op:new Date().toISOString()}:{gemeld_gereed:false, gemeld_op:null, ...(terug?{voortgang:terug}:{})});
       if(aan) toon("Gemeld als gedaan: "+(w.actie||w.wat||w.vraag), ()=>zetGedaan(w,false));
       else toon("Teruggezet in je actielijst.");
     }catch(e){
-      LOKAAL_GEDAAN.delete(w._id); plan();
+      LOKAAL_GEDAAN.delete(w._id); herstelVoortgang(); plan();
       toon("Niet opgeslagen; de actie staat weer in je lijst. "+foutUitleg(e), null, true);
     }
   });
@@ -2060,9 +2061,11 @@ function hulpKaart(b){
   else d.append(el("div","meta","Nog geen antwoord. Je ziet het hier zodra de sessie heeft gereageerd (meestal binnen 5 minuten tijdens de regierondes)."));
   return d;
 }
-let HULP_BEZIG=false; const HULP_BESTANDEN=[];
+let HULP_BEZIG=false;
 function hulpFormulier(w,s,ctx){
   const box=el("details","hulpblok"); box.dataset.vast="hulp:"+ctx.actie_id+":"+(s?s.id:"");
+  /* Codex #88: geplakte schermafdrukken horen bij dit ene formulier. */
+  const HULP_BESTANDEN=box._bestanden=[];
   const sum=el("summary"); sum.append(svg("vraag"),"Ik kom er niet uit"); box.append(sum);
   const v=verantwoordelijke(w,s);
   box.append(el("div","meta","Je vraag gaat via de regie naar "+v.sessie+". Het antwoord verschijnt hier bij deze stap."));
@@ -2143,12 +2146,14 @@ function openGids(ids){
   ids=ids.filter(Boolean); if(!ids.length) return;
   const w=S.wacht.find(x=>x._id===ids[0]); GIDS={alle:[...ids], ids, i:0, stap:w?eersteOpen(w):0};
   /* Codex #88: een andere actie openen begint met een leeg venster (geen achtergebleven invoer van de vorige). */
-  document.getElementById("gids-lijf").replaceChildren(); HULP_BESTANDEN.length=0;
+  document.getElementById("gids-lijf").replaceChildren();
   if(!document.getElementById("gids").hidden){ tekenGids(); return; }
   openVenster("gids"); tekenGids(); setTimeout(()=>document.getElementById("gids-lijf").querySelector("button,a,summary")?.focus(),0);
 }
 function gidsActie(){ if(!GIDS||GIDS.test) return null; return S.wacht.find(x=>x._id===GIDS.ids[GIDS.i])||null; }
-function gidsTyptIets(){ for(const t of document.querySelectorAll("#gids textarea")){ if(t.classList.contains("testopm")){ if(t.value!==(t.dataset.orig||"")) return true; } else if(t.value.trim()) return true; } for(const i of document.querySelectorAll('#gids input[type="file"]')) if(i.files&&i.files.length) return true; return HULP_BESTANDEN.length>0; }
+/* Codex #88: met getypte, nog niet verstuurde tekst verandert de positie niet (anders loopt de weergave achter). */
+function magNavigeren(){ if(!gidsTyptIets()) return true; toon("Verstuur of wis eerst wat je hebt getypt; daarna ga je verder.", null, true); return false; }
+function gidsTyptIets(){ for(const t of document.querySelectorAll("#gids textarea")){ if(t.classList.contains("testopm")){ if(t.value!==(t.dataset.orig||"")) return true; } else if(t.value.trim()) return true; } for(const i of document.querySelectorAll('#gids input[type="file"]')) if(i.files&&i.files.length) return true; return [...document.querySelectorAll("#gids .hulpblok")].some(b=>b._bestanden&&b._bestanden.length); }
 function tekenGids(){
   if(!GIDS) return; const lijf=document.getElementById("gids-lijf");
   if(gidsTyptIets()) return;
@@ -2196,17 +2201,17 @@ function tekenActieGids(lijf,nav){
   stappen.forEach((s,n)=>{ const st=stapStand(w,s); const li=el("li","gidsstap st-"+st+(n===GIDS.stap?" huidig":""));
     const kop=el("button","stapkop"); kop.type="button"; kop.setAttribute("aria-expanded",String(n===GIDS.stap));
     kop.append(el("span","stapnr",stapKlaar(st)?"✓":String(n+1)), el("span","staptitel",maskeer(s.titel||("Stap "+(n+1)))), el("span","pil stappil",STAPLABEL[st]));
-    kop.addEventListener("click",()=>{ GIDS.stap=n; tekenGids(); }); li.append(kop);
+    kop.addEventListener("click",()=>{ if(!magNavigeren()) return; GIDS.stap=n; tekenGids(); }); li.append(kop);
     if(n===GIDS.stap) li.append(stapLijf(w,s,st,n,stappen.length));
     ol.append(li); });
   lijf.append(ol);
   /* Navigatie. */
   const vorige=el("button","knop stil","← Vorige stap"); vorige.type="button"; vorige.disabled=GIDS.stap===0&&GIDS.i===0;
-  vorige.addEventListener("click",()=>{ if(GIDS.stap>0) GIDS.stap--; else if(GIDS.i>0){ GIDS.i--; const v=gidsActie(); GIDS.stap=v?stappenVan(v).length-1:0; } tekenGids(); });
+  vorige.addEventListener("click",()=>{ if(!magNavigeren()) return; if(GIDS.stap>0) GIDS.stap--; else if(GIDS.i>0){ GIDS.i--; const v=gidsActie(); GIDS.stap=v?stappenVan(v).length-1:0; } tekenGids(); });
   const volgende=el("button","knop","Volgende stap →"); volgende.type="button";
   const laatsteStap=GIDS.stap>=stappen.length-1, laatsteActie=GIDS.i>=GIDS.ids.length-1;
   if(laatsteStap) volgende.textContent=laatsteActie?"Sluiten · voortgang is bewaard":"Volgende actie →";
-  volgende.addEventListener("click",()=>{ if(!laatsteStap){ GIDS.stap++; } else if(!laatsteActie){ GIDS.i++; const v=gidsActie(); GIDS.stap=v?eersteOpen(v):0; } else { sluitVenster("gids"); return; } tekenGids(); });
+  volgende.addEventListener("click",()=>{ if(!laatsteStap&&!magNavigeren()) return; if(laatsteStap&&!laatsteActie&&!magNavigeren()) return; if(!laatsteStap){ GIDS.stap++; } else if(!laatsteActie){ GIDS.i++; const v=gidsActie(); GIDS.stap=v?eersteOpen(v):0; } else { sluitVenster("gids"); return; } tekenGids(); });
   nav.append(vorige, volgende);
 }
 function stapLijf(w,s,st,n,totaal){
@@ -2237,7 +2242,7 @@ function testsVoorGids(){ return [...S.acceptatie].filter(t=>t.wanneer!=="na_uit
 function testOpen(t){ return !t.uitslag_bas||(t.sanne_doet&&!t.uitslag_sanne); }
 function openTestGids(){ const l=testsVoorGids(); if(!l.length) return; const bewaard=opslag("regie-testgids"); let i=l.findIndex(t=>t._id===bewaard);
   if(i<0||!testOpen(l[i])) i=Math.max(0,l.findIndex(testOpen)); GIDS={test:true, ids:l.map(t=>t._id), i};
-  document.getElementById("gids-lijf").replaceChildren(); HULP_BESTANDEN.length=0; openVenster("gids"); tekenGids(); }
+  document.getElementById("gids-lijf").replaceChildren(); openVenster("gids"); tekenGids(); }
 function tekenTestGids(lijf,nav){
   const l=testsVoorGids(); GIDS.ids=l.map(t=>t._id); if(GIDS.i>=l.length) GIDS.i=l.length-1;
   const t=l[GIDS.i]; const klaar=l.filter(x=>!testOpen(x)).length;
@@ -2249,11 +2254,11 @@ function tekenTestGids(lijf,nav){
   const ul=el("ul","lijst"); ul.append(testKaart(t)); lijf.append(ul);
   for(const b of hulpvragen("test:"+t._id,null)) lijf.append(hulpKaart(b));
   lijf.append(hulpFormulier({_id:"test:"+t._id, van:t.sessie||"de regie", sessie_id:t.sessie_id, project:t.project},null,{actie_id:"test:"+t._id, titel:"Test "+(t.nr||"")+" "+(t.titel||"")}));
-  const vorige=el("button","knop stil","← Vorige test"); vorige.type="button"; vorige.disabled=GIDS.i===0; vorige.addEventListener("click",()=>{ GIDS.i--; tekenGids(); });
+  const vorige=el("button","knop stil","← Vorige test"); vorige.type="button"; vorige.disabled=GIDS.i===0; vorige.addEventListener("click",()=>{ if(!magNavigeren()) return; GIDS.i--; tekenGids(); });
   const volgende=el("button","knop","Volgende test →"); volgende.type="button";
   const volgendeOpen=l.findIndex((x,n)=>n>GIDS.i&&testOpen(x));
   if(GIDS.i>=l.length-1){ volgende.textContent="Sluiten · voortgang is bewaard"; }
-  volgende.addEventListener("click",()=>{ if(GIDS.i>=l.length-1){ sluitVenster("gids"); return; } GIDS.i=volgendeOpen>0?volgendeOpen:GIDS.i+1; tekenGids(); });
+  volgende.addEventListener("click",()=>{ if(GIDS.i>=l.length-1){ sluitVenster("gids"); return; } if(!magNavigeren()) return; GIDS.i=volgendeOpen>0?volgendeOpen:GIDS.i+1; tekenGids(); });
   nav.append(vorige, volgende);
 }
 function tekenTestGidsKnop(){
@@ -2276,7 +2281,7 @@ function openVenster(id){ const v=document.getElementById(id); if(!v.hidden) ret
 function sluitVenster(id){ const v=document.getElementById(id); if(v.hidden) return; v.hidden=true; v.inert=false; zetVensterlagen();
   if(!openVensters().length) document.body.style.overflow="";
   if(id==="focus"){ FOCUS=null; plan(); }
-  if(id==="gids"){ GIDS=null; HULP_BESTANDEN.length=0; document.getElementById("gids-lijf").replaceChildren(); plan(); }
+  if(id==="gids"){ GIDS=null; document.getElementById("gids-lijf").replaceChildren(); plan(); }
   const vorige=FOCUSSTAPEL.pop(); try{ vorige&&vorige.focus(); }catch(e){} }
 for(const v of document.querySelectorAll(".venster")){
   v.addEventListener("click",e=>{ if(e.target===v||e.target.closest("[data-sluit]")) sluitVenster(v.id); });
