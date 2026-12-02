@@ -12,6 +12,9 @@ export const BASISTAK = 'thuisplanner-staging';
 /** De bot van Codex. Alleen reacties van precies dit account (type Bot) tellen als Codex-review. */
 export const CODEX_BOT = 'chatgpt-codex-connector[bot]';
 
+/** De GitHub-app die de CI-checks levert. */
+export const CI_APP = 'github-actions';
+
 /** De GitHub-app van Cloudflare Pages (check-run op de mergecommit van de basistak). */
 export const CLOUDFLARE_APP = 'cloudflare-workers-and-pages';
 

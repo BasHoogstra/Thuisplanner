@@ -83,7 +83,7 @@ function maakPr(nummer, letter, over = {}) {
     mergeable: true,
     mergeable_state: 'clean',
     bestanden: [{ filename: 'docs/iets.md', status: 'modified', additions: 3, deletions: 1 }],
-    checks: [{ name: 'migraties-online', status: 'completed', conclusion: 'success' }],
+    checks: [{ name: 'migraties-online', status: 'completed', conclusion: 'success', app: { slug: 'github-actions' } }],
     reacties: [codexReactie({ sha: sha(letter) })],
     ...over,
   };

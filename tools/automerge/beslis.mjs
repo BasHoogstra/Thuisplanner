@@ -10,6 +10,7 @@
 import {
   ALTIJD_BAS,
   BASISTAK,
+  CI_APP,
   CLOUDFLARE_APP,
   CODEX_BOT,
   GESLAAGD,
@@ -158,8 +159,9 @@ export function beoordeel(g) {
   const runs = g.checkRuns ?? [];
   const nodig = verplichteChecks(bestanden);
   for (const naam of nodig) {
-    const bijNaam = runs.filter((r) => r.name === naam);
-    if (bijNaam.length === 0) wacht('check-ontbreekt', `Verplichte check "${naam}" ontbreekt op de laatste commit.`);
+    // Alleen een run van GitHub Actions telt: een andere app kan een check met dezelfde naam aanmaken.
+    const bijNaam = runs.filter((r) => r.name === naam && r.app?.slug === CI_APP);
+    if (bijNaam.length === 0) wacht('check-ontbreekt', `Verplichte check "${naam}" (GitHub Actions) ontbreekt op de laatste commit.`);
   }
   for (const r of runs) {
     if (r.status !== 'completed') wacht('check-bezig', `Check "${r.name}" loopt nog.`);

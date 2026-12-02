@@ -63,7 +63,7 @@ test('alle voorwaarden vervuld: mergen, en de staginguitrol wordt gemeld', () =>
 test('alleen documentatie: mergen met alleen migraties-online', () => {
   const g = groen({
     bestanden: [{ filename: 'docs/thuisplanner-agenda.md', status: 'modified', additions: 900, deletions: 0 }],
-    checkRuns: [{ name: 'migraties-online', status: 'completed', conclusion: 'success' }],
+    checkRuns: [{ name: 'migraties-online', status: 'completed', conclusion: 'success', app: { slug: 'github-actions' } }],
   });
   assert.equal(beoordeel(g).besluit, 'mergen');
 });
@@ -94,6 +94,13 @@ test('app-code vraagt app, database, integratie en tegenproeven', () => {
     assert.ok(o.samenvatting.verplichteChecks.includes(c), c);
   }
   assert.equal(o.besluit, 'wachten');
+});
+test('een check met de juiste naam van een andere app telt niet als verplichte check', () => {
+  const g = groen();
+  g.checkRuns[1].app = { slug: 'iemand-anders' };
+  const o = beoordeel(g);
+  assert.equal(o.besluit, 'wachten');
+  assert.ok(o.redenen.some((r) => r.code === 'check-ontbreekt' && r.tekst.includes('"bord"')));
 });
 test('geannuleerde of verlopen check telt niet als groen', () => {
   for (const conclusie of ['cancelled', 'timed_out', 'action_required', 'stale', null]) {

@@ -189,7 +189,7 @@ onder "Aandacht van Bas nodig". Bas merget zelf, zoals nu, na zijn eigen akkoord
 
 ## 7. Tests
 
-- `node --test tools/automerge/test/*.test.mjs`: 48 tests. Per voorwaarde een tegenproef (precies die voorwaarde niet
+- `node --test tools/automerge/test/*.test.mjs`: 49 tests. Per voorwaarde een tegenproef (precies die voorwaarde niet
   vervuld → geen merge), de uitzonderingen per categorie, de nep-Codex van een ander account, en een hele ronde tegen
   een nagebootste GitHub-API (proef merget nooit; "aan" merget één PR met de sha als slot; een geweigerde merge; geen
   schrijfacties in de alleen-lezen-modus; logboek en meldingen niet dubbel).
