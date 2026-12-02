@@ -1,0 +1,191 @@
+// Tests van een hele ronde tegen een nagebootste GitHub-API (geen netwerk): proefmodus merget nooit, modus "aan"
+// merget hoogstens één PR met de sha als slot, en het logboek meldt merges en uitzonderingen.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { maakClient } from '../github.mjs';
+import { leesData, LOG_MERKER, PR_MERKER, ronde } from '../ronde.mjs';
+import { codexReactie } from './fixtures.mjs';
+
+const REPO = 'BasHoogstra/Thuisplanner';
+const sha = (c) => c.repeat(40);
+
+function nepGitHub({ prs, uitrol = 'success', mergeStatus = 200 }) {
+  const verzoeken = [];
+  const issues = [];
+  const reacties = new Map(); // issuenummer -> reacties
+  let volgendId = 100;
+  const pr = (n) => prs.find((p) => p.number === n);
+  const cf = (conclusion) => [{ name: 'Cloudflare Pages', app: { slug: 'cloudflare-workers-and-pages' }, status: 'completed', conclusion }];
+
+  const fetch = async (url, opties = {}) => {
+    const u = new URL(url);
+    const pad = u.pathname.replace(`/repos/${REPO}/`, '');
+    const methode = opties.method ?? 'GET';
+    const body = opties.body ? JSON.parse(opties.body) : null;
+    verzoeken.push({ methode, pad, body });
+    const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json' } });
+    let m;
+    if (u.pathname === '/graphql') {
+      const p = pr(body.variables.nummer);
+      return json({ data: { repository: { pullRequest: { reviewThreads: { totalCount: p.draden ?? 0, pageInfo: { hasNextPage: false }, nodes: Array.from({ length: p.draden ?? 0 }, () => ({ isResolved: false })) } } } } });
+    }
+    if (methode === 'GET' && pad === 'commits/thuisplanner-staging/check-runs') return json({ check_runs: cf(uitrol) });
+    if (methode === 'GET' && (m = pad.match(/^commits\/([0-9a-f]{40})\/check-runs$/))) {
+      const p = prs.find((x) => x.head.sha === m[1]);
+      return json({ check_runs: p ? p.checks : cf('success') });
+    }
+    if (methode === 'GET' && pad.match(/^commits\/[0-9a-f]{40}\/status$/)) return json({ statuses: [] });
+    if (methode === 'GET' && pad === 'pulls') return json(prs.map((p) => ({ number: p.number })));
+    if (methode === 'GET' && (m = pad.match(/^pulls\/(\d+)$/))) return json(pr(+m[1]));
+    if (methode === 'GET' && (m = pad.match(/^pulls\/(\d+)\/files$/))) return json(pr(+m[1]).bestanden);
+    if (methode === 'GET' && (m = pad.match(/^pulls\/(\d+)\/reviews$/))) return json([]);
+    if (methode === 'GET' && (m = pad.match(/^issues\/(\d+)\/comments$/))) return json([...(pr(+m[1])?.reacties ?? []), ...(reacties.get(+m[1]) ?? [])]);
+    if (methode === 'GET' && pad.startsWith('compare/')) return json({ behind_by: 0 });
+    if (methode === 'GET' && pad === 'issues') return json(issues.filter((i) => i.state === 'open'));
+    if (methode === 'POST' && pad === 'issues') {
+      const i = { number: 500 + issues.length, state: 'open', title: body.title, body: body.body, user: { login: 'github-actions[bot]' } };
+      issues.push(i);
+      return json(i, 201);
+    }
+    if (methode === 'PATCH' && (m = pad.match(/^issues\/(\d+)$/))) {
+      Object.assign(issues.find((i) => i.number === +m[1]), body);
+      return json({});
+    }
+    if (methode === 'POST' && (m = pad.match(/^issues\/(\d+)\/comments$/))) {
+      const lijst = reacties.get(+m[1]) ?? [];
+      lijst.push({ id: volgendId++, user: { login: 'github-actions[bot]', type: 'Bot' }, body: body.body });
+      reacties.set(+m[1], lijst);
+      return json({}, 201);
+    }
+    if (methode === 'PATCH' && (m = pad.match(/^issues\/comments\/(\d+)$/))) {
+      for (const lijst of reacties.values()) for (const r of lijst) if (r.id === +m[1]) r.body = body.body;
+      return json({});
+    }
+    if (methode === 'PUT' && (m = pad.match(/^pulls\/(\d+)\/merge$/))) {
+      if (mergeStatus !== 200) return json({ message: 'Head branch was modified' }, mergeStatus);
+      if (body.sha !== pr(+m[1]).head.sha) return json({ message: 'sha mismatch' }, 409);
+      return json({ sha: sha('f'), merged: true });
+    }
+    return json({ message: `niet nagebootst: ${methode} ${pad}` }, 404);
+  };
+  return { fetch, verzoeken, issues, reacties };
+}
+
+function maakPr(nummer, letter, over = {}) {
+  return {
+    number: nummer,
+    title: `PR ${nummer}`,
+    state: 'open',
+    draft: false,
+    base: { ref: 'thuisplanner-staging' },
+    head: { sha: sha(letter), repo: { full_name: REPO } },
+    labels: [],
+    mergeable: true,
+    mergeable_state: 'clean',
+    bestanden: [{ filename: 'docs/iets.md', status: 'modified', additions: 3, deletions: 1 }],
+    checks: [{ name: 'migraties-online', status: 'completed', conclusion: 'success' }],
+    reacties: [codexReactie({ sha: sha(letter) })],
+    ...over,
+  };
+}
+
+const client = (nep) => maakClient({ token: 't', repo: REPO, api: 'https://api.test', fetch: nep.fetch });
+const stil = () => {};
+const vast = () => new Date('2026-12-02T12:00:00Z');
+
+test('proefmodus: merget nooit, maar meldt wat er zou gebeuren', async () => {
+  const nep = nepGitHub({ prs: [maakPr(1, 'a'), maakPr(2, 'b', { bestanden: [{ filename: 'thuisplanner/supabase/migrations/x.sql', status: 'added', additions: 5, deletions: 0 }] })] });
+  const u = await ronde(client(nep), { modus: 'proef', log: stil, nu: vast });
+  assert.equal(nep.verzoeken.filter((v) => v.methode === 'PUT').length, 0);
+  assert.equal(u.gemerged, null);
+  assert.deepEqual(u.oordelen.map((o) => o.besluit), ['mergen', 'bas']);
+  const log = nep.issues[0];
+  assert.ok(log.body.includes(LOG_MERKER) && log.body.includes('proef (merget niets)'));
+  const data = leesData(log.body);
+  assert.deepEqual(data.klaar.map((k) => k.pr), [1]);
+  assert.deepEqual(data.uitzonderingen.map((k) => k.pr), [2]);
+  assert.ok(nep.reacties.get(1)[0].body.includes('Proefmodus'));
+  assert.ok(nep.reacties.get(2)[0].body.includes('Bas beslist'));
+});
+
+test('een onbekende modus is proef', async () => {
+  const nep = nepGitHub({ prs: [maakPr(1, 'a')] });
+  const u = await ronde(client(nep), { modus: 'ja', log: stil, nu: vast });
+  assert.equal(u.modus, 'proef');
+  assert.equal(nep.verzoeken.filter((v) => v.methode === 'PUT').length, 0);
+});
+
+test('modus aan: hoogstens één merge per ronde, met de sha als slot; daarna wacht de rest op de uitrol', async () => {
+  const nep = nepGitHub({ prs: [maakPr(1, 'a'), maakPr(2, 'b')] });
+  const u = await ronde(client(nep), { modus: 'aan', log: stil, nu: vast });
+  const merges = nep.verzoeken.filter((v) => v.methode === 'PUT');
+  assert.equal(merges.length, 1);
+  assert.equal(merges[0].pad, 'pulls/1/merge');
+  assert.equal(merges[0].body.sha, sha('a'));
+  assert.equal(merges[0].body.merge_method, 'merge');
+  assert.equal(u.gemerged.pr, 1);
+  assert.equal(u.oordelen[1].besluit, 'wachten');
+  assert.ok(u.oordelen[1].redenen.some((r) => r.code === 'staging-bezig'));
+  const data = leesData(nep.issues[0].body);
+  assert.equal(data.gemerged[0].pr, 1);
+  assert.equal(data.gemerged[0].uitrol, 'bezig');
+  const melding = nep.reacties.get(nep.issues[0].number).at(-1).body;
+  assert.ok(melding.includes('Automatisch gemerged: #1'));
+});
+
+test('modus aan: niets bij een mislukte vorige staginguitrol', async () => {
+  const nep = nepGitHub({ prs: [maakPr(1, 'a')], uitrol: 'failure' });
+  const u = await ronde(client(nep), { modus: 'aan', log: stil, nu: vast });
+  assert.equal(nep.verzoeken.filter((v) => v.methode === 'PUT').length, 0);
+  assert.equal(u.oordelen[0].besluit, 'bas');
+  assert.ok(nep.issues[0].body.includes('Automatisch mergen staat stil'));
+});
+
+test('modus aan: geweigerde merge (PR intussen veranderd) laat de ronde niet vallen', async () => {
+  const nep = nepGitHub({ prs: [maakPr(1, 'a')], mergeStatus: 409 });
+  const u = await ronde(client(nep), { modus: 'aan', log: stil, nu: vast });
+  assert.equal(u.gemerged, null);
+  assert.ok(u.oordelen[0].redenen.some((r) => r.code === 'merge-geweigerd'));
+});
+
+test('alleen lezen: geen enkele schrijfactie', async () => {
+  const nep = nepGitHub({ prs: [maakPr(1, 'a'), maakPr(2, 'b', { draft: true })] });
+  await ronde(client(nep), { modus: 'aan', schrijven: false, log: stil, nu: vast });
+  assert.deepEqual(nep.verzoeken.filter((v) => v.methode !== 'GET' && v.pad !== '/graphql'), []);
+});
+
+test('tweede ronde: logboek bijgewerkt (geen tweede issue), PR-reactie niet herhaald, uitzondering één keer gemeld, uitrolstand bijgewerkt', async () => {
+  const prs = [maakPr(1, 'a'), maakPr(2, 'b', { labels: [{ name: 'privacy' }] })];
+  const nep = nepGitHub({ prs });
+  const c = client(nep);
+  await ronde(c, { modus: 'aan', log: stil, nu: vast });
+  // PR 1 is gemerged en verdwijnt uit de open lijst.
+  prs.splice(0, 1);
+  await ronde(c, { modus: 'aan', log: stil, nu: vast });
+  assert.equal(nep.issues.length, 1);
+  const log = nep.issues[0];
+  const data = leesData(log.body);
+  assert.equal(data.gemerged.length, 1);
+  assert.equal(data.gemerged[0].uitrol, 'success'); // gelezen van de check-run op de mergecommit
+  const logMeldingen = nep.reacties.get(log.number).map((r) => r.body);
+  assert.equal(logMeldingen.filter((b) => b.includes('Aandacht van Bas: #2')).length, 1);
+  assert.equal(nep.reacties.get(2).filter((r) => r.body.includes(PR_MERKER)).length, 1);
+});
+
+test('nieuwe commit op een uitzondering: opnieuw gemeld', async () => {
+  const prs = [maakPr(2, 'b', { labels: [{ name: 'privacy' }] })];
+  const nep = nepGitHub({ prs });
+  const c = client(nep);
+  await ronde(c, { modus: 'proef', log: stil, nu: vast });
+  prs[0] = maakPr(2, 'c', { labels: [{ name: 'privacy' }] });
+  await ronde(c, { modus: 'proef', log: stil, nu: vast });
+  const meldingen = nep.reacties.get(nep.issues[0].number).map((r) => r.body);
+  assert.equal(meldingen.filter((b) => b.includes('Aandacht van Bas: #2')).length, 2);
+});
+
+test('logboek: titels met "-->" breken het JSON-blok niet', async () => {
+  const nep = nepGitHub({ prs: [maakPr(3, 'd', { title: 'Pijl --> en | streep' })] });
+  await ronde(client(nep), { modus: 'proef', log: stil, nu: vast });
+  const data = leesData(nep.issues[0].body);
+  assert.equal(data.klaar[0].titel, 'Pijl --> en | streep');
+});

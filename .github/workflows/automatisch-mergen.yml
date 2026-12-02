@@ -1,0 +1,47 @@
+# Automatisch mergen (docs/automatisch-mergen.md): één ronde van de poortwachter in tools/automerge.
+#
+# Dit bestand staat op thuisplanner-staging en wordt aangeroepen door de starter op main
+# (automatisch-mergen-start.yml): een schedule, workflow_run en issue_comment lopen alleen vanaf de standaardbranch.
+#
+# Veiligheid:
+# - Er wordt NOOIT code van een PR uitgecheckt of uitgevoerd: alleen tools/automerge van thuisplanner-staging zelf, en
+#   een PR die tools/automerge of .github wijzigt, gaat nooit automatisch.
+# - Mergen gebeurt alleen als de repositoryvariabele AUTOMERGE_MODUS precies "aan" is (Bas zet die zelf). Zonder die
+#   variabele is het de proefmodus: alleen het logboek en reacties, geen merge.
+# - Het token is het GITHUB_TOKEN van deze run, geen persoonlijk token.
+name: Automatisch mergen (ronde)
+
+on:
+  workflow_call:
+
+permissions:
+  contents: write        # de merge zelf (alleen in modus "aan")
+  pull-requests: write   # de merge en de reactie met het oordeel
+  issues: write          # het logboek-issue
+  checks: read
+  statuses: read
+
+concurrency:
+  group: automatisch-mergen
+  cancel-in-progress: false
+
+jobs:
+  ronde:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: thuisplanner-staging
+          persist-credentials: false
+          sparse-checkout: tools/automerge
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Tests van de poortwachter (stopt de ronde als de regels niet kloppen)
+        run: node --test tools/automerge/test/*.test.mjs
+      - name: Ronde
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          AUTOMERGE_MODUS: ${{ vars.AUTOMERGE_MODUS }}
+        run: node tools/automerge/start.mjs --schrijven
