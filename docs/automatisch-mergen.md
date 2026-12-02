@@ -1,14 +1,17 @@
 # Automatisch mergen van pull requests
 
-- **Status:** voorstel, gebouwd en lokaal getest op 2 december 2026. **Niet actief.** Geen auto-merge aangezet, geen
-  ruleset gewijzigd, niets gemerged. Tot het akkoord van Bas gelden de bestaande merge- en uitrolafspraken.
+- **Status:** gebouwd en lokaal getest op 2 december 2026. **Besluit van Bas (2 december 2026, keuze A in de chat):
+  akkoord op de regels van §3 en op het roadmapbesluit hieronder; activeren in stappen ná een geslaagde Codex-review.**
+  **Nog niet actief.** Geen auto-merge aangezet, geen ruleset gewijzigd, niets gemerged. Elke activeringsstap (§6:
+  merge van deze PR, de starter op `main`, de variabele `AUTOMERGE_MODUS`) vraagt nog een eigen akkoord van Bas. Tot de
+  regeling actief is, gelden de bestaande merge- en uitrolafspraken.
 - **Doel (Bas):** niet langer iedere reguliere PR met de hand mergen, zonder de veiligheid van de huidige werkwijze op te
   geven.
 - **Botsing met de roadmap (gemeld vóór activering):** `docs/roadmap.md` zegt "Elke commit, merge, migratie, deployment en
   elk gezin houdt een afzonderlijk akkoord." Een automatische merge naar `thuisplanner-staging` is een merge én een
-  staginguitrol zonder akkoord per PR. Activeren kan dus pas na een expliciet besluit van Bas dat deze regel voor de
-  PR's binnen de regels van §3 vervangt door één akkoord op die regels. Migraties, productie/bèta en alles buiten §3
-  houden hun eigen akkoord.
+  staginguitrol zonder akkoord per PR. **Besloten (Bas, 2 december 2026):** voor PR's die aan alle regels van §3
+  voldoen, vervangt één akkoord op die regels het akkoord per merge en per staginguitrol, zodra de regeling actief is.
+  Migraties, productie/bèta en alles buiten §3 houden hun eigen akkoord. De roadmap verwijst hiernaar.
 
 ## 1. Inventarisatie (2 december 2026)
 
