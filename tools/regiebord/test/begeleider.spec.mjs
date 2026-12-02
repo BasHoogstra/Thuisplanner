@@ -219,4 +219,29 @@ test.describe("actiebegeleider", () => {
     await g.getByRole("button", { name: "Volgende test →" }).click();
     await expect(g.locator(".testkaart")).toContainText("Melding ontvangen");
   });
+
+  test("Codex #88: een niet-verstuurde hulpvraag blokkeert na sluiten het bord en een andere actie niet", async ({ page }) => {
+    await openBord(page, { fixture: scenarioFixture() });
+    await kaart(page, "pushproef-vars").getByRole("button", { name: /Begeleid mij/ }).click();
+    await gids(page).locator(".gidsstap.huidig summary").click();
+    await gids(page).locator("textarea.hulptekst").fill("Half getypte vraag");
+    await gids(page).getByRole("button", { name: "Sluiten" }).first().click();
+    await page.evaluate(() => window.__zetDoc("wacht/merge-9", { wat: "Merge #9: nieuwe titel van de regie" }));
+    await expect(kaart(page, "merge-9")).toContainText("nieuwe titel van de regie");
+    await kaart(page, "merge-9").getByRole("button", { name: /Begeleid mij/ }).click();
+    await expect(gids(page).locator("#gids-titel")).toHaveText("Merge #9: nieuwe titel van de regie");
+  });
+
+  test("Codex #88: mislukt opslaan van een bundelantwoord laat die actie in de bundel", async ({ page }) => {
+    await openBord(page, { fixture: scenarioFixture(), opties: { schrijfFout: "revoked", schrijfVertraging: 1500 } });
+    await page.locator('#p-vandaag [data-id="bundel:Notities NT1–NT9"]').getByRole("button", { name: "Handel de bundel af" }).click();
+    const g = gids(page);
+    await g.getByRole("button", { name: "Advies: ja, januari" }).click();
+    // optimistisch door naar de volgende actie terwijl het opslaan nog loopt
+    await expect(g.locator("#gids-teller")).toContainText("Actie 1 van 2");
+    await expect(page.locator("#toast")).toContainText("Niet opgeslagen");
+    await expect(g.locator("#gids-teller")).toContainText("Actie 2 van 3");
+    await g.getByRole("button", { name: /Vorige/ }).click();
+    await expect(g.locator("#gids-titel")).toHaveText("Notities 1 van 3: bouwen en wanneer");
+  });
 });

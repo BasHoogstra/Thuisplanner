@@ -2141,7 +2141,9 @@ function bundelRij(g){
 let GIDS=null;
 function openGids(ids){
   ids=ids.filter(Boolean); if(!ids.length) return;
-  const w=S.wacht.find(x=>x._id===ids[0]); GIDS={ids, i:0, stap:w?eersteOpen(w):0};
+  const w=S.wacht.find(x=>x._id===ids[0]); GIDS={alle:[...ids], ids, i:0, stap:w?eersteOpen(w):0};
+  /* Codex #88: een andere actie openen begint met een leeg venster (geen achtergebleven invoer van de vorige). */
+  document.getElementById("gids-lijf").replaceChildren(); HULP_BESTANDEN.length=0;
   if(!document.getElementById("gids").hidden){ tekenGids(); return; }
   openVenster("gids"); tekenGids(); setTimeout(()=>document.getElementById("gids-lijf").querySelector("button,a,summary")?.focus(),0);
 }
@@ -2157,12 +2159,18 @@ function tekenGids(){
   for(const d of lijf.querySelectorAll("details")) if(open.has(d.dataset.vast)) d.open=true;
 }
 function tekenActieGids(lijf,nav){
-  const w=gidsActie(); const titel=document.getElementById("gids-titel"); const teller=document.getElementById("gids-teller");
-  /* Afgehandeld, gemeld, beantwoord of niet meer nodig: door naar de volgende open actie (bundel), anders het klaarscherm. */
+  const titel=document.getElementById("gids-titel"); const teller=document.getElementById("gids-teller");
+  /* Afgehandeld, gemeld, beantwoord of niet meer nodig: door naar de volgende open actie (bundel), anders het klaarscherm.
+     Codex #88: de open acties worden telkens opnieuw bepaald uit de oorspronkelijke leden, zodat een actie waarvan het
+     opslaan mislukte, terugkomt. */
   const weg=x=>!x||x.status==="afgehandeld"||afgerond(x)||beantwoord(x)||nietMeerNodig(x);
-  if(weg(w)){
-    const rest=GIDS.ids.map(id=>S.wacht.find(x=>x._id===id)).filter(x=>!weg(x));
-    if(rest.length){ GIDS.ids=rest.map(x=>x._id); GIDS.i=0; GIDS.stap=eersteOpen(rest[0]); return tekenActieGids(lijf,nav); }
+  const vind=id=>S.wacht.find(x=>x._id===id);
+  const huidig=GIDS.ids[GIDS.i]; const open=(GIDS.alle||GIDS.ids).filter(id=>!weg(vind(id)));
+  if(open.length){ const n=open.indexOf(huidig);
+    if(n>=0) GIDS.i=n; else { GIDS.i=Math.min(GIDS.i, open.length-1); GIDS.stap=eersteOpen(vind(open[GIDS.i])); }
+    GIDS.ids=open; }
+  const w=gidsActie();
+  if(!open.length||weg(w)){
     titel.textContent="Klaar"; teller.textContent=""; document.getElementById("gids-balk").style.width="100%";
     const k=el("div","klaarscherm"); const v=el("div","vink"); v.append(svg("check")); k.append(v, el("h3",null,w&&nietMeerNodig(w)?"Deze actie is niet meer nodig":"Afgerond"), el("div","kort","De regie heeft dit verwerkt of zet het in Historie. Je hoeft hier niets meer te doen."));
     const b=el("button","knop hoofd","Terug naar het bord"); b.type="button"; b.addEventListener("click",()=>sluitVenster("gids")); k.append(b); lijf.append(k); return; }
@@ -2214,7 +2222,8 @@ function stapLijf(w,s,st,n,totaal){
     else if(DB&&w._id) d.append(antwoordBlok(w)); }
   else if(DB&&w._id){ const r=el("div","stapknoppen");
     if(st==="open"||st==="mislukt"){ const b=el("button","knop hoofd"); b.type="button"; b.append(svg("check"), st==="mislukt"?"Opnieuw gedaan":"Gedaan, volgende stap"); if(n===totaal-1) b.lastChild.textContent=st==="mislukt"?"Opnieuw gedaan":"Gedaan, laatste stap";
-      b.addEventListener("click",async()=>{ const ok=await zetStap(w,s.id,true); if(ok&&GIDS&&n<totaal-1&&GIDS.stap===n){ GIDS.stap=n+1; } tekenGids(); }); r.append(b); }
+      b.addEventListener("click",async()=>{ const sessie=GIDS; const ok=await zetStap(w,s.id,true);
+        if(ok&&GIDS===sessie&&GIDS&&gidsActie()?._id===w._id&&n<totaal-1&&GIDS.stap===n){ GIDS.stap=n+1; } tekenGids(); }); r.append(b); }
     else if(st==="gedaan"||st==="controle"){ const u=el("button","gedaan","Toch niet gedaan"); u.type="button"; u.addEventListener("click",()=>zetStap(w,s.id,false)); r.append(u); }
     if(r.childNodes.length) d.append(r); }
   for(const b of hulpvragen(w._id,s.id)) d.append(hulpKaart(b));
@@ -2227,7 +2236,8 @@ function stapLijf(w,s,st,n,totaal){
 function testsVoorGids(){ return [...S.acceptatie].filter(t=>t.wanneer!=="na_uitrol").sort((a,b)=>(a.volgorde??999)-(b.volgorde??999)); }
 function testOpen(t){ return !t.uitslag_bas||(t.sanne_doet&&!t.uitslag_sanne); }
 function openTestGids(){ const l=testsVoorGids(); if(!l.length) return; const bewaard=opslag("regie-testgids"); let i=l.findIndex(t=>t._id===bewaard);
-  if(i<0||!testOpen(l[i])) i=Math.max(0,l.findIndex(testOpen)); GIDS={test:true, ids:l.map(t=>t._id), i}; openVenster("gids"); tekenGids(); }
+  if(i<0||!testOpen(l[i])) i=Math.max(0,l.findIndex(testOpen)); GIDS={test:true, ids:l.map(t=>t._id), i};
+  document.getElementById("gids-lijf").replaceChildren(); HULP_BESTANDEN.length=0; openVenster("gids"); tekenGids(); }
 function tekenTestGids(lijf,nav){
   const l=testsVoorGids(); GIDS.ids=l.map(t=>t._id); if(GIDS.i>=l.length) GIDS.i=l.length-1;
   const t=l[GIDS.i]; const klaar=l.filter(x=>!testOpen(x)).length;
@@ -2266,7 +2276,7 @@ function openVenster(id){ const v=document.getElementById(id); if(!v.hidden) ret
 function sluitVenster(id){ const v=document.getElementById(id); if(v.hidden) return; v.hidden=true; v.inert=false; zetVensterlagen();
   if(!openVensters().length) document.body.style.overflow="";
   if(id==="focus"){ FOCUS=null; plan(); }
-  if(id==="gids"){ GIDS=null; HULP_BESTANDEN.length=0; plan(); }
+  if(id==="gids"){ GIDS=null; HULP_BESTANDEN.length=0; document.getElementById("gids-lijf").replaceChildren(); plan(); }
   const vorige=FOCUSSTAPEL.pop(); try{ vorige&&vorige.focus(); }catch(e){} }
 for(const v of document.querySelectorAll(".venster")){
   v.addEventListener("click",e=>{ if(e.target===v||e.target.closest("[data-sluit]")) sluitVenster(v.id); });
