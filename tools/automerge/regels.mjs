@@ -34,10 +34,10 @@ export const TOEGESTAAN = [
   { patroon: /^CHANGELOG\.md$/, soort: 'documentatie' },
   { patroon: /^tools\/regiebord\/(regiebord\.html|README\.md)$/, soort: 'functioneel' },
   { patroon: /^tools\/regiebord\/test\//, soort: 'test' },
-  { patroon: /^thuisplanner\/app\/src\/.+\.test\.(ts|tsx)$/, soort: 'test' },
+  // Ook *.test.ts onder src is functioneel: de testselectie (vite.config.ts) draait alleen tests/**, en een module
+  // onder src kan door de app geïmporteerd worden (Codex-review, 3 december 2026).
   { patroon: /^thuisplanner\/app\/src\//, soort: 'functioneel' },
   { patroon: /^thuisplanner\/app\/(tests|e2e|e2e-[a-z]+)\//, soort: 'test' },
-  { patroon: /^thuisplanner\/sync\/.+\.test\.[cm]?[jt]s$/, soort: 'test' },
   { patroon: /^thuisplanner\/sync\//, soort: 'functioneel' },
   { patroon: /^thuisplanner\/coordination\/tests\//, soort: 'test' },
   { patroon: /^thuisplanner\/coordination\//, soort: 'functioneel' },

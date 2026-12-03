@@ -29,6 +29,7 @@ const CODEX_STAAT = /<!--\s*codex-review-state:v1\s+(\{[\s\S]*?\})\s*-->/;
 // De echte samenvatting van Codex begint met deze twee merkers. Een antwoord van Codex dat (op verzoek) een
 // statusregel ergens in de tekst herhaalt, heeft die vorm niet.
 const CODEX_SAMENVATTING = /^\s*<!--\s*codex-pull-request-review-summary\s*-->\s*<!--\s*codex-review-state:v1\s+(\{[\s\S]*?\})\s*-->/;
+const map = (p) => String(p).replace(/\/[^/]*$/, '');
 const IS_TEST = /(\.test\.[cm]?[jt]sx?$|\.spec\.[cm]?[jt]sx?$|(^|\/)(tests?|e2e[^/]*)\/)/;
 
 /**
@@ -54,13 +55,18 @@ export function codexStaat(reacties) {
   }
 }
 
-/** Alleen de toegevoegde regels uit een unified diff (zonder de +++-kop). */
+/**
+ * Alleen de toegevoegde regels uit een unified diff. Binnen een hunk (na een @@-regel) telt elke regel die met "+"
+ * begint, ook "+++teller" (de toegevoegde regel "++teller"). Alleen vóór de eerste hunk wordt een "+++ "-kop overgeslagen.
+ */
 export function toegevoegdeRegels(patch) {
-  return String(patch ?? '')
-    .split('\n')
-    .filter((r) => r.startsWith('+') && !r.startsWith('+++'))
-    .map((r) => r.slice(1))
-    .join('\n');
+  let inHunk = false;
+  const uit = [];
+  for (const r of String(patch ?? '').split('\n')) {
+    if (r.startsWith('@@')) inHunk = true;
+    else if (r.startsWith('+') && (inHunk || !r.startsWith('+++ '))) uit.push(r.slice(1));
+  }
+  return uit.join('\n');
 }
 
 /** Indeling van één bestand: { soort: 'documentatie' | 'test' | 'functioneel', bas?: reden }. */
@@ -90,6 +96,11 @@ export function deelIn(bestand) {
   if (bestand.previous_filename && IS_TEST.test(bestand.previous_filename) && !IS_TEST.test(pad)) {
     return { soort: 'bas', bas: `${bestand.previous_filename}: een testbestand wordt hernoemd tot geen-test` };
   }
+  // Een test naar een andere map verplaatsen kan hem buiten de testselectie zetten (bijvoorbeeld van app/tests naar
+  // app/src): dan draait hij niet meer, terwijl de CI groen blijft.
+  if (bestand.previous_filename && IS_TEST.test(bestand.previous_filename) && map(bestand.previous_filename) !== map(pad)) {
+    return { soort: 'bas', bas: `${bestand.previous_filename}: een testbestand wordt naar een andere map verplaatst` };
+  }
   if (soort === 'functioneel') {
     // De inhoud: de padregels zijn een benadering. Zonder patch (binair of te groot) is niet te zien wat er verandert.
     if (typeof bestand.patch !== 'string') return { soort: 'bas', bas: `${pad}: de wijziging is niet te lezen (geen patch)` };
@@ -115,6 +126,8 @@ function verplichteChecks(bestanden) {
  * @param {string} g.repo        "eigenaar/naam" van deze repository
  * @param {object[]} g.bestanden de gewijzigde bestanden (filename, status, additions, deletions, previous_filename)
  * @param {boolean} g.bestandenVolledig false als de lijst is afgekapt (meer dan 3000 bestanden)
+ * @param {boolean} g.reactiesVolledig  true alleen als alle issue-reacties gelezen zijn
+ * @param {boolean} g.reviewsVolledig   true alleen als alle reviews gelezen zijn
  * @param {object[]} g.checkRuns check-runs op de laatste commit (name, status, conclusion, app.slug)
  * @param {object[]} g.statussen gecombineerde commit-statussen op de laatste commit (context, state)
  * @param {object[]} g.reacties  issue-reacties op de PR
@@ -145,6 +158,8 @@ export function beoordeel(g) {
   // 3. De bestanden: alleen toegestane paden, niets gevoeligs, niet te groot.
   const bestanden = g.bestanden ?? [];
   if (!g.bestandenVolledig) bas('bestanden-onvolledig', 'De lijst met gewijzigde bestanden is niet volledig te lezen.');
+  if (g.reactiesVolledig !== true) bas('reacties-onvolledig', 'De reacties op de PR zijn niet volledig te lezen.');
+  if (g.reviewsVolledig !== true) bas('reviews-onvolledig', 'De reviews op de PR zijn niet volledig te lezen.');
   if (bestanden.length === 0) bas('geen-bestanden', 'Geen gewijzigde bestanden gevonden; dat is onverwacht.');
   let functioneleRegels = 0;
   let functioneleBestanden = 0;
@@ -223,7 +238,8 @@ export function beoordeel(g) {
 
   // 9. Plafond per 24 uur: veel kleine PR's samen zijn ook een grote wijziging.
   const dag = g.vandaag ?? { merges: 0, functioneleRegels: 0 };
-  if (dag.merges >= PLAFOND_PER_DAG.merges) bas('plafond', `Al ${dag.merges} automatische merges in 24 uur (plafond ${PLAFOND_PER_DAG.merges}).`);
+  if (dag.onleesbaar) bas('historie-onleesbaar', 'De historie van automatische merges (logboek of Git) is niet betrouwbaar te lezen; het plafond is niet te controleren.');
+  else if (dag.merges >= PLAFOND_PER_DAG.merges) bas('plafond', `Al ${dag.merges} automatische merges in 24 uur (plafond ${PLAFOND_PER_DAG.merges}).`);
   else if (dag.functioneleRegels + functioneleRegels > PLAFOND_PER_DAG.functioneleRegels) {
     bas('plafond', `Samen met eerdere automatische merges meer dan ${PLAFOND_PER_DAG.functioneleRegels} functionele regels in 24 uur.`);
   }

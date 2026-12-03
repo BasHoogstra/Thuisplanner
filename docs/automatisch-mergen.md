@@ -2,9 +2,11 @@
 
 - **Status:** gebouwd en lokaal getest op 2 december 2026. **Besluit van Bas (2 december 2026, keuze A in de chat):
   akkoord op de regels van §3 en op het roadmapbesluit hieronder; activeren in stappen ná een geslaagde Codex-review.**
-  **Nog niet actief.** Geen auto-merge aangezet, geen ruleset gewijzigd, niets gemerged. Elke activeringsstap (§6:
-  merge van deze PR, de starter op `main`, de variabele `AUTOMERGE_MODUS`) vraagt nog een eigen akkoord van Bas. Tot de
-  regeling actief is, gelden de bestaande merge- en uitrolafspraken.
+  **Nog niet actief.** Geen auto-merge aangezet, geen ruleset gewijzigd. De code staat sinds 2 december 2026 (13:31,
+  PR #85) op `thuisplanner-staging`, maar draait nergens: de starter op `main` en de variabele `AUTOMERGE_MODUS`
+  ontbreken. De bevindingen van de Codex-review (3 december) zijn in een vervolg-PR verwerkt. Elke verdere
+  activeringsstap (§6: de starter op `main`, de variabele `AUTOMERGE_MODUS`) vraagt nog een eigen akkoord van Bas. Tot
+  de regeling actief is, gelden de bestaande merge- en uitrolafspraken.
 - **Doel (Bas):** niet langer iedere reguliere PR met de hand mergen, zonder de veiligheid van de huidige werkwijze op te
   geven.
 - **Botsing met de roadmap (gemeld vóór activering):** `docs/roadmap.md` zegt "Elke commit, merge, migratie, deployment en
@@ -106,7 +108,7 @@ geslaagd.
 
 1. De PR is open, geen concept, naar `thuisplanner-staging`, uit deze repository (geen vork).
 2. **CI:** alle check-runs en statussen op de laatste commit zijn geslaagd (`success`, `neutral` of `skipped`; niet
-   `cancelled`, `timed_out` enz.). De verplichte checks voor de gewijzigde paden bestaan als run van GitHub Actions en
+   `cancelled`, `timed_out` enz.); ook de gecombineerde commitstatus, en alle statussen moeten gelezen zijn. De verplichte checks voor de gewijzigde paden bestaan als run van GitHub Actions en
    staan op precies `success` (overgeslagen telt niet): `migraties-online` altijd; `app` bij app/sync; `database`,
    `supabase-integratie`, `supabase-tegenproeven` bij `thuisplanner/**`; `bord` bij het regiebord; `coordination` bij
    agentcoördinatie. Een ontbrekende check is niet groen.
@@ -115,9 +117,9 @@ geslaagd.
    beveiligingsreview gedraaid, dan moet die bij dezelfde commit horen, klaar zijn en niets gevonden hebben. Alleen dat
    bot-account telt, en alleen één samenvatting die met de merkers van Codex begint.
 4. **Bevindingen afgehandeld:** geen open reviewdraden (ook verouderde niet), geen openstaande "wijzigingen gevraagd".
-5. **Geen conflicten** (`mergeable` waar) en **bij met de basis** (0 commits achter), ook nog vlak vóór de merge:
-   anders zagen CI en Codex een oude basis.
-6. De vorige staginguitrol is geslaagd en niet meer bezig.
+5. **Geen conflicten** (`mergeable` waar) en **bij met de basis** (0 commits achter de vastgelegde basiscommit). Vlak
+   vóór de merge wijst de basistak nog naar diezelfde commit: anders zagen CI, Codex of de uitrolcontrole een oude basis.
+6. De staginguitrol van die basiscommit is geslaagd en niet meer bezig.
 
 **Uitzonderingen (altijd Bas, ook als alles groen is)**
 
@@ -143,8 +145,14 @@ geslaagd.
 11. **Groot:** meer dan 300 gewijzigde functionele regels, meer dan 12 functionele bestanden of meer dan 40 bestanden
     (documentatie en tests tellen niet mee voor de eerste twee).
 12. **Plafond:** al 3 automatische merges in de laatste 24 uur, of samen meer dan 600 functionele regels. Zo helpt
-    opknippen in kleine PR's niet.
-13. **Tests verzwakken:** een testbestand wordt verwijderd of hernoemd tot een gewoon bestand.
+    opknippen in kleine PR's niet. De historie komt uit het logboek (ook als dat gesloten is) én uit Git (de
+    mergecommits met de titel van de workflow). Een automatische merge die alleen in Git staat, telt mee met de volle 600
+    regels (de omvang is onbekend). Is een bestaand logboek onleesbaar of Git niet volledig te lezen, dan gaat alles naar
+    Bas; het onleesbare logboek wordt niet overschreven en de workflow faalt zichtbaar tot het hersteld is.
+13. **Tests verzwakken:** een testbestand wordt verwijderd, hernoemd tot een gewoon bestand of naar een andere map
+    verplaatst (dan valt het mogelijk buiten de testselectie). Een `*.test.ts` onder `thuisplanner/app/src` geldt als
+    gewone app-code: de app-tests draaien alleen `tests/**`, en een module onder `src` kan door de app geïmporteerd
+    worden.
 14. **Onbekend pad:** alles buiten de toegestane lijst (documentatie, `CHANGELOG.md`, de bordpagina en haar tests,
     `thuisplanner/app/src`, app-tests, `thuisplanner/sync`, `thuisplanner/coordination`). Dus ook de Huisplan-site, de
     website en `.gitattributes`.
@@ -152,7 +160,8 @@ geslaagd.
 16. **Signalen:** labels `niet-automatisch`, `database`, `beveiliging`, `security`, `privacy`, `uitrol`, `productie`,
     `akkoord-bas`; titelwoorden migratie, database, beveilig, security, privacy, RLS, uitrol, productie, bèta, geheim.
 17. **Twijfel:** een onleesbare Codex-status (ook: meer dan één statusreactie), onleesbare reviewdraden, een
-    onvolledige bestandenlijst, een PR die niet te lezen is, een onbekende of mislukte staginguitrol.
+    onvolledige bestandenlijst, onvolledig gelezen reacties of reviews, een PR die niet te lezen is, een onbekende of
+    mislukte staginguitrol, een onleesbare mergehistorie.
 
 Wat er bij een uitzondering gebeurt: niets. De PR blijft open, krijgt een reactie met de reden en staat in het logboek
 onder "Aandacht van Bas nodig". Bas merget zelf, zoals nu, na zijn eigen akkoord in de chat.
@@ -203,7 +212,8 @@ onder "Aandacht van Bas nodig". Bas merget zelf, zoals nu, na zijn eigen akkoord
 
 1. Akkoord op de regels van §3 en op het besluit dat deze regels voor deze PR's de regel "elke merge en deployment een
    afzonderlijk akkoord" vervangen.
-2. Merge van deze PR naar `thuisplanner-staging` (zelf een uitrol; geen app-code).
+2. Merge van deze PR naar `thuisplanner-staging` (zelf een uitrol; geen app-code). Gebeurd op 2 december 2026 (#85,
+   commit `d446b5d`); de verwerking van de Codex-bevindingen volgt in een eigen PR, met een eigen akkoord.
 3. Een kleine PR naar `main` met `tools/automerge/main/automatisch-mergen-start.yml` als
    `.github/workflows/automatisch-mergen-start.yml` (een merge naar `main` publiceert de Huisplan-site opnieuw, met
    dezelfde inhoud).
@@ -217,7 +227,7 @@ onder "Aandacht van Bas nodig". Bas merget zelf, zoals nu, na zijn eigen akkoord
 
 ## 7. Tests en review
 
-- `node --test tools/automerge/test/*.test.mjs`: 65 tests. Per voorwaarde een tegenproef (precies die voorwaarde niet
+- `node --test tools/automerge/test/*.test.mjs`: 75 tests. Per voorwaarde een tegenproef (precies die voorwaarde niet
   vervuld → geen merge), de uitzonderingen per categorie (ook geneste AGENTS.md, gevoelige inhoud, het plafond), de
   nep-Codex van een ander account en de nagemaakte statusregel, en een hele ronde tegen een nagebootste GitHub-API:
   proef merget nooit; "aan" merget één PR met de sha als slot; een geweigerde merge; een basis die vlak vóór de merge
@@ -231,7 +241,12 @@ onder "Aandacht van Bas nodig". Bas merget zelf, zoals nu, na zijn eigen akkoord
   afhankelijkheden, opstarten of sessie/diagnose gaat naar Bas (#70, #71, #73–#76, #82), net als regiebord-PR's die
   opslag of URL's toevoegen (#79, #80). Kleine app- en bord-PR's (#72, #77, #83) zouden in aanmerking komen, maar
   wachtten nog op een Codex-review van de laatste commit, open draden of `migraties-online`.
-- **Codex** (2 december): de review van #85 is mislukt op de gebruikslimiet van Codex; die wordt opnieuw gevraagd.
+- **Codex** (2 december): de review van #85 liep eerst vast op de gebruikslimiet van Codex. De review van de
+  mergecommit (2–3 december) gaf 9 bevindingen (P2), alle verwerkt met een eigen tegenproef. Die proeven falen op de
+  oude code. De bevindingen: commitstatussen buiten de eerste pagina; een onleesbaar logboek als lege historie; een
+  verplaatste test buiten de testselectie; een toegevoegde regel die met `++` begint; onvolledig gelezen reacties of
+  reviews; een merge die na een schrijffout uit het logboek valt (nu ook uit Git herleid); `*.test.ts` onder `src` als
+  test; een staginguitrol die niet aan een vaste basiscommit hing; en een gesloten logboek.
 - **Onafhankelijke review** (2 december, een aparte reviewer zonder de conclusies van de bouwer): 3 hoge, 3 middel en 7
   lage bevindingen, alle verwerkt: geneste agentinstructies, gevoelige code met een onschuldige naam (nu ook een
   inhoudscontrole), een nagemaakte Codex-status via een Codex-antwoord, injectie in het logboek via een PR-titel, een

@@ -9,7 +9,7 @@
 //    gebeurt ook als er onderweg iets misging, zodat een merge nooit uit het logboek valt.
 // 5. Zet op een PR die naar Bas gaat (of gemerged wordt) één reactie met de redenen; die wordt bijgewerkt, niet herhaald.
 
-import { BASISTAK } from './regels.mjs';
+import { BASISTAK, PLAFOND_PER_DAG } from './regels.mjs';
 import { beoordeel, stagingUitrol } from './beslis.mjs';
 import { openDraden } from './github.mjs';
 
@@ -27,17 +27,18 @@ const UITROL_WACHTTIJD_MS = 15 * 60 * 1000;
 const DAG_MS = 24 * 60 * 60 * 1000;
 
 /** Verzamelt alles wat beoordeel() nodig heeft voor één PR. Wat niet te lezen is, blijft null (= nooit groen). */
-export async function verzamel(client, nummer, staging, vandaag) {
+export async function verzamel(client, nummer, staging, vandaag, basisSha) {
   const pr = await client.get(`pulls/${nummer}`);
   const kop = pr.head.sha;
   const [bestanden, runs, status, reacties, reviews, draden, achter] = await Promise.all([
     client.alles(`pulls/${nummer}/files`),
     client.alles(`commits/${kop}/check-runs`, { sleutel: 'check_runs' }),
-    client.get(`commits/${kop}/status`).catch(() => null),
+    client.get(`commits/${kop}/status?per_page=100`).catch(() => null),
     client.alles(`issues/${nummer}/comments`),
     client.alles(`pulls/${nummer}/reviews`),
     openDraden(client, nummer),
-    achterOp(client, pr.base.ref, kop),
+    // Vergeleken met de vastgelegde basiscommit (waarvan ook de staginguitrol is gelezen), niet met de taknaam.
+    achterOp(client, basisSha ?? pr.base.ref, kop),
   ]);
   return {
     pr,
@@ -45,14 +46,59 @@ export async function verzamel(client, nummer, staging, vandaag) {
     bestanden: bestanden.items,
     bestandenVolledig: bestanden.volledig,
     checkRuns: runs.volledig ? runs.items : [...runs.items, { name: '(lijst onvolledig)', status: 'completed', conclusion: 'onbekend' }],
-    statussen: status ? status.statuses ?? [] : [{ context: '(statussen onleesbaar)', state: 'onbekend' }],
+    statussen: statussenVan(status),
     reacties: reacties.items,
+    reactiesVolledig: reacties.volledig === true,
     reviews: reviews.items,
+    reviewsVolledig: reviews.volledig === true,
     onopgelosteDraden: draden,
     achterOpBasis: achter,
     staging,
     vandaag,
   };
+}
+
+/**
+ * De commitstatussen. Zijn er meer dan op één pagina passen, of is de gecombineerde uitkomst niet groen terwijl de
+ * gelezen statussen dat wel zijn, dan komt er een niet-geslaagde regel bij. Geen statussen (gecombineerd "pending"
+ * zonder één status) is in orde.
+ */
+function statussenVan(status) {
+  if (!status || !Array.isArray(status.statuses)) return [{ context: '(statussen onleesbaar)', state: 'onbekend' }];
+  const lijst = [...status.statuses];
+  if (typeof status.total_count !== 'number' || status.total_count > lijst.length) {
+    lijst.push({ context: '(statussen onvolledig gelezen)', state: 'onbekend' });
+  }
+  if (lijst.length > 0 && status.state !== 'success') lijst.push({ context: '(gecombineerde status)', state: status.state ?? 'onbekend' });
+  return lijst;
+}
+
+/** De commit waar de basistak nu naar wijst, of null. */
+async function basisCommit(client) {
+  const tak = await client.get(`branches/${encodeURIComponent(BASISTAK)}`).catch(() => null);
+  const sha = tak?.commit?.sha;
+  return SHA.test(String(sha)) ? sha : null;
+}
+
+// De titel die probeerMerge() aan de mergecommit geeft; zo is de historie ook zonder logboek uit Git te herleiden.
+const AUTOMATISCHE_MERGE = /^Merge pull request #(\d+) \(automatisch, docs\/automatisch-mergen\.md\)/;
+
+/**
+ * Automatische merges van de laatste 24 uur op de basistak, uit Git (los van het logboek). Null als dat niet volledig
+ * te lezen is.
+ */
+async function mergesUitGit(client, basisSha, nuMs) {
+  try {
+    const sinds = new Date(nuMs - DAG_MS).toISOString();
+    const { items, volledig } = await client.alles(`commits?sha=${basisSha}&since=${encodeURIComponent(sinds)}`, { max: 500 });
+    if (!volledig) return null;
+    return items
+      .map((c) => ({ c, m: String(c?.commit?.message ?? '').match(AUTOMATISCHE_MERGE) }))
+      .filter(({ c, m }) => m && SHA.test(String(c.sha)))
+      .map(({ c, m }) => ({ pr: Number(m[1]), sha: c.sha, tijd: c.commit?.committer?.date }));
+  } catch {
+    return null;
+  }
 }
 
 async function achterOp(client, basis, kop) {
@@ -93,13 +139,19 @@ async function zetPrReactie(client, nummer, reacties, tekst, nieuwMag) {
   else if (nieuwMag) await client.post(`issues/${nummer}/comments`, { body: tekst });
 }
 
-/** Het logboek-issue (door de bot aangemaakt, met de merker aan het begin), of null. */
+/**
+ * Het logboek-issue (door de bot aangemaakt, met de merker aan het begin), open of gesloten, of null. Een gesloten
+ * logboek wordt dus gewoon verder gebruikt: de historie (en daarmee het plafond) gaat niet verloren.
+ */
 async function zoekLogboek(client) {
-  const { items } = await client.alles(`issues?state=open&creator=${encodeURIComponent(BOT)}`, { max: 300 });
+  const { items } = await client.alles(`issues?state=all&creator=${encodeURIComponent(BOT)}`, { max: 300 });
   return items.find((i) => !i.pull_request && i.user?.login === BOT && i.body?.startsWith(LOG_MERKER)) ?? null;
 }
 
-/** Leest het datablok; onbruikbare regels (geen geldige sha of nummer) vallen weg. */
+/**
+ * Leest het datablok; onbruikbare regels (geen geldige sha of nummer) vallen weg. Een tekst die er wel is maar geen
+ * leesbaar datablok heeft, geeft `onleesbaar: true` (dat is iets anders dan de eerste ronde zonder logboek).
+ */
 export function leesData(body) {
   let data;
   try {
@@ -107,12 +159,14 @@ export function leesData(body) {
   } catch {
     data = null;
   }
-  if (!data || typeof data !== 'object') return { gemerged: [], uitzonderingen: [] };
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    return { gemerged: [], uitzonderingen: [], onleesbaar: body != null && String(body) !== '' };
+  }
   const gemerged = (Array.isArray(data.gemerged) ? data.gemerged : []).filter(
     (m) => m && SHA.test(String(m.sha)) && Number.isInteger(m.pr) && !Number.isNaN(Date.parse(m.tijd)),
   );
   const uitzonderingen = Array.isArray(data.uitzonderingen) ? data.uitzonderingen : [];
-  return { ...data, gemerged, uitzonderingen };
+  return { ...data, gemerged, uitzonderingen, onleesbaar: !Array.isArray(data.gemerged) };
 }
 
 export function logboekTekst({ modus, tijd, staging, oordelen, gemerged, fouten = [] }) {
@@ -181,6 +235,27 @@ export async function ronde(client, { modus: m = 'proef', schrijven = true, nu =
   const vorige = leesData(logboek?.body);
   const historie = vorige.gemerged.map((x) => ({ ...x }));
   const nuMs = nu().getTime();
+  const fouten = [];
+
+  // De basis vastleggen: de staginguitrol en "bij met de basis" gaan over precies deze commit, en vlak voor de merge
+  // moet de basistak hier nog steeds naar wijzen.
+  const basisSha = await basisCommit(client);
+  if (!basisSha) throw new Error(`De basistak ${BASISTAK} is niet te lezen.`);
+
+  // Automatische merges uit Git die niet in het logboek staan (bijvoorbeeld omdat het schrijven van het logboek na een
+  // merge mislukte), tellen alsnog mee, met de grootst mogelijke omvang: hun functionele regels zijn onbekend.
+  const uitGit = await mergesUitGit(client, basisSha, nuMs);
+  if (uitGit) {
+    const bekend = new Set(historie.map((x) => x.sha));
+    for (const m of uitGit.filter((m) => !bekend.has(m.sha))) {
+      historie.push({ pr: m.pr, titel: '(hersteld uit Git; ontbrak in het logboek)', sha: m.sha, tijd: m.tijd, uitrol: 'bezig', functioneleRegels: PLAFOND_PER_DAG.functioneleRegels });
+    }
+    historie.sort((a, b) => Date.parse(b.tijd) - Date.parse(a.tijd));
+  }
+  // Zonder betrouwbare historie is het plafond niet te controleren: dan gaat alles naar Bas.
+  const historieOnleesbaar = vorige.onleesbaar || !uitGit;
+  if (vorige.onleesbaar) fouten.push(`Het logboek-issue #${logboek.number} heeft geen leesbaar datablok; het wordt niet overschreven. Herstel het datablok (of sluit en hernoem het issue) voordat er weer automatisch gemerged wordt.`);
+  if (!uitGit) fouten.push('De automatische merges van de laatste 24 uur zijn niet uit Git te lezen.');
 
   // De uitrolstand van eerdere merges bijwerken zolang die nog niet vaststaat.
   for (const x of historie) {
@@ -189,14 +264,17 @@ export async function ronde(client, { modus: m = 'proef', schrijven = true, nu =
       x.uitrol = uitrolMetWachttijd(stand, x, nuMs);
     }
   }
-  const basisRuns = (await client.alles(`commits/${encodeURIComponent(BASISTAK)}/check-runs`, { sleutel: 'check_runs' })).items;
+  const basisRuns = (await client.alles(`commits/${basisSha}/check-runs`, { sleutel: 'check_runs' })).items;
   const staging = uitrolMetWachttijd(stagingUitrol(basisRuns), historie[0], nuMs);
 
   const recent = historie.filter((x) => nuMs - Date.parse(x.tijd) < DAG_MS);
-  const vandaag = { merges: recent.length, functioneleRegels: recent.reduce((s, x) => s + (Number(x.functioneleRegels) || 0), 0) };
+  const vandaag = {
+    merges: recent.length,
+    functioneleRegels: recent.reduce((s, x) => s + (Number(x.functioneleRegels) || 0), 0),
+    ...(historieOnleesbaar ? { onleesbaar: true } : {}),
+  };
 
   const oordelen = [];
-  const fouten = [];
   let gemergedDezeRonde = null;
   try {
     const { items: prs } = await client.alles(`pulls?state=open&base=${encodeURIComponent(BASISTAK)}&sort=created&direction=asc`);
@@ -204,7 +282,7 @@ export async function ronde(client, { modus: m = 'proef', schrijven = true, nu =
       let g;
       let o;
       try {
-        g = await verzamel(client, lijst.number, { uitrol: gemergedDezeRonde ? 'bezig' : staging }, vandaag);
+        g = await verzamel(client, lijst.number, { uitrol: gemergedDezeRonde ? 'bezig' : staging }, vandaag, basisSha);
         o = beoordeel(g);
       } catch (fout) {
         // Niet te lezen = nooit groen; Bas ziet het in het logboek.
@@ -221,7 +299,7 @@ export async function ronde(client, { modus: m = 'proef', schrijven = true, nu =
       log(`#${lijst.number}: ${o.besluit}${o.redenen.length ? ' — ' + o.redenen.map((r) => r.code).join(', ') : ''}`);
 
       if (o.besluit === 'mergen' && modus === 'aan' && schrijven && !gemergedDezeRonde) {
-        gemergedDezeRonde = await probeerMerge(client, lijst.number, g, o, nu, log);
+        gemergedDezeRonde = await probeerMerge(client, lijst.number, g, o, nu, log, basisSha);
       }
       if (schrijven) {
         try {
@@ -236,7 +314,11 @@ export async function ronde(client, { modus: m = 'proef', schrijven = true, nu =
     log(`Ronde afgebroken: ${fout.message}`);
   }
 
-  if (!schrijven) return { modus, staging, oordelen, gemerged: gemergedDezeRonde, fouten };
+  if (!schrijven) return { modus, staging, oordelen, gemerged: gemergedDezeRonde, fouten, historieOnleesbaar };
+
+  // Een bestaand maar onleesbaar logboek niet overschrijven (de historie zou verloren gaan). Er wordt dan ook niet
+  // gemerged (zie historieOnleesbaar); de workflow faalt zichtbaar (start.mjs).
+  if (vorige.onleesbaar) return { modus, staging, oordelen, gemerged: gemergedDezeRonde, logboek: logboek.number, fouten, historieOnleesbaar };
 
   // Logboek: altijd, ook na een fout, zodat een merge er nooit uit valt.
   const nieuweHistorie = [...(gemergedDezeRonde ? [gemergedDezeRonde] : []), ...historie].slice(0, MAX_HISTORIE);
@@ -260,20 +342,22 @@ export async function ronde(client, { modus: m = 'proef', schrijven = true, nu =
   ];
   if (meldingen.length) await client.post(`issues/${nummer}/comments`, { body: meldingen.join('\n') });
 
-  return { modus, staging: stagingNu, oordelen, gemerged: gemergedDezeRonde, logboek: nummer, fouten };
+  return { modus, staging: stagingNu, oordelen, gemerged: gemergedDezeRonde, logboek: nummer, fouten, historieOnleesbaar };
 }
 
 /** De merge zelf: eerst de basis opnieuw controleren, dan mergen met de sha als slot. Geeft de historieregel of null. */
-async function probeerMerge(client, nummer, g, o, nu, log) {
+async function probeerMerge(client, nummer, g, o, nu, log, basisSha) {
   const weiger = (code, tekst) => {
     o.besluit = 'wachten';
     o.redenen.push({ soort: 'wachten', code, tekst });
     log(`#${nummer}: ${tekst}`);
     return null;
   };
-  // Is de basis sinds het oordeel veranderd (bijvoorbeeld een merge met de hand), dan niet mergen.
+  // Is de basis sinds het oordeel veranderd (bijvoorbeeld een merge met de hand), dan niet mergen: de staginguitrol en
+  // de vergelijking gingen over de vastgelegde basiscommit.
+  const basisNu = await basisCommit(client);
   const achter = await achterOp(client, g.pr.base.ref, o.samenvatting.kop);
-  if (achter !== 0) return weiger('basis-veranderd', 'De basis veranderde vlak voor de merge; de volgende ronde beoordeelt opnieuw.');
+  if (basisNu !== basisSha || achter !== 0) return weiger('basis-veranderd', 'De basis veranderde vlak voor de merge; de volgende ronde beoordeelt opnieuw.');
   try {
     const resultaat = await client.put(`pulls/${nummer}/merge`, {
       merge_method: 'merge',

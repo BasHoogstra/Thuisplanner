@@ -40,7 +40,9 @@ export function groen(over = {}) {
     ],
     statussen: [],
     reacties: [codexReactie()],
+    reactiesVolledig: true,
     reviews: [],
+    reviewsVolledig: true,
     onopgelosteDraden: 0,
     achterOpBasis: 0,
     staging: { uitrol: 'success' },
@@ -395,4 +397,32 @@ test('deelIn: soorten', () => {
   assert.equal(deelIn({ filename: 'thuisplanner/app/src/screens/Vandaag.tsx', patch: '+const a = 1;' }).soort, 'functioneel');
   assert.equal(deelIn({ filename: 'thuisplanner/app/src/screens/Vandaag.tsx' }).soort, 'bas'); // zonder patch
   assert.equal(deelIn({ filename: 'thuisplanner/app/README.md' }).soort, 'documentatie');
+});
+
+// Bevindingen van de Codex-review van 3 december 2026.
+test('Codex: een toegevoegde regel die met ++ begint, wordt wel op gevoelige code gecontroleerd', () => {
+  assert.equal(toegevoegdeRegels('@@ -1 +1,2 @@\n x\n+++teller; fetch("https://example.test");'), '++teller; fetch("https://example.test");');
+  const b = { filename: 'tools/regiebord/regiebord.html', status: 'modified', additions: 1, deletions: 0, patch: '@@ -1 +1,2 @@\n x\n+++teller; fetch("https://example.test");' };
+  assert.equal(beoordeel(groen({ bestanden: [b] })).besluit, 'bas');
+});
+test('Codex: een test naar een andere map verplaatsen (buiten de testselectie): Bas', () => {
+  const b = { filename: 'thuisplanner/app/src/zin.test.ts', previous_filename: 'thuisplanner/app/tests/zin.test.ts', status: 'renamed', additions: 0, deletions: 0 };
+  assert.equal(beoordeel(groen({ bestanden: [b] })).besluit, 'bas');
+  const zelfdeMap = { filename: 'tools/regiebord/test/nieuw.spec.mjs', previous_filename: 'tools/regiebord/test/oud.spec.mjs', status: 'renamed', additions: 0, deletions: 0 };
+  assert.equal(beoordeel(groen({ bestanden: [...groen().bestanden, zelfdeMap] })).besluit, 'mergen');
+});
+test('Codex: *.test.ts onder app/src is functioneel (inhoud gecontroleerd, telt mee voor groot)', () => {
+  assert.equal(deelIn({ filename: 'thuisplanner/app/src/lib/helper.test.ts', status: 'added', patch: '@@ -0,0 +1 @@\n+const x = 1;' }).soort, 'functioneel');
+  const b = { filename: 'thuisplanner/app/src/lib/helper.test.ts', status: 'added', additions: 1000, deletions: 0, patch: '@@ -0,0 +1 @@\n+const x = 1;' };
+  assert.ok(codes(beoordeel(groen({ bestanden: [b] }))).includes('groot'));
+  const metFetch = { ...b, additions: 1, patch: '@@ -0,0 +1 @@\n+fetch("https://example.test")' };
+  assert.equal(beoordeel(groen({ bestanden: [metFetch] })).besluit, 'bas');
+});
+test('Codex: onvolledig gelezen reacties of reviews: Bas', () => {
+  assert.ok(codes(beoordeel(groen({ reactiesVolledig: false }))).includes('reacties-onvolledig'));
+  assert.ok(codes(beoordeel(groen({ reviewsVolledig: false }))).includes('reviews-onvolledig'));
+  assert.equal(beoordeel(groen({ reviewsVolledig: undefined })).besluit, 'bas');
+});
+test('Codex: onleesbare historie: Bas (plafond niet te controleren)', () => {
+  assert.ok(codes(beoordeel(groen({ vandaag: { merges: 0, functioneleRegels: 0, onleesbaar: true } }))).includes('historie-onleesbaar'));
 });
