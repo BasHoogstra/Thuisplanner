@@ -34,6 +34,8 @@ const SERVICE_ROL_TOEGESTAAN = {
     reden: 'eerst het document als de gebruiker zelf (RLS) ophalen, en alleen een eigen wachtend document' },
   'opruimen-documenten': { bewijs: /instelling\('WACHTRIJ_GEHEIM'\)[\s\S]*geheimGelijk\(geheim, verwacht\)[\s\S]*return json\(401/,
     reden: 'alleen met het wachtrijgeheim van de database (Vault), in constante tijd vergeleken' },
+  'stuur-meldingen': { bewijs: /instelling\('WACHTRIJ_GEHEIM'\)[\s\S]*geheimGelijk\(geheim, verwacht\)[\s\S]*return json\(401/,
+    reden: 'alleen met het wachtrijgeheim van de database (Vault), in constante tijd vergeleken' },
 };
 /** Fouten voor een lijst Edge Functions ({ naam, bron }); _gedeeld telt als gedeelde code. Leeg = in orde. */
 function serviceRolFouten(functies) {
