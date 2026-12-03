@@ -125,6 +125,18 @@ test('onzeker: hoogstens één keer herhaald; daarna de uitkomst van de herhalin
   nooitNaClaim(b.t);
 });
 
+test('onzeker, dan opnieuw (503 of geen verbinding): blijft onzeker; nooit een derde verzending, ook niet later', async () => {
+  for (const tweede of [{ uitkomst: 'opnieuw', code: '503' }, { uitkomst: 'opnieuw', code: 'NET' }]) {
+    const { o, t, standen } = model({ meldingen: 1, uitkomsten: [{ uitkomst: 'onzeker', code: 'TIJD' }, tweede, ...Array(5).fill({ uitkomst: 'verzonden', code: '201' })] });
+    const telling = await meldingronde(o);
+    assert.deepEqual([telling.onzeker, telling.opnieuw, telling.herhaald], [1, 0, 1], tweede.code);
+    assert.deepEqual(t.aanroepen.filter(a => a.naam === 'meldingen_klaar').map(a => [a.args.p_uitkomst, a.args.p_code]), [['onzeker', tweede.code]]);
+    assert.equal(standen().m0, 'onzeker', 'niet terug in de wachtrij');
+    await meldingronde(o);                                        // volgende ronde: niets meer te versturen
+    assert.equal(t.verstuurd.length, 2, 'nooit een derde verzending');
+  }
+});
+
 test('onzeker zonder ruimte: geen herhaling als de TTL op is of de claim het niet meer toelaat', async () => {
   // TTL van 3 s en een verzending die 2,5 s duurt: daarna is de TTL op.
   const a = model({ meldingen: 1, ttl: 3, verstuurKost: 2_500, uitkomsten: Array(3).fill({ uitkomst: 'onzeker', code: 'TIJD' }) });

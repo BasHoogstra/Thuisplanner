@@ -15,7 +15,8 @@
 //    die op, dan gaat er niets weg: 'opnieuw' met code TTL, en de database zet 'gemist' (voorbij geldig_tot).
 // 5. Onzeker. Kwam er geen antwoord (de pushdienst kan het verzoek hebben gekregen), dan herhaalt de ronde de verzending
 //    hoogstens één keer, binnen de claim en de TTL. Een tweede verzending is onschadelijk: dezelfde `tag` met
-//    `renotify: false` vervangt de eerste stil op het toestel.
+//    `renotify: false` vervangt de eerste stil op het toestel. Geeft de herhaling 'opnieuw' (429/5xx/netwerk), dan
+//    blijft de uitkomst 'onzeker': nooit een derde verzending, ook niet in een volgende ronde.
 // 6. Eén keer per aanroep. Geeft pak een melding terug die deze aanroep al behandelde (de database bood 'opnieuw' meteen
 //    weer aan), dan gaat die terug en stopt de aanroep: de volgende ronde (een minuut later) probeert het opnieuw.
 import { BUDGET_MS, CLAIM_MS, MARGE_MS, RpcFout, rpcHerhaal, VASTLEG_MS } from './verzendronde.ts';
@@ -90,7 +91,10 @@ export async function meldingronde(o: Omgeving): Promise<Telling> {
             const ttl2 = rest();
             if (ttl2 > 0 && nu() + pushMs + VASTLEG_MS <= claimTot) {
               telling.herhaald++;
-              v = await o.verstuur(r, ttl2);
+              const tweede = await o.verstuur(r, ttl2);
+              // 'opnieuw' na een onzekere eerste verzending blijft onzeker: de eerste kan al bezorgd zijn en de ene
+              // herhaling is gebruikt, dus de database mag de melding niet nog eens aanbieden (§6.1).
+              v = tweede.uitkomst === 'opnieuw' ? { uitkomst: 'onzeker', code: tweede.code } : tweede;
             }
           }
         }
