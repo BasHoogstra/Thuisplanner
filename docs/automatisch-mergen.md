@@ -227,7 +227,7 @@ onder "Aandacht van Bas nodig". Bas merget zelf, zoals nu, na zijn eigen akkoord
 
 ## 7. Tests en review
 
-- `node --test tools/automerge/test/*.test.mjs`: 75 tests. Per voorwaarde een tegenproef (precies die voorwaarde niet
+- `node --test tools/automerge/test/*.test.mjs`: 76 tests. Per voorwaarde een tegenproef (precies die voorwaarde niet
   vervuld → geen merge), de uitzonderingen per categorie (ook geneste AGENTS.md, gevoelige inhoud, het plafond), de
   nep-Codex van een ander account en de nagemaakte statusregel, en een hele ronde tegen een nagebootste GitHub-API:
   proef merget nooit; "aan" merget één PR met de sha als slot; een geweigerde merge; een basis die vlak vóór de merge
@@ -246,7 +246,8 @@ onder "Aandacht van Bas nodig". Bas merget zelf, zoals nu, na zijn eigen akkoord
   oude code. De bevindingen: commitstatussen buiten de eerste pagina; een onleesbaar logboek als lege historie; een
   verplaatste test buiten de testselectie; een toegevoegde regel die met `++` begint; onvolledig gelezen reacties of
   reviews; een merge die na een schrijffout uit het logboek valt (nu ook uit Git herleid); `*.test.ts` onder `src` als
-  test; een staginguitrol die niet aan een vaste basiscommit hing; en een gesloten logboek.
+  test; een staginguitrol die niet aan een vaste basiscommit hing; en een gesloten logboek. De review van #92 vond nog
+  één punt: de alleen-lezen-proef las het logboek niet en gaf daardoor andere oordelen; verwerkt, met tegenproef.
 - **Onafhankelijke review** (2 december, een aparte reviewer zonder de conclusies van de bouwer): 3 hoge, 3 middel en 7
   lage bevindingen, alle verwerkt: geneste agentinstructies, gevoelige code met een onschuldige naam (nu ook een
   inhoudscontrole), een nagemaakte Codex-status via een Codex-antwoord, injectie in het logboek via een PR-titel, een

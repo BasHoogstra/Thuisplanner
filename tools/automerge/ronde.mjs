@@ -231,7 +231,9 @@ function uitrolMetWachttijd(stand, merge, nu) {
  */
 export async function ronde(client, { modus: m = 'proef', schrijven = true, nu = () => new Date(), log = console.log } = {}) {
   const modus = m === 'aan' ? 'aan' : 'proef';
-  const logboek = schrijven ? await zoekLogboek(client) : null;
+  // Ook in de alleen-lezen-modus: anders telt elke gelogde merge uit Git als "ontbrekend" (600 regels) en geeft de
+  // proef andere oordelen dan de echte ronde. Alleen de schrijfacties hangen van `schrijven` af.
+  const logboek = await zoekLogboek(client);
   const vorige = leesData(logboek?.body);
   const historie = vorige.gemerged.map((x) => ({ ...x }));
   const nuMs = nu().getTime();

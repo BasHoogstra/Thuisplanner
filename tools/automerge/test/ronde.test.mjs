@@ -322,3 +322,17 @@ test('Codex: een gesloten logboek wordt verder gebruikt (plafond blijft gelden, 
   assert.equal(nep.verzoeken.filter((v) => v.methode === 'PUT').length, 0);
   assert.equal(nep.issues.length, 1);
 });
+
+test('Codex (#92): alleen lezen leest het logboek ook, en geeft hetzelfde oordeel als de echte ronde', async () => {
+  const gelogd = { pr: 41, titel: 't', sha: 'c'.repeat(40), tijd: '2026-12-02T11:00:00.000Z', uitrol: 'success', functioneleRegels: 10 };
+  const commits = [{ sha: gelogd.sha, commit: { message: 'Merge pull request #41 (automatisch, docs/automatisch-mergen.md)', committer: { date: gelogd.tijd } } }];
+  const functioneel = { bestanden: [{ filename: 'tools/regiebord/regiebord.html', status: 'modified', additions: 5, deletions: 0, patch: '@@ -1 +1,2 @@\n x\n+const rustig = 1;' }], checks: [...maakPr(1, 'a').checks, { name: 'bord', status: 'completed', conclusion: 'success', app: { slug: 'github-actions' } }] };
+  const oordeel = async (schrijven) => {
+    const nep = nepGitHub({ prs: [maakPr(1, 'a', functioneel)], commits, issues: logboekMet({ gemerged: [gelogd], uitzonderingen: [] }) });
+    const u = await ronde(client(nep), { modus: 'proef', schrijven, log: stil, nu: vast });
+    if (!schrijven) assert.deepEqual(nep.verzoeken.filter((v) => v.methode !== 'GET' && v.pad !== '/graphql'), []);
+    return u.oordelen[0].besluit;
+  };
+  assert.equal(await oordeel(false), 'mergen');
+  assert.equal(await oordeel(true), 'mergen');
+});
