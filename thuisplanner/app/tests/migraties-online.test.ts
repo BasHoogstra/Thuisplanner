@@ -48,7 +48,7 @@ describe('het oordeel', () => {
   it('de versies van de repository zelf: oplopend, alleen geldige namen, met schema_versie als laatste', () => {
     const v = migratieVersies();
     expect(v).toEqual([...v].sort());
-    expect(v.at(-1)).toBe('20261201120000');
+    expect(v.at(-1)).toBe('20261202120000');
     expect(v.every(x => /^\d{14}$/.test(x))).toBe(true);
   });
 });
@@ -105,7 +105,7 @@ describe('het script, zoals de GitHub-job en de build het aanroepen', { timeout:
       p.on('close', status => klaar({ status, stdout, stderr }));
     });
   it('online gelijk: exit 0', async () => {
-    antwoord = { status: 200, body: '"20261201120000"' };
+    antwoord = { status: 200, body: '"20261202120000"' };
     const r = await draai([]);
     expect(r.status, r.stderr).toBe(0);
     expect(r.stdout).toContain('staan online');

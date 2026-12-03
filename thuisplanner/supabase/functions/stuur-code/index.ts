@@ -8,9 +8,12 @@
 //
 // Besloten bèta (migratie 20261125120000): een nieuw account (signup) krijgt alleen een code als het adres op de
 // testerslijst staat of een open uitnodiging heeft; anders hetzelfde antwoord als bij succes en hoogstens één uitlegmail
-// per adres per dag (L1). Elke webhook-id werkt maar één keer (L4).
+// per adres per dag (L1). Elke webhook-id werkt maar één keer (L4). Migratie 20261202120000 (Codex-review #64): de
+// antwoordtijd dekt de tijdslimiet van de aanbieder; een mislukte uitlegmail telt niet als verstuurd; en bij een storing
+// van de aanbieder geeft ook de stille route dezelfde 503.
 import { adresHmac, codeHmac, instelling, json, log, rpc, versleutel, webhookGeldig, willekeurigeCode, type Mail } from '../_gedeeld/k1.ts';
-import { verstuur } from '../_gedeeld/aanbieder.ts';
+import { NietAangenomen, verstuur } from '../_gedeeld/aanbieder.ts';
+import { minstens } from '../_gedeeld/antwoordtijd.ts';
 import { beslotenTest, inlogcode, wijzigingNieuw, wijzigingOud } from '../_gedeeld/mails.ts';
 
 // Supabase Auth: een HTTP-hook meldt een fout met status 200 en { error: { http_code, message } }; een 4xx of 5xx
@@ -19,20 +22,21 @@ const weiger = (status: number, melding: string) => json(200, { error: { http_co
 
 type Uitkomst = 'ok' | 'codes-uit' | 'registratie-dicht' | 'registratie-stil' | 'te-vaak';
 
-// Geen adresverraad via de tijd: elk antwoord dat er als succes uitziet (code verstuurd, uitlegmail verstuurd of niets
-// verstuurd) duurt minstens zo lang. Anders zou 'registratie-stil' (direct klaar) te onderscheiden zijn van een
-// verstuurde mail. Ruim boven de gewone duur van het versturen, ruim onder de wachttijd van Supabase Auth (5 seconden).
-// Niet bij email_change: daar kent de aanvrager het adres al (ingelogd), en de hook maakt er twee codes.
-const MINIMALE_DUUR_MS = 1500;
-async function minstens(begin: number | null) {
-  if (begin === null) return;
-  const rest = MINIMALE_DUUR_MS - (performance.now() - begin);
-  if (rest > 0) await new Promise(r => setTimeout(r, rest));
+const MISLUKT = 'Versturen lukt nu niet. Probeer het over een paar minuten opnieuw.';
+
+/** Het resultaat van een verzending doorgeven (storing aan of uit). Een fout hierbij mag het antwoord niet veranderen. */
+async function meld(gelukt: boolean, fout?: unknown) {
+  // Een 4xx (behalve 429) hoort bij dit ene bericht (bijvoorbeeld een ongeldig adres), niet bij de aanbieder.
+  if (!gelukt && fout instanceof NietAangenomen && !fout.opnieuw) return;
+  try { await rpc('k1_verzending_melden', { p_gelukt: gelukt }); } catch { /* niets te herstellen */ }
 }
 
 /** Eén code maken, bewaren en versturen. Geeft null bij succes, anders de weigering. */
 async function code(email: string, userId: string, soort: 'signup' | 'email' | 'email_change', tokenHash: string, maakMail: (code: string) => Mail): Promise<Response | null> {
+  // Geen adresverraad via de tijd (_gedeeld/antwoordtijd.ts). Niet bij email_change: daar kent de aanvrager het adres al
+  // (ingelogd), en de hook maakt er twee codes.
   const begin = soort === 'email_change' ? null : performance.now();
+  const klaar = async (antwoord: Response | null) => { await minstens(begin); return antwoord; };
   const nieuw = willekeurigeCode();
   const adres = await adresHmac(email);
   // Het adres zelf gaat alleen bij een nieuw account mee (de database vergelijkt het met de testerslijst en de open
@@ -46,25 +50,33 @@ async function code(email: string, userId: string, soort: 'signup' | 'email' | '
   if (r.uitkomst === 'te-vaak') return weiger(429, 'Er zijn net al een paar codes verstuurd. Gebruik de laatste code uit je mail, of probeer het later opnieuw: na een kwartier, of na veel aanvragen pas morgen.');
   if (r.uitkomst === 'registratie-dicht') {
     // Hetzelfde antwoord als bij succes (geen adresverraad); de eigenaar van het adres krijgt uitleg. Mislukt het
-    // versturen, dan dezelfde 503 als bij een inlogcode: anders verraadt een storing bij de aanbieder het verschil.
-    try { await verstuur(beslotenTest(email)); } catch {
+    // versturen, dan dezelfde 503 als bij een inlogcode, en telt de uitleg niet als verstuurd (uitleg_op terug).
+    try { await verstuur(beslotenTest(email)); } catch (e) {
       log('stuur-code', { soort, uitkomst: 'versturen-mislukt' });
-      return weiger(503, 'Versturen lukt nu niet. Probeer het over een paar minuten opnieuw.');
+      try { await rpc('k1_uitleg_mislukt', { p_adres_hmac: adres }); } catch { /* dan blijft de uitleg 24 uur stil */ }
+      await meld(false, e);
+      return klaar(weiger(503, MISLUKT));
     }
-    await minstens(begin);
-    return null;
+    await meld(true);
+    return klaar(null);
   }
-  // De uitlegmail ging de afgelopen 24 uur al naar dit adres: niets sturen, wel hetzelfde antwoord, even laat (L1).
-  if (r.uitkomst === 'registratie-stil') { await minstens(begin); return null; }
+  // De uitlegmail ging de afgelopen 24 uur al naar dit adres: niets sturen, wel hetzelfde antwoord, even laat (L1). Bij
+  // een storing van de aanbieder dezelfde 503 als een inlogcode die nu niet verstuurd kan worden.
+  if (r.uitkomst === 'registratie-stil') {
+    let storing = true;
+    try { storing = await rpc<boolean>('k1_storing', {}); } catch { /* onbekend: als storing (fail-closed) */ }
+    return klaar(storing ? weiger(503, MISLUKT) : null);
+  }
   try {
     await verstuur(maakMail(nieuw));
-  } catch {
+  } catch (e) {
     await rpc('k1_code_vervalt', { p_code_id: r.code_id });
     log('stuur-code', { soort, uitkomst: 'versturen-mislukt' });
-    return weiger(503, 'Versturen lukt nu niet. Probeer het over een paar minuten opnieuw.');
+    await meld(false, e);
+    return klaar(weiger(503, MISLUKT));
   }
-  await minstens(begin);
-  return null;
+  await meld(true);
+  return klaar(null);
 }
 
 Deno.serve(async req => {

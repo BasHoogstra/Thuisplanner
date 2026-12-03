@@ -250,6 +250,14 @@ export const SCHEMA_PER_STAND = Object.freeze({
     Object.freeze({ schema: 'private', relaties: 12, functies: 143, policies: 0 }),
     Object.freeze({ schema: 'public', relaties: 21, functies: 52, policies: 46 }),
   ]),
+  // Plus de Codex-review van PR #64 (migratie 20261202120000; nog niet online): private +2 relaties
+  // (uitnodigingsmail_tellingen, k1_verzending) en +4 functies (uitnodigingsmail_tellen, k1_uitleg_mislukt,
+  // k1_verzending_melden, k1_storing); public +3 functies (de wrappers, alleen voor de service-rol). Gemeten op een
+  // geïsoleerde lokale database met alle 29 migraties (3 december 2026).
+  '20261202120000': Object.freeze([
+    Object.freeze({ schema: 'private', relaties: 14, functies: 147, policies: 0 }),
+    Object.freeze({ schema: 'public', relaties: 21, functies: 55, policies: 46 }),
+  ]),
 });
 
 // De opslag (Storage) per stand: tot en met migratie 27 niets; vanaf migratie 29 precies de privé-bucket "documenten" en
