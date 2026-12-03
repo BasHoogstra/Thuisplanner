@@ -276,7 +276,10 @@ toe (P7 daarna, met het volgende versienummer); elke migratie wordt eerst gerepe
 export (generale repetitie). Elk pakket dat een lokale Supabase-stack nodig heeft, gebruikt een eigen `project_id` en
 eigen poorten, en stopt die stack na zijn testronde (Docker is krap). Spoor C (de bèta-omgeving inrichten,
 met Access aan) begint direct na de betaalde activatie, zodat de online controles (V7, V9) kunnen zodra de pakketten
-gemerged zijn. Elke commit, merge, migratie, deployment en elk gezin houdt een afzonderlijk akkoord.
+gemerged zijn. Elke commit, merge, migratie, deployment en elk gezin houdt een afzonderlijk akkoord. Uitzondering
+(besluit van Bas, 2 december 2026): zodra de regeling actief is, mogen PR's naar `thuisplanner-staging` die aan alle
+regels van `docs/automatisch-mergen.md` §3 voldoen automatisch gemerged (en dus naar staging uitgerold) worden; daarvoor
+geldt één akkoord op die regels. Migraties, productie/bèta en alles buiten die regels houden hun eigen akkoord.
 
 **Versnelling:** (1) de bèta-omgeving deze week inrichten, met Access aan; (2) P1–P6 tegelijk; (3) O6 voor de besloten
 bèta via een schriftelijk geaccepteerd risico, de externe review vóór de lancering (mijlpaal 3); (4) de gezinnen

@@ -9,8 +9,11 @@ import { codexReactie } from './fixtures.mjs';
 const REPO = 'BasHoogstra/Thuisplanner';
 const sha = (c) => c.repeat(40);
 
-function nepGitHub({ prs, uitrol = 'success', mergeStatus = 200, achter = () => 0, faalOp = null, issues: beginIssues = [] }) {
+const BASIS = '9'.repeat(40);
+
+function nepGitHub({ prs, uitrol = 'success', mergeStatus = 200, achter = () => 0, faalOp = null, issues: beginIssues = [], basis = () => BASIS, commits = [], status = null }) {
   let vergelijkingen = 0;
+  let basisLezingen = 0;
   const verzoeken = [];
   const issues = beginIssues;
   const reacties = new Map(); // issuenummer -> reacties
@@ -30,19 +33,21 @@ function nepGitHub({ prs, uitrol = 'success', mergeStatus = 200, achter = () => 
       const p = pr(body.variables.nummer);
       return json({ data: { repository: { pullRequest: { reviewThreads: { totalCount: p.draden ?? 0, pageInfo: { hasNextPage: false }, nodes: Array.from({ length: p.draden ?? 0 }, () => ({ isResolved: false })) } } } } });
     }
-    if (methode === 'GET' && pad === 'commits/thuisplanner-staging/check-runs') return json({ check_runs: uitrol ? cf(uitrol) : [] });
+    if (methode === 'GET' && pad === 'branches/thuisplanner-staging') return json({ commit: { sha: basis(basisLezingen++) } });
+    if (methode === 'GET' && (m = pad.match(/^commits\/([0-9a-f]{40})\/check-runs$/)) && m[1] === basis(-1)) return json({ check_runs: uitrol ? cf(uitrol) : [] });
+    if (methode === 'GET' && pad === 'commits') return json(commits);
     if (methode === 'GET' && (m = pad.match(/^commits\/([0-9a-f]{40})\/check-runs$/))) {
       const p = prs.find((x) => x.head.sha === m[1]);
       return json({ check_runs: p ? p.checks : cf('success') });
     }
-    if (methode === 'GET' && pad.match(/^commits\/[0-9a-f]{40}\/status$/)) return json({ statuses: [] });
+    if (methode === 'GET' && pad.match(/^commits\/[0-9a-f]{40}\/status$/)) return json(status ?? { state: 'pending', total_count: 0, statuses: [] });
     if (methode === 'GET' && pad === 'pulls') return json(prs.map((p) => ({ number: p.number, title: p.title, head: p.head })));
     if (methode === 'GET' && (m = pad.match(/^pulls\/(\d+)$/))) return +m[1] === faalOp ? json({ message: 'Bad gateway' }, 502) : json(pr(+m[1]));
     if (methode === 'GET' && (m = pad.match(/^pulls\/(\d+)\/files$/))) return json(pr(+m[1]).bestanden);
     if (methode === 'GET' && (m = pad.match(/^pulls\/(\d+)\/reviews$/))) return json([]);
     if (methode === 'GET' && (m = pad.match(/^issues\/(\d+)\/comments$/))) return json([...(pr(+m[1])?.reacties ?? []), ...(reacties.get(+m[1]) ?? [])]);
     if (methode === 'GET' && pad.startsWith('compare/')) return json({ behind_by: achter(vergelijkingen++) });
-    if (methode === 'GET' && pad === 'issues') return json(issues.filter((i) => i.state === 'open'));
+    if (methode === 'GET' && pad === 'issues') return json(u.searchParams.get('state') === 'all' ? issues : issues.filter((i) => i.state === 'open'));
     if (methode === 'POST' && pad === 'issues') {
       const i = { number: 500 + issues.length, state: 'open', title: body.title, body: body.body, user: { login: 'github-actions[bot]' } };
       issues.push(i);
@@ -251,4 +256,83 @@ test('kort na een eigen merge telt een nog ontbrekende Cloudflare-check als "bez
   const u = await ronde(client(nep), { modus: 'aan', log: stil, nu: vast });
   assert.equal(u.staging, 'bezig');
   assert.equal(u.oordelen[0].besluit, 'wachten');
+});
+
+// Bevindingen van de Codex-review van 3 december 2026.
+const logboekMet = (data, state = 'open') => [{ number: 700, state, title: 't', body: `${LOG_MERKER}\n<!-- automatisch-mergen-data:v1 ${JSON.stringify(data)} -->\n`, user: { login: 'github-actions[bot]' } }];
+const recenteMerge = (i) => ({ pr: 10 + i, titel: 't', sha: String.fromCharCode(97 + i).repeat(40), tijd: `2026-12-02T0${i}:00:00.000Z`, uitrol: 'success', functioneleRegels: 10 });
+
+test('Codex: commitstatussen buiten de eerste pagina of een rode gecombineerde status: niet mergen', async () => {
+  const groen30 = Array.from({ length: 30 }, (_, i) => ({ context: `s${i}`, state: 'success' }));
+  for (const status of [{ state: 'failure', total_count: 31, statuses: groen30 }, { state: 'failure', total_count: 30, statuses: groen30 }]) {
+    const nep = nepGitHub({ prs: [maakPr(1, 'a')], status });
+    const u = await ronde(client(nep), { modus: 'aan', log: stil, nu: vast });
+    assert.notEqual(u.oordelen[0].besluit, 'mergen');
+    assert.equal(nep.verzoeken.filter((v) => v.methode === 'PUT').length, 0);
+  }
+  // Alles groen en volledig: wel.
+  const nep = nepGitHub({ prs: [maakPr(1, 'a')], status: { state: 'success', total_count: 30, statuses: groen30 } });
+  assert.equal((await ronde(client(nep), { modus: 'proef', log: stil, nu: vast })).oordelen[0].besluit, 'mergen');
+});
+
+test('Codex: bestaand logboek zonder leesbaar datablok: Bas, niet overschreven, niet gemerged', async () => {
+  const issues = [{ number: 700, state: 'open', title: 't', body: `${LOG_MERKER}\n<!-- automatisch-mergen-data:v1 {kapot -->\n`, user: { login: 'github-actions[bot]' } }];
+  const voor = issues[0].body;
+  const nep = nepGitHub({ prs: [maakPr(1, 'a')], issues });
+  const u = await ronde(client(nep), { modus: 'aan', log: stil, nu: vast });
+  assert.equal(u.historieOnleesbaar, true);
+  assert.equal(u.oordelen[0].besluit, 'bas');
+  assert.ok(u.oordelen[0].redenen.some((r) => r.code === 'historie-onleesbaar'));
+  assert.equal(nep.verzoeken.filter((v) => v.methode === 'PUT').length, 0);
+  assert.equal(nep.issues.length, 1);
+  assert.equal(nep.issues[0].body, voor);
+  assert.equal(leesData(undefined).onleesbaar, false);
+});
+
+test('Codex: automatische merge die in het logboek ontbreekt (schrijffout), telt via Git toch mee voor het plafond', async () => {
+  const commits = [{ sha: 'c'.repeat(40), commit: { message: 'Merge pull request #41 (automatisch, docs/automatisch-mergen.md)\n\nx', committer: { date: '2026-12-02T11:00:00Z' } } }];
+  const functioneel = { bestanden: [{ filename: 'tools/regiebord/regiebord.html', status: 'modified', additions: 5, deletions: 0, patch: '@@ -1 +1,2 @@\n x\n+const rustig = 1;' }], checks: [...maakPr(1, 'a').checks, { name: 'bord', status: 'completed', conclusion: 'success', app: { slug: 'github-actions' } }] };
+  const nep = nepGitHub({ prs: [maakPr(1, 'a', functioneel)], commits, issues: logboekMet({ gemerged: [], uitzonderingen: [] }) });
+  const u = await ronde(client(nep), { modus: 'aan', log: stil, nu: vast });
+  assert.equal(u.oordelen[0].besluit, 'bas');
+  assert.ok(u.oordelen[0].redenen.some((r) => r.code === 'plafond'));
+  assert.equal(nep.verzoeken.filter((v) => v.methode === 'PUT').length, 0);
+  // De herstelde merge staat nu in het logboek.
+  assert.equal(leesData(nep.issues[0].body).gemerged[0].pr, 41);
+  // Drie automatische merges alleen in Git: ook het aantal telt.
+  const drie = [0, 1, 2].map((i) => ({ sha: String(i + 1).repeat(40), commit: { message: `Merge pull request #${50 + i} (automatisch, docs/automatisch-mergen.md)`, committer: { date: '2026-12-02T10:00:00Z' } } }));
+  const nep2 = nepGitHub({ prs: [maakPr(1, 'a')], commits: drie });
+  assert.ok((await ronde(client(nep2), { modus: 'aan', log: stil, nu: vast })).oordelen[0].redenen.some((r) => r.code === 'plafond'));
+});
+
+test('Codex: de basistak verschuift na het lezen van de uitrol: niet mergen', async () => {
+  // Eerste lezing (begin van de ronde) de vastgelegde basis, vlak voor de merge een nieuwere; "achter" blijft 0.
+  const nep = nepGitHub({ prs: [maakPr(1, 'a')], basis: (i) => (i >= 1 ? sha('8') : BASIS) });
+  const u = await ronde(client(nep), { modus: 'aan', log: stil, nu: vast });
+  assert.equal(nep.verzoeken.filter((v) => v.methode === 'PUT').length, 0);
+  assert.ok(u.oordelen[0].redenen.some((r) => r.code === 'basis-veranderd'));
+  // De vergelijking gaat over de vastgelegde basiscommit, niet over de taknaam.
+  assert.ok(nep.verzoeken.some((v) => v.pad === `compare/${BASIS}...${sha('a')}`));
+});
+
+test('Codex: een gesloten logboek wordt verder gebruikt (plafond blijft gelden, geen nieuw issue)', async () => {
+  const nep = nepGitHub({ prs: [maakPr(1, 'a')], issues: logboekMet({ gemerged: [recenteMerge(1), recenteMerge(2), recenteMerge(3)], uitzonderingen: [] }, 'closed') });
+  const u = await ronde(client(nep), { modus: 'aan', log: stil, nu: vast });
+  assert.ok(u.oordelen[0].redenen.some((r) => r.code === 'plafond'));
+  assert.equal(nep.verzoeken.filter((v) => v.methode === 'PUT').length, 0);
+  assert.equal(nep.issues.length, 1);
+});
+
+test('Codex (#92): alleen lezen leest het logboek ook, en geeft hetzelfde oordeel als de echte ronde', async () => {
+  const gelogd = { pr: 41, titel: 't', sha: 'c'.repeat(40), tijd: '2026-12-02T11:00:00.000Z', uitrol: 'success', functioneleRegels: 10 };
+  const commits = [{ sha: gelogd.sha, commit: { message: 'Merge pull request #41 (automatisch, docs/automatisch-mergen.md)', committer: { date: gelogd.tijd } } }];
+  const functioneel = { bestanden: [{ filename: 'tools/regiebord/regiebord.html', status: 'modified', additions: 5, deletions: 0, patch: '@@ -1 +1,2 @@\n x\n+const rustig = 1;' }], checks: [...maakPr(1, 'a').checks, { name: 'bord', status: 'completed', conclusion: 'success', app: { slug: 'github-actions' } }] };
+  const oordeel = async (schrijven) => {
+    const nep = nepGitHub({ prs: [maakPr(1, 'a', functioneel)], commits, issues: logboekMet({ gemerged: [gelogd], uitzonderingen: [] }) });
+    const u = await ronde(client(nep), { modus: 'proef', schrijven, log: stil, nu: vast });
+    if (!schrijven) assert.deepEqual(nep.verzoeken.filter((v) => v.methode !== 'GET' && v.pad !== '/graphql'), []);
+    return u.oordelen[0].besluit;
+  };
+  assert.equal(await oordeel(false), 'mergen');
+  assert.equal(await oordeel(true), 'mergen');
 });

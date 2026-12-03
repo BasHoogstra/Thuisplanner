@@ -32,6 +32,12 @@ const regels = [
   ),
   '',
   uitkomst.gemerged ? `Gemerged: #${uitkomst.gemerged.pr} (${uitkomst.gemerged.sha}).` : 'Niets gemerged.',
+  ...(uitkomst.fouten?.length ? ['', '**Fouten:**', ...uitkomst.fouten.map((f) => `- ${f}`)] : []),
 ];
 console.log(regels.join('\n'));
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, regels.join('\n') + '\n');
+// Zonder betrouwbare historie merget de ronde niets; de workflow faalt zichtbaar tot het logboek hersteld is.
+if (uitkomst.historieOnleesbaar) {
+  console.error('De historie van automatische merges is niet betrouwbaar te lezen; zie de fouten hierboven.');
+  process.exitCode = 1;
+}
