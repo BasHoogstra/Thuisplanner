@@ -375,7 +375,14 @@ ingekort.
   of betrouwbaarheid.
 - **Kritiek pad:** de bedrijfsgegevens (KvK, D-U-N-S) → het Apple Developer-account → de app-schil; agenda fase A → de
   motor → de EventKit-adapter → de proeven → App Review.
-- **Push en personalisatie** volgen de centrale bèta-planning (B1 14 december, B2/P2 4 januari, B3 11 januari); native
+- **Push en personalisatie** volgen de centrale bèta-planning. Voor pushmeldingen geldt sinds 3 december 2026
+  **planning A** (besluit 20, aanvulling; `docs/thuisplanner-pushmeldingen-ontwerp.md` §8):
+  - lokaal bouwen vóór 14 december;
+  - intern vanaf ±17 december;
+  - gezinnen 11 januari;
+  - afwijken per afspraak of taak 18 januari.
+  
+  De oude stand "B1 14 december, B2/P2 4 januari, B3 11 januari" vervalt voor de meldingen. Native
   push (APNs) komt met de app-schil via TestFlight (±februari 2027).
 - Elke commit, migratie, account, kostenpost en uitrol houdt een afzonderlijk akkoord. Uitwerking:
   `lanceringsscenarios-agenda.md` (notitiemap van de regie).
