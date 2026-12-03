@@ -8,22 +8,25 @@ Opgesteld door de bèta-integrator op 2 december 2026. Dit is een werkdocument. 
 bèta-integrator. Geheimen en wachtwoorden typt alleen de producteigenaar, in het dashboard of bij een verborgen prompt.
 Ze komen nooit in de chat of in dit document.
 
-## 1. Stand op 2 december 2026
+## 1. Stand op 3 december 2026
 
 - **Besluit O1, opzet II:** de bèta krijgt een eigen project in een nieuwe organisatie op Pro. Staging blijft gratis in
   de organisatie Thuisplanner.
-- **Wat er gebeurd is:** Supabase Pro is per ongeluk geactiveerd op de organisatie **Thuisplanner**, waarin
-  `thuisplanner-staging` (`mcyjpnnjqxlqfwqhkqrl`) staat.
-  - De producteigenaar heeft Supabase Support gevraagd om een terugbetaling of verrekening.
-  - De spend cap staat aan; dat is gecontroleerd.
-- **Het bètaproject bestaat nog niet.** In `thuisplanner/omgevingen.json` staat `beta.supabaseRef` daarom nog op
-  `null`. Daardoor weigeren alle scripts en de bètabuild de bèta. Dat is bewust zo.
-- **Afspraak van de producteigenaar (2 december):** nog geen betaalde projecten of organisaties aanmaken. Werk dat niet
-  van het nieuwe project afhangt, gaat wel door.
+- **2 december:** Supabase Pro werd per ongeluk geactiveerd op de organisatie **Thuisplanner** (staging,
+  `mcyjpnnjqxlqfwqhkqrl`).
+- **3 december, gemeld door de producteigenaar:**
+  - Thuisplanner (staging) staat weer op **Free**.
+  - De nieuwe organisatie **Thuisplanner Beta** is aangemaakt, op **Free**.
+  - Supabase Support kan het tegoed overzetten; het verzoek daarvoor is verstuurd.
+  - **Keuze B:** Pro wordt pas geactiveerd na de bevestiging van die overdracht.
+- **Het bètaproject bestaat nog niet.** In `thuisplanner/omgevingen.json` staat `beta.supabaseRef` op `null`, dus alle
+  scripts en de bètabuild weigeren de bèta. Dat is bewust zo.
+- **Afspraak van de producteigenaar:** geen extra kosten en geen online wijziging zonder akkoord. De vier gratis
+  stappen (§3a) worden voorbereid en gebundeld voorgelegd.
 
 ## 2. Wat al klaar is (en lokaal nagekeken op 2 december)
 
-Alles hieronder staat op `thuisplanner-staging` (8874f7e).
+Alles hieronder staat op `thuisplanner-staging` (8874f7e; op 3 december bef0d04).
 
 | Onderdeel | Stand |
 | --- | --- |
@@ -41,13 +44,88 @@ Alles hieronder staat op `thuisplanner-staging` (8874f7e).
 | # | Wat | Wie | Akkoord |
 | --- | --- | --- | --- |
 | N1 | Dit draaiboek en de planning bijwerken | bèta-integrator | regel A (Draft PR) |
-| N2 | **Cloudflare Turnstile:** een nieuwe, gratis widget voor de hostname `app.mijnthuisplanner.nl`, modus "Managed". De sitekey is geen geheim en gaat later naar Pages (`VITE_TURNSTILE_SITEKEY`). De geheime sleutel bewaar je alleen in je wachtwoordmanager, tot B4 | PO, in het dashboard | eigen akkoord (gratis) |
-| N3 | **Cloudflare Pages:** het project `thuisplanner-app` aanmaken, zonder uitrol. Previews op **None**. Access op `thuisplanner-app.pages.dev`. De eerste build mislukt bewust zolang het bètakenmerk ontbreekt | PO, met de checklist hieronder | eigen akkoord (gratis) |
-| N4 | **DNS:** `app.mijnthuisplanner.nl` als CNAME naar `thuisplanner-app.pages.dev`. Tijdens het inrichten zet je Access op `app` (O3/C) | PO | eigen akkoord |
-| N5 | **Lettermint:** nagaan of de bèta een eigen API-token krijgt. Advies: ja, anders dan op staging (§2.1: nieuwe geheimen) | PO | – |
+| N2–N5 | De vier gratis stappen: Turnstile, Access en Pages, het domein `app`, en een Lettermint-token. Zie §3a | PO, in de dashboards | **één gebundeld akkoord** (§3a) |
 | N6 | **De 28 migraties op een lege database:** de CI (`thuisplanner-db.yml`) zet ze bij elke PR al op een lege lokale stack, met de tests van de toegangspoort. B2 is daarna de dry-run op het echte, lege project | CI | – |
 
-N3 en N4 kunnen ook wachten tot het project er is. Er is geen haast, zolang ze vóór B5 klaar zijn.
+**Correctie op §2.1 van de voorbereiding:** daar staat "CNAME `app` bij TransIP". Sinds 28 oktober staat de DNS van
+`mijnthuisplanner.nl` bij **Cloudflare**; de zone is actief. Het domein `app` koppel je dus in Pages zelf, en
+Cloudflare maakt het DNS-record aan. Bij TransIP hoeft niets.
+
+### 3a. De vier gratis stappen (gebundeld akkoord "Akkoord gratis stappen bèta")
+
+Alles is gratis:
+- Turnstile is gratis.
+- Pages is gratis.
+- Access is gratis tot 50 gebruikers.
+- Een Lettermint-token kost niets; de mails tellen wel mee in het gedeelde maandtegoed, maar pas vanaf de eerste
+  bètamail.
+
+Er komt **geen werkende app online**, om twee redenen:
+- de build van `thuisplanner-app` mislukt bewust zolang het bètakenmerk ontbreekt;
+- Access staat vóór elk adres.
+
+Doe de stappen in deze volgorde, zodat `app` nooit zonder Access bestaat.
+
+**G1. Turnstile** (Cloudflare → Turnstile → Add widget)
+- Widget name: `Thuisplanner app (bèta)`.
+- Hostnames: alleen `app.mijnthuisplanner.nl`. Niet de website, niet `pages.dev`.
+- Widget mode: **Managed**. Pre-clearance: **No**.
+- Bewaar de **geheime sleutel** alleen in je wachtwoordmanager, tot B4. Die gaat naar `TURNSTILE_SECRET` en naar de
+  Auth-captcha.
+- Meld in de chat alleen de **sitekey** (die is openbaar, `0x4…`). Ik zet hem later als `VITE_TURNSTILE_SITEKEY` in de
+  instellingen.
+
+**G2. Access** (Cloudflare Zero Trust → Access → Applications → Add an application → Self-hosted)
+- Application name: `Thuisplanner app (bèta, tijdens inrichten)`.
+- Domeinen, drie regels:
+  - `app.mijnthuisplanner.nl`;
+  - `thuisplanner-app.pages.dev`;
+  - `*.thuisplanner-app.pages.dev`.
+- Policy: **dezelfde** als die van staging (Allow, alleen jouw adres en dat van Sanne).
+- Session duration: zoals staging.
+- Later, na de groene Access-poort (V7, een eigen akkoord), gaat alleen `app.mijnthuisplanner.nl` eraf. De twee
+  `pages.dev`-regels blijven altijd (§2.5).
+
+**G3. Pages-project** (Workers & Pages → Create → Pages → Connect to Git)
+- Repository: `BasHoogstra/Thuisplanner`. Project name: **`thuisplanner-app`** (precies zo; `omgevingen.json`).
+- Production branch: `thuisplanner-beta`.
+  - Die branch bestaat al op GitHub, maar staat nog op een oude stand (4a1a965, 20 november) zonder `build:beta`.
+  - De eerste build mislukt daardoor. Dat is goed: er komt niets online.
+  - Pas bij de uitrol zet ik de branch vooruit naar een groene stand van `thuisplanner-staging`; dat is een eigen akkoord.
+- Framework preset: None. Root directory: `thuisplanner/app`.
+- Build command: `npm ci && npm run build:beta`. Build output: `dist`.
+- Environment variables (Production): alleen `NODE_VERSION` = `22`.
+  - `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` en `VITE_TURNSTILE_SITEKEY` komen pas na B1.
+  - **Nooit** een service-rolsleutel, databasewachtwoord of `VITE_DEMO_*`.
+- Na het aanmaken, onder Settings → Builds:
+  - Branch control: automatische uitrol voor de productiebranch **aan**;
+  - **Preview branches: None**;
+  - Build watch paths: include `thuisplanner/app/*` en `thuisplanner/sync/*`.
+
+**G4. Het domein `app`** (Pages-project `thuisplanner-app` → Custom domains → Set up a custom domain)
+- `app.mijnthuisplanner.nl`. Cloudflare stelt een CNAME naar `thuisplanner-app.pages.dev` voor in de zone
+  `mijnthuisplanner.nl`. Bevestig die.
+- Raak de bestaande records niet aan:
+  - de website (apex en `www`);
+  - de mail: MX en SPF van Migadu, DKIM, DMARC;
+  - Lettermint en het subdomein `mail`.
+
+**G5. Lettermint-token** (Lettermint → het bestaande project → API tokens → New token)
+- Naam: `Thuisplanner Bèta - app`. Rechten: alleen versturen, zoals het token van staging.
+- Bewaar het **alleen in je wachtwoordmanager**, tot B4 (`LETTERMINT_TOKEN`). Niet in de chat.
+- Er komt geen nieuw Lettermint-project bij. Op het gratis plan is er één project, gedeeld met staging en de website
+  (§2.4).
+
+**Wat ik daarna controleer** (alleen lezend, zonder inloggen):
+- `app.mijnthuisplanner.nl`, `thuisplanner-app.pages.dev` en een willekeurig preview-adres geven alle drie het
+  Access-scherm of geen site.
+- De DNS van `app` wijst naar `thuisplanner-app.pages.dev`.
+- De website en de mailrecords zijn ongewijzigd: `controleer-online --publicatie` op `mijnthuisplanner.nl`.
+
+Daarna meld jij in de chat:
+- de sitekey;
+- "G1–G5 gedaan";
+- eventuele afwijkingen in het dashboard. ⚠️ De namen van knoppen en schermen kunnen in het dashboard net anders heten.
 
 ## 4. Zodra het bètaproject bestaat (deel 1 en 2)
 
@@ -96,10 +174,10 @@ klembord; daarna leeg je het klembord. `<kenmerk>` is het projectkenmerk van de 
 | `K1_SLEUTEL` | nieuw, 32 bytes base64, een andere waarde |
 | `K1_HOOK_SECRET` | het geheim dat Supabase maakt bij de Send Email-hook |
 | `K1_CAPTCHA` | `aan` |
-| `TURNSTILE_SECRET` | de geheime sleutel van de widget uit N2 |
+| `TURNSTILE_SECRET` | de geheime sleutel van de widget uit G1 |
 | `MAIL_ADAPTER` | `lettermint` |
 | `MAIL_AFZENDER` | `Thuisplanner <noreply@mail.mijnthuisplanner.nl>` |
-| `LETTERMINT_TOKEN` | het token voor de bèta (N5) |
+| `LETTERMINT_TOKEN` | het token voor de bèta (G5) |
 | `LETTERMINT_WEBHOOK_GEHEIM` | het `whsec_…` van de nieuwe webhook |
 | `LETTERMINT_IDEMPOTENT_BEWEZEN` | `ja`, maar alleen als een proefmail vanaf de bèta ook voor SPF, DKIM en DMARC `pass` geeft (zoals stap 3 op staging); anders weglaten |
 | `LETTERMINT_ROUTE` | alleen als het niet de standaardroute is |
@@ -121,17 +199,19 @@ Dit kan pas ná B5.
   `https://` beginnen (L5);
 - `thuisplanner_wachtrij_geheim` = dezelfde waarde als `WACHTRIJ_GEHEIM`.
 
-## 6. Planning en risico
+## 6. Planning en risico (bijgewerkt 3 december)
 
-- **Afhankelijkheid:** spoor C (V2, V7, V9) en de verhuizing wachten op het bètaproject. Dat project komt in een
-  nieuwe organisatie op Pro, en die maakt de producteigenaar pas aan na een eigen akkoord. Het antwoord van Supabase
-  Support hoeft daar niet op te wachten: de nieuwe organisatie staat los van de terugbetaling op Thuisplanner.
-- **Inschatting:** na het aanmaken kosten B1–B9 met de Pages-uitrol ongeveer 1 tot 2 werkdagen, als de
-  producteigenaar beschikbaar is voor de geheimen en de akkoorden. Daarna duren de Access-poort, de hersteloefening, de
-  verhuizing en de korte reeks samen nog enkele dagen (roadmap, "Versnelling").
-- **Gevolg voor 14 december:** bestaat het bètaproject uiterlijk **maandag 7 december**, dan blijft de start haalbaar.
-  Later dan ongeveer 9 december schuift de start van het eerste gezin op.
-- **De 8-dagenproef** (uiterlijk 5 december, §2.5) hangt hier niet van af: die loopt op staging.
-- **Kosten:** zolang Thuisplanner op Pro staat en de nieuwe organisatie er ook komt, betaal je tijdelijk dubbel (2 × $25
-  per maand). Thuisplanner terugzetten naar Free hangt af van het antwoord van Support. Dat is een besluit van de
+- **Afhankelijkheid:** spoor C (V2, V7, V9) en de verhuizing wachten op Pro in de organisatie Thuisplanner Beta. Pro
+  komt pas na de bevestiging van Supabase Support over de overdracht van het tegoed (keuze B).
+- **Wat parallel kan:**
+  - G1–G5 (§3a), na één gebundeld akkoord;
+  - de 8-dagenproef op staging (uiterlijk 5 december, §2.5);
+  - de pakketten P1–P6.
+- **Inschatting:** na Pro en het project kosten deel 1 en B1–B9 met de eerste uitrol ongeveer 1 tot 2 werkdagen, als de
+  producteigenaar beschikbaar is voor de geheimen en de akkoorden. Doordat G1–G5 dan al klaar zijn, scheelt dat ongeveer
+  een halve dag. Daarna duren de Access-poort, de hersteloefening, de verhuizing en de korte reeks samen nog enkele
+  dagen (roadmap, "Versnelling").
+- **Beslismoment:** staan Pro en het project er uiterlijk **maandag 7 december**, dan blijft de start op 14 december
+  haalbaar. Na ongeveer 9 december schuift het eerste gezin op. Een nieuwe datum is dan een besluit van de
   producteigenaar.
+- **Kosten:** geen dubbele kosten meer. Staging staat op Free en de bèta-organisatie ook, tot de overdracht rond is.
