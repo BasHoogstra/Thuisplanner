@@ -53,6 +53,7 @@ De pagina werkt zonder deze velden en toont dan "niet beschikbaar" of de oude we
 | `*.project` | projectnaam; zonder veld: spoor "Regiebord" → Regiebord, anders Thuisplanner | regie |
 | `inbox.soort_auto`, `inbox.project_auto` | `true` als het bord soort of project zelf heeft geraden (woordherkenning, geen AI); de regie mag het overrulen | pagina |
 | `meta/ontwerp` | `titel`, `toelichting`, `voor: {id, naam}`, `na: {id, naam}` (schermafdrukken in de bijlagenopslag), optioneel `besluit`, `project` | regie |
+| `wacht.titel_kort`, `wacht.kort` | Korte titel en korte uitleg (hoogstens twee regels) voor de kaart; optioneel | regie |
 | `wacht.stappen` | `[{id, titel, uitleg, waar, link, link_tekst, waarden: [{label, waarde} \| {label, geheim: true, bron}], controle: "regie"?, controle_tekst, sessie, sessie_id}]` (P1) | regie |
 | `wacht.links` | `[{naam, url}]` extra directe links (alleen https); PR-nummers (#57) in de tekst worden vanzelf een GitHub-link | regie |
 | `wacht.bundel` | naam; acties met dezelfde bundel staan als één kaart en worden achter elkaar begeleid | regie |
@@ -70,6 +71,31 @@ De pagina werkt zonder deze velden en toont dan "niet beschikbaar" of de oude we
   niets en geeft nooit een akkoord. Op de iPhone heeft hij een eigen tabblad; Historie staat daar in het snelmenu.
 - **Voor en na** op Ontwerp & Test: uit `meta/ontwerp`, of met twee eigen beelden. Die blijven in de browser en worden
   niet geüpload. Goedkeuren stuurt een inboxbericht met soort `besluit` en is nooit een akkoord voor merge of uitrol.
+
+## Vereenvoudigd overzicht (3 dec)
+
+Doel: binnen vijf seconden zien wat aandacht vraagt. Met de momentopname van 2 december is de zichtbare tekst op het Overzicht 62% korter: 5.400 in plaats van 14.100 tekens. Er is geen functie verdwenen.
+
+- **Kaart:**
+  - **Titel en uitleg:** een korte titel (`titel_kort`, anders `wat`), één regel 'wanneer' en hoogstens twee regels uitleg (`kort`, anders `waarom`).
+  - **Knoppen:** één hoofdknop (de weblink, anders de begeleider; bij een besluit zijn de keuzes de hoofdactie), daarnaast 'Gedaan' en het ⋯-menu.
+  - **⋯-menu:** uitstellen, parkeren en de overige acties.
+  - **Details:** waar, verstuurtekst, advies, gevolg van wachten, planning en achtergrond. In 'Start mijn acties' staat alles open.
+- **Waarschuwingen:** de algemene akkoordwaarschuwing staat één keer boven de acties. Specifieke waarschuwingen, zoals geheimen in een verstuurtekst, blijven bij de actie.
+- **Risicoradar:** toont standaard alleen urgente risico's. Acties over hun datum zijn samengevat in één regel; de rest staat onder 'Andere risico's'.
+- **Wacht op anderen:** wat bij een ander loopt (`stap: uitvoering`, of beantwoord) staat apart onder 'Wacht op anderen'.
+- **Inbox:** staat bovenaan de zijkolom, met een telling (vragen aan jou). Per bericht één korte regel en details uitklapbaar. Afgeronde berichten staan in Historie.
+- **Uitklapbaar:** 'Deze week', 'Later', 'Binnenkort op je telefoon', 'Kosten', de onderdelenlijst en de legenda.
+- **Mobiel:** eerst de dagstart en je acties, daarna de stand van de app.
+
+## Open chat ↗
+
+Elke actie- en besluitkaart heeft de knop **Open chat ↗**. Het bord haalt de chat uit `wacht.sessie_link` (`claude://claude.ai/epitaxy/local_<uuid>`) of uit `wacht.sessie_id` (`local_<uuid>`). Met alleen een id maakt het bord de link zelf.
+
+- **Laptop:** de knop is een directe link die de sessie opent in de Claude-app. Onder de knop staat de naam van de sessie, uit `meta/sessies`, anders `sessie` of `van`.
+- **iPhone en iPad:** een lokale sessie is daar niet te openen. De knop opent een venster met twee keuzes: "Stel je vraag via het bord" (de begeleider, met hulpvraag aan dezelfde sessie) en "Kopieer chatlink voor de laptop".
+- **Geen of twijfelachtige link:** bij een ongeldige link, of als link en id naar verschillende sessies wijzen, opent het bord niets. Liever geen chat dan de verkeerde. Het venster legt uit dat de regie de link herstelt.
+- **Bundel:** een bundel krijgt de knop alleen als alle leden naar dezelfde chat wijzen.
 
 ## Actiebegeleider (P1)
 

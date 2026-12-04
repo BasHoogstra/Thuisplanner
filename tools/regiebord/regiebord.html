@@ -151,7 +151,9 @@ tr:last-child td{border-bottom:0}
 .kolom{display:grid;gap:20px;min-width:0}
 .zijkolom{position:sticky;top:72px}
 @media (max-width:1020px){.vandaag-grid{display:flex;flex-direction:column}.kolom{display:contents}.zijkolom{position:static}
-  #sec-aandacht{order:1}#sec-inbox{order:2}#sec-assistent{order:3}#sec-risico{order:3}#sec-todo{order:4}#sec-projecten{order:5}#sec-autonoom{order:6}#sec-regietijd{order:7}#sec-links{order:8}#sec-kosten{order:9}#sec-telefoon{order:10}}
+  /* Mobiel (3 dec): eerst wat jouw aandacht vraagt; de stand van de app daarna. */
+  #p-vandaag>.dagstart{order:-2}#p-vandaag>.vandaag-grid{order:-1}#p-vandaag>#appstatus{order:0}
+  #sec-aandacht{order:1}#sec-risico{order:2}#sec-inbox{order:3}#sec-todo{order:4}#sec-assistent{order:5}#sec-projecten{order:5}#sec-autonoom{order:6}#sec-regietijd{order:7}#sec-links{order:8}#sec-kosten{order:9}#sec-telefoon{order:10}}
 
 /* dagstart */
 .dagstart{background:var(--vlak);border:1px solid var(--lijn);border-radius:24px;padding:20px 22px;box-shadow:var(--schaduw);display:grid;gap:16px}
@@ -160,7 +162,7 @@ tr:last-child td{border-bottom:0}
 .dagchip::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--mint)}
 .dagtitel{font:500 clamp(1.35rem,3.2vw,1.85rem)/1.2 var(--serif);margin:8px 0 4px;letter-spacing:-.01em;text-wrap:balance}
 .dagzin{font-size:.92rem;color:var(--zacht);max-width:68ch;text-wrap:pretty}
-.dagzin.ingeklapt{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.dagzin.ingeklapt{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .meerlezen{font:600 .78rem var(--tekst);background:none;border:0;color:var(--mint);cursor:pointer;padding:2px 0}
 .startknop{display:grid;gap:5px;justify-items:end}
 .startknop .knop{padding:13px 18px;border-radius:16px;font-size:.95rem}
@@ -203,7 +205,31 @@ tr:last-child td{border-bottom:0}
 .gedaan svg{width:13px;height:13px;color:var(--f-live)}
 .gemeld{display:inline-flex;align-items:center;gap:5px;font-size:.8rem;color:var(--f-live)}
 .gemeld svg{width:13px;height:13px}
-@media (max-width:560px){.actie{grid-template-columns:auto minmax(0,1fr)}.actie > .ga{grid-column:2;justify-self:start}}
+.actie.compact .kortuitleg,.kortuitleg{font-size:.84rem;color:var(--zacht);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;margin-top:2px}
+.veilignoot{font-size:.78rem;color:var(--flauw);margin:-4px 0 8px}
+.actie .onder .hoofdactie{min-height:36px;padding:7px 12px;font-size:.82rem}
+.meer{position:relative;margin-left:auto}
+.meer>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;min-width:40px;min-height:36px;border-radius:10px;border:1px solid var(--lijn);background:var(--vlak);color:var(--fg);font:700 1rem/1 var(--tekst)}
+.meer>summary::-webkit-details-marker{display:none}
+.meermenu{position:absolute;right:0;top:calc(100% + 4px);z-index:30;display:grid;gap:2px;min-width:210px;padding:6px;border-radius:14px;border:1px solid var(--lijn);background:var(--vlak-vast,var(--vlak));box-shadow:var(--zweef)}
+.menuitem{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:none;border:0;border-radius:9px;padding:9px 10px;color:var(--fg);font:600 .84rem var(--tekst);cursor:pointer;text-decoration:none;min-height:40px}
+.menuitem:hover,.menuitem:focus-visible{background:var(--vlak2)}
+.menuitem svg{width:14px;height:14px;flex:none}
+.actie .onder details.details{order:9}
+.antwoordblok details.eigen>summary{cursor:pointer;font-size:.8rem;color:var(--zacht);margin-top:4px}
+.radar li.rustig{border-left-color:var(--f-live);color:var(--zacht)}
+.onderdelenblok>summary{cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:8px;font:600 .82rem var(--kop);color:var(--zacht);margin-top:4px}
+.zijsum{list-style:none;cursor:pointer}.zijsum::-webkit-details-marker{display:none}.zijsum h2{display:inline}
+.bericht.compact .vraagtekst{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.bericht.compact .tekst{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#sec-inbox{border-color:var(--mint-rand)}
+footer details>summary{cursor:pointer}
+.kaartknoppen{display:flex;flex-direction:column;align-items:flex-end;gap:6px;min-width:0}
+.chatknop{display:flex;flex-direction:column;align-items:flex-end;gap:3px;min-width:0}
+.chatnaam{font-size:.72rem;color:var(--flauw);max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ga.chat.geen{cursor:pointer;color:var(--fg)}
+.chatkeuzes{display:flex;flex-wrap:wrap;gap:8px}
+@media (max-width:560px){.actie{grid-template-columns:auto minmax(0,1fr)}.actie > .ga,.actie > .kaartknoppen{grid-column:2;justify-self:start}.kaartknoppen{flex-direction:row;flex-wrap:wrap;align-items:center}.chatknop{flex-direction:row;align-items:center;gap:8px}}
 .aandacht .acties{border-color:var(--mint-rand);box-shadow:0 0 0 1px var(--mint-rand),var(--schaduw)}
 .aandacht .leeg.niets{border:0;border-radius:0;background:var(--f-live-z);color:var(--f-live);font-weight:600}
 .todogroepen{display:grid;gap:12px}
@@ -388,7 +414,7 @@ tr:last-child td{border-bottom:0}
 .focusnav{display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;padding:12px 18px;border-top:1px solid var(--lijn)}
 .focuskaart .acties{border:0;box-shadow:none;border-radius:0}
 .focuskaart .actie{padding:0;grid-template-columns:auto minmax(0,1fr)}
-.focuskaart .actie > .ga{grid-column:2;justify-self:start}
+.focuskaart .actie > .ga,.focuskaart .actie > .kaartknoppen{grid-column:2;justify-self:start}
 .focuskaart .actie .wat{font-size:1.15rem}
 .klaarscherm{text-align:center;display:grid;gap:10px;justify-items:center;padding:12px 0}
 .klaarscherm .vink{width:56px;height:56px;border-radius:18px;background:var(--mint-zacht);color:var(--mint);display:grid;place-items:center}
@@ -687,17 +713,22 @@ body.rust .vandaag-grid{grid-template-columns:minmax(0,1fr)}
         <div class="kolom">
           <section class="aandacht" id="sec-aandacht" aria-labelledby="h-aandacht">
             <h2 id="h-aandacht">Jouw aandacht nodig</h2>
+            <div class="veilignoot" id="veilignoot">Akkoord op commit, merge, uitrol, database of kosten geef je in de chat of op GitHub. Niets op dit bord (antwoord, ‘Gedaan’, bericht) is zo’n akkoord.</div>
             <ul class="acties" id="aandacht"></ul>
           </section>
           <section id="sec-risico" aria-labelledby="h-risico" hidden>
             <h2 id="h-risico">Risicoradar <span class="aantal" id="n-risico"></span></h2>
             <ul class="radar" id="radar"></ul>
+            <details class="blok" id="radar-meer-blok" data-vast="radar-meer" hidden style="margin-top:8px">
+              <summary>Andere risico's (<span id="n-radar-meer">0</span>)</summary>
+              <ul class="radar" id="radar-meer" style="margin-top:8px"></ul>
+            </details>
           </section>
           <section class="todo" id="sec-todo" aria-labelledby="h-todo">
             <h2 id="h-todo">Overige acties voor jou <span class="aantal" id="n-todo"></span></h2>
             <div id="todo" class="todogroepen"></div>
             <details class="blok" id="loopt-blok" data-vast="loopt" hidden style="margin-top:12px">
-              <summary>Loopt zelfstandig, niets van jou nodig (<span id="n-loopt">0</span>)</summary>
+              <summary>Wacht op anderen, niets van jou nodig (<span id="n-loopt">0</span>)</summary>
               <ul class="acties" id="loopt" style="margin-top:10px"></ul>
             </details>
             <details class="blok" id="blok-blok" data-vast="blokkades" hidden style="margin-top:12px">
@@ -713,12 +744,29 @@ body.rust .vandaag-grid{grid-template-columns:minmax(0,1fr)}
               <ul class="acties" id="geparkeerd" style="margin-top:10px"></ul>
             </details>
           </section>
-          <section id="sec-telefoon" aria-labelledby="h-telefoon">
-            <h2 id="h-telefoon">Binnenkort op je telefoon</h2>
-            <ul class="lijst" id="telefoon"></ul>
+          <section id="sec-telefoon">
+            <details class="blok" data-vast="telefoon"><summary id="h-telefoon">Binnenkort op je telefoon (<span id="n-telefoon">0</span>)</summary>
+            <ul class="lijst" id="telefoon" style="margin-top:10px"></ul></details>
           </section>
         </div>
         <aside class="kolom zijkolom" aria-label="Sturing" id="zijkolom">
+          <section class="zij" id="sec-inbox" aria-labelledby="h-inbox">
+            <h2 id="h-inbox">Inbox voor de regie <span class="aantal" id="n-inbox"></span></h2>
+            <form id="inbox-form" novalidate style="display:grid;gap:8px">
+              <label for="inbox-tekst" class="sr">Bericht aan de regie</label>
+              <textarea id="inbox-tekst" class="inbox-veld" rows="3" placeholder="Bericht aan de regie… (Enter verstuurt, schermafdruk plakken mag)"></textarea>
+              <div class="routelabel" id="routelabel" aria-live="polite"></div>
+              <div class="soortchips" id="soortchips" role="group" aria-label="Soort bericht (mag leeg blijven; de regie bepaalt het anders zelf)"></div>
+              <div class="inbox-rij">
+                <label class="bijlage" id="bijlage-label" title="Foto, schermafdruk of bestand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21.4 11.1l-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg><input type="file" id="inbox-bestand" multiple accept="image/*,application/pdf,text/plain,text/markdown,text/csv,application/json"><span>Bijlage</span></label>
+                <button type="button" class="bijlage mic" id="mic" hidden aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5"/></svg><span id="mic-tekst">Inspreken</span></button>
+                <button type="submit" class="ga verstuurknop" id="inbox-verstuur">Versturen</button>
+                <span class="bestanden" id="inbox-bestanden"></span>
+              </div>
+              <div class="inbox-status" id="inbox-status" role="status" aria-live="polite"></div>
+            </form>
+            <ul class="lijst" id="inbox-lijst"></ul>
+          </section>
           <section class="zij" id="sec-assistent" aria-labelledby="h-assistent">
             <div class="schakel">
               <h2 id="h-assistent">Projectassistent</h2>
@@ -732,25 +780,7 @@ body.rust .vandaag-grid{grid-template-columns:minmax(0,1fr)}
               <input id="assist-vraag" autocomplete="off" enterkeyhint="send" placeholder="Vraag naar de stand…">
               <button type="submit" class="ga" id="assist-stuur">Vraag</button>
             </form>
-            <div class="zijnoot">Leest alleen de gegevens van dit bord. Een antwoord is nooit een akkoord en gaat niet naar de regie; daarvoor is de inbox hieronder.</div>
-          </section>
-          <section class="zij" id="sec-inbox" aria-labelledby="h-inbox">
-            <h2 id="h-inbox">Inbox voor de regie</h2>
-            <form id="inbox-form" novalidate style="display:grid;gap:8px">
-              <label for="inbox-tekst" class="sr">Bericht aan de regie</label>
-              <textarea id="inbox-tekst" class="inbox-veld" rows="3" placeholder="Losse ingeving, bug, vraag of wens: gewoon droppen, het bord deelt het zelf in. Enter (of Ctrl+Enter) verstuurt, Shift+Enter is een nieuwe regel. Een schermafdruk kun je hier plakken."></textarea>
-              <div class="routelabel" id="routelabel" aria-live="polite"></div>
-              <div class="soortchips" id="soortchips" role="group" aria-label="Soort bericht (mag leeg blijven; de regie bepaalt het anders zelf)"></div>
-              <div class="inbox-rij">
-                <label class="bijlage" id="bijlage-label" title="Foto, schermafdruk of bestand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21.4 11.1l-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg><input type="file" id="inbox-bestand" multiple accept="image/*,application/pdf,text/plain,text/markdown,text/csv,application/json"><span>Bijlage</span></label>
-                <button type="button" class="bijlage mic" id="mic" hidden aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5"/></svg><span id="mic-tekst">Inspreken</span></button>
-                <button type="submit" class="ga verstuurknop" id="inbox-verstuur">Versturen</button>
-                <span class="bestanden" id="inbox-bestanden"></span>
-              </div>
-              <div class="inbox-status" id="inbox-status" role="status" aria-live="polite"></div>
-              <div class="zijnoot">Een bericht is nooit een akkoord voor commit, merge, uitrol, databasewijziging of kosten. Status: verzonden → ontvangen → opgepakt → afgerond.</div>
-            </form>
-            <ul class="lijst" id="inbox-lijst"></ul>
+            <div class="zijnoot">Leest alleen dit bord; stuurt niets door.</div>
           </section>
           <section class="zij" id="sec-projecten" aria-labelledby="h-projecten">
             <h2 id="h-projecten">Projecten</h2>
@@ -762,7 +792,7 @@ body.rust .vandaag-grid{grid-template-columns:minmax(0,1fr)}
               <button type="button" class="schakelaar" id="autonoom" role="switch" aria-checked="false" aria-labelledby="h-autonoom"></button>
             </div>
             <div class="kort" id="autonoom-stand"></div>
-            <div class="zijnoot">Aan: de regie en de sessies pakken werk op dat volledig autonoom mag, en gaan bij een blokkade door met ander werk. Merges, uitrol, databasewijzigingen en extra kosten vragen altijd jouw akkoord; dat verandert deze schakelaar niet.</div>
+            <div class="zijnoot" title="Merges, uitrol, databasewijzigingen en extra kosten vragen altijd jouw akkoord; dat verandert deze schakelaar niet.">Aan: sessies pakken autonoom werk op en gaan bij een blokkade door met ander werk.</div>
           </section>
           <section class="zij" id="sec-regietijd" aria-labelledby="h-regietijd">
             <h2 id="h-regietijd">Jouw regietijd</h2>
@@ -773,8 +803,8 @@ body.rust .vandaag-grid{grid-template-columns:minmax(0,1fr)}
             <div class="snel" id="snelkoppelingen"></div>
           </section>
           <section class="zij" id="sec-kosten" aria-labelledby="h-kosten">
-            <h2 id="h-kosten">Kosten</h2>
-            <div id="kosten"></div>
+            <details data-vast="kosten"><summary class="zijsum"><h2 id="h-kosten">Kosten <span class="aantal" id="n-kosten"></span></h2></summary>
+            <div id="kosten" style="margin-top:8px"></div></details>
           </section>
         </aside>
       </div>
@@ -883,9 +913,11 @@ body.rust .vandaag-grid{grid-template-columns:minmax(0,1fr)}
   </main>
 
   <footer>
-    <div class="legenda" id="legenda"></div>
+    <details data-vast="uitleg"><summary>Legenda en hoe dit bord werkt</summary>
+    <div class="legenda" id="legenda" style="margin:8px 0"></div>
     <div>"Uitgerold" betekent: te gebruiken op de omgeving waar jij de app gebruikt (nu staging, vanaf de bèta app.mijnthuisplanner.nl).</div>
     <div>De regie werkt dit bord bij na elke melding van een sessie, elk uur (GitHub) en elke 5 minuten (inbox en jouw antwoorden), van 7 tot 23 uur en zolang de regiesessie draait. Een open pagina toont wijzigingen meteen en controleert elke 30 seconden; "nieuw" markeert wat sinds je vorige bezoek veranderde. Met "Gedaan" meld je een actie buiten GitHub en Claude als gedaan; de regie controleert en zet hem dan in Historie. Bordantwoorden en "Gedaan" zijn nooit een akkoord voor commit, merge, uitrol, databasewijziging of kosten.</div>
+    </details>
   </footer>
 </div>
 
@@ -909,6 +941,14 @@ body.rust .vandaag-grid{grid-template-columns:minmax(0,1fr)}
     <div class="voortgang"><span id="gids-balk" style="width:0"></span></div>
     <div class="vensterlijf" id="gids-lijf"></div>
     <div class="focusnav" id="gids-nav"></div>
+  </div>
+</div>
+
+<!-- Open chat: alternatief als de chat niet direct te openen is -->
+<div class="venster" id="chat" hidden role="dialog" aria-modal="true" aria-labelledby="chat-titel">
+  <div class="vensterkaart">
+    <div class="vensterkop"><span class="vtitel" id="chat-titel">Open chat</span><button type="button" class="sluit" data-sluit aria-label="Sluiten">✕</button></div>
+    <div class="vensterlijf" id="chat-lijf"></div>
   </div>
 </div>
 
@@ -1035,6 +1075,60 @@ function veiligeLink(u){ try{ const x=new URL(String(u)); return x.protocol==="h
 /* Sessielinks openen de Claude-app (claude://…/epitaxy/local_…); alleen dat exacte patroon wordt een link. */
 function sessieLink(u){ const s=String(u||""); return /^claude:\/\/claude\.ai\/epitaxy\/local_[0-9a-f-]{36}$/.test(s)?s:null; }
 const OP_TELEFOON=/iPhone|iPad|Android/i.test(navigator.userAgent||"");
+/* Sessielinks (claude://) openen alleen de Claude-app op de laptop. Een iPad meldt zich soms als Mac: herken die aan het aanraakscherm. */
+const GEEN_DESKTOPAPP=OP_TELEFOON||(/Macintosh/.test(navigator.userAgent||"")&&(navigator.maxTouchPoints||0)>1);
+
+/* ---------- Open chat ----------
+   Elke actie- en besluitkaart krijgt de knop 'Open chat ↗' naar de sessie die bij de actie hoort.
+   Bron: sessie_link (claude://claude.ai/epitaxy/local_…) of sessie_id (local_…). Staan ze er allebei en wijzen ze
+   naar verschillende sessies, dan opent het bord niets: liever geen link dan de verkeerde chat. */
+const SESSIE_ID=/^local_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+function sessieTitel(id){ const l=Array.isArray(S.sessies?.lijst)?S.sessies.lijst:[]; const s=l.find(x=>{ const h=sessieLink(x&&x.sessie_link); return h&&h.endsWith("/"+id); }); return s&&s.titel?String(s.titel):null; }
+function chatDoel(w){
+  const naamVan=id=>(id&&sessieTitel(id))||w.sessie||w.van||null;
+  const heeftId=w.sessie_id!=null&&w.sessie_id!=="", id=SESSIE_ID.test(String(w.sessie_id||""))?w.sessie_id:null;
+  const heeftLink=w.sessie_link!=null&&w.sessie_link!=="";
+  if(heeftId&&!id) return {fout:"onjuist", naam:naamVan(null)};
+  if(heeftLink){
+    const l=sessieLink(w.sessie_link); const lid=l?l.slice(l.lastIndexOf("/")+1):null;
+    if(!l||!SESSIE_ID.test(lid)) return {fout:"onjuist", naam:naamVan(id)};
+    if(id&&id!==lid) return {fout:"onjuist", naam:naamVan(null)};
+    return {href:l, id:lid, naam:naamVan(lid)};
+  }
+  if(id) return {href:"claude://claude.ai/epitaxy/"+id, id, naam:naamVan(id)};
+  return {fout:"ontbreekt", naam:naamVan(null)};
+}
+function chatKnop(w){
+  const d=chatDoel(w); const box=el("div","chatknop");
+  if(d.href&&!GEEN_DESKTOPAPP){
+    const a=el("a","ga chat","Open chat ↗"); a.href=d.href; a.dataset.chat=d.id;
+    a.title="Opent de chat"+(d.naam?" ‘"+d.naam+"’":"")+" in de Claude-app op deze computer"; box.append(a);
+  } else {
+    const b=el("button","ga chat"+(d.href?"":" geen"),"Open chat ↗"); b.type="button";
+    b.addEventListener("click",()=>openChat(w)); box.append(b);
+  }
+  if(d.naam) box.append(el("span","chatnaam",d.naam));
+  return box;
+}
+function openChat(w){
+  const d=chatDoel(w); const lijf=document.getElementById("chat-lijf"); lijf.replaceChildren();
+  if(d.naam){ const p=el("div"); p.append(el("b",null,"Hoort bij: "), d.naam); lijf.append(p); }
+  if(d.href) lijf.append(el("p",null,"Deze chat draait in de Claude-app op je laptop. Je "+(OP_TELEFOON&&!/iPad/.test(navigator.userAgent||"")?"telefoon":"tablet")+" kan hem niet direct openen."));
+  else if(d.fout==="onjuist") lijf.append(el("p",null,"De chatlink bij deze actie klopt niet. Om te voorkomen dat je in een verkeerde chat terechtkomt, opent het bord hem niet. De regie herstelt de link."));
+  else lijf.append(el("p",null,"Bij deze actie is nog geen chat gekoppeld. De regie vult dat aan."));
+  const knoppen=el("div","chatkeuzes");
+  if(DB&&w._id&&!afgerond(w)){ const v=el("button","knop hoofd","Stel je vraag via het bord"); v.type="button";
+    v.addEventListener("click",()=>{ sluitVenster("chat"); openGids([w._id]); }); knoppen.append(v);
+    lijf.append(el("div","meta","Je vraag gaat naar "+(d.naam||"de regie")+"; het antwoord verschijnt bij deze actie.")); }
+  if(d.href){ const k=el("button","knop","Kopieer chatlink voor de laptop"); k.type="button";
+    k.addEventListener("click",()=>{ const klaar=()=>{ k.textContent="Gekopieerd"; setTimeout(()=>k.textContent="Kopieer chatlink voor de laptop",2000); };
+      try{ navigator.clipboard.writeText(d.href).then(klaar).catch(()=>{}); }catch(e){} });
+    knoppen.append(k); }
+  const s=el("button","knop stil","Sluiten"); s.type="button"; s.dataset.sluit=""; knoppen.append(s);
+  lijf.append(knoppen);
+  if(d.naam) lijf.append(el("div","meta","Kom je via de laptop in een andere chat of een ander account uit, controleer dan bovenaan de chat of daar ‘"+d.naam+"’ staat."));
+  openVenster("chat"); setTimeout(()=>knoppen.querySelector("button")?.focus(),0);
+}
 function selecteer(node){ try{ const r=document.createRange(); r.selectNodeContents(node); const s=getSelection(); s.removeAllRanges(); s.addRange(r); }catch(e){} }
 function opslag(k,v){ try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v); }catch(e){ return null; } }
 
@@ -1088,37 +1182,43 @@ const normaal=t=>String(t||"").toLowerCase().replace(/\s+/g," ").trim();
 function sleutelVan(t){ let h=5381; const s=normaal(t); for(let i=0;i<s.length;i++) h=((h<<5)+h+s.charCodeAt(i))|0; return "k"+(h>>>0).toString(36)+"-"+s.length; }
 function zet(id,tekst,cls){ const e=document.getElementById(id); e.textContent=tekst||""; e.className="inbox-status"+(cls?" "+cls:""); }
 function statusPad(st){ const p=el("div","statuspad"); p.setAttribute("aria-hidden","true"); const i=PAD.indexOf(st); PAD.forEach((s,n)=>{ if(n) p.append(el("span",null,"›")); p.append(el("span",n<=i?"aan":"",STATUS_IN[s])); }); return p; }
-function berichtKaart(b){
+function berichtKaart(b, compact){
   const nieuw=isNieuw(b.bijgewerkt);
-  const li=el("li","kaart bericht"+(nieuw?" is-nieuw":"")); li.dataset.id="i:"+(b._id||b.sleutel);
+  const li=el("li","kaart bericht"+(nieuw?" is-nieuw":"")+(compact?" compact":"")); li.dataset.id="i:"+(b._id||b.sleutel);
+  const echt=li; let doel=li; const meer=compact?el("details","tech"):null; if(meer){ meer.dataset.vast="bericht"; meer.append(el("summary",null,"Details")); }
   const r=el("div","rij"); const tijd=relatief(b.verstuurd_op)||""; const ms=el("span","meta",tijd+(b.soort?" · "+b.soort:"")); if(nieuw) ms.append(nieuwStip()); r.append(ms); const st=STATUS_IN[b.status]?b.status:"nieuw"; r.append(el("span","pil st-"+st, STATUS_IN[st])); li.append(r);
-  li.append(el("div","tekst",b.tekst||""));
-  if(PAD.includes(st)) li.append(statusPad(st));
-  if(Array.isArray(b.bijlagen)&&b.bijlagen.length){ const bl=el("div","bijl"); for(const x of b.bijlagen){ const href=x&&x.id?("/_blob/"+encodeURIComponent(x.id)):null; if(!href) continue; const a=el("a",null,x.naam||"bijlage"); a.href=href; a.target="_blank"; a.rel="noopener noreferrer"; bl.append(a);} if(bl.childNodes.length) li.append(bl); }
+  const tk=compact?kortTekst(b.tekst,90):(b.tekst||""); li.append(el("div","tekst",tk));
+  if(compact&&tk!==String(b.tekst||"").replace(/\s+/g," ").trim()) meer.append(el("div","tekst",b.tekst||""));
+  if(meer) doel=meer;
+  if(PAD.includes(st)) doel.append(statusPad(st));
+  if(Array.isArray(b.bijlagen)&&b.bijlagen.length){ const bl=el("div","bijl"); for(const x of b.bijlagen){ const href=x&&x.id?("/_blob/"+encodeURIComponent(x.id)):null; if(!href) continue; const a=el("a",null,x.naam||"bijlage"); a.href=href; a.target="_blank"; a.rel="noopener noreferrer"; bl.append(a);} if(bl.childNodes.length) doel.append(bl); }
   if(Array.isArray(b.onderdelen)&&b.onderdelen.length){
     const ul=el("ul","onderdelen");
     for(const o of b.onderdelen){ const x=el("li"); const ost=STATUS_IN[o.status]?o.status:"doorgezet"; x.append(el("span","pil st-"+ost,STATUS_IN[ost])); x.append(el("span",null,o.tekst||""));
       const href=veiligeLink(o.sessie_link)||sessieLink(o.sessie_link); if(o.sessie){ if(href){ const a=el("a",null,"→ "+o.sessie); a.href=href; if(href.startsWith("https:")){ a.target="_blank"; a.rel="noopener noreferrer"; } x.append(a);} else x.append(el("span","meta","→ "+o.sessie)); }
       if(o.terugkoppeling) x.append(el("span","meta",o.terugkoppeling)); ul.append(x); }
-    li.append(ul);
+    doel.append(ul);
   }
-  if(b.vraag && b.status!=="klaar"){ const v=el("div","vraag"); const p=el("div"); p.append(el("b",null,"Vraag aan jou: "), b.vraag); v.append(p);
+  if(b.vraag && b.status!=="klaar"){ const v=el("div","vraag"); const p=el("div",compact?"vraagtekst":null); const vk=compact?kortTekst(b.vraag,120):b.vraag; p.append(el("b",null,"Vraag aan jou: "), vk); v.append(p);
+    if(compact&&vk!==String(b.vraag).replace(/\s+/g," ").trim()){ const vv=el("div","vraag"); vv.append(el("b",null,"Vraag aan jou: "), b.vraag); meer.append(vv); }
     const sl=sessieLink(b.antwoord_link);
     if(sl){ const a=el("a","ga"); a.href=sl; a.append("Antwoord in de chat van de sessie", svg("pijl")); v.append(a); if(b.stuur_tekst){ v.append(el("code","stuurtekst",b.stuur_tekst)); } li.append(v); }
     else {
     const k=el("button","antwoord","Beantwoorden"); k.type="button"; k.addEventListener("click",()=>{ kiesTab("vandaag"); const ta=document.getElementById("inbox-tekst"); ta.value="Antwoord op mijn bericht van "+(relatief(b.verstuurd_op)||"eerder")+" (\""+String(b.tekst||"").slice(0,60)+"…\"): "; ta.focus(); ta.setSelectionRange(ta.value.length,ta.value.length); ta.scrollIntoView({behavior:"smooth",block:"center"}); }); v.append(k); li.append(v); } }
-  if(b.terugkoppeling) li.append(el("div","terug",b.terugkoppeling));
-  li.append(bijgewerktMeta(b.bijgewerkt||b.verstuurd_op));
-  return li;
+  if(b.terugkoppeling) doel.append(el("div","terug",b.terugkoppeling));
+  doel.append(bijgewerktMeta(b.bijgewerkt||b.verstuurd_op));
+  if(meer&&meer.childNodes.length>1) echt.append(meer);
+  return echt;
 }
 function tekenInbox(){
   const lijst=[...S.inbox].filter(inProject).sort((a,b)=>String(b.verstuurd_op||"").localeCompare(String(a.verstuurd_op||"")));
   const actief=lijst.filter(b=>b.status!=="klaar"&&b.status!=="afgewezen"); const ouder=lijst.filter(b=>b.status==="klaar"||b.status==="afgewezen");
   /* Rust: hoogstens drie lopende berichten zichtbaar (vragen aan jou eerst); de rest achter een uitklapper. */
   actief.sort((a,b)=>(b.status==="vraag")-(a.status==="vraag"));
-  const ul=document.getElementById("inbox-lijst"); ul.replaceChildren(); for(const b of actief.slice(0,3)) ul.append(berichtKaart(b));
-  if(actief.length>3){ const li=el("li"); const d=el("details","blok"); d.dataset.vast="inbox-meer"; d.append(el("summary",null,"Nog "+(actief.length-3)+" lopende berichten"));
-    const sub=el("ul","lijst"); sub.style.marginTop="10px"; for(const b of actief.slice(3)) sub.append(berichtKaart(b)); d.append(sub); li.append(d); ul.append(li); }
+  const vragen=actief.filter(b=>b.status==="vraag").length; document.getElementById("n-inbox").textContent=vragen?"("+vragen+(vragen===1?" vraag aan jou)":" vragen aan jou)"):actief.length?"("+actief.length+" lopend)":"";
+  const ul=document.getElementById("inbox-lijst"); ul.replaceChildren(); for(const b of actief.slice(0,2)) ul.append(berichtKaart(b,true));
+  if(actief.length>2){ const li=el("li"); const d=el("details","blok"); d.dataset.vast="inbox-meer"; d.append(el("summary",null,"Nog "+(actief.length-2)+" lopende berichten"));
+    const sub=el("ul","lijst"); sub.style.marginTop="10px"; for(const b of actief.slice(2)) sub.append(berichtKaart(b,true)); d.append(sub); li.append(d); ul.append(li); }
   const blok=document.getElementById("inbox-ouder-blok"); blok.hidden=!ouder.length; document.getElementById("n-inbox-ouder").textContent=ouder.length;
   const uo=document.getElementById("inbox-ouder"); uo.replaceChildren(); for(const b of ouder.slice(0,40)) uo.append(berichtKaart(b));
 }
@@ -1298,8 +1398,8 @@ async function trekAntwoordIn(w){
     }catch(e){ toon("Intrekken lukte niet. "+foutUitleg(e), null, true); }
   });
 }
-function antwoordBlok(w){
-  const box=el("div","antwoordblok"); box.append(el("div","antwoordkop","Jouw antwoord"));
+function antwoordBlok(w, compact){
+  const box=el("div","antwoordblok"); box.setAttribute("role","group"); box.setAttribute("aria-label","Jouw antwoord");
   const knoppen=el("div","keuzeknoppen");
   const keuzes=Array.isArray(w.keuzes)&&w.keuzes.length?w.keuzes:(w.advies?[{label:"Ja, volg het advies",tekst:"Ja, volg het advies: "+w.advies,advies:true},{label:"Nee",tekst:"Nee, niet doen."}]:[]);
   for(const k of keuzes){ const lbl=typeof k==="string"?k:(k.label||k.tekst); const tekst=typeof k==="string"?k:(k.tekst||k.label);
@@ -1309,7 +1409,10 @@ function antwoordBlok(w){
   const rij=el("div","eigenrij"); const ta=el("textarea","antwoordtekst"); ta.rows=1; ta.placeholder="Of typ je eigen antwoord…"; ta.setAttribute("aria-label","Eigen antwoord");
   const s=el("button","kopieer","Verstuur"); s.type="button"; s.addEventListener("click",()=>stuurAntwoord(w,ta.value));
   ta.addEventListener("keydown",e=>{ if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing&&!OP_TELEFOON){ e.preventDefault(); stuurAntwoord(w,ta.value); } });
-  rij.append(ta,s); box.append(rij);
+  rij.append(ta,s);
+  /* Eigen antwoord achter een uitklapper (rust); zonder keuzes staat het veld meteen open. */
+  if(compact&&keuzes.length){ const d=el("details","eigen"); d.dataset.vast="eigen"; d.append(el("summary",null,"Ander antwoord typen"), rij); box.append(d); }
+  else box.append(rij);
   return box;
 }
 function lopendeActies(){ return S.wacht.filter(w=>w.status!=="afgehandeld"&&loopt(w)&&inProject(w)); }
@@ -1376,51 +1479,69 @@ function groepVan(w){
 /* Geschatte regietijd per actie (vuistregel, geen meting): keuze aanklikken 1 min, akkoord of review 3 min, handeling 5 min. */
 function minutenVoor(w){ if(kanAntwoorden(w)) return 1; const s=String(w.soort||""); if(/akkoord|review|kosten|juridisch/i.test(s)) return 3; if(/actie|gegevens|instelling|back-up|praktijktest|test/i.test(s)) return 5; return 2; }
 function vak(cls,icoon,lbl,tekst){ if(!tekst) return null; const v=el("div","vak"+(cls?" "+cls:"")); const l=el("div","vlbl"); l.append(svg(icoon),lbl); v.append(l, el("div","vtxt",tekst)); return v; }
-function actieRij(w, open){
-  const p=w.prioriteit??9; const nieuw=isNieuw(w.bijgewerkt||w.sinds_iso);
-  const li=el("li","actie "+(p<=1?"u-hoog":p<=2?"u-mid":"u-laag")+(nieuw?" is-nieuw":"")); li.dataset.id="w:"+(w._id||w.vraag);
-  const stip=el("span","urg"); stip.title=p<=1?"Urgent":p<=2?"Binnenkort":"Geen haast"; li.append(stip);
-  const mid=el("div"); mid.style.minWidth="0"; const wat=el("div","wat",w.actie||w.wat||w.vraag); if(nieuw) wat.append(nieuwStip()); mid.append(wat);
-  const wn=el("div","wanneer"); const ws=el("span"); ws.append(svg("kalender"), " "+wanneerTekst(w)); wn.append(ws);
-  if(w.raakt_planning===true) wn.append(el("span",null,"raakt de planning"));
-  const nv=niveauVan(w); wn.append(el("span","pil n-"+nv, NIVEAU[nv]));
-  if(project==="alle"&&projectVan(w)!=="Thuisplanner") wn.append(el("span","pil f-gepland",projectVan(w)));
-  if(w._id) gidsPillen(w, wn);
-  mid.append(wn); li.append(mid);
-  const href=veiligeLink(w.link); const sessie=sessieLink(w.sessie_link);
-  if(href){ const a=el("a","ga"); a.href=href; a.target="_blank"; a.rel="noopener noreferrer"; a.append(w.link_tekst||"Openen", svg("extern")); li.append(a); }
-  else if(sessie){ const a=el("a","ga"); a.href=sessie; a.append(w.link_tekst||"Open de sessie", svg("pijl")); if(OP_TELEFOON) a.title="Sessielinks openen de Claude-app op je laptop"; li.append(a); }
-  else li.append(el("span","ga geen", w.link_tekst||"In de chat"));
-  /* Wat precies te doen: waar, en welke tekst je verstuurt (met kopieerknop). */
-  if(w.waar||w.stuur_tekst){
-    const st=el("div","stap-uitleg");
-    if(w.waar){ const q=el("div","waar"); q.append(el("b",null,"Waar: "), maskeer(w.waar)); st.append(q); }
-    if(w.stuur_tekst){
-      const rij=el("div","stuur");
-      if(bevatGeheim(w.stuur_tekst)) rij.append(el("span","stuurlbl","Verstuur deze tekst:"), el("div","geheimnoot","Deze tekst bevat iets dat op een geheime sleutel lijkt; het bord toont hem daarom niet. "+maskeer(w.stuur_tekst)));
-      else { const code=el("code","stuurtekst",w.stuur_tekst); code.tabIndex=0;
+/* Vereenvoudigde kaart (3 dec): korte titel, één regel 'wanneer', hoogstens twee regels uitleg, één hoofdknop,
+   'Gedaan', en de rest (uitstellen, parkeren, begeleiding of weblink als die niet de hoofdknop is) achter ⋯.
+   Waar, verstuurtekst, advies, gevolg van wachten en achtergrond staan achter 'Details'. In het focusvenster (open)
+   staat alles uitgeklapt. */
+/* Ingekorte tekst voor op de kaart (op een woordgrens); de volledige tekst staat dan onder 'Details'. */
+function kortTekst(t, n){ t=String(t||"").replace(/\s+/g," ").trim(); if(t.length<=n) return t; const k=t.slice(0,n); const i=k.lastIndexOf(" "); return (i>n*0.6?k.slice(0,i):k).replace(/[\s,.;:·–-]+$/,"")+"…"; }
+function titelVan(w){ return w.titel_kort||w.wat||w.actie||w.vraag||""; }
+function uitlegVan(w){ return w.kort||w.waarom||w.loopt_tekst||""; }
+function meerMenu(items){
+  const d=el("details","meer"); d.dataset.vast="meer"; const s=el("summary","meerknop","⋯"); s.setAttribute("aria-label","Meer acties"); s.title="Meer acties"; d.append(s);
+  const m=el("div","meermenu"); for(const x of items) if(x) m.append(x); d.append(m);
+  m.addEventListener("click",e=>{ if(e.target.closest("button,a")) d.open=false; });
+  return d;
+}
+function menuKnop(tekst, ico, klik, titel){ const b=el("button","menuitem"); b.type="button"; if(ico) b.append(svg(ico)); b.append(tekst); if(titel) b.title=titel; b.addEventListener("click",klik); return b; }
+function webKnop(w, cls){ const href=veiligeLink(w.link); if(!href) return null; const a=el("a",cls); a.href=href; a.target="_blank"; a.rel="noopener noreferrer"; a.append(w.link_tekst||"Openen", svg("extern")); return a; }
+function stapUitleg(w){
+  if(!w.waar&&!w.stuur_tekst) return null;
+  const st=el("div","stap-uitleg");
+  if(w.waar){ const q=el("div","waar"); q.append(el("b",null,"Waar: "), maskeer(w.waar)); st.append(q); }
+  if(w.stuur_tekst){
+    const rij=el("div","stuur");
+    if(bevatGeheim(w.stuur_tekst)) rij.append(el("span","stuurlbl","Verstuur deze tekst:"), el("div","geheimnoot","Deze tekst bevat iets dat op een geheime sleutel lijkt; het bord toont hem daarom niet. "+maskeer(w.stuur_tekst)));
+    else { const code=el("code","stuurtekst",w.stuur_tekst); code.tabIndex=0;
       const k=el("button","kopieer","Kopieer"); k.type="button";
       k.addEventListener("click",()=>{ const klaar=()=>{ k.textContent="Gekopieerd"; setTimeout(()=>k.textContent="Kopieer",2000); };
         try{ navigator.clipboard.writeText(w.stuur_tekst).then(klaar).catch(()=>selecteer(code)); }catch(e){ selecteer(code); } });
       rij.append(el("span","stuurlbl","Verstuur deze tekst:"), code, k); }
-      st.append(rij);
-    }
-    li.append(st);
+    st.append(rij);
   }
-  /* Ontwerp v5: het advies en het gevolg van wachten staan direct op de kaart (kort), de rest achter de uitklapper. */
-  if((w.advies||w.als_wachten) && !open){ const ag=el("div","aanbevolen");
-    if(w.advies){ const r=el("div"); r.append(el("b",null,"Aanbevolen: "), w.advies); ag.append(r); }
-    if(w.als_wachten){ const r=el("div","gevolg"); r.append(el("b",null,"Als je wacht: "), w.als_wachten); ag.append(r); }
-    li.append(ag); }
-  if(kanAntwoorden(w) && DB && w._id && !gemeld(w)) li.append(antwoordBlok(w));
-  else if(altijdMens(w)) li.append(el("div","akkoordnoot","Dit akkoord (commit, merge, uitrol, database of kosten) geef je in de chat van de sessie of op GitHub; de beveiliging van Claude laat dat niet via het bord lopen."));
+  return st;
+}
+function actieRij(w, open){
+  const p=w.prioriteit??9; const nieuw=isNieuw(w.bijgewerkt||w.sinds_iso);
+  const li=el("li","actie "+(p<=1?"u-hoog":p<=2?"u-mid":"u-laag")+(nieuw?" is-nieuw":"")+(open?"":" compact")); li.dataset.id="w:"+(w._id||w.vraag);
+  const stip=el("span","urg"); stip.title=p<=1?"Urgent":p<=2?"Binnenkort":"Geen haast"; li.append(stip);
+  const mid=el("div"); mid.style.minWidth="0"; const wat=el("div","wat",open?(w.actie||w.wat||w.vraag):titelVan(w)); if(nieuw) wat.append(nieuwStip()); mid.append(wat);
+  const wn=el("div","wanneer"); const ws=el("span"); ws.append(svg("kalender"), " "+wanneerTekst(w)); wn.append(ws);
+  if(open&&w.raakt_planning===true) wn.append(el("span",null,"raakt de planning"));
+  const nv=niveauVan(w); wn.append(el("span","pil n-"+nv, NIVEAU[nv]));
+  if(project==="alle"&&projectVan(w)!=="Thuisplanner") wn.append(el("span","pil f-gepland",projectVan(w)));
+  if(w._id) gidsPillen(w, wn);
+  mid.append(wn);
+  const uitleg=uitlegVan(w); const uitlegKort=kortTekst(uitleg,110); if(uitleg&&!open){ const u=el("div","kortuitleg",uitlegKort); if(uitlegKort!==uitleg) u.title=uitleg; mid.append(u); }
+  li.append(mid);
+  /* Rechts: de chatknop, op elke kaart. */
+  const knoppen=el("div","kaartknoppen"); knoppen.append(chatKnop(w)); li.append(knoppen);
+  const antwoorden=kanAntwoorden(w) && DB && w._id && !gemeld(w);
+  if(antwoorden) li.append(antwoordBlok(w, !open));
+  else if(altijdMens(w)&&open) li.append(el("div","akkoordnoot","Dit akkoord geef je in de chat van de sessie of op GitHub, niet via het bord."));
   const onder=el("div","onder");
   if(!gemeld(w)&&automatischKlaar(w)){ const g=el("span","gemeld"); g.append(svg("check"), "Alle stappen gecontroleerd · de regie zet hem in Historie"); onder.append(g); }
   else if(gemeld(w)){
-    const g=el("span","gemeld"); g.append(svg("check"), "Gemeld als gedaan "+(relatief(w.gemeld_op)||"")+" · de regie controleert en zet hem in Historie"); onder.append(g);
+    const g=el("span","gemeld"); g.append(svg("check"), "Gemeld als gedaan "+(relatief(w.gemeld_op)||"")+" · de regie controleert"); onder.append(g);
     if(DB && w._id){ const u=el("button","gedaan","Ongedaan maken"); u.type="button"; u.addEventListener("click",()=>zetGedaan(w,false)); onder.append(u); }
   }
-  if(w._id && !afgerond(w) && !nietMeerNodig(w)) onder.append(gidsKnop(w));
+  /* Eén hoofdknop: bij een besluit zijn de keuzes de hoofdactie; anders de weblink, of anders de begeleider. */
+  const gids=(w._id && !afgerond(w) && !nietMeerNodig(w))?gidsKnop(w):null;
+  const web=webKnop(w, antwoorden?"menuitem":"ga hoofdactie");
+  const menu=[];
+  if(antwoorden){ if(web) menu.push(web); if(gids){ gids.className="menuitem gidsknop"; menu.push(gids); } }
+  else if(web){ onder.append(web); if(gids){ gids.className="menuitem gidsknop"; menu.push(gids); } }
+  else if(gids){ gids.classList.add("hoofdactie"); onder.append(gids); }
   if(DB && w._id && !kanAntwoorden(w) && !afgerond(w)){
     const b=el("button","gedaan"); b.type="button"; b.append(svg("check"), "Gedaan");
     b.addEventListener("click", ()=>zetGedaan(w,true));
@@ -1429,14 +1550,21 @@ function actieRij(w, open){
   if(DB && w._id && !gemeld(w) && !beantwoord(w)){
     if(geparkeerd(w)){ const g=el("span","gemeld"); g.style.color="var(--zacht)"; g.append(svg("klok"), parkeerTekst(w)); onder.append(g);
       const b=el("button","gedaan","Nu oppakken"); b.type="button"; b.addEventListener("click",()=>parkeer(w,null)); onder.append(b); }
-    else onder.append(parkeerKnop(w));
+    else if(open) onder.append(parkeerKnop(w));
+    else menu.push(menuKnop("Morgenochtend","klok",()=>parkeer(w,ochtendOver(1)),"Uitstellen tot morgen 08:00"),
+      menuKnop("Volgende week","kalender",()=>parkeer(w,volgendeMaandag()),"Uitstellen tot maandag 08:00"),
+      menuKnop("Parkeer…",null,()=>openParkeer(w),"Tot een datum, mijlpaal of afhankelijkheid"));
   }
+  if(menu.length&&!open) onder.append(meerMenu(menu));
+  else for(const x of menu){ x.className=x.tagName==="A"?"gedaan":"gedaan"+(x.classList.contains("gidsknop")?" gidsknop":""); onder.append(x); }
+  /* Details: waar en hoe, advies, gevolg, planning en achtergrond. */
   const vk=el("div","vakken");
-  for(const v of [open?vak("advies","lamp","Advies",w.advies):null, vak("","vraag","Waarom",w.waarom), open?vak("","zandloper","Als je wacht",w.als_wachten):null, vak("","kalender","Planning",w.planning)]) if(v) vk.append(v);
-  const extra=tech([["Toelichting",w.toelichting],["Van",w.van],["Sinds",w.sinds],["Soort",w.soort]]);
-  if(vk.childNodes.length||extra){
-    if(open){ if(vk.childNodes.length) onder.append(vk); if(extra) onder.append(extra); }
-    else { const d=el("details","tech"); d.append(el("summary",null,"Advies en toelichting")); if(vk.childNodes.length) d.append(vk); if(extra){ extra.querySelector("summary").textContent="Achtergrond"; d.append(extra);} onder.append(d); }
+  for(const v of [vak("advies","lamp","Advies",w.advies), (open||uitleg!==w.waarom||uitlegKort!==uitleg)?vak("","vraag","Waarom",w.waarom):null, vak("","zandloper","Als je wacht",w.als_wachten), vak("","kalender","Planning",w.planning)]) if(v) vk.append(v);
+  const su=stapUitleg(w);
+  const extra=tech([["Toelichting",w.toelichting],["Loopt",w.loopt_tekst&&(uitleg!==w.loopt_tekst||uitlegKort!==uitleg)?w.loopt_tekst:null],["Raakt de planning",w.raakt_planning===true?"ja":null],["Van",w.van],["Sinds",w.sinds],["Soort",w.soort]]);
+  if(su||vk.childNodes.length||extra){
+    if(open){ if(su) li.append(su); if(vk.childNodes.length) onder.append(vk); if(extra) onder.append(extra); }
+    else { const d=el("details","tech details"); d.dataset.vast="details"; d.append(el("summary",null,"Details")); if(su) d.append(su); if(vk.childNodes.length) d.append(vk); if(extra){ extra.querySelector("summary").textContent="Achtergrond"; d.append(extra);} onder.append(d); }
   }
   if(onder.childNodes.length) li.append(onder);
   return li;
@@ -1449,11 +1577,11 @@ function tekenLoopt(){
     const mid=el("div"); mid.style.minWidth="0"; mid.append(el("div","wat",p.naam)); const wn=el("div","wanneer"); wn.append(pil(faseVan(p))); if(p.wacht_op) wn.append(el("span",null,"wacht op: "+p.wacht_op)); const r=relatief(p.bijgewerkt); if(r) wn.append(el("span",null,"bijgewerkt "+r)); mid.append(wn);
     li.append(mid); ul.append(li); }
   for(const w of l){ const li=el("li","actie u-laag"); li.dataset.id="l:"+(w._id||""); li.append(el("span","urg"));
-    const mid=el("div"); mid.style.minWidth="0"; mid.append(el("div","wat",w.wat||w.vraag));
+    const mid=el("div"); mid.style.minWidth="0"; mid.append(el("div","wat",titelVan(w)));
     const a=beantwoord(w)?antwoordVan(w):null;
     if(a){ mid.append(el("div","wanneer","Jouw antwoord ("+(relatief(a.op)||"zojuist")+"): “"+a.tekst+"” · de regie stuurt het door naar de sessie"));
       if(DB&&w._id){ const u=el("button","gedaan","Antwoord intrekken"); u.type="button"; u.style.marginTop="4px"; u.addEventListener("click",()=>trekAntwoordIn(w)); mid.append(u); } }
-    else mid.append(el("div","wanneer","Akkoord gegeven · loopt"+(w.loopt_tekst?(" · "+w.loopt_tekst):"")));
+    else mid.append(el("div","wanneer kortuitleg","Akkoord gegeven · loopt"+(w.loopt_tekst?(" · "+w.loopt_tekst):"")));
     li.append(mid); ul.append(li); }
 }
 /* Wat op Bas wacht ("Jij: …", "Jouw …") staat al bij zijn acties; dat is geen blokkade. */
@@ -1509,7 +1637,7 @@ function tekenTodo(){
     const groep=lijst.filter(x=>groepVan(x.leden?x.leden[0]:x)===k); if(!groep.length) continue;
     const sec=el("div"); const kop=el("div","groeplabel"); kop.append(l, el("span","n","("+groep.length+")")); sec.append(kop);
     const ul=el("ul","acties"); for(const x of groep) ul.append(rij(x)); sec.append(ul);
-    if(k==="later"){ const d=el("details","blok"); d.dataset.vast="later"; d.append(el("summary",null,"Later ("+groep.length+")"), ul); box.append(d); }
+    if(k!=="vandaag"){ const d=el("details","blok"); d.dataset.vast=k; d.append(el("summary",null,l+" ("+groep.length+")"), ul); box.append(d); }
     else box.append(sec);
   }
 }
@@ -1522,16 +1650,16 @@ function tekenDagstart(){
   const t=document.getElementById("dagtitel");
   t.textContent=!S.geladen?"De stand wordt geladen…":open.length?(open.length===1?"Eén actie wacht op jou":open.length+" acties wachten op jou"):"Je hoeft nu niets te doen";
   const z=document.getElementById("dagzin"); z.textContent=m.dag_samenvatting||m.schema_toelichting||(S.geladen?"De regie vult de samenvatting van vandaag in bij de ochtendronde.":"");
-  const mk=document.getElementById("meerlezen"); mk.hidden=(z.textContent.length<260); mk.textContent=z.classList.contains("ingeklapt")?"Lees verder":"Minder";
+  const mk=document.getElementById("meerlezen"); mk.hidden=(z.textContent.length<160); mk.textContent=z.classList.contains("ingeklapt")?"Lees verder":"Minder";
   const min=open.reduce((s,w)=>s+minutenVoor(w),0);
   document.getElementById("start-tel").textContent=open.length; document.getElementById("startknop").disabled=!open.length;
   document.getElementById("start-tel-mobiel").textContent=open.length; document.getElementById("startknop-mobiel").disabled=!open.length;
-  document.getElementById("schatting").textContent=open.length?("Schatting: ~"+min+" min (vuistregel per soort actie)"):"Geen acties open";
+  document.getElementById("schatting").textContent=open.length?("~"+min+" min"):"Geen acties open";
   /* vier soorten werk */
   const lopend=lopendeActies().length + S.pakketten.filter(zelfstandigLopend).length;
   const blok=blokkades().length; const vandaagAf=afgerondSinds(Math.max(1,(nu-new Date(dagSleutel(nu)+"T00:00:00"))) ).length;
   const so=document.getElementById("soorten"); so.replaceChildren();
-  for(const [cls,n,l,titel,doel] of [["jouw",open.length,"Jouw acties","Wacht op jou","sec-aandacht"],["loopt",lopend,"Loopt zelfstandig","Lopende acties, en pakketten in bouw, test, review of uitrol die niet op jou wachten en niet vastzitten","loopt-blok"],["blok",blok,"Blokkades","Expliciet geblokkeerd, mislukte uitvoering, of werk dat op een ander wacht en 2 dagen stilstaat","blok-blok"],["af",vandaagAf,"Vandaag afgerond","Gebeurtenissen in Historie van vandaag","p-historie"]]){
+  for(const [cls,n,l,titel,doel] of [["jouw",open.length,"Jouw acties","Wacht op jou","sec-aandacht"],["loopt",lopend,"Wacht op anderen","Lopende acties, en pakketten in bouw, test, review of uitrol die niet op jou wachten en niet vastzitten","loopt-blok"],["blok",blok,"Blokkades","Expliciet geblokkeerd, mislukte uitvoering, of werk dat op een ander wacht en 2 dagen stilstaat","blok-blok"],["af",vandaagAf,"Vandaag afgerond","Gebeurtenissen in Historie van vandaag","p-historie"]]){
     const b=el("button","soort "+cls); b.type="button"; b.title=titel; b.append(el("span","n",n), el("span","l",l));
     b.addEventListener("click",()=>{ if(doel==="p-historie"){ kiesTab("historie"); return; } const d=document.getElementById(doel); if(d.tagName==="DETAILS"){ if(d.hidden) return; d.open=true; } d.scrollIntoView({behavior:"smooth",block:"start"}); });
     so.append(b); }
@@ -1546,7 +1674,7 @@ function tekenDagstart(){
   /* Lopende taken: wat zelfstandig loopt, kort; doorklikken naar het tabblad Lopende taken. */
   const lk=document.getElementById("lopend-kort"); lk.replaceChildren();
   const loop=S.pakketten.filter(zelfstandigLopend).sort((a,b)=>String(b.bijgewerkt||"").localeCompare(String(a.bijgewerkt||""))).slice(0,3);
-  if(loop.length){ lk.append(el("div","ilbl","Loopt nu zelfstandig"));
+  if(false&&loop.length){ lk.append(el("div","ilbl","Loopt nu zelfstandig"));
     for(const p of loop){ const b=el("button","lopendrij"); b.type="button"; b.append(el("span","titel",p.naam), pil(faseVan(p))); const r=relatief(p.bijgewerkt); if(r) b.append(el("span","meta","bijgewerkt "+r));
       b.addEventListener("click",()=>ga({tab:"werk", id:"p:"+(p._id||p.naam)})); lk.append(b); } }
   const sessies=Array.isArray(S.sessies?.lijst)?S.sessies.lijst:[]; const bezig=sessies.filter(s=>/bezig|actief/i.test(s.status||"")).length; const wachtJou=sessies.filter(s=>/wacht op jou/i.test(s.status||"")).length;
@@ -1569,10 +1697,18 @@ function risicos(){
   return uit;
 }
 function tekenRisico(){
-  const l=risicos(); const sec=document.getElementById("sec-risico"); sec.hidden=!l.length; document.getElementById("n-risico").textContent=l.length?"("+l.length+")":"";
-  const ul=document.getElementById("radar"); ul.replaceChildren();
-  for(const r of l.slice(0,6)){ const li=el("li",r.ernst==="stop"?"stop":""); const t=el("div"); t.append(el("div","wat",r.wat), el("div","waarom",r.waarom)); li.append(t);
-    if(r.tab){ li.style.cursor="pointer"; li.addEventListener("click",()=>kiesTab(r.tab)); } ul.append(li); }
+  /* Standaard alleen urgente risico's (rood: datum voorbij of vandaag, mijlpaal achter, stille regie); de rest uitklapbaar. */
+  const l=risicos(); const actieUrgent=l.filter(r=>r.ernst==="stop"&&r.doel);
+  const urgent=l.filter(r=>r.ernst==="stop"&&!r.doel), rest=[...actieUrgent,...l.filter(r=>r.ernst!=="stop")];
+  if(actieUrgent.length) urgent.push({ernst:"stop", wat:actieUrgent.length===1?"1 actie op of over haar uiterste datum":actieUrgent.length+" acties op of over hun uiterste datum", waarom:"Staan rood gemarkeerd in je lijst", naar:"sec-aandacht"});
+  const sec=document.getElementById("sec-risico"); sec.hidden=!l.length; document.getElementById("n-risico").textContent="";
+  const ul=document.getElementById("radar"); ul.replaceChildren(); if(!urgent.length&&rest.length) ul.append(el("li","rustig","Geen urgente risico's."));
+  const mb=document.getElementById("radar-meer-blok"); mb.hidden=!rest.length; document.getElementById("n-radar-meer").textContent=rest.length;
+  const um=document.getElementById("radar-meer"); um.replaceChildren();
+  for(const [doel,lijst] of [[ul,urgent],[um,rest]]) for(const r of lijst.slice(0,12)){ const li=el("li",r.ernst==="stop"?"stop":""); const t=el("div"); t.append(el("div","wat",r.wat), el("div","waarom",r.waarom)); li.append(t);
+    if(r.tab){ li.style.cursor="pointer"; li.addEventListener("click",()=>kiesTab(r.tab)); }
+    if(r.naar){ li.style.cursor="pointer"; li.addEventListener("click",()=>document.getElementById(r.naar).scrollIntoView({behavior:"smooth",block:"start"})); }
+    doel.append(li); }
 }
 
 /* ---------- projecten (uitzonderingsgestuurd) ---------- */
@@ -1682,8 +1818,9 @@ function tekenKosten(){
   const open=kv.filter(w=>w.status!=="afgehandeld"), besloten=kv.filter(w=>w.status==="afgehandeld");
   for(const w of open){ const r=el("div","kostenrij"); r.append(el("div",null,w.wat||w.vraag), el("span","pil s-let","open")); box.append(r); }
   for(const w of besloten){ const r=el("div","kostenrij"); const l=el("div"); l.append(el("div",null,w.wat||w.vraag)); if(w.besluit) l.append(el("div","meta",w.besluit)); r.append(l, el("span","pil s-ok","besloten")); box.append(r); }
+  const nOpen=open.length; document.getElementById("n-kosten").textContent=nOpen?"("+nOpen+" open)":"";
   if(!box.childNodes.length) box.append(el("div","kort","Geen kosten vastgelegd."));
-  box.append(el("div","zijnoot","Niet beschikbaar: het verbruik van Claude, Codex, Gemini en ChatGPT; daarvoor is nog geen gekoppelde bron. Extra kosten vragen altijd jouw akkoord."));
+  box.append(el("div","zijnoot","Niet beschikbaar: het verbruik van Claude, Codex, Gemini en ChatGPT (nog geen gekoppelde bron)."));
 }
 
 /* ---------- tabbladen ---------- */
@@ -1715,7 +1852,7 @@ window.addEventListener("hashchange",tabUitHash);
 /* ---------- vandaag: telefoon ---------- */
 function tekenTelefoon(){
   const ul=document.getElementById("telefoon"); ul.replaceChildren(); const lijst=Array.isArray(S.meta?.telefoon)?S.meta.telefoon:[];
-  document.getElementById("sec-telefoon").hidden=project==="Regiebord";
+  document.getElementById("sec-telefoon").hidden=project==="Regiebord"; document.getElementById("n-telefoon").textContent=lijst.length;
   if(!lijst.length) return leeg(ul,"Nog niets gepland voor je telefoon.");
   for(const t of lijst){
     const li=el("li","kaart"); const r=el("div","rij"); const links=el("div","links"); const ic=el("div","ico"); ic.append(svg("telefoon"));
@@ -2135,6 +2272,9 @@ function bundelRij(g){
   mid.append(el("div","wat",g.bundel), el("div","wanneer",g.leden.length+" samenhangende acties · samen in één keer af te handelen"));
   const ul=el("ul","bundelleden"); for(const w of g.leden){ const x=el("li"); if(w._id) x.dataset.id="w:"+w._id; x.append(el("span",null,w.wat||w.vraag||w.actie)); const nv=niveauVan(w); x.append(el("span","pil n-"+nv,NIVEAU[nv])); ul.append(x); }
   mid.append(ul); li.append(mid);
+  /* Wijzen alle leden naar dezelfde chat (of hebben ze er allemaal geen), dan krijgt de bundel ook de chatknop. */
+  const doelen=new Set(g.leden.map(w=>{ const d=chatDoel(w); return d.id||d.fout; }));
+  if(doelen.size===1){ const k=el("div","kaartknoppen"); k.append(chatKnop(g.leden[0])); li.append(k); }
   const onder=el("div","onder"); const b=el("button","knop hoofd"); b.type="button"; b.append(svg("kompas"),"Handel de bundel af");
   b.addEventListener("click",()=>openGids(g.leden.map(w=>w._id))); onder.append(b); li.append(onder);
   return li;
@@ -2267,6 +2407,10 @@ function tekenTestGidsKnop(){
   const l=testsVoorGids(); const open=l.filter(testOpen).length; b.hidden=!l.length;
   b.replaceChildren(svg("kompas"), open?(open===l.length?"Begeleid mij door de tests ("+open+")":"Verder met de tests ("+open+" open)"):"Alle tests gedaan · terugkijken");
 }
+
+/* ⋯-menu's: een klik ernaast of Esc sluit ze. */
+document.addEventListener("click",e=>{ for(const d of document.querySelectorAll("details.meer[open]")) if(!d.contains(e.target)) d.open=false; });
+document.addEventListener("keydown",e=>{ if(e.key!=="Escape") return; const d=document.querySelector("details.meer[open]"); if(d){ d.open=false; d.querySelector("summary").focus(); e.stopPropagation(); } },true);
 
 /* ---------- vensters ---------- */
 /* Vensters: de pagina erachter is `inert` (geen Tab-focus, niet aan te tikken), met een stapel voor de vorige focus. */
@@ -2494,8 +2638,11 @@ function tekenAppstatus(){
   const pk=S.pakketten.filter(x=>projectVan(x)===naam).map(p=>({p, s:onderdeelStatus(p)}))
     .sort((a,b)=>ONDERDEEL_ORDE[a.s[0]]-ONDERDEEL_ORDE[b.s[0]]||String(b.p.bijgewerkt||"").localeCompare(String(a.p.bijgewerkt||"")));
   if(pk.length){
+    const dd=el("details","onderdelenblok"); dd.dataset.vast="onderdelen"; const sm=el("summary");
+    const nBlok=pk.filter(x=>x.s[0]==="blok").length, nWacht=pk.filter(x=>x.s[0]==="wacht").length;
+    sm.append("Onderdelen ("+pk.length+")"); if(nBlok) sm.append(el("span","badge blok",nBlok+" geblokkeerd")); if(nWacht) sm.append(el("span","badge wacht",nWacht+" wacht op akkoord")); dd.append(sm); box.append(dd);
     const kop=el("div","onderdelen-kop"); kop.append(el("span","ilbl","Onderdelen · verkeerslicht"));
-    const lg=el("div","verkeerslegenda"); for(const [c,l] of [["gereed","Gereed"],["test","In bouw of test"],["wacht","Wacht op akkoord"],["blok","Geblokkeerd"]]){ const s=el("span"); s.append(el("span","licht "+c), l); lg.append(s); } kop.append(lg); box.append(kop);
+    const lg=el("div","verkeerslegenda"); for(const [c,l] of [["gereed","Gereed"],["test","In bouw of test"],["wacht","Wacht op akkoord"],["blok","Geblokkeerd"]]){ const s=el("span"); s.append(el("span","licht "+c), l); lg.append(s); } kop.append(lg); dd.append(kop);
     const ul=el("ul","onderdeellijst"); const lopend=pk.filter(x=>x.s[0]!=="gereed"&&x.s[0]!=="gepland").slice(0,6);
     const recent=pk.filter(x=>x.s[0]==="gereed").slice(0,Math.max(2,6-lopend.length)); /* gereed: alleen de meest recente, voor rust */
     for(const {p,s} of [...lopend,...recent]){ const li=el("li"); const b=el("button","onderdeel"); b.type="button";
@@ -2503,8 +2650,8 @@ function tekenAppstatus(){
       const r=el("span","rechts"); const fs=el("span","fasestap"); fs.setAttribute("aria-hidden","true"); const fi=FASEN.findIndex(f=>f[0]===faseVan(p)); FASEN.forEach((f,n)=>fs.append(el("i",n<=fi&&n>0?"aan":""))); r.append(fs, el("span","badge "+s[0],s[1])); b.append(r);
       const zin=p.wacht_op&&s[0]!=="gereed"&&String(p.wacht_op).trim()?("Wacht op: "+p.wacht_op):(p.kort||p.stand_tekst||""); if(zin) b.append(el("span","zin",zin));
       b.addEventListener("click",()=>ga({tab:"werk", id:"p:"+(p._id||p.naam)})); li.append(b); ul.append(li); }
-    box.append(ul);
-    const rest=pk.length-lopend.length-recent.length; if(rest>0){ const mb=el("button","meerlezen meeronderdelen","Alle "+pk.length+" onderdelen in Lopende taken →"); mb.type="button"; mb.addEventListener("click",()=>kiesTab("werk")); box.append(mb); }
+    dd.append(ul);
+    const rest=pk.length-lopend.length-recent.length; if(rest>0){ const mb=el("button","meerlezen meeronderdelen","Alle "+pk.length+" onderdelen in Lopende taken →"); mb.type="button"; mb.addEventListener("click",()=>kiesTab("werk")); dd.append(mb); }
   }
 }
 

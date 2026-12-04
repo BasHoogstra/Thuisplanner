@@ -27,9 +27,13 @@ test.describe("regiebord", () => {
 
   test("risicoradar, projecten, kosten en snelkoppelingen tonen alleen echte bronnen", async ({ page }) => {
     await openBord(page);
-    await expect(page.locator("#radar")).toContainText("Kleurkeuze voor de knop");
-    await expect(page.locator("#radar")).toContainText("Testmijlpaal");
-    await expect(page.locator("#radar")).toContainText("Oude stap (test)");
+    // standaard alleen urgent: acties over hun datum als één regel; de rest achter 'Andere risico's'
+    await expect(page.locator("#radar")).toContainText("1 actie op of over haar uiterste datum");
+    await expect(page.locator("#radar-meer")).toBeHidden();
+    await page.locator("#radar-meer-blok > summary").click();
+    await expect(page.locator("#radar-meer")).toContainText("Kleurkeuze voor de knop");
+    await expect(page.locator("#radar-meer")).toContainText("Testmijlpaal");
+    await expect(page.locator("#radar-meer")).toContainText("Oude stap (test)");
     await expect(page.locator("#projecten")).toContainText("Regiebord");
     await expect(page.locator("#kosten")).toContainText("Databaseabonnement");
     await expect(page.locator("#kosten")).toContainText("Niet beschikbaar");
@@ -148,7 +152,10 @@ test.describe("regiebord", () => {
     const rij = page.locator('#todo [data-id="w:akkoord-keuzes"]');
     await expect(rij.locator(".pil.n-mens")).toHaveText("Jouw besluit");
     await expect(rij.locator(".keuze")).toHaveCount(0);
-    await expect(rij.locator(".akkoordnoot")).toContainText("in de chat van de sessie of op GitHub");
+    // de algemene waarschuwing staat één keer boven de acties, niet op elke kaart
+    await expect(rij.locator(".akkoordnoot")).toHaveCount(0);
+    await expect(page.locator("#veilignoot")).toContainText("in de chat of op GitHub");
+    await expect(page.locator(".akkoordnoot:visible")).toHaveCount(0);
   });
 
   test("intrekken weigert als de regie het antwoord al doorstuurde", async ({ page }) => {
@@ -166,6 +173,7 @@ test.describe("regiebord", () => {
   test("een half getypt antwoord blijft staan als de gegevens verversen", async ({ page }) => {
     await openBord(page);
     const veld = page.locator('#aandacht [data-id="w:besluit-kleur"] textarea.antwoordtekst');
+    await page.locator('#aandacht [data-id="w:besluit-kleur"]').getByText("Ander antwoord typen").click();
     await veld.fill("Paars, graag");
     await veld.blur();
     await page.evaluate(() => window.__zetDoc("meta/stand", { dag_samenvatting: "Nieuwe samenvatting" }));
@@ -199,6 +207,7 @@ test.describe("regiebord", () => {
   test("parkeren tot morgen haalt een actie uit de lijst en zet hem bij Geparkeerd", async ({ page }) => {
     await openBord(page);
     const rij = page.locator('#aandacht [data-id="w:actie-instelling"]');
+    await rij.getByLabel("Meer acties").click();
     await rij.getByRole("button", { name: "Parkeer" }).click();
     await expect(page.locator("#parkeer")).toBeVisible();
     await page.locator("#parkeer").getByRole("button", { name: "Tot morgen" }).click();
@@ -216,11 +225,13 @@ test.describe("regiebord", () => {
   test("parkeren tot een mijlpaal en tot een afhankelijkheid", async ({ page }) => {
     await openBord(page);
     // tot een mijlpaal: krijgt de mijlpaaldatum, zodat het vanzelf terugkomt
+    await page.locator('#aandacht [data-id="w:actie-instelling"]').getByLabel("Meer acties").click();
     await page.locator('#aandacht [data-id="w:actie-instelling"]').getByRole("button", { name: "Parkeer" }).click();
     await page.locator("#parkeer").getByRole("button", { name: /Testmijlpaal/ }).click();
     await expect.poll(async () => (await writes(page)).findLast((w) => w.pad === "wacht/actie-instelling")?.data.geparkeerd_tot_voorwaarde).toBe("mijlpaal Testmijlpaal");
     expect((await writes(page)).findLast((w) => w.pad === "wacht/actie-instelling").data.geparkeerd_tot).toBeTruthy();
     // tot een afhankelijkheid: alleen de voorwaarde; de regie zet het terug
+    await page.locator('#aandacht [data-id="w:akkoord-merge"]').getByLabel("Meer acties").click();
     await page.locator('#aandacht [data-id="w:akkoord-merge"]').getByRole("button", { name: "Parkeer" }).click();
     await page.locator("#parkeer-af").fill("#2 is gemerged");
     await page.locator("#parkeer").getByRole("button", { name: "Parkeer", exact: true }).click();
@@ -315,7 +326,8 @@ test.describe("regiebord", () => {
     await expect(page.locator("#logboek")).toBeVisible();
     await expect(page.locator("#logboek")).toContainText("PR #1 gemerged (test)");
     // lopende taken op het overzicht
-    await expect(page.locator("#lopend-kort")).toContainText("Formulier (test)");
+    // wat bij anderen loopt staat apart, achter 'Wacht op anderen' (de tegel springt erheen)
+    await expect(page.locator("#soorten")).toContainText("Wacht op anderen");
     if (info.project.name === "desktop") {
       await page.locator("#rustknop").click();
       await expect(page.locator(".zijkolom")).toBeHidden();
@@ -343,12 +355,17 @@ test.describe("regiebord", () => {
     await expect(page.locator("#focus-teller")).toContainText("2 van 4");
   });
 
-  test("ontwerp v5: aanbevolen en gevolg op de kaart, uitstellen in één tik, weekoverzicht", async ({ page }, info) => {
+  test("vereenvoudigd: advies onder Details, uitstellen via het ⋯-menu, weekoverzicht", async ({ page }, info) => {
     await openBord(page);
     const kaart = page.locator('#aandacht [data-id="w:besluit-kleur"]');
-    await expect(kaart.locator(".aanbevolen")).toContainText("Groen past bij de huisstijl.");
-    // één tik: volgende week
-    await page.locator('#aandacht [data-id="w:actie-instelling"]').getByRole("button", { name: "Volgende week" }).click();
+    await expect(kaart.locator(".vak.advies")).toBeHidden();
+    await kaart.getByText("Details", { exact: true }).click();
+    await expect(kaart.locator(".vak.advies")).toContainText("Groen past bij de huisstijl.");
+    // uitstellen zit in het ⋯-menu
+    const ia = page.locator('#aandacht [data-id="w:actie-instelling"]');
+    await expect(ia.getByRole("button", { name: "Volgende week" })).toBeHidden();
+    await ia.getByLabel("Meer acties").click();
+    await ia.getByRole("button", { name: "Volgende week" }).click();
     await expect.poll(async () => (await writes(page)).find((w) => w.pad === "wacht/actie-instelling")?.data.geparkeerd_tot ?? null).not.toBeNull();
     const tot = new Date((await writes(page)).find((w) => w.pad === "wacht/actie-instelling").data.geparkeerd_tot);
     expect(tot.getDay()).toBe(1); // maandag
@@ -477,6 +494,9 @@ test.describe("regiebord", () => {
     // mijlpaalstrip: mijlpalen plus acceptatietests (1 nu te testen, nog niet gedaan)
     await expect(s.locator(".mstap").last()).toContainText("0 / 1 gedaan");
     // verkeerslicht: geblokkeerd en wacht op akkoord eerst, met badge
+    // de onderdelenlijst staat achter een uitklapper; de samenvatting toont wat aandacht vraagt
+    await expect(s.locator(".onderdelenblok > summary")).toContainText("1 geblokkeerd");
+    await s.locator(".onderdelenblok > summary").click();
     await expect(s.locator(".onderdeel .badge").first()).toHaveText("Geblokkeerd");
     await expect(s.locator(".onderdeel", { hasText: "Agenda (test)" }).locator(".badge")).toHaveText("Wacht op akkoord");
     // klikken op een onderdeel opent het in Lopende taken
