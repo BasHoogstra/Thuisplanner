@@ -37,15 +37,6 @@ create index uitnodigingsmail_tellingen_gevraagd_idx on private.uitnodigingsmail
 alter table private.uitnodigingsmail_tellingen enable row level security;
 revoke all on table private.uitnodigingsmail_tellingen from public, anon, authenticated;
 
--- Wat er de afgelopen 24 uur al in de wachtrij stond, telt mee. Eerst de wachtrij vergrendelen tegen schrijven (lezen
--- kan nog), tot het einde van deze migratie (één transactie): anders kan er tussen het vullen en de trigger hieronder
--- een mail bijkomen die nergens wordt geteld (Codex-review PR #97).
-lock table private.uitnodigingsmails in share row exclusive mode;
-insert into private.uitnodigingsmail_tellingen (mail_id, aanvrager, ontvanger_hmac, gevraagd)
-  select m.id, m.aanvrager, m.ontvanger_hmac, m.gevraagd from private.uitnodigingsmails m
-  where m.gevraagd > now() - interval '24 hours' and m.status not in ('vervallen', 'daglimiet')
-    and (m.aanvrager is not null or m.ontvanger_hmac is not null);
-
 -- Bijhouden bij elke nieuwe mail in de wachtrij, en weghalen als hij alsnog niet meetelt ('vervallen').
 create function private.uitnodigingsmail_tellen()
 returns trigger language plpgsql security definer set search_path = '' as $$
@@ -60,8 +51,21 @@ begin
   end if;
   return null;
 end $$;
-create trigger uitnodigingsmail_tellen after insert or update of status on private.uitnodigingsmails
-  for each row execute function private.uitnodigingsmail_tellen();
+
+-- Vullen met wat er de afgelopen 24 uur al in de wachtrij stond, en dan de trigger. Samen in één do-blok (één
+-- transactie, ook als de migratie zelf niet in een transactie draait), met eerst een slot op de wachtrij tegen schrijven
+-- (lezen kan nog) tot de trigger staat: anders kan er tussen het vullen en de trigger een mail bijkomen die nergens
+-- wordt geteld (Codex-review PR #97).
+do $$
+begin
+  lock table private.uitnodigingsmails in share row exclusive mode;
+  insert into private.uitnodigingsmail_tellingen (mail_id, aanvrager, ontvanger_hmac, gevraagd)
+    select m.id, m.aanvrager, m.ontvanger_hmac, m.gevraagd from private.uitnodigingsmails m
+    where m.gevraagd > now() - interval '24 hours' and m.status not in ('vervallen', 'daglimiet')
+      and (m.aanvrager is not null or m.ontvanger_hmac is not null);
+  create trigger uitnodigingsmail_tellen after insert or update of status on private.uitnodigingsmails
+    for each row execute function private.uitnodigingsmail_tellen();
+end $$;
 
 -- Ongewijzigd (dezelfde vergrendelingen in dezelfde volgorde), behalve waar geteld wordt: het register.
 create or replace function private.uitnodigingsmail_plek(p_aanvrager uuid, p_ontvanger text)

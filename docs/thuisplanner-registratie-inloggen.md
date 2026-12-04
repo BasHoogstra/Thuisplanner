@@ -1018,7 +1018,9 @@ Drie bevindingen op de eerste versie van deze migratie, plus één fout uit de C
    aanbieder.
 3. **Een gat bij het vullen van het register.** Bij een uitrol terwijl de app draait kon er tussen het vullen en het
    plaatsen van de trigger een mail bijkomen die nergens werd geteld. Nu vergrendelt de migratie de wachtrij eerst
-   tegen schrijven (`share row exclusive`, lezen kan nog), tot het einde van de migratie (één transactie).
+   tegen schrijven (`share row exclusive`, lezen kan nog), en vult ze het register en plaatst ze de trigger in één
+   `do`-blok: één transactie, ook waar de migratie zelf niet in een transactie draait (de lokale `supabase start`
+   weigert een los `lock table` daarom).
 4. **AVG (CI, `verwijderen.test.mjs`).** Na het verwijderen van een account stond de account-id nog in het register.
    Nu verwijst `aanvrager` naar het account met `on delete set null`, zoals in de wachtrij: de id verdwijnt meteen, de
    rij telt alleen nog voor de ontvanger (die HMAC is geen gegeven van de verwijderde persoon).
