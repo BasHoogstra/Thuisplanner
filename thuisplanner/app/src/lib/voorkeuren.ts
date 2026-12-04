@@ -18,18 +18,30 @@ export interface Voorkeuren {
   overzicht: Record<OverzichtDeel, boolean>;
   agendaWeergave: AgendaWeergave;
   agendaWie: AgendaWie;
+  /** Pushmeldingen (ontwerp pushmeldingen §3.3): de platte sleutels `meldingen.*`, elk met zijn standaard. */
+  meldingen: Meldingvoorkeuren;
 }
-
-export const STANDAARD: Voorkeuren = Object.freeze({
-  startscherm: 'vandaag',
-  overzicht: Object.freeze({ afspraken: true, taken: true, boodschappen: true, verder: true }),
-  agendaWeergave: 'week',
-  agendaWie: 'iedereen',
-}) as Voorkeuren;
 
 export const OVERZICHT_DELEN: OverzichtDeel[] = ['afspraken', 'taken', 'boodschappen', 'verder'];
 
-/** Elke sleutel met zijn toegestane waarden. Dezelfde lijst staat in de database (private.voorkeur_geldig). */
+/** Alle tijden per kwartier van `van` tot en met `tot` ("HH:MM"), voor de meldingentijden (contract pushmeldingen §2). */
+export function kwartieren(van: string, tot: string): string[] {
+  const min = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+  const uit: string[] = [];
+  for (let m = min(van); m <= min(tot); m += 15) uit.push(`${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`);
+  return uit;
+}
+
+/** Hele-dagafspraken: "op de dag" 06:00–11:00, "de avond ervoor" 18:00–22:00 (ontwerp §3.3). */
+export const HELEDAG_TIJDEN = { dag: kwartieren('06:00', '11:00'), avond: kwartieren('18:00', '22:00') } as const;
+const DAGTIJDEN = kwartieren('06:00', '21:00');
+const HELE_DAG_RONDOM = kwartieren('00:00', '23:45');
+
+/**
+ * Elke sleutel met zijn toegestane waarden. Dezelfde lijst staat in de database (private.voorkeur_geldig); een
+ * contracttest (supabase/tests, spoor 1a) vergelijkt die twee. De `meldingen.*`-sleutels volgen het contract van de
+ * pushmeldingen (docs/thuisplanner-pushmeldingen-contract.md §2).
+ */
 export const SLEUTELS = {
   startscherm: ['vandaag', 'agenda', 'taken', 'boodschappen'],
   'overzicht.afspraken': [true, false],
@@ -38,10 +50,77 @@ export const SLEUTELS = {
   'overzicht.verder': [true, false],
   'agenda.weergave': ['dag', 'week', 'maand', 'taken'],
   'agenda.wie': ['iedereen', 'ik'],
-} as const satisfies Record<string, readonly (string | boolean)[]>;
+  'meldingen.aan': [true, false],
+  'meldingen.afspraken': [true, false],
+  'meldingen.afspraken.vooraf': [0, 5, 10, 15, 30, 60, 120, 1440],
+  'meldingen.afspraken.heledag': ['uit', 'dag', 'avond'],
+  'meldingen.afspraken.heledag.tijd': [...HELEDAG_TIJDEN.dag, ...HELEDAG_TIJDEN.avond],
+  'meldingen.taken': [true, false],
+  'meldingen.taken.tijd': DAGTIJDEN,
+  'meldingen.toegewezen': [true, false],
+  'meldingen.jaarlijks': [true, false],
+  'meldingen.jaarlijks.vooraf': [0, 1, 7],
+  'meldingen.jaarlijks.tijd': DAGTIJDEN,
+  'meldingen.vakantie': [true, false],
+  'meldingen.vakantie.vooraf': [1, 3, 7],
+  'meldingen.vakantie.tijd': DAGTIJDEN,
+  'meldingen.stil': [true, false],
+  'meldingen.stil.van': HELE_DAG_RONDOM,
+  'meldingen.stil.tot': HELE_DAG_RONDOM,
+  'meldingen.inhoud': ['kort', 'details'],
+} as const satisfies Record<string, readonly (string | boolean | number)[]>;
 
 export type Sleutel = keyof typeof SLEUTELS;
 export type Waarde<S extends Sleutel> = (typeof SLEUTELS)[S][number];
+export type WaardeVan = string | boolean | number;
+
+/** De sleutels van de pushmeldingen; `reset_preferences('meldingen')` haalt precies deze weg. */
+export type MeldingSleutel = Extract<Sleutel, `meldingen.${string}`>;
+export type Meldingvoorkeuren = { [S in MeldingSleutel]: Waarde<S> };
+
+/** De standaarden van ontwerp §3.3. Ontbreekt een sleutel, dan geldt deze (geen backfill nodig). */
+export const MELDINGEN_STANDAARD: Meldingvoorkeuren = Object.freeze({
+  'meldingen.aan': true,
+  'meldingen.afspraken': true,
+  'meldingen.afspraken.vooraf': 30,
+  'meldingen.afspraken.heledag': 'dag',
+  'meldingen.afspraken.heledag.tijd': '08:00',
+  'meldingen.taken': true,
+  'meldingen.taken.tijd': '08:00',
+  'meldingen.toegewezen': true,
+  'meldingen.jaarlijks': true,
+  'meldingen.jaarlijks.vooraf': 0,
+  'meldingen.jaarlijks.tijd': '08:00',
+  'meldingen.vakantie': true,
+  'meldingen.vakantie.vooraf': 1,
+  'meldingen.vakantie.tijd': '19:00',
+  'meldingen.stil': true,
+  'meldingen.stil.van': '22:00',
+  'meldingen.stil.tot': '07:00',
+  'meldingen.inhoud': 'kort',
+}) as Meldingvoorkeuren;
+
+export const MELDING_SLEUTELS = Object.keys(MELDINGEN_STANDAARD) as MeldingSleutel[];
+
+export const STANDAARD: Voorkeuren = Object.freeze({
+  startscherm: 'vandaag',
+  overzicht: Object.freeze({ afspraken: true, taken: true, boodschappen: true, verder: true }),
+  agendaWeergave: 'week',
+  agendaWie: 'iedereen',
+  meldingen: MELDINGEN_STANDAARD,
+}) as Voorkeuren;
+
+/**
+ * De tijd voor hele-dagafspraken zoals die geldt: past de bewaarde tijd niet bij "op de dag" of "de avond ervoor" (na
+ * een wissel op een ander toestel), dan de standaard van die keuze.
+ */
+export function heledagTijd(m: Meldingvoorkeuren): string {
+  const keuze = m['meldingen.afspraken.heledag'];
+  if (keuze === 'uit') return m['meldingen.afspraken.heledag.tijd'];
+  const lijst: readonly string[] = HELEDAG_TIJDEN[keuze];
+  const t = m['meldingen.afspraken.heledag.tijd'];
+  return lijst.includes(t) ? t : keuze === 'dag' ? '08:00' : '19:00';
+}
 
 export function isGeldig(sleutel: string, waarde: unknown): sleutel is Sleutel {
   const lijst = (SLEUTELS as Record<string, readonly unknown[]>)[sleutel];
@@ -62,6 +141,7 @@ export function uitOpslag(ruw: unknown): Voorkeuren {
     },
     agendaWeergave: lees('agenda.weergave', STANDAARD.agendaWeergave),
     agendaWie: lees('agenda.wie', STANDAARD.agendaWie),
+    meldingen: Object.fromEntries(MELDING_SLEUTELS.map(k => [k, lees(k, MELDINGEN_STANDAARD[k])])) as Meldingvoorkeuren,
   };
   // Vangnet: het Overzicht is nooit leeg (ook niet als twee toestellen tegelijk het laatste onderdeel uitzetten).
   if (!OVERZICHT_DELEN.some(d => v.overzicht[d])) v.overzicht = { ...STANDAARD.overzicht };
@@ -69,7 +149,15 @@ export function uitOpslag(ruw: unknown): Voorkeuren {
 }
 
 /** Voorkeuren → platte sleutels (voor de cache en de demo). */
-export function naarOpslag(v: Voorkeuren): Record<Sleutel, string | boolean> {
+export function naarOpslag(v: Voorkeuren): Record<Sleutel, WaardeVan> {
+  return {
+    ...weergaveNaarOpslag(v),
+    ...v.meldingen,
+  };
+}
+
+/** Alleen de weergave (startscherm, Overzicht en Agenda): wat `reset_preferences('weergave')` terugzet. */
+function weergaveNaarOpslag(v: Voorkeuren) {
   return {
     startscherm: v.startscherm,
     'overzicht.afspraken': v.overzicht.afspraken,
@@ -82,9 +170,15 @@ export function naarOpslag(v: Voorkeuren): Record<Sleutel, string | boolean> {
 }
 
 /** Eén sleutel wijzigen; de uitkomst gaat door dezelfde controle als het lezen. */
-export function metWaarde(v: Voorkeuren, sleutel: Sleutel, waarde: string | boolean): Voorkeuren {
+export function metWaarde(v: Voorkeuren, sleutel: Sleutel, waarde: WaardeVan): Voorkeuren {
   if (!isGeldig(sleutel, waarde)) return v;
   return uitOpslag({ ...naarOpslag(v), [sleutel]: waarde });
+}
+
+/** Wat de herstelknop van een deel terugzet: de weergave laat de meldingen staan, en andersom (ontwerp §3.3). */
+export type HerstelDeel = 'weergave' | 'meldingen';
+export function hersteld(v: Voorkeuren, deel: HerstelDeel): Voorkeuren {
+  return deel === 'meldingen' ? { ...v, meldingen: MELDINGEN_STANDAARD } : { ...STANDAARD, meldingen: v.meldingen };
 }
 
 /** Mag dit onderdeel uit? Niet als het het laatste is dat nog aan staat (geen leeg Overzicht). */
@@ -92,8 +186,13 @@ export function magUit(v: Voorkeuren, deel: OverzichtDeel): boolean {
   return OVERZICHT_DELEN.some(d => d !== deel && v.overzicht[d]);
 }
 
+/** Gebruikt dit account de standaardweergave? (De meldingen hebben een eigen herstelknop.) */
 export const isStandaard = (v: Voorkeuren): boolean =>
-  JSON.stringify(naarOpslag(v)) === JSON.stringify(naarOpslag(STANDAARD));
+  JSON.stringify(weergaveNaarOpslag(v)) === JSON.stringify(weergaveNaarOpslag(STANDAARD));
+
+/** Staan de meldingenkeuzes op de standaard? */
+export const meldingenStandaard = (v: Voorkeuren): boolean =>
+  MELDING_SLEUTELS.every(k => v.meldingen[k] === MELDINGEN_STANDAARD[k]);
 
 /** Gewone hoofdschermen: een adres hiervan is geen link naar iets bijzonders (de telefoon onthoudt het gewoon). */
 const HOOFDSCHERMEN = new Set(['', 'vandaag', 'agenda', 'boodschappen', 'meer']);

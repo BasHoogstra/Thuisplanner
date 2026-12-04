@@ -49,6 +49,11 @@ export interface LokaleConfig {
    */
   voorkeuren?: boolean;
   /**
+   * Pushmeldingen aan (VITE_MELDINGEN=aan in de build; pushmeldingen fase 1, contract §7). Alleen samen met de
+   * voorkeuren en met de meldingenmigratie in de database: zonder die schakelaar is er geen rij "Meldingen".
+   */
+  meldingen?: boolean;
+  /**
    * Sessiediagnose aan (VITE_SESSIEDIAGNOSE=aan in de build; P1 sessiebehoud iPhone): een logboek op dit toestel van
    * start, herstel, vernieuwen en afmelden (src/lib/sessielogboek.ts), zichtbaar onder Meer. Nooit tokens of adressen.
    */
@@ -76,7 +81,7 @@ export function lokaleConfig(env: Record<string, string | undefined> = import.me
   if (!isLokaalAdres(url)) throw new Error('Weigering: de app praat alleen met een lokale Supabase (dit toestel of het eigen netwerk).');
   let accounts: DemoAccount[] = [];
   try { accounts = JSON.parse(env.VITE_DEMO_ACCOUNTS || '[]'); } catch { accounts = []; }
-  return { omgeving: 'lokaal', url, anonKey, accounts, wachtwoord: env.VITE_DEMO_WACHTWOORD || undefined, spullen: env.VITE_SPULLEN === 'aan', plannen: env.VITE_PLANNEN === 'aan', voorkeuren: env.VITE_VOORKEUREN === 'aan', sessiediagnose: env.VITE_SESSIEDIAGNOSE === 'aan' };
+  return { omgeving: 'lokaal', url, anonKey, accounts, wachtwoord: env.VITE_DEMO_WACHTWOORD || undefined, spullen: env.VITE_SPULLEN === 'aan', plannen: env.VITE_PLANNEN === 'aan', voorkeuren: env.VITE_VOORKEUREN === 'aan', meldingen: env.VITE_MELDINGEN === 'aan', sessiediagnose: env.VITE_SESSIEDIAGNOSE === 'aan' };
 }
 
 const WEIGERING: Record<OnlineOmgeving, string> = { staging: 'Weigering (testomgeving)', beta: 'Weigering (bèta)', productie: 'Weigering (productie)' };
@@ -93,7 +98,7 @@ export function appConfig(env: Record<string, string | undefined> = import.meta.
     const fouten = onlineFouten(env, omgeving);
     if (fouten.length) throw new Error(WEIGERING[omgeving] + ': ' + fouten[0]);
     return { omgeving, url: env.VITE_SUPABASE_URL as string, anonKey: env.VITE_SUPABASE_ANON_KEY as string, accounts: [],
-      turnstile: env.VITE_TURNSTILE_SITEKEY || undefined, spullen: env.VITE_SPULLEN === 'aan', plannen: env.VITE_PLANNEN === 'aan', voorkeuren: env.VITE_VOORKEUREN === 'aan', sessiediagnose: env.VITE_SESSIEDIAGNOSE === 'aan' };
+      turnstile: env.VITE_TURNSTILE_SITEKEY || undefined, spullen: env.VITE_SPULLEN === 'aan', plannen: env.VITE_PLANNEN === 'aan', voorkeuren: env.VITE_VOORKEUREN === 'aan', meldingen: env.VITE_MELDINGEN === 'aan', sessiediagnose: env.VITE_SESSIEDIAGNOSE === 'aan' };
   }
   if (omgeving && omgeving !== 'lokaal') throw new Error('Weigering: onbekende omgeving ' + omgeving + '.');
   return lokaleConfig(env);

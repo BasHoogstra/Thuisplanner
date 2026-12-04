@@ -4,13 +4,16 @@ import {
   isStandaard, magUit, OVERZICHT_DELEN, type AgendaWie, type OverzichtDeel, type Sleutel, type Startscherm,
 } from '../lib/voorkeuren';
 import type { AgendaWeergave } from '../lib/context';
+import { Meldingen, MELDINGEN_DELEN, standTekst, type MeldingenDeel } from './Meldingen';
 
 /**
  * Persoonlijke instellingen (besluit 20; voorbeelden 2–5 in docs/afbeeldingen/besluit20-instellingen-mobiel.html). Alleen
- * de eigen weergave: niets hiervan verandert gedeelde gegevens of wat een ander ziet. Meldingen komen er pas bij met de
- * pushmeldingen (P1); tot dan toont dit scherm er niets over.
+ * de eigen weergave: niets hiervan verandert gedeelde gegevens of wat een ander ziet. Meldingen (pushmeldingen fase 1,
+ * Meldingen.tsx) alleen met VITE_MELDINGEN=aan en als dit account meedoet; anders toont dit scherm er niets over.
  */
-export type InstellingenPad = '' | 'startscherm' | 'overzicht' | 'agenda';
+export type InstellingenPad = '' | 'startscherm' | 'overzicht' | 'agenda' | 'meldingen' | `meldingen/${MeldingenDeel}`;
+export const INSTELLINGEN_PADEN: InstellingenPad[] = ['startscherm', 'overzicht', 'agenda', 'meldingen',
+  ...MELDINGEN_DELEN.map(d => `meldingen/${d}` as const)];
 
 const STARTSCHERMEN: { id: Startscherm; naam: string; sub: string }[] = [
   { id: 'vandaag', naam: 'Overzicht', sub: 'Wat er vandaag en deze week speelt' },
@@ -30,18 +33,25 @@ const WEERGAVEN: { id: AgendaWeergave; naam: string }[] = [
 const WEERGAVE_NAAM: Record<AgendaWeergave, string> = { dag: 'Dag', week: 'Week', maand: 'Maand', taken: 'Taken' };
 
 export function Instellingen() {
-  const { voorkeuren, instellingenPad, openInstellingen, gaNaar } = useApp();
+  const { voorkeuren, instellingenPad, openInstellingen, gaNaar, meldingen } = useApp();
   if (!voorkeuren) return null;
-  const terug = instellingenPad === ''
+  // Zonder meldingen (schakelaar uit) is een meldingenadres gewoon het overzicht.
+  const pad = instellingenPad.startsWith('meldingen') && !meldingen ? '' : instellingenPad;
+  const meldingDeel = pad.startsWith('meldingen/') ? pad.slice('meldingen/'.length) as MeldingenDeel : null;
+  const terug = pad === ''
     ? <button type="button" className="terug-link" onClick={() => gaNaar('meer')}><IcLinks width={18} height={18} /> Meer</button>
-    : <button type="button" className="terug-link" onClick={() => openInstellingen('')}><IcLinks width={18} height={18} /> Persoonlijk</button>;
+    : meldingDeel
+      ? <button type="button" className="terug-link" onClick={() => openInstellingen('meldingen')}><IcLinks width={18} height={18} /> Meldingen</button>
+      : <button type="button" className="terug-link" onClick={() => openInstellingen('')}><IcLinks width={18} height={18} /> Persoonlijk</button>;
   return (
     <div className="scherm instellingen">
       <header className="kop">{terug}</header>
-      {instellingenPad === '' && <Hub />}
-      {instellingenPad === 'startscherm' && <StartschermKeuze />}
-      {instellingenPad === 'overzicht' && <OverzichtKeuze />}
-      {instellingenPad === 'agenda' && <AgendaKeuze />}
+      {pad === 'meldingen' && <Meldingen deel="" />}
+      {meldingDeel && <Meldingen deel={meldingDeel} />}
+      {pad === '' && <Hub />}
+      {pad === 'startscherm' && <StartschermKeuze />}
+      {pad === 'overzicht' && <OverzichtKeuze />}
+      {pad === 'agenda' && <AgendaKeuze />}
     </div>
   );
 }
@@ -53,7 +63,7 @@ function Reden() {
 }
 
 function Hub() {
-  const { voorkeuren, openInstellingen } = useApp();
+  const { voorkeuren, openInstellingen, meldingen } = useApp();
   const v = voorkeuren!.voorkeuren;
   const aan = OVERZICHT_DELEN.filter(d => v.overzicht[d]).length;
   const regels: { pad: Exclude<InstellingenPad, ''>; naam: string; sub: string; waarde: string }[] = [
@@ -61,6 +71,8 @@ function Hub() {
     { pad: 'overzicht', naam: 'Overzicht', sub: 'Wat er op je Overzicht staat', waarde: `${aan} van 4` },
     { pad: 'agenda', naam: 'Agenda en taken', sub: 'Standaardweergave en wat je ziet', waarde: WEERGAVE_NAAM[v.agendaWeergave] },
   ];
+  // Pushmeldingen (ontwerp §5.1): een vierde rij met de korte stand, alleen als dit account meedoet.
+  if (meldingen?.zichtbaar) regels.push({ pad: 'meldingen', naam: 'Meldingen', sub: standTekst(meldingen), waarde: '' });
   return (
     <>
       <h1>Persoonlijk</h1>
@@ -69,12 +81,12 @@ function Hub() {
         <ul className="lijst">
           {regels.map(r => (
             <li key={r.pad} className="rij">
-              <button type="button" className="rij-knop" onClick={() => openInstellingen(r.pad)} aria-label={`${r.naam}: ${r.waarde}`}>
+              <button type="button" className="rij-knop" onClick={() => openInstellingen(r.pad)} aria-label={`${r.naam}: ${r.waarde || r.sub}`}>
                 <span className="rij-inhoud">
                   <span className="rij-titel">{r.naam}</span>
                   <span className="rij-sub"><span className="plek">{r.sub}</span></span>
                 </span>
-                <span className="instelling-waarde">{r.waarde}</span>
+                {r.waarde && <span className="instelling-waarde">{r.waarde}</span>}
                 <IcPijl className="rij-pijl" />
               </button>
             </li>
@@ -226,7 +238,7 @@ function AgendaKeuze() {
 
 /** De regel in Meer, onder "Voor jou". Alleen als persoonlijke instellingen er zijn (demo, of online met de migratie). */
 export function InstellingenRij() {
-  const { voorkeuren, openInstellingen } = useApp();
+  const { voorkeuren, openInstellingen, meldingen } = useApp();
   if (!voorkeuren) return null;
   return (
     <section aria-labelledby="h-voor-jou" className="blok">
@@ -236,7 +248,7 @@ export function InstellingenRij() {
           <button type="button" className="rij-knop" onClick={() => openInstellingen('')}>
             <span className="rij-inhoud">
               <span className="rij-titel">Persoonlijke instellingen</span>
-              <span className="rij-sub"><span className="plek">Startscherm en weergave. Alleen voor jou.</span></span>
+              <span className="rij-sub"><span className="plek">{meldingen?.zichtbaar ? 'Startscherm, weergave en meldingen' : 'Startscherm en weergave'}. Alleen voor jou.</span></span>
             </span>
             <IcPijl className="rij-pijl" />
           </button>

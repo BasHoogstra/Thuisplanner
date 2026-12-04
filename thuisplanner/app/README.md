@@ -96,7 +96,16 @@ Besluit 20 (bouwvoorstel §5.3) en de pushproef van besluit 16. Wat er is:
 - `scripts/pushproef-stuur.mjs`: stuurt vanaf de eigen computer één testmelding naar dat abonnement (Web Push,
   aes128gcm en VAPID met alleen `node:crypto`).
 
-Nog **niet**: echte herinneringen, toestellen of een verzendlog in de database (dat is P1, met gate 9).
+- Pushmeldingen fase 1, spoor 1c (alleen lokaal): achter `VITE_MELDINGEN=aan` (online en lokaal alleen samen met
+  `VITE_VOORKEUREN=aan`) staat onder *Meer → Persoonlijke instellingen* de rij **Meldingen** (`src/screens/Meldingen.tsx`,
+  `src/lib/meldingen/`): aanzetten met eigen uitleg en de keuze `kort`/`details`, de systeemvraag binnen de tik,
+  registreren bij de server, een proefmelding, de vijf soorten, stille uren en je toestellen. Bij elke start controleert
+  de app toestemming en abonnement tegen de server; uitloggen haalt eerst dit toestel weg. In de demo zijn de RPC's
+  nagebootst in het geheugen (`geheugenApi`). Ontwerp: `docs/thuisplanner-pushmeldingen-ontwerp.md`; contract:
+  `docs/thuisplanner-pushmeldingen-contract.md`. e2e zonder stack: `npm run e2e:meldingen`; schermafbeeldingen:
+  `npm run screenshots:meldingen`.
+
+Nog **niet**: het plannen en versturen van echte herinneringen (spoor 1a en 1b), en afwijken per afspraak of taak (fase 4).
 
 De checklist voor de proef op de telefoons (vooraf, per toestel, afsluiten) staat in
 [`docs/thuisplanner-pushproef-checklist.md`](../../docs/thuisplanner-pushproef-checklist.md).
@@ -198,6 +207,7 @@ thuisplanner/app/
     screens/               Vandaag, Agenda, Boodschappen, Meer
     styles/app.css         tokens (licht en donker), mobiel eerst, zijbalk vanaf 960 px
     pwa/                   service worker registreren, pushproef achter de vlag VITE_PUSHPROEF (PR P0)
+    lib/meldingen/         pushmeldingen fase 1: RPC's (server en nabootsing), dit toestel, start en uitloggen
   public/                  manifest, pictogrammen en sw.js (PR P0), ongewijzigd in de build
   tests/                   Vitest: logica en component
   e2e/                     Playwright: gedrag, schermbreedtes, privacy, screenshots
