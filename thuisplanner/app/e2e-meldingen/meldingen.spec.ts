@@ -83,7 +83,7 @@ test('het toestel weghalen (zoals bij uitloggen): weg bij de "server" en het abo
   await aanzetten(page);
   await vel(page).getByRole('button', { name: 'Klaar' }).click();
   await page.evaluate(() => { window.location.hash = '#/instellingen/meldingen/toestellen'; });
-  await expect(page.getByRole('switch', { name: 'Android' })).toBeChecked();
+  await expect(page.getByRole('switch', { name: 'Computer' })).toBeChecked();
   await expect(page.getByText(/Dit toestel · nog niet bereikt|Dit toestel · vandaag/)).toBeVisible();
   await page.getByRole('button', { name: 'Computer (dit toestel) verwijderen' }).click();
   await expect(page.getByText('Nog geen toestellen.')).toBeVisible();
