@@ -1,6 +1,6 @@
 -- Thuisplanner · Pushmeldingen fase 1, spoor 1a: de database (docs/thuisplanner-pushmeldingen-ontwerp.md §3, §4, §6, §7
 -- en §8 fase 1; contract docs/thuisplanner-pushmeldingen-contract.md §2–§5 en §8).
--- ALLEEN LOKAAL. Werknaam 29991231120000: het echte nummer komt van de regie bij de PR. Niet naar staging of de bèta
+-- ALLEEN LOKAAL. Nummer 20261203120000 gereserveerd door de regie (4 december 2026). Niet naar staging of de bèta
 -- zonder een afzonderlijk akkoord (ontwerp §9).
 --
 -- Wat erbij komt:

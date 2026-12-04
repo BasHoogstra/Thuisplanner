@@ -71,7 +71,7 @@ test('de referenties per stand: staging (16 migraties) ongewijzigd; Vakanties pr
   assert.deepEqual([p10.relaties - p9.relaties, p10.functies - p9.functies, p10.policies - p9.policies], [0, 0, 0]);
   assert.deepEqual([u10.relaties - u9.relaties, u10.functies - u9.functies, u10.policies - u9.policies], [0, 1, 0]);
   // Pushmeldingen fase 1 (spoor 1a): +5 relaties en +38 functies in private, +1 relatie, +13 functies en +1 policy in public.
-  const [p11, u11] = SCHEMA_PER_STAND['29991231120000'];
+  const [p11, u11] = SCHEMA_PER_STAND['20261203120000'];
   assert.deepEqual([p11.relaties - p10.relaties, p11.functies - p10.functies, p11.policies - p10.policies], [5, 38, 0]);
   assert.deepEqual([u11.relaties - u10.relaties, u11.functies - u10.functies, u11.policies - u10.policies], [1, 13, 1]);
   // Elke referentie hoort bij een migratie die in de repository staat, en een onbekende stand is een fout.
@@ -89,7 +89,7 @@ test('de migratiegeschiedenis is die van de repository, en de geplande taken zij
   // pushmeldingen de ronde van elke minuut en het opruimen.
   assert.deepEqual(verwachteTakenVoor(['20261027120000']), VERWACHTE_TAKEN);
   assert.deepEqual(verwachteTakenVoor(['20261027120000', '20261029120000']).map(t => t.jobname).slice(-1), ['thuisplanner-documenten-opruimen']);
-  assert.deepEqual(verwachteTakenVoor(['20261029120000', '29991231120000']).map(t => t.jobname).slice(-2),
+  assert.deepEqual(verwachteTakenVoor(['20261029120000', '20261203120000']).map(t => t.jobname).slice(-2),
     ['thuisplanner-meldingen-versturen', 'thuisplanner-meldingen-opruimen']);
   assert.equal(verwachteTakenVoor(repoVersies()).length, 8);
 });
