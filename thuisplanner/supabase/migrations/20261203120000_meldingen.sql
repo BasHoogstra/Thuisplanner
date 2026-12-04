@@ -223,9 +223,12 @@ create table private.notification_log (
   afgerond_op timestamptz,
   constraint notification_log_payload_check check (payload is null or status = 'geclaimd')
 );
--- De idempotentiesleutel (ontwerp §6.1): per toestel, soort, item, keer en variant hoogstens één melding.
+-- De idempotentiesleutel (ontwerp §6.1): per toestel, huishouden, soort, item, keer en variant hoogstens één melding. Het
+-- huishouden hoort erbij: een bundel (S2, de hele dag) heeft geen item, en wie lid is van twee huishoudens krijgt er per
+-- huishouden een.
 create unique index notification_log_sleutel on private.notification_log
-  (device_id, soort, coalesce(item_id, '00000000-0000-0000-0000-000000000000'::uuid), voorkomen, variant);
+  (device_id, coalesce(household_id, '00000000-0000-0000-0000-000000000000'::uuid), soort,
+   coalesce(item_id, '00000000-0000-0000-0000-000000000000'::uuid), voorkomen, variant);
 create index notification_log_open_idx on private.notification_log (fire_at) where status = 'geclaimd';
 create index notification_log_token_idx on private.notification_log (claim_token) where claim_token is not null;
 create index notification_log_user_idx on private.notification_log (user_id);
@@ -259,13 +262,13 @@ alter table private.meldingen_config enable row level security;
 revoke all on table private.push_devices, private.notification_outbox, private.notification_log, private.meldingen_tellingen,
   private.meldingen_config from public, anon, authenticated;
 
--- item_reminders: alleen de eigen rij lezen (ook niet voor de eigenaar van het huishouden); schrijven via de functies.
--- Geen user_id leesbaar (P4, KG-T29).
+-- item_reminders: alleen de eigen rij lezen (ook niet voor de eigenaar van het huishouden), en alleen zolang je actief lid
+-- bent van dat huishouden; schrijven via de functies. Geen user_id leesbaar (P4, KG-T29).
 alter table public.item_reminders enable row level security;
 revoke all on table public.item_reminders from public, anon, authenticated;
 grant select (id, item_soort, item_id, voorkomen, stand, minuten, dag_offset, tijd, updated_at) on public.item_reminders to authenticated;
 create policy item_reminders_select on public.item_reminders for select to authenticated
-  using (user_id = (select private.uid()));
+  using (user_id = (select private.uid()) and private.is_active_member(household_id));
 
 -- =============================================================================================
 -- 3. Tijd: lokale momenten, stille uren
@@ -570,7 +573,8 @@ $$;
 --   alleen als dat moment in (p_nu − venster, p_nu + 1 min] valt (een aan jou gegeven taak die door de stille uren
 --   later komt, wordt nu al vastgelegd voor dat latere moment);
 --   geldig_tot = moment + venster; bij een afspraak met tijd hoogstens de start + 2 minuten (§6.2);
---   insert … on conflict do nothing op de idempotentiesleutel: twee rondes tegelijk claimen nooit dubbel.
+--   insert … on conflict do nothing op de idempotentiesleutel: twee rondes tegelijk claimen nooit dubbel;
+--   een rij die nog nooit is uitgegeven en waarvan het moment is veranderd, wordt herpland.
 -- Geeft het aantal nieuw geclaimde meldingen.
 create function private.meldingen_claimen(p_nu timestamptz)
 returns integer language plpgsql security definer set search_path = '' as $$
@@ -592,23 +596,41 @@ begin
     select k.*, dv.id as device_id,
       private.meldingen_moment(k.fire_at, k.start_at, dv.timezone, private.meldingen_prefs(k.user_id)) as eff
     from k join private.push_devices dv on dv.user_id = k.user_id and dv.enabled),
-  f as (
+  e as (
     select d.*, case when d.start_at is not null then least(d.eff + d.venster, d.start_at + interval '2 minutes')
                      else d.eff + d.venster end as geldig_tot
     from d
     where (d.eff > p_nu - d.venster and d.eff <= p_nu + interval '1 minute') or (d.soort = 's3' and d.eff > p_nu)),
+  f as (
+    select e.*,
+      case when e.start_at is not null and e.eff > e.start_at and e.eff <> e.fire_at then 'overgeslagen'
+           when e.geldig_tot <= p_nu then 'gemist'
+           else 'geclaimd' end as st
+    from e),
+  -- Herplannen (ontwerp §6.4): verandert het berekende moment (een andere tijdzone van het huishouden of het toestel,
+  -- andere stille uren), dan krijgt een rij die nog nooit is uitgegeven (pogingen = 0) het nieuwe moment, ook als ze bij
+  -- het oude moment al als overgeslagen of gemist was afgehandeld. Een rij die is uitgegeven, blijft zoals ze is: die kan
+  -- al bezorgd zijn. Hetzelfde moment verandert niets, dus een ronde herhaalt zich niet.
+  upd as (
+    update private.notification_log l
+      set fire_at = f.eff, geldig_tot = f.geldig_tot, items = f.items, status = f.st,
+          afgerond_op = case when f.st = 'geclaimd' then null else p_nu end,
+          payload = null, claim_token = null, claim_tot = null, vorige_token = null
+      from f
+      where l.device_id = f.device_id and l.household_id is not distinct from f.household_id and l.soort = f.soort
+        and l.item_id is not distinct from f.item_id and l.voorkomen = f.voorkomen and l.variant = f.variant
+        and l.pogingen = 0 and l.status in ('geclaimd', 'overgeslagen', 'gemist') and l.fire_at <> f.eff
+    returning l.status),
   ins as (
     insert into private.notification_log as l (user_id, device_id, household_id, soort, item_id, voorkomen, variant, items, eigen,
       fire_at, geldig_tot, status, afgerond_op)
     select f.user_id, f.device_id, f.household_id, f.soort, f.item_id, f.voorkomen, f.variant, f.items, f.eigen, f.eff, f.geldig_tot,
-      case when f.start_at is not null and f.eff > f.start_at and f.eff <> f.fire_at then 'overgeslagen'
-           when f.geldig_tot <= p_nu then 'gemist'
-           else 'geclaimd' end,
-      case when (f.start_at is not null and f.eff > f.start_at and f.eff <> f.fire_at) or f.geldig_tot <= p_nu then p_nu end
+      f.st, case when f.st = 'geclaimd' then null else p_nu end
     from f
     on conflict do nothing
     returning l.status)
-  select count(*) filter (where status = 'geclaimd') into n from ins;
+  select (select count(*) filter (where status = 'geclaimd') from ins) + (select count(*) filter (where status = 'geclaimd') from upd)
+    into n;
   -- Aan jou gegeven: elke groep waarvan de bundeltijd voorbij is, is verwerkt (ook zonder toestel of met de soort uit).
   update private.notification_outbox x
     set verwerkt_op = p_nu,
@@ -695,6 +717,8 @@ begin
   dagen := r.voorkomen - vandaag;
 
   if r.soort = 's3' then
+    -- S3 loopt niet opnieuw door de planner: de persoonlijke voorkeur hier dus zelf opnieuw toetsen.
+    if not coalesce((p->>'meldingen.toegewezen')::boolean, false) then return null; end if;
     -- Opnieuw gecontroleerd: staan de taken nog op jouw naam, open en niet verwijderd?
     select count(*)::int, (array_agg(t.title order by t.created_at, t.id))[1]
       into n, titel
@@ -1225,6 +1249,7 @@ declare uid uuid := private.require_uid();
 begin
   return query select r.voorkomen, r.stand, r.minuten, r.dag_offset, r.tijd from public.item_reminders r
     where r.user_id = uid and r.item_soort = p_item_soort and r.item_id = p_item_id
+      and private.is_active_member(r.household_id)
     order by r.voorkomen nulls first;
 end $$;
 
@@ -1346,8 +1371,10 @@ begin
   get diagnostics m = row_count; n := n + m;
   delete from private.push_devices d where d.last_seen_at < now() - interval '60 days';
   get diagnostics m = row_count; n := n + m;
+  -- Eigen herinneringen van wie geen actief lid meer is (gearchiveerd, vertrokken of losgekoppeld).
   delete from public.item_reminders r where not exists (
-    select 1 from public.household_members hm where hm.household_id = r.household_id and hm.user_id = r.user_id);
+    select 1 from public.household_members hm
+    where hm.household_id = r.household_id and hm.user_id = r.user_id and hm.status = 'active');
   get diagnostics m = row_count; n := n + m;
   return n;
 end $$;

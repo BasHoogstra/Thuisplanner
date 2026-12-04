@@ -107,7 +107,7 @@ echo "$uit" | grep -qF "$BEZORG_VERWACHT" || { echo "BEZORGMELDINGEN MISLUKT"; e
 # teruggedraaid. Met --tegenproef ook tegenproeven_meldingen.txt: elke sabotage moet het juiste KG-M-scenario laten falen.
 # pg_temp.vervang(functie, oud, nieuw) maakt een sabotage in de tekst van een functie; staat de oude tekst er niet in, dan
 # faalt de tegenproef (een sabotage die niets doet, telt nooit als gevangen).
-MELDINGEN_VERWACHT="KG-meldingen geslaagd: 41 van 41"
+MELDINGEN_VERWACHT="KG-meldingen geslaagd: 45 van 45"
 VERVANG="create function pg_temp.vervang(f regprocedure, oud text, nieuw text) returns void language plpgsql as \$v\$
 declare d text := pg_get_functiondef(f);
 begin

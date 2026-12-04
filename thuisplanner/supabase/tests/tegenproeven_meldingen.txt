@@ -37,3 +37,11 @@ KG-M46|select pg_temp.vervang('private.stuur_proefmelding(text)', 'if d.proef_op
 KG-M47|select pg_temp.vervang('private.set_item_reminder(text, uuid, date, text, integer, smallint, time)', '>= 200 then', '>= 300 then');
 KG-M48|select pg_temp.vervang('private.meldingen_opruimen()', 'delete from private.push_devices d where d.last_seen_at < now() - interval ''60 days'';', '');
 KG-M49|alter table public.item_reminders drop constraint item_reminders_user_id_fkey;
+KG-M50|drop policy item_reminders_select on public.item_reminders; create policy item_reminders_select on public.item_reminders for select to authenticated using (user_id = (select private.uid()));
+KG-M50|select pg_temp.vervang('private.my_item_reminders(text, uuid)', 'and private.is_active_member(r.household_id)', '');
+KG-M50|select pg_temp.vervang('private.meldingen_opruimen()', 'and hm.status = ''active''', '');
+KG-M51|drop index private.notification_log_sleutel; create unique index notification_log_sleutel on private.notification_log (device_id, soort, coalesce(item_id, '00000000-0000-0000-0000-000000000000'::uuid), voorkomen, variant);
+KG-M52|select pg_temp.vervang('private.meldingen_inhoud(uuid, timestamptz)', 'if not coalesce((p->>''meldingen.toegewezen'')::boolean, false) then return null; end if;', '');
+KG-M53|select pg_temp.vervang('private.meldingen_claimen(timestamptz)', 'and l.pogingen = 0 and l.status in', 'and false and l.status in');
+KG-M53|select pg_temp.vervang('private.meldingen_claimen(timestamptz)', 'and l.pogingen = 0 and l.status in', 'and l.status in');
+KG-M40|select pg_temp.vervang('private.meldingen_claimen(timestamptz)', '(''geclaimd'', ''overgeslagen'', ''gemist'') and l.fire_at <> f.eff', '(''geclaimd'', ''overgeslagen'', ''gemist'')');

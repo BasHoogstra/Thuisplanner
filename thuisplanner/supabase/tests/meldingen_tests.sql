@@ -1167,5 +1167,101 @@ do $$ begin
 end $$;
 rollback to savepoint sc;
 
-select 'KG-meldingen geslaagd: ' || (select last_value from pg_temp.geslaagd) || ' van 41' as uitslag;
+-- =============================================================================================
+-- Codex-review van PR #99
+-- =============================================================================================
+
+-- KG-M50 Wie geen actief lid meer is (gearchiveerd), leest zijn eigen herinneringen van dat huishouden niet meer (tabel en
+-- my_item_reminders), en het opruimen haalt ze weg.
+savepoint sc;
+set local role authenticated;
+select pg_temp.als(pg_temp.u('a002'));
+select pg_temp.moet((select count(*) from public.item_reminders) = 5
+  and (select count(*) from public.my_item_reminders('task', pg_temp.u('f005'))) = 1, 'KG-M50: voorbereiding: Bert ziet zijn herinneringen niet');
+reset role;
+update public.household_members set status = 'archived', archived_at = now() where id = pg_temp.u('c002');
+set local role authenticated;
+select pg_temp.als(pg_temp.u('a002'));
+do $$ begin
+  perform pg_temp.moet((select count(*) from public.item_reminders) = 0, 'KG-M50: gearchiveerd lid leest zijn herinneringen in de tabel');
+  perform pg_temp.moet((select count(*) from public.my_item_reminders('task', pg_temp.u('f005'))) = 0,
+    'KG-M50: gearchiveerd lid leest zijn herinneringen via my_item_reminders');
+end $$;
+reset role;
+select private.meldingen_opruimen();
+do $$ begin
+  perform pg_temp.moet(not exists (select 1 from public.item_reminders where user_id = pg_temp.u('a002')),
+    'KG-M50: opruimen laat de herinneringen van een gearchiveerd lid staan');
+  perform pg_temp.moet(exists (select 1 from public.item_reminders where user_id = pg_temp.u('a001')),
+    'KG-M50: opruimen haalt de herinneringen van een actief lid weg');
+  perform pg_temp.ok('KG-M50');
+end $$;
+rollback to savepoint sc;
+
+-- KG-M51 Lid van twee huishoudens: per huishouden een eigen takenbundel (de sleutel bevat het huishouden).
+savepoint sc;
+insert into public.household_members (id, household_id, user_id, display_name, kind, role, linked_at, sort)
+  values (pg_temp.u('c009'), pg_temp.u('b002'), pg_temp.u('a002'), 'Bert', 'adult', 'member', now(), 2);
+insert into public.tasks (id, household_id, title, due_date, assignee_member_id, created_at)
+  values (pg_temp.u('f010'), pg_temp.u('b002'), 'TITEL-F10', '2027-03-10', pg_temp.u('c009'), '2027-03-01');
+delete from private.notification_outbox;
+do $$ declare n int; begin
+  perform private.meldingen_claimen(pg_temp.t('2027-03-10 08:00'));
+  select count(distinct household_id) into n from private.notification_log
+    where user_id = pg_temp.u('a002') and soort = 's2' and item_id is null and voorkomen = '2027-03-10' and status = 'geclaimd';
+  perform pg_temp.moet(n = 2, 'KG-M51: niet per huishouden een takenbundel (' || n || ')');
+  select count(*) into n from private.meldingen_pak_op(gen_random_uuid(), 200, pg_temp.t('2027-03-10 08:00')) x
+    join private.notification_log l on l.id = x.id where l.user_id = pg_temp.u('a002') and l.soort = 's2' and l.item_id is null;
+  perform pg_temp.moet(n = 2, 'KG-M51: niet beide bundels uitgegeven (' || n || ')');
+  perform pg_temp.moet(private.meldingen_claimen(pg_temp.t('2027-03-10 08:01')) = 0, 'KG-M51: een tweede ronde claimt opnieuw');
+  perform pg_temp.ok('KG-M51');
+end $$;
+rollback to savepoint sc;
+
+-- KG-M52 "Aan jou gegeven" uitgezet nadat de melding al geclaimd is: bij het uitgeven opnieuw getoetst, dus niet weg.
+savepoint sc;
+insert into private.notification_outbox (household_id, task_id, assignee_member_id, actor_user_id, aangemaakt)
+  values (pg_temp.u('b001'), pg_temp.u('f001'), pg_temp.u('c002'), pg_temp.u('a001'), pg_temp.t('2027-03-10 10:00'));
+do $$ declare n int; begin
+  perform private.meldingen_claimen(pg_temp.t('2027-03-10 10:02'));
+  perform pg_temp.moet(pg_temp.st(pg_temp.u('a002'), pg_temp.u('f001'), 's3') = 'geclaimd', 'KG-M52: voorbereiding: geen S3-claim voor Bert');
+  insert into public.account_preferences (user_id, prefs) values (pg_temp.u('a002'), '{"meldingen.toegewezen": false}')
+    on conflict (user_id) do update set prefs = public.account_preferences.prefs || excluded.prefs;
+  select count(*) into n from private.meldingen_pak_op(gen_random_uuid(), 200, pg_temp.t('2027-03-10 10:02')) x
+    join private.notification_log l on l.id = x.id where l.user_id = pg_temp.u('a002') and l.soort = 's3';
+  perform pg_temp.moet(n = 0, 'KG-M52: S3 gaat weg terwijl "aan jou gegeven" uit staat');
+  perform pg_temp.moet(pg_temp.st(pg_temp.u('a002'), pg_temp.u('f001'), 's3') = 'overgeslagen', 'KG-M52: S3 niet overgeslagen');
+  perform pg_temp.ok('KG-M52');
+end $$;
+rollback to savepoint sc;
+
+-- KG-M53 Herplannen (ontwerp §6.4): e012 om 17:00, Bert 30 minuten vooraf. Om 16:29:30 vooruit geclaimd voor 16:30
+-- (Amsterdam). Daarna gaat het huishouden naar UTC: de afspraak is nu om 18:00 Amsterdamse tijd, de herinnering om 17:30.
+-- Om 16:30 vervalt de oude claim (overgeslagen); om 17:30 wordt dezelfde rij herpland en gaat ze precies één keer weg.
+savepoint sc;
+do $$ declare n int; begin
+  perform private.meldingen_claimen(pg_temp.t('2027-03-10 16:29:30'));
+  perform pg_temp.moet(pg_temp.st(pg_temp.u('a002'), pg_temp.u('e012'), 's1') = 'geclaimd', 'KG-M53: voorbereiding: geen claim voor 16:30');
+  update public.households set timezone = 'UTC' where id = pg_temp.u('b001');
+  select count(*) into n from private.meldingen_pak_op(gen_random_uuid(), 200, pg_temp.t('2027-03-10 16:30')) x
+    join private.notification_log l on l.id = x.id where l.user_id = pg_temp.u('a002') and l.item_id = pg_temp.u('e012');
+  perform pg_temp.moet(n = 0, 'KG-M53: de oude herinnering gaat toch om 16:30');
+  perform pg_temp.moet(pg_temp.st(pg_temp.u('a002'), pg_temp.u('e012'), 's1') = 'overgeslagen', 'KG-M53: oude claim niet overgeslagen');
+  perform private.meldingen_claimen(pg_temp.t('2027-03-10 17:30'));
+  perform pg_temp.moet((select fire_at from private.notification_log where user_id = pg_temp.u('a002') and item_id = pg_temp.u('e012'))
+    = pg_temp.t('2027-03-10 17:30'), 'KG-M53: niet herpland naar 17:30');
+  select count(*) into n from private.meldingen_pak_op(gen_random_uuid(), 200, pg_temp.t('2027-03-10 17:30')) x
+    join private.notification_log l on l.id = x.id where l.user_id = pg_temp.u('a002') and l.item_id = pg_temp.u('e012');
+  perform pg_temp.moet(n = 1, 'KG-M53: de herplande herinnering gaat niet om 17:30 (' || n || ')');
+  perform pg_temp.moet(pg_temp.rijen(pg_temp.u('a002'), pg_temp.u('e012'), 's1') = 1, 'KG-M53: meer dan één rij');
+  -- Uitgegeven: een ronde waarin het moment weer anders is (terug naar Amsterdam, dus 16:30), verandert de rij niet meer.
+  update public.households set timezone = 'Europe/Amsterdam' where id = pg_temp.u('b001');
+  perform private.meldingen_claimen(pg_temp.t('2027-03-10 16:30'));
+  perform pg_temp.moet((select fire_at = pg_temp.t('2027-03-10 17:30') and pogingen = 1 from private.notification_log
+    where user_id = pg_temp.u('a002') and item_id = pg_temp.u('e012')), 'KG-M53: een uitgegeven rij is herpland');
+  perform pg_temp.ok('KG-M53');
+end $$;
+rollback to savepoint sc;
+
+select 'KG-meldingen geslaagd: ' || (select last_value from pg_temp.geslaagd) || ' van 45' as uitslag;
 rollback;
