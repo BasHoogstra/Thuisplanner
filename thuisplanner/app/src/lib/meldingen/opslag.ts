@@ -89,6 +89,8 @@ function binnen<T>(werk: Promise<T>, ms: number): Promise<T | undefined> {
 }
 
 export const AFMELDEN_MS = 4000;
+/** Het abonnement op dit toestel lezen of opzeggen (lokaal, normaal meteen klaar). */
+export const ZEG_OP_MS = 1000;
 
 export interface MeldingenOpties {
   api: MeldingenApi;
@@ -111,6 +113,7 @@ export function useMeldingen({ api, toestel, account, voorkeuren, aan, opslag = 
   const [bezig, zetBezig] = useState(false);
   const [merkje, zetMerkjeState] = useState<Merkje | null>(() => leesMerkje(opslag, account));
   const actief = useRef(true);
+  const mislukt = useRef(false);
   const vk = useRef(voorkeuren);
   vk.current = voorkeuren;
 
@@ -130,6 +133,7 @@ export function useMeldingen({ api, toestel, account, voorkeuren, aan, opslag = 
     const b = await api.beschikbaar();
     if (!actief.current) return;
     zetGeladen(true);
+    mislukt.current = !b.ok;
     if (!b.ok) { zetBeschikbaar(null); return; }
     zetBeschikbaar(b.data);
     if (!b.data.soorten.length) return;
@@ -184,15 +188,21 @@ export function useMeldingen({ api, toestel, account, voorkeuren, aan, opslag = 
     if (!aan) return;
     void controleer();
     // Terug in de app: misschien is de toestemming intussen in de instellingen van de telefoon gewijzigd.
+    // Mislukte de controle (geen verbinding), dan opnieuw bij terugkeren en zodra er weer verbinding is.
     let laatste = toestel.stand().toestemming;
     const opZicht = () => {
       if (document.visibilityState !== 'visible') return;
       const st = toestel.stand();
       zetBrowser(st);
-      if (st.toestemming !== laatste) { laatste = st.toestemming; void controleer(); }
+      if (st.toestemming !== laatste || mislukt.current) { laatste = st.toestemming; void controleer(); }
     };
+    const opOnline = () => { if (mislukt.current) void controleer(); };
     document.addEventListener('visibilitychange', opZicht);
-    return () => document.removeEventListener('visibilitychange', opZicht);
+    window.addEventListener('online', opOnline);
+    return () => {
+      document.removeEventListener('visibilitychange', opZicht);
+      window.removeEventListener('online', opOnline);
+    };
   }, [aan, controleer, toestel]);
 
   const metBezig = useCallback(async <T,>(werk: () => Promise<T>): Promise<T> => {
@@ -215,6 +225,10 @@ export function useMeldingen({ api, toestel, account, voorkeuren, aan, opslag = 
       const st = toestel.stand();
       if (actief.current) zetBrowser(st);
       if (toestemming !== 'granted') return 'geweigerd';
+      // Eerst de keuze vastleggen, ook "kort": dan is die expliciet gemaakt (ontwerp §5.3). Lukt dat niet, dan wordt er
+      // niets geregistreerd: geen melding met een andere inhoud dan gekozen.
+      const v = vk.current;
+      if (v && !(await v.zet('meldingen.inhoud', inhoud))) return 'fout';
       const sub = await toestel.abonneer();
       if (!sub) return 'fout';
       const r = await api.registreer(sub, st.label, tijdzone());
@@ -223,13 +237,15 @@ export function useMeldingen({ api, toestel, account, voorkeuren, aan, opslag = 
       zetMerkje({ id: r.data.id, hash });
       const lijst = await haalToestellen(hash);
       const dit = lijst?.find(t => t.isDitToestel);
-      if (dit && !dit.enabled) { await api.zetAan(dit.id, true); await haalToestellen(hash); }
-      // De keuze wordt altijd vastgelegd, ook "kort": dan is die expliciet gemaakt (ontwerp §5.3).
-      const v = vk.current;
-      const inhoudOk = v ? await v.zet('meldingen.inhoud', inhoud) : true;
+      if (dit && !dit.enabled) {
+        const z = await api.zetAan(dit.id, true);
+        await haalToestellen(hash);
+        if (!z.ok) return 'fout';
+      }
+      // Pas als dit toestel aan staat: meldingen.aan voor het account (zet anders ook andere toestellen weer aan).
       const accountOk = await accountAan();
       if (actief.current) zetOpnieuw(false);
-      return inhoudOk && accountOk ? 'aan' : 'fout';
+      return accountOk ? 'aan' : 'fout';
     } finally {
       if (actief.current) zetBezig(false);
     }
@@ -282,20 +298,25 @@ export function useMeldingen({ api, toestel, account, voorkeuren, aan, opslag = 
   }, [api, ditToestel, merkje, toestel, zetMerkje, haalToestellen]);
 
   const afmelden = useCallback(async () => {
+    const m = leesMerkje(opslag, account);
+    const sub = await binnen(toestel.abonnement(), ZEG_OP_MS);
+    // Eerst de server (unregister_push_device), hoogstens AFMELDEN_MS.
+    let antwoord = false;
+    let vanDitAccount = !!m;
     await binnen((async () => {
-      const m = leesMerkje(opslag, account);
-      const sub = await toestel.abonnement();
       let id = m?.id ?? null;
       if (sub) {
         const r = await api.toestellen(await endpointHash(sub.endpoint));
         const dit = r.ok ? r.data.find(t => t.isDitToestel) : undefined;
-        if (dit) id = dit.id;
-        if (id) await api.verwijder(id);
-        if (dit || m) await toestel.zegOp();
-      } else if (id) {
-        await api.verwijder(id);
+        if (dit) { id = dit.id; vanDitAccount = true; }
+        antwoord = r.ok;
       }
+      if (id) await api.verwijder(id);
     })(), AFMELDEN_MS);
+    // Dan het abonnement op dit toestel, ook als de server niet (op tijd) antwoordde: na uitloggen mag hier geen
+    // melding van dit account meer binnenkomen. Alleen een abonnement waarvan de server zeker weet dat het niet van dit
+    // account is (en zonder merkje), blijft staan.
+    if (sub && (vanDitAccount || !antwoord)) await binnen(toestel.zegOp(), ZEG_OP_MS);
     bewaarMerkje(opslag, account, null);
   }, [opslag, account, toestel, api]);
 

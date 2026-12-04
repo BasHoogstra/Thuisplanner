@@ -7,7 +7,9 @@ import { App } from '../src/App';
 import type { Abonnement, MeldingenApi } from '../src/lib/meldingen/api';
 import { endpointHash, geheugenApi } from '../src/lib/meldingen/api';
 import type { PushToestel, ToestelStand } from '../src/lib/meldingen/toestel';
-import { AFMELDEN_MS, geheugenOpslag, leesMerkje, useMeldingen } from '../src/lib/meldingen/opslag';
+import { AFMELDEN_MS, geheugenOpslag, leesMerkje, useMeldingen, ZEG_OP_MS } from '../src/lib/meldingen/opslag';
+import { STANDAARD } from '../src/lib/voorkeuren';
+import type { VoorkeurenToegang } from '../src/lib/voorkeuren-opslag';
 
 const APPLE = 'https://web.push.apple.com/QGuQyavXutnMH-proef';
 
@@ -405,10 +407,55 @@ describe('bij elke start en bij uitloggen (ontwerp §6.6)', () => {
       api.toestellen = () => new Promise(() => undefined);   // de server antwoordt nooit
       let klaar = false;
       const afmelding = result.current!.afmelden().then(() => { klaar = true; });
-      await act(async () => { await vi.advanceTimersByTimeAsync(AFMELDEN_MS + 10); });
+      await act(async () => { await vi.advanceTimersByTimeAsync(AFMELDEN_MS + 2 * ZEG_OP_MS + 10); });
       await afmelding;
       expect(klaar).toBe(true);
       expect(leesMerkje(opslag, ACCOUNT)).toBeNull();
+      // Review PR #98 (P1): ook zonder antwoord van de server is het abonnement op dit toestel opgezegd.
+      expect(nep.log).toContain('zegOp');
     } finally { vi.useRealTimers(); }
+  });
+
+  it('review PR #98 (P1): een abonnement dat de server zeker niet aan dit account koppelt, blijft bij uitloggen staan', async () => {
+    const api = geheugenApi();
+    const opslag = geheugenOpslag();
+    nep = nepToestel({ toestemming: 'granted', sub: { endpoint: APPLE, p256dh: 'BOr', auth: 'au' } });
+    const { result } = renderHook(() => useMeldingen({ api, toestel: nep.toestel, account: ACCOUNT, voorkeuren: null, aan: true, opslag }));
+    await waitFor(() => expect(result.current?.stand).toBe('uit'));
+    await act(async () => { await result.current!.afmelden(); });
+    expect(nep.log).not.toContain('zegOp');
+  });
+
+  it('review PR #98 (P2): mislukt de startcontrole, dan opnieuw zodra er weer verbinding is', async () => {
+    const api = geheugenApi();
+    const opslag = geheugenOpslag();
+    const beschikbaar = api.beschikbaar;
+    let offline = true;
+    api.beschikbaar = async () => (offline ? { ok: false, fout: { code: 'NETWERK' } } : beschikbaar());
+    nep = nepToestel({ toestemming: 'default', sub: null });
+    const { result } = renderHook(() => useMeldingen({ api, toestel: nep.toestel, account: ACCOUNT, voorkeuren: null, aan: true, opslag }));
+    await waitFor(() => expect(result.current?.geladen).toBe(true));
+    expect(result.current?.zichtbaar).toBe(false);
+    offline = false;
+    act(() => { window.dispatchEvent(new Event('online')); });
+    await waitFor(() => expect(result.current?.zichtbaar).toBe(true));
+  });
+
+  it('review PR #98 (P2): lukt het vastleggen van de inhoud niet, dan geen toestel en meldingen.aan blijft zoals het was', async () => {
+    const api = geheugenApi();
+    const opslag = geheugenOpslag();
+    nep = nepToestel({ toestemming: 'default', antwoord: 'granted', sub: null });
+    const zet = vi.fn(async () => false);
+    const voorkeuren = { voorkeuren: { ...STANDAARD, meldingen: { ...STANDAARD.meldingen, 'meldingen.aan': false } }, bijStart: null,
+      kanWijzigen: true, reden: null, zet, herstel: async () => true } as unknown as VoorkeurenToegang;
+    const { result } = renderHook(() => useMeldingen({ api, toestel: nep.toestel, account: ACCOUNT, voorkeuren, aan: true, opslag }));
+    await waitFor(() => expect(result.current?.stand).toBe('uit'));
+    let uitkomst = '';
+    await act(async () => { uitkomst = await result.current!.aanzetten('details'); });
+    expect(uitkomst).toBe('fout');
+    expect(api.inhoud()).toHaveLength(0);
+    expect(nep.log).not.toContain('abonneer');
+    expect(zet).toHaveBeenCalledTimes(1);
+    expect(zet).toHaveBeenCalledWith('meldingen.inhoud', 'details');
   });
 });
