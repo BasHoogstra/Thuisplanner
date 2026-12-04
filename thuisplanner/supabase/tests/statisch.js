@@ -236,6 +236,50 @@ const checks = {
     });
   },
 
+  'meldingentests: één transactie die wordt teruggedraaid, 41 genummerde scenario\'s, gate 9 volledig'() {
+    const sql = sqlZonderCommentaar(fs.readFileSync(path.join(TESTS, 'meldingen_tests.sql'), 'utf8'));
+    assert(/^\s*begin;/i.test(sql), 'meldingen_tests.sql moet met begin; starten');
+    assert(/rollback;\s*$/i.test(sql), 'meldingen_tests.sql moet met rollback; eindigen');
+    assert(!/\bcommit\b/i.test(sql), 'meldingen_tests.sql mag geen commit bevatten');
+    const nummers = [...new Set([...sql.matchAll(/pg_temp\.ok\('(KG-M\d\d)'\)/g)].map(m => m[1]))];
+    assert(nummers.length === 41, 'Verwacht 41 genummerde meldingenscenario\'s, gevonden ' + nummers.length);
+    assert(/' van 41' as uitslag/.test(sql), 'meldingen_tests.sql: het eindtotaal is niet 41');
+    const run = fs.readFileSync(path.join(TESTS, 'run.sh'), 'utf8');
+    assert(run.includes('MELDINGEN_VERWACHT="KG-meldingen geslaagd: 41 van 41"'), 'run.sh verwacht een ander aantal meldingenscenario\'s');
+    // Gate 9 (ontwerp §7.2): de tegenproeven 1–15 zijn KG-M01 … KG-M15, en elk heeft een sabotage.
+    const regels = fs.readFileSync(path.join(TESTS, 'tegenproeven_meldingen.txt'), 'utf8').split('\n').filter(Boolean);
+    regels.forEach(r => {
+      const [id, sab] = r.split('|');
+      assert(/^KG-M\d{2}$/.test(id) && sab && sab.trim(), 'Ongeldige tegenproefregel: ' + r);
+      assert(nummers.includes(id), 'Tegenproef verwijst naar onbekend meldingenscenario ' + id);
+    });
+    const metSabotage = new Set(regels.map(r => r.split('|')[0]));
+    const gate9 = Array.from({ length: 15 }, (_, i) => 'KG-M' + String(i + 1).padStart(2, '0'));
+    const zonder = gate9.filter(id => !nummers.includes(id) || !metSabotage.has(id));
+    assert(zonder.length === 0, 'Gate 9 onvolledig (scenario of sabotage ontbreekt): ' + zonder.join(', '));
+    return `${nummers.length} scenario's; ${regels.length} tegenproeven, gate 9 compleet`;
+  },
+
+  'voorkeurencontract: de sleutels van de app en van de database zijn gelijk (contract §2)'() {
+    const contract = require('./voorkeuren-contract.js');
+    const { fouten, app, db } = contract.controleer();
+    assert(fouten.length === 0, fouten.join('\n'));
+    // Tegenproeven: een app-sleutel die de database niet kent, een ontbrekende of extra meldingensleutel in de database, en
+    // een app met maar een deel van de meldingensleutels: elk moet gevonden worden.
+    const bron = fs.readFileSync(path.join(ROOT, 'thuisplanner', 'app', 'src', 'lib', 'voorkeuren.ts'), 'utf8');
+    const metSleutel = regel => bron.replace(/export const SLEUTELS\s*=\s*\{/, 'export const SLEUTELS = {\n  ' + regel);
+    const dbSleutels = contract.leesDatabaseSleutels().sleutels;
+    const proeven = [
+      { appBron: metSleutel("'agenda.nieuw': [true, false],") },
+      { dbSleutels: dbSleutels.filter(s => s !== 'meldingen.stil.tot') },
+      { dbSleutels: [...dbSleutels, 'meldingen.extra'] },
+      { appBron: metSleutel("'meldingen.aan': [true, false],") },
+    ];
+    const gevangen = proeven.filter(p => contract.controleer(p).fouten.length > 0).length;
+    assert(gevangen === proeven.length, `tegenproeven voorkeurencontract: ${gevangen} van ${proeven.length} gevangen`);
+    return `${app} app-sleutels, ${db} databasesleutels; ${gevangen} tegenproeven gevangen`;
+  },
+
   'configuratie: eigen project, niet gekoppeld aan een bestaand Supabase-project'() {
     const toml = fs.readFileSync(path.join(KG, 'config.toml'), 'utf8');
     assert(/^project_id = "thuisplanner"$/m.test(toml), 'project_id moet "thuisplanner" zijn');

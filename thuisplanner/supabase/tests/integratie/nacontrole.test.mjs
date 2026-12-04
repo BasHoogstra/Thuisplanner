@@ -70,6 +70,10 @@ test('de referenties per stand: staging (16 migraties) ongewijzigd; Vakanties pr
   const [p10, u10] = SCHEMA_PER_STAND['20261201120000'];
   assert.deepEqual([p10.relaties - p9.relaties, p10.functies - p9.functies, p10.policies - p9.policies], [0, 0, 0]);
   assert.deepEqual([u10.relaties - u9.relaties, u10.functies - u9.functies, u10.policies - u9.policies], [0, 1, 0]);
+  // Pushmeldingen fase 1 (spoor 1a): +5 relaties en +38 functies in private, +1 relatie, +13 functies en +1 policy in public.
+  const [p11, u11] = SCHEMA_PER_STAND['29991231120000'];
+  assert.deepEqual([p11.relaties - p10.relaties, p11.functies - p10.functies, p11.policies - p10.policies], [5, 38, 0]);
+  assert.deepEqual([u11.relaties - u10.relaties, u11.functies - u10.functies, u11.policies - u10.policies], [1, 13, 1]);
   // Elke referentie hoort bij een migratie die in de repository staat, en een onbekende stand is een fout.
   for (const v of Object.keys(SCHEMA_PER_STAND)) assert.ok(repoVersies().includes(v), `referentie voor onbekende migratie ${v}`);
   assert.throws(() => verwachtSchemaVoor(['20261009120000']), /geen schemareferentie/);
@@ -81,9 +85,13 @@ test('de referenties per stand: staging (16 migraties) ongewijzigd; Vakanties pr
 test('de migratiegeschiedenis is die van de repository, en de geplande taken zijn precies de verwachte', () => {
   assert.deepEqual(n.versies, repoVersies());
   assert.deepEqual(n.cron.map(j => j.jobname).sort(), verwachteTakenVoor(n.versies).map(t => t.jobname).sort());
-  // Per stand: tot en met migratie 27 de vijf bestaande taken; vanaf 29 de opruimronde van de documenten erbij.
-  assert.equal(verwachteTakenVoor(['20261027120000']), VERWACHTE_TAKEN);
+  // Per stand: tot en met migratie 27 de vijf bestaande taken; vanaf 29 de opruimronde van de documenten erbij; vanaf de
+  // pushmeldingen de ronde van elke minuut en het opruimen.
+  assert.deepEqual(verwachteTakenVoor(['20261027120000']), VERWACHTE_TAKEN);
   assert.deepEqual(verwachteTakenVoor(['20261027120000', '20261029120000']).map(t => t.jobname).slice(-1), ['thuisplanner-documenten-opruimen']);
+  assert.deepEqual(verwachteTakenVoor(['20261029120000', '29991231120000']).map(t => t.jobname).slice(-2),
+    ['thuisplanner-meldingen-versturen', 'thuisplanner-meldingen-opruimen']);
+  assert.equal(verwachteTakenVoor(repoVersies()).length, 8);
 });
 
 test('de nacontrole vindt lokaal alleen de bekende, lokale afwijkingen', () => {
