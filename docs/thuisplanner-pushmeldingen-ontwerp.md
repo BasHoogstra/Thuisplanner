@@ -3,8 +3,10 @@
 - **Status:** ontwerp, 2 december 2026. Gemerged in PR #87. De Codex-review van PR #87 (1 × P1, 5 × P2) is
   verwerkt: rechten opnieuw bij `meldingen_pak` (§3.7, §6.5, tegenproef 13), de ontvangers bij een afspraak met
   alleen een kind (§3.5), een zoekvenster per soort (§6.2), de TTL naar de resterende geldigheid (§3.8), alleen een
-  echte toewijzingswijziging (§3.6) en een meting van de aankomst op het toestel (§8, fase 2). Alleen documentatie: er
-  is niets gebouwd. Er zijn geen
+  echte toewijzingswijziging (§3.6) en een meting van de aankomst op het toestel (§8, fase 2). De nacontrole van
+  Codex op PR #90 (1 × P2, herinnering bij 0 minuten vooraf) is verwerkt in §6.2.
+- **Besloten (3 december 2026, Bas via het regiebord):** planning A en de keuzes B2–B6 zoals geadviseerd (§10).
+  Alleen documentatie: er is niets gebouwd. Er zijn geen
   migraties, Supabase-geheimen, Pages-variabelen of uitrol gedaan. Elke stap daarvan vraagt een eigen akkoord van Bas
   (§9).
 - **Opdracht:** werkpakket "definitieve pushmeldingen" van Bas (2 december 2026). Voorlopig alleen onderzoek, ontwerp en
@@ -654,11 +656,15 @@ In het bestaande detailvenster (`DetailVenster`) komt **één regel**, onder de 
 
   | Soort | Terugkijken = vervalvenster | `geldig_tot` |
   | --- | --- | --- |
-  | S1 afspraak met tijd | 10 min | het vroegste van `fire_at` + 10 min en de start van de afspraak |
+  | S1 afspraak met tijd | 10 min | het vroegste van `fire_at` + 10 min en de start van de afspraak + 2 min |
   | S1 hele dag, S2, S4, S5 (bundels en dagmomenten) | 60 min | `fire_at` + 60 min |
   | S3 aan jou gegeven | 30 min (vanaf de outboxrij) | aangemaakt + 30 min |
   | Eigen moment (`item_reminders`) | 10 min, of 60 min zonder tijd van een afspraak | idem |
 
+- **Waarom "start + 2 min":** bij de keuze "op het moment zelf" (0 minuten vooraf) is `fire_at` gelijk aan de start.
+  Zonder die marge zou een ronde die een paar seconden later draait, de herinnering altijd als `gemist` afhandelen.
+  Een herinnering komt dus hoogstens 2 minuten na de start van de afspraak, ook bij 0 of 5 minuten vooraf. De
+  plannertests dekken 0, 5 en 10 minuten vooraf, met de ronde precies op, 1 minuut na en 3 minuten na de start.
 - Wat na `geldig_tot` nog niet verstuurd is, krijgt de status `gemist` en gaat **niet** meer weg. Zo komt er geen
   stortvloed na een storing. Een ochtendbundel om 8:40 is nog nuttig; om 11:00 niet meer.
 - De pushdienst krijgt `TTL` = `geldig_tot − nu` (hoogstens 15 min, §3.8). Een toestel dat langer offline is, krijgt
@@ -964,6 +970,14 @@ Er komt geen nieuwe kostenpost en geen nieuw account bij een externe dienst.
 ---
 
 ## 10. Beslispunten voor Bas
+
+**Besloten op 3 december 2026** (Bas, via het regiebord):
+- **B1:** *"Planning A: lokaal bouwen vóór 14 december, intern vanaf 17 december, gezinnen 11 januari, afwijken per
+  item 18 januari"*.
+- **B2–B6:** *"Ja, B2–B6 zoals geadviseerd"*.
+
+Deze besluiten gelden voor de productkeuzes. Ze zijn geen akkoord voor een commit, push, merge, migratie, geheim of
+uitrol (§9).
 
 | # | Beslissing | Opties | Advies |
 | --- | --- | --- | --- |

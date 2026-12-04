@@ -26,6 +26,8 @@ wordt hier niet gewijzigd of aangevuld.
   verantwoordelijke en zonder bijlagen). De oorspronkelijke tekst blijft staan; de aanvulling staat erbij.
 - Op 25 november 2026 is besluit 20 toegevoegd (persoonlijke instellingen en meldingen), met één nieuwe gate. Besluit 16
   wordt erdoor verruimd; de beslissingen 1–15 en 17–19 zijn niet herschreven.
+- Op 3 december 2026 is besluit 20 aangevuld (pushmeldingen: soorten, vergrendelscherm en planning). De oorspronkelijke
+  tekst blijft staan; de aanvulling staat erbij.
 - De roadmap staat in `docs/roadmap.md`. De beslissingen hieronder gelden voor iedere versie ervan.
 
 ## Harde randvoorwaarden (gates)
@@ -494,3 +496,32 @@ Deze punten moeten aantoonbaar zijn opgelost of geborgd vóór het genoemde mome
   `docs/thuisplanner-bijlage-personalisatie-meldingen.md` (bijlagen; de planning staat in de roadmap).
 - **Wat verandert:** besluit 16 wordt verruimd (meer soorten meldingen, tijdens de bèta).
   **Wat niet verandert:** het Productkompas, de besluiten 1–15 en 17–19, en de maxima van het Overzicht (besluit 19).
+- **Aanvulling van 3 december 2026: pushmeldingen** (besluit van de producteigenaar via het regiebord; uitwerking in
+  `docs/thuisplanner-pushmeldingen-ontwerp.md`, dat voor de meldingen het technisch ontwerp van het bèta-plan vervangt):
+  - **Vijf soorten**, alle vijf standaard aan:
+    - agenda-afspraken (30 minuten vooraf; hele dag om 08:00);
+    - openstaande taken aan jou (één bundel om 08:00, alleen als er iets is);
+    - een taak aan jou gegeven;
+    - verjaardagen en belangrijke dagen (op de dag om 08:00);
+    - vakanties (de avond voor vertrek).
+    
+    Activiteit en samenvattingen horen er niet bij.
+  - **Vergrendelscherm:** standaard **zonder titels of namen** ("Afspraak om 15:30"). Titel en naam staan er alleen na
+    een expliciete keuze, gevraagd wanneer iemand meldingen aanzet. Dit vervangt het voorstel "standaard tijd en
+    titel" hierboven.
+  - **Verjaardagen en belangrijke dagen** zijn jaarlijks terugkerende afspraken voor de hele dag. Ze geven alleen deze
+    melding, nooit ook een gewone afspraakherinnering.
+  - **Afwijken per afspraak of taak** is persoonlijk en verandert niets voor anderen. De tabel ervoor komt in de
+    eerste meldingenmigratie.
+  - **Stille uren** (22:00–7:00): een herinnering voor een afspraak die zelf in de stille uren valt, komt toch. Er is
+    geen aparte schakelaar.
+  - **Planning A:**
+    - lokaal bouwen vóór 14 december, zonder staging of bèta;
+    - intern bij Bas en Sanne vanaf ±17 december;
+    - gezinnen op 11 januari 2027;
+    - afwijken per item op 18 januari 2027.
+    
+    Dit vervangt "B1 14 december" uit de bijlage.
+  - De voorwaarden blijven gelden: de gate van besluit 16 (pushproef, gate 9 "meldingen") en de gate "Persoonlijke
+    instellingen", elk vóór de migratie op staging. Elke migratie, functie, geheim, Pages-variabele en uitrol vraagt
+    een afzonderlijk akkoord.
