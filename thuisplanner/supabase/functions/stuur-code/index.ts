@@ -12,7 +12,7 @@
 // antwoordtijd dekt de tijdslimiet van de aanbieder; een mislukte uitlegmail telt niet als verstuurd; en bij een storing
 // van de aanbieder geeft ook de stille route dezelfde 503.
 import { adresHmac, codeHmac, instelling, json, log, rpc, versleutel, webhookGeldig, willekeurigeCode, type Mail } from '../_gedeeld/k1.ts';
-import { NietAangenomen, verstuur } from '../_gedeeld/aanbieder.ts';
+import { verstuur } from '../_gedeeld/aanbieder.ts';
 import { minstens } from '../_gedeeld/antwoordtijd.ts';
 import { beslotenTest, inlogcode, wijzigingNieuw, wijzigingOud } from '../_gedeeld/mails.ts';
 
@@ -25,9 +25,10 @@ type Uitkomst = 'ok' | 'codes-uit' | 'registratie-dicht' | 'registratie-stil' | 
 const MISLUKT = 'Versturen lukt nu niet. Probeer het over een paar minuten opnieuw.';
 
 /** Het resultaat van een verzending doorgeven (storing aan of uit). Een fout hierbij mag het antwoord niet veranderen. */
-async function meld(gelukt: boolean, fout?: unknown) {
-  // Een 4xx (behalve 429) hoort bij dit ene bericht (bijvoorbeeld een ongeldig adres), niet bij de aanbieder.
-  if (!gelukt && fout instanceof NietAangenomen && !fout.opnieuw) return;
+async function meld(gelukt: boolean) {
+  // Elke mislukte verzending telt, ook een 4xx: een 401 of 403 (ingetrokken sleutel) treft alle mails, en een weigering
+  // van alleen dit bericht valt hier niet betrouwbaar te onderscheiden (Codex-review PR #97). Een storing te veel kost
+  // alleen dat ook de stille route 10 minuten een 503 geeft; een gemiste storing verraadt welk adres een code krijgt.
   try { await rpc('k1_verzending_melden', { p_gelukt: gelukt }); } catch { /* niets te herstellen */ }
 }
 
@@ -51,10 +52,10 @@ async function code(email: string, userId: string, soort: 'signup' | 'email' | '
   if (r.uitkomst === 'registratie-dicht') {
     // Hetzelfde antwoord als bij succes (geen adresverraad); de eigenaar van het adres krijgt uitleg. Mislukt het
     // versturen, dan dezelfde 503 als bij een inlogcode, en telt de uitleg niet als verstuurd (uitleg_op terug).
-    try { await verstuur(beslotenTest(email)); } catch (e) {
+    try { await verstuur(beslotenTest(email)); } catch {
       log('stuur-code', { soort, uitkomst: 'versturen-mislukt' });
       try { await rpc('k1_uitleg_mislukt', { p_adres_hmac: adres }); } catch { /* dan blijft de uitleg 24 uur stil */ }
-      await meld(false, e);
+      await meld(false);
       return klaar(weiger(503, MISLUKT));
     }
     await meld(true);
@@ -69,10 +70,10 @@ async function code(email: string, userId: string, soort: 'signup' | 'email' | '
   }
   try {
     await verstuur(maakMail(nieuw));
-  } catch (e) {
+  } catch {
     await rpc('k1_code_vervalt', { p_code_id: r.code_id });
     log('stuur-code', { soort, uitkomst: 'versturen-mislukt' });
-    await meld(false, e);
+    await meld(false);
     return klaar(weiger(503, MISLUKT));
   }
   await meld(true);

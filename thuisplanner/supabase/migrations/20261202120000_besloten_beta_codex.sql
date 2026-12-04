@@ -10,7 +10,7 @@
 -- 2. De uitlegmail ("besloten test"): mislukt het versturen, dan wordt uitleg_op teruggezet. De volgende aanvraag krijgt
 --    dan weer de uitlegmail (of dezelfde 503), en niet stil "gelukt" terwijl er nooit een uitleg ging.
 -- 3. Een storing bij de mailaanbieder: de Edge Function meldt het resultaat van elke verzending. Na een verzendfout
---    (geen 4xx) geeft ook de stille route ('registratie-stil') 10 minuten lang dezelfde 503 als een inlogcode die niet
+--    (elke fout, ook een 401/403 na een ingetrokken sleutel) geeft ook de stille route ('registratie-stil') 10 minuten lang dezelfde 503 als een inlogcode die niet
 --    verstuurd kan worden. Anders verraadt een storing welk adres wel en welk adres geen code zou krijgen.
 -- Stabiele codes: ongewijzigd.
 
@@ -18,20 +18,29 @@
 -- 1. R4: een telregister dat niet met het huishouden verdwijnt
 -- ---------------------------------------------------------------------------------------------
 -- Eén rij per uitnodigingsmail die meetelt (niet 'vervallen' of 'daglimiet'): wie hem liet versturen en een HMAC van de
--- ontvanger (dezelfde als in de wachtrij; het adres zelf staat er niet in). Geen verwijzing naar het huishouden, de
--- uitnodiging of het account: verwijderen raakt het register niet. Na 24 uur ruimt k1_opruimen de rijen op.
+-- ontvanger (dezelfde als in de wachtrij; het adres zelf staat er niet in). Geen verwijzing naar het huishouden of de
+-- uitnodiging: een huishouden verwijderen raakt het register niet. Wel naar het account, zoals in de wachtrij: wordt het
+-- account verwijderd (AVG), dan verdwijnt zijn id (set null) en telt de rij alleen nog voor de ontvanger (Codex-review
+-- PR #97). Na 24 uur ruimt k1_opruimen de rijen op.
 create table private.uitnodigingsmail_tellingen (
   mail_id uuid primary key,
-  aanvrager uuid,
+  aanvrager uuid references auth.users (id) on delete set null,
   ontvanger_hmac text check (ontvanger_hmac is null or ontvanger_hmac ~ '^[0-9a-f]{64}$'),
   gevraagd timestamptz not null default now()
 );
 create index uitnodigingsmail_tellingen_aanvrager_idx on private.uitnodigingsmail_tellingen (aanvrager, gevraagd) where aanvrager is not null;
 create index uitnodigingsmail_tellingen_ontvanger_idx on private.uitnodigingsmail_tellingen (ontvanger_hmac, gevraagd) where ontvanger_hmac is not null;
 create index uitnodigingsmail_tellingen_gevraagd_idx on private.uitnodigingsmail_tellingen (gevraagd);
+-- RLS aan zonder policies (AGENTS.md: elke nieuwe tabel met huishoudgegevens): alleen de interne functies (security
+-- definer, eigenaar van de tabel) komen erbij; geen leesregel voor huishoudleden, want de tellingen lopen bewust over
+-- huishoudens heen.
+alter table private.uitnodigingsmail_tellingen enable row level security;
 revoke all on table private.uitnodigingsmail_tellingen from public, anon, authenticated;
 
--- Wat er de afgelopen 24 uur al in de wachtrij stond, telt mee.
+-- Wat er de afgelopen 24 uur al in de wachtrij stond, telt mee. Eerst de wachtrij vergrendelen tegen schrijven (lezen
+-- kan nog), tot het einde van deze migratie (één transactie): anders kan er tussen het vullen en de trigger hieronder
+-- een mail bijkomen die nergens wordt geteld (Codex-review PR #97).
+lock table private.uitnodigingsmails in share row exclusive mode;
 insert into private.uitnodigingsmail_tellingen (mail_id, aanvrager, ontvanger_hmac, gevraagd)
   select m.id, m.aanvrager, m.ontvanger_hmac, m.gevraagd from private.uitnodigingsmails m
   where m.gevraagd > now() - interval '24 hours' and m.status not in ('vervallen', 'daglimiet')
@@ -97,6 +106,7 @@ create table private.k1_verzending (
   laatste_fout timestamptz
 );
 insert into private.k1_verzending (id) values (1);
+alter table private.k1_verzending enable row level security;
 revoke all on table private.k1_verzending from public, anon, authenticated;
 
 -- Het resultaat van een verzending: mislukt zet de storing, gelukt heft hem op (alleen een schrijfactie als er een

@@ -981,8 +981,8 @@ Drie bevindingen, opgelost in migratie `20261202120000_besloten_beta_codex.sql` 
    opstarten van de functie. Met een vaste 3 seconden gaf een koude start lokaal al een time-out (422 "Failed to reach
    hook"). Test: `tests/functies/antwoordtijd.test.mjs` (een nep-aanbieder van 0, 1,5 en 4 seconden).
 2. **Een storing verried de stille route.** Bij een storing gaf een inlogcode een 503, maar een adres dat zijn uitleg al
-   had kreeg "gelukt". De functie meldt nu het resultaat van elke verzending (`k1_verzending_melden`; een 4xx die niet
-   opnieuw kan telt niet). Na een verzendfout geeft ook de stille route 10 minuten lang dezelfde 503
+   had kreeg "gelukt". De functie meldt nu het resultaat van elke verzending (`k1_verzending_melden`; elke fout telt,
+   ook een 401 of 403 na een ingetrokken sleutel: die treft alle mails, zie §29b). Na een verzendfout geeft ook de stille route 10 minuten lang dezelfde 503
    (`k1_storing`), tot een verzending weer lukt. Zonder gegevens: als storing (fail-closed). Een mislukte uitlegmail
    telt bovendien niet meer als verstuurd (`k1_uitleg_mislukt` zet `uitleg_op` terug).
 3. **R4 begon na het verwijderen van een huishouden opnieuw bij nul.** De grenzen per uitnodiger en per ontvanger telden
@@ -998,5 +998,27 @@ Drie bevindingen, opgelost in migratie `20261202120000_besloten_beta_codex.sql` 
 - Een koude start van de functie telt niet mee in de vaste antwoordtijd, maar wel in de 5 seconden van Supabase Auth.
   Duurt die langer dan ~2,5 seconde, dan krijgt de gebruiker een time-out (voor elk adres hetzelfde, dus geen
   adresverraad) en vraagt opnieuw.
-- Het register bewaart per uitnodigingsmail 24 uur de account-id van de uitnodiger, ook als die zijn huishouden of
-  account al verwijderde. Daarna wist `k1_opruimen` de rij. Geen adres, geen huishouden.
+- Het register bewaart per uitnodigingsmail 24 uur de account-id van de uitnodiger, ook als die zijn huishouden al
+  verwijderde. Daarna wist `k1_opruimen` de rij. Geen adres, geen huishouden. Wordt het account zelf verwijderd, dan
+  verdwijnt de account-id meteen (§29b).
+
+### 29b. Codex-review van PR #97 (4 december 2026)
+
+Drie bevindingen op de eerste versie van deze migratie, plus één fout uit de CI. Alles in dezelfde migratie
+(`20261202120000`, nog niet online) en in `stuur-code`:
+
+1. **RLS op de nieuwe tabellen** (AGENTS.md). `private.uitnodigingsmail_tellingen` en `private.k1_verzending` hebben
+   nu RLS aan, zonder policies: alleen de interne functies (security definer) komen erbij. Geen leesregel voor
+   huishoudleden, want de tellingen lopen bewust over huishoudens heen.
+2. **Een 401 of 403 telde niet als storing.** Na het intrekken van de sleutel weigert de aanbieder alle mails met een
+   4xx, en die telde niet: dan gaf een adres met een code een 503 en de stille route "gelukt". Nu telt elke mislukte
+   verzending. Een storing te veel kost alleen dat ook de stille route 10 minuten een 503 geeft; echte accounts krijgen
+   hun code gewoon. Lokaal is een 401 van de hook-aanbieder niet na te bootsen (de hook gebruikt altijd Mailpit); de
+   code maakt geen onderscheid meer naar de soort fout, dus een 401 loopt hetzelfde pad als de geteste onbereikbare
+   aanbieder.
+3. **Een gat bij het vullen van het register.** Bij een uitrol terwijl de app draait kon er tussen het vullen en het
+   plaatsen van de trigger een mail bijkomen die nergens werd geteld. Nu vergrendelt de migratie de wachtrij eerst
+   tegen schrijven (`share row exclusive`, lezen kan nog), tot het einde van de migratie (één transactie).
+4. **AVG (CI, `verwijderen.test.mjs`).** Na het verwijderen van een account stond de account-id nog in het register.
+   Nu verwijst `aanvrager` naar het account met `on delete set null`, zoals in de wachtrij: de id verdwijnt meteen, de
+   rij telt alleen nog voor de ontvanger (die HMAC is geen gegeven van de verwijderde persoon).
