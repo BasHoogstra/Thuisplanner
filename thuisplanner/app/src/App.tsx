@@ -197,12 +197,7 @@ function IngelogdeApp({ sessie, snap, uitnodigingen }: { sessie: Sessie; snap: M
   // Pushmeldingen (fase 1, contract §7): alleen met VITE_MELDINGEN=aan, en alleen samen met de voorkeuren.
   const meldingAfh = useMemo(() => ({ api: serverApi(sessie.client), toestel: browserToestel() }), [sessie.client]);
   const meldingen = useMeldingen({ ...meldingAfh, account: snap.account!.id, voorkeuren, aan: !!sessie.config.meldingen && !!voorkeuren });
-  // Uitloggen: eerst dit toestel bij de server weg en het abonnement opzeggen (ontwerp §6.6), dan pas afmelden.
-  const afmelden = meldingen?.afmelden;
-  const naAfmelden = useCallback(async (werk: () => Promise<void>) => {
-    if (afmelden) await afmelden();
-    await werk();
-  }, [afmelden]);
+  // Uitloggen: Sessie.uitloggen() en uitloggenOveral() melden eerst dit toestel af (ontwerp §6.6; lib/meldingen/afmelden.ts).
   const lokaal: LokaalContext = {
     omgeving: sessie.config.omgeving,
     plannen: !!sessie.config.plannen,
@@ -217,7 +212,7 @@ function IngelogdeApp({ sessie, snap, uitnodigingen }: { sessie: Sessie; snap: M
     uitnodigingen,
     account: snap.account?.email ?? '',
     accountBeheer: {
-      uitloggenOveral: (o?: { wissen?: boolean }) => naAfmelden(() => sessie.uitloggenOveral(o)),
+      uitloggenOveral: (o?: { wissen?: boolean }) => sessie.uitloggenOveral(o),
       wijzigAdres: (n: string) => sessie.wijzigAdres(n),
       bevestigAdres: (e: string, c: string, t?: string | null) => sessie.bevestigAdres(e, c, t),
       wijziging: snap.adreswijziging,
@@ -233,7 +228,7 @@ function IngelogdeApp({ sessie, snap, uitnodigingen }: { sessie: Sessie; snap: M
     herinvoeren,
     onbevestigdOpToestel: () => sessie.onbevestigdAantal(),
     nakijken: () => sessie.nakijken(),
-    uitloggen: (o?: { wissen?: boolean }) => { void naAfmelden(() => sessie.uitloggen(o)); },
+    uitloggen: (o?: { wissen?: boolean }) => { void sessie.uitloggen(o); },
   };
   const schil = (extra?: ReactNode) => (
     <Schil klok={klok} data={data} huishouden={hh} lokaal={lokaal} voorkeuren={voorkeuren} meldingen={meldingen} balk={<LokaleBalk />} titelSoort={TITELSOORT[sessie.config.omgeving]}>

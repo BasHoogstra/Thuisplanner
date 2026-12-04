@@ -13,6 +13,9 @@ import { foutTekst, TOEGANG_TEKSTEN } from '../foutcodes';
 import { bewaarAanvraagVooraf, bewaarToestel, controleerBijServer, leesToestel, vergeetAanvraag, vergeetToestellen } from './code';
 import { isOnlineOmgeving, onlineFouten, type OnlineOmgeving } from '../omgeving';
 import { vergeetCaches as vergeetVoorkeuren } from '../voorkeuren';
+import { serverApi } from '../meldingen/api';
+import { afmeldenToestel } from '../meldingen/afmelden';
+import { browserToestel } from '../meldingen/toestel';
 import { bewaardeSessie, noteer, veiligeCode, vraagBlijvendeOpslag, type Gebeurtenis } from '../sessielogboek';
 
 export { foutTekst };
@@ -554,8 +557,20 @@ export class Sessie {
     return { ok: true, waarde: 'nog-een' };
   }
 
+  /**
+   * Pushmeldingen (ontwerp §6.6): vóór elk uitloggen dit toestel bij de server weg en het abonnement opgezegd, zolang
+   * het account nog is aangemeld. Eén plek voor elke uitlogroute (ook het uitnodigings- en welkomstscherm; review
+   * PR #98). Wacht hoogstens een paar seconden en gooit nooit.
+   */
+  private async meldingenAf(): Promise<void> {
+    const account = this.snap.account?.id;
+    if (!this.config.meldingen || !account) return;
+    await afmeldenToestel({ api: serverApi(this.client), toestel: browserToestel(), account });
+  }
+
   /** Uitloggen op alle toestellen: alle sessies (direct, ook nog geldige toegangstokens) en alle bekende toestellen uit. */
   async uitloggenOveral({ wissen = false }: { wissen?: boolean } = {}): Promise<void> {
+    if (this.config.meldingen && this.snap.account) await this.meldingenAf();   // zonder meldingen: precies als voorheen (synchroon)
     if (wissen) this.wisOnbevestigd();
     await this.client.rpc('mijn_toestellen_intrekken');
     vergeetToestellen();
@@ -649,6 +664,7 @@ export class Sessie {
    * (P2). Het wissen gebeurt vóór het stoppen, zolang het account nog bekend is.
    */
   async uitloggen({ wissen = false }: { wissen?: boolean } = {}): Promise<void> {
+    if (this.config.meldingen && this.snap.account) await this.meldingenAf();   // zonder meldingen: precies als voorheen (synchroon)
     if (wissen) this.wisOnbevestigd();
     vergeetVoorkeuren();   // besluit 20: de kopie van de persoonlijke voorkeuren hoort niet op een afgemeld toestel
     const g = ++this.generatie;

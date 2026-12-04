@@ -4,7 +4,7 @@
 // - Bij elke start: touch_push_device en de vergelijking van Notification.permission en getSubscription() met de server
 //   (via de hash van het endpoint). Toestemming ingetrokken: opruimen. Abonnement weg maar toestemming aan: stil opnieuw.
 // - Aanzetten gebeurt alleen binnen een tik (aanzetten()): eerst de systeemvraag, dan het abonnement, dan de server.
-// - Uitloggen: eerst unregister_push_device en unsubscribe (afmelden()), dan pas het afmelden van het account.
+// - Uitloggen: eerst unregister_push_device en unsubscribe (afmelden.ts), dan pas het afmelden van het account.
 //
 // "Dit account zette meldingen aan op dit toestel" staat als merkje per account op dit toestel (id en hash, geen
 // endpoint of sleutel). Alleen met dat merkje registreert de app een toestel zonder tik opnieuw: een abonnement van iets
@@ -14,6 +14,7 @@ import { endpointHash, type Beschikbaar, type Label, type MeldingenApi, type Soo
 import { tijdzone, type PushToestel, type ToestelStand } from './toestel';
 import type { VoorkeurenToegang } from '../voorkeuren-opslag';
 import { foutTekst } from '../foutcodes';
+import { afmeldenToestel, bewaarMerkje, leesMerkje, standaardOpslag, type Merkje, type Opslag } from './afmelden';
 
 export type Inhoud = 'kort' | 'details';
 
@@ -55,42 +56,7 @@ export interface MeldingenToegang {
   afmelden: () => Promise<void>;
 }
 
-export interface Merkje { id: string; hash: string }
-type Opslag = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
-
-const VOORVOEGSEL = 'thuisplanner-meldingen:';
-
-export function leesMerkje(opslag: Opslag | undefined, account: string): Merkje | null {
-  try {
-    const t = opslag?.getItem(VOORVOEGSEL + account);
-    const m = t ? JSON.parse(t) as Partial<Merkje> : null;
-    return m && typeof m.id === 'string' && typeof m.hash === 'string' ? { id: m.id, hash: m.hash } : null;
-  } catch { return null; }
-}
-function bewaarMerkje(opslag: Opslag | undefined, account: string, m: Merkje | null) {
-  try {
-    if (m) opslag?.setItem(VOORVOEGSEL + account, JSON.stringify(m));
-    else opslag?.removeItem(VOORVOEGSEL + account);
-  } catch { /* geen opslag: de volgende start vraagt het de server */ }
-}
-
-/** Een geheugenopslag (de demo: herladen begint opnieuw, zoals de rest van de demo). */
-export function geheugenOpslag(): Opslag {
-  const m = new Map<string, string>();
-  return { getItem: k => m.get(k) ?? null, setItem: (k, v) => { m.set(k, v); }, removeItem: k => { m.delete(k); } };
-}
-
-/** Hoogstens `ms` wachten; uitloggen mag nooit blijven hangen op een trage verbinding. */
-function binnen<T>(werk: Promise<T>, ms: number): Promise<T | undefined> {
-  return new Promise(resolve => {
-    const t = setTimeout(() => resolve(undefined), ms);
-    werk.then(w => { clearTimeout(t); resolve(w); }, () => { clearTimeout(t); resolve(undefined); });
-  });
-}
-
-export const AFMELDEN_MS = 4000;
-/** Het abonnement op dit toestel lezen of opzeggen (lokaal, normaal meteen klaar). */
-export const ZEG_OP_MS = 1000;
+export { AFMELDEN_MS, geheugenOpslag, leesMerkje, ZEG_OP_MS, type Merkje } from './afmelden';
 
 export interface MeldingenOpties {
   api: MeldingenApi;
@@ -102,7 +68,7 @@ export interface MeldingenOpties {
   opslag?: Opslag;
 }
 
-export function useMeldingen({ api, toestel, account, voorkeuren, aan, opslag = globalThis.localStorage }: MeldingenOpties): MeldingenToegang | null {
+export function useMeldingen({ api, toestel, account, voorkeuren, aan, opslag = standaardOpslag() }: MeldingenOpties): MeldingenToegang | null {
   const [beschikbaar, zetBeschikbaar] = useState<Beschikbaar | null>(null);
   const [geladen, zetGeladen] = useState(false);
   const [browser, zetBrowser] = useState<ToestelStand>(() => toestel.stand());
@@ -298,26 +264,8 @@ export function useMeldingen({ api, toestel, account, voorkeuren, aan, opslag = 
   }, [api, ditToestel, merkje, toestel, zetMerkje, haalToestellen]);
 
   const afmelden = useCallback(async () => {
-    const m = leesMerkje(opslag, account);
-    const sub = await binnen(toestel.abonnement(), ZEG_OP_MS);
-    // Eerst de server (unregister_push_device), hoogstens AFMELDEN_MS.
-    let antwoord = false;
-    let vanDitAccount = !!m;
-    await binnen((async () => {
-      let id = m?.id ?? null;
-      if (sub) {
-        const r = await api.toestellen(await endpointHash(sub.endpoint));
-        const dit = r.ok ? r.data.find(t => t.isDitToestel) : undefined;
-        if (dit) { id = dit.id; vanDitAccount = true; }
-        antwoord = r.ok;
-      }
-      if (id) await api.verwijder(id);
-    })(), AFMELDEN_MS);
-    // Dan het abonnement op dit toestel, ook als de server niet (op tijd) antwoordde: na uitloggen mag hier geen
-    // melding van dit account meer binnenkomen. Alleen een abonnement waarvan de server zeker weet dat het niet van dit
-    // account is (en zonder merkje), blijft staan.
-    if (sub && (vanDitAccount || !antwoord)) await binnen(toestel.zegOp(), ZEG_OP_MS);
-    bewaarMerkje(opslag, account, null);
+    await afmeldenToestel({ api, toestel, account, opslag });
+    if (actief.current) zetMerkjeState(null);
   }, [opslag, account, toestel, api]);
 
   const prefsAan = voorkeuren?.voorkeuren.meldingen['meldingen.aan'] ?? true;
