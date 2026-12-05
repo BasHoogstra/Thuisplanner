@@ -250,6 +250,16 @@ export const SCHEMA_PER_STAND = Object.freeze({
     Object.freeze({ schema: 'private', relaties: 12, functies: 143, policies: 0 }),
     Object.freeze({ schema: 'public', relaties: 21, functies: 52, policies: 46 }),
   ]),
+  // Plus pushmeldingen fase 1 (spoor 1a, 20261203120000, nummer van de regie; nog niet online):
+  // +5 relaties in private (push_devices, notification_outbox, notification_log, meldingen_tellingen, meldingen_config),
+  // +1 in public (item_reminders, met 1 policy: alleen lezen van de eigen rijen), +38 functies in private (planner, ronde,
+  // pak/klaar/los, de RPC's, opruimen, stand) en +13 in public (de wrappers van contract §3 en §4); voorkeur_geldig en
+  // reset_preferences zijn vervangen (zelfde aantal). Gemeten op een lege geïsoleerde database met de Supabase-nabootsing
+  // en alle 29 migraties (3 december 2026).
+  '20261203120000': Object.freeze([
+    Object.freeze({ schema: 'private', relaties: 17, functies: 181, policies: 0 }),
+    Object.freeze({ schema: 'public', relaties: 22, functies: 65, policies: 47 }),
+  ]),
 });
 
 // De opslag (Storage) per stand: tot en met migratie 27 niets; vanaf migratie 29 precies de privé-bucket "documenten" en
@@ -312,9 +322,16 @@ export const VERWACHTE_TAKEN = [
 export const SPULLEN_TAKEN = Object.freeze([
   Object.freeze({ jobname: 'thuisplanner-documenten-opruimen', schedule: '7 4 * * *', command: 'select private.documenten_opruimen_ronde()' }),
 ]);
+// Vanaf de pushmeldingen (spoor 1a) de ronde van elke minuut en het dagelijkse opruimen.
+export const MELDINGEN_STAND = '20261203120000';
+export const MELDINGEN_TAKEN = Object.freeze([
+  Object.freeze({ jobname: 'thuisplanner-meldingen-versturen', schedule: '* * * * *', command: 'select private.meldingen_ronde()' }),
+  Object.freeze({ jobname: 'thuisplanner-meldingen-opruimen', schedule: '37 4 * * *', command: 'select private.meldingen_opruimen()' }),
+]);
 /** De verwachte geplande taken voor een migratiegeschiedenis. */
 export function verwachteTakenVoor(versies) {
-  return (versies ?? []).includes(SPULLEN_STAND) ? [...VERWACHTE_TAKEN, ...SPULLEN_TAKEN] : VERWACHTE_TAKEN;
+  const v = versies ?? [];
+  return [...VERWACHTE_TAKEN, ...(v.includes(SPULLEN_STAND) ? SPULLEN_TAKEN : []), ...(v.includes(MELDINGEN_STAND) ? MELDINGEN_TAKEN : [])];
 }
 
 /**

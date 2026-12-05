@@ -11,6 +11,8 @@ import { leesOnlineVersie, migratieOordeel, migratieVersies } from '../../supaba
 
 const REPO = ['20261124120000', '20261125120000', '20261127120000', '20261201120000'];
 const SCRIPT = path.resolve(__dirname, '../../supabase/staging/migraties-online.mjs');
+// De laatste migratie in de repository (pushmeldingen fase 1, spoor 1a). Gaat mee met elke nieuwe migratie.
+const LAATSTE = '20261203120000';
 
 describe('het oordeel', () => {
   it('repository gelijk aan online: in orde', () => {
@@ -45,10 +47,11 @@ describe('het oordeel', () => {
     expect(migratieOordeel({ repo: REPO, online: { versie: null as unknown as string } }).fouten).toHaveLength(1);
     expect(migratieOordeel({ repo: REPO, online: { versie: 'x' } }).fouten).toHaveLength(1);
   });
-  it('de versies van de repository zelf: oplopend, alleen geldige namen, met schema_versie als laatste', () => {
+  it('de versies van de repository zelf: oplopend, alleen geldige namen, met de pushmeldingen als laatste (schema_versie ervoor)', () => {
     const v = migratieVersies();
     expect(v).toEqual([...v].sort());
-    expect(v.at(-1)).toBe('20261201120000');
+    expect(v.at(-1)).toBe(LAATSTE);
+    expect(v.at(-2)).toBe('20261201120000');
     expect(v.every(x => /^\d{14}$/.test(x))).toBe(true);
   });
 });
@@ -105,7 +108,7 @@ describe('het script, zoals de GitHub-job en de build het aanroepen', { timeout:
       p.on('close', status => klaar({ status, stdout, stderr }));
     });
   it('online gelijk: exit 0', async () => {
-    antwoord = { status: 200, body: '"20261201120000"' };
+    antwoord = { status: 200, body: `"${LAATSTE}"` };
     const r = await draai([]);
     expect(r.status, r.stderr).toBe(0);
     expect(r.stdout).toContain('staan online');
@@ -115,6 +118,7 @@ describe('het script, zoals de GitHub-job en de build het aanroepen', { timeout:
     const r = await draai([]);
     expect(r.status).toBe(1);
     expect(r.stderr).toContain('20261201120000');
+    expect(r.stderr).toContain(LAATSTE);
   });
   it('schema_versie ontbreekt en de basis is deze stand zelf (geen nieuwe migraties): exit 0 met waarschuwing', async () => {
     antwoord = { status: 404, body: '{"code":"PGRST202"}' };
