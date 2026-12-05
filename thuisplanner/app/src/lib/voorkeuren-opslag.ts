@@ -5,7 +5,7 @@
 // automatisch later. De laatst bekende stand geldt wel meteen bij het starten (de kopie op dit toestel).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { bewaarCache, leesCache, metWaarde, STANDAARD, uitOpslag, type Sleutel, type Voorkeuren } from './voorkeuren';
+import { bewaarCache, hersteld, leesCache, metWaarde, STANDAARD, uitOpslag, type HerstelDeel, type Sleutel, type Voorkeuren, type WaardeVan } from './voorkeuren';
 
 export interface VoorkeurenToegang {
   voorkeuren: Voorkeuren;
@@ -15,15 +15,16 @@ export interface VoorkeurenToegang {
   kanWijzigen: boolean;
   /** Waarom niet (voor naast de schakelaars), alleen als kanWijzigen false is. */
   reden: string | null;
-  zet: (sleutel: Sleutel, waarde: string | boolean) => Promise<boolean>;
-  herstel: () => Promise<boolean>;
+  zet: (sleutel: Sleutel, waarde: WaardeVan) => Promise<boolean>;
+  /** Zet één deel terug naar de standaard: de weergave (standaard) of de meldingen. */
+  herstel: (deel?: HerstelDeel) => Promise<boolean>;
 }
 
 /** Demo: alles in het geheugen van dit tabblad; herladen zet het terug, zoals de rest van de demo. */
 export function useDemoVoorkeuren(): VoorkeurenToegang {
   const [v, zetV] = useState<Voorkeuren>(STANDAARD);
-  const zet = useCallback(async (s: Sleutel, w: string | boolean) => { zetV(x => metWaarde(x, s, w)); return true; }, []);
-  const herstel = useCallback(async () => { zetV(STANDAARD); return true; }, []);
+  const zet = useCallback(async (s: Sleutel, w: WaardeVan) => { zetV(x => metWaarde(x, s, w)); return true; }, []);
+  const herstel = useCallback(async (deel: HerstelDeel = 'weergave') => { zetV(x => hersteld(x, deel)); return true; }, []);
   return useMemo(() => ({ voorkeuren: v, bijStart: STANDAARD, kanWijzigen: true, reden: null, zet, herstel }), [v, zet, herstel]);
 }
 
@@ -121,10 +122,10 @@ export function useServerVoorkeuren(client: SupabaseClient, account: string, onl
     return ok;
   }, [meld, neem, haal]);
 
-  const zet = useCallback((s: Sleutel, w: string | boolean) =>
+  const zet = useCallback((s: Sleutel, w: WaardeVan) =>
     schrijf(metWaarde(huidig.current, s, w), () => client.rpc('set_preference', { p_key: s, p_value: w })), [client, schrijf]);
-  const herstel = useCallback(() =>
-    schrijf(STANDAARD, () => client.rpc('reset_preferences', { p_scope: 'weergave' })), [client, schrijf]);
+  const herstel = useCallback((deel: HerstelDeel = 'weergave') =>
+    schrijf(hersteld(huidig.current, deel), () => client.rpc('reset_preferences', { p_scope: deel })), [client, schrijf]);
 
   const kanWijzigen = online && opgehaald && !bezig;
   const reden = !online ? 'Geen verbinding. Je kunt dit wijzigen zodra er weer verbinding is.'
