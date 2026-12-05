@@ -211,12 +211,10 @@ back-ups, §5.4 verwijderen op verzoek, §5.5, §8) blijven gelden.
   inclusief één Micro-project (het rekentegoed van $10 dekt dat); staging, Cloudflare en Lettermint (gratis tegoed)
   $0. Totaal **$25 per maand**, plus btw als Supabase die rekent. De bèta wordt later productie (T3/O2, besloten 28
   oktober), dus geen extra project. De betaalde activatie vraagt een afzonderlijk akkoord.
-  ✏️ **Stand 3 december 2026:** Pro was op 2 december per ongeluk geactiveerd op de organisatie Thuisplanner;
-  die staat weer op Free. De organisatie Thuisplanner Beta bestaat (Free). Pro wordt geactiveerd zodra Supabase Support
-  de overdracht van het tegoed bevestigt (keuze B van de PO). Intussen de vier gratis stappen (Turnstile, Access en
-  Pages, domein `app`, Lettermint-token) met één gebundeld akkoord. Draaiboek en planning:
-  `docs/thuisplanner-beta-omgeving-draaiboek.md`. Staan Pro en het project er uiterlijk 7 december, dan blijft 14
-  december haalbaar (inschatting).
+  ✏️ **Stand 4 december 2026:** staging staat weer op Free; Supabase Support heeft $24,19 tegoed overgezet naar de
+  organisatie Thuisplanner Beta. Volgende stap: de PO activeert Pro en maakt het bètaproject aan. Daarna volgen de
+  akkoorden in zes bundels (`docs/thuisplanner-beta-omgeving-draaiboek.md` §6). 14 december blijft haalbaar zonder
+  speling als Pro en het project er op 7 december staan; go/no-go op vrijdag 11 december.
 - **Toegang alleen voor uitgenodigden:** de testerslijst (G1) voor de eerste volwassene per gezin, `huishouden_open`
   uit, partners via een uitnodiging op hun eigen adres. Nieuw, vóór de start: **registratie alleen op uitnodiging** in
   de codelaag (een account alleen voor een adres op de testerslijst of met een open uitnodiging), samen met L1. Daarmee
@@ -227,7 +225,7 @@ back-ups, §5.4 verwijderen op verzoek, §5.5, §8) blijven gelden.
 | # | Voorwaarde | Pakket |
 | --- | --- | --- |
 | V1 | Gezinsbèta Bas en Sanne: acceptatietest op twee telefoons; export en herstelproef mét bestanden | PO + Claude |
-| V2 | Bèta-omgeving: Pro, organisatie, project, Pages `app.mijnthuisplanner.nl` (CNAME), Turnstile, nieuwe geheimen, Auth met een ruime mailgrens per uur. *Stand 3 december: wacht op de overdracht van het tegoed en dan Pro; gratis stappen voorbereid (zie hierboven)* | PO + C |
+| V2 | Bèta-omgeving: Pro, organisatie, project, Pages `app.mijnthuisplanner.nl` (CNAME), Turnstile, nieuwe geheimen, Auth met een ruime mailgrens per uur. *Stand 4 december: tegoed overgezet; wacht op Pro en het project (zie hierboven)* | PO + C |
 | V3 | Buildmodus `beta` en `productie` met kenmerkbewaking; nooit als demo (A1, N4, N5); `functies.ps1 -Omgeving beta`; L8. **Afhankelijkheid (besluit 26 november 2026):** de manifest, pictogrammen, beginscherm-tags en service worker uit PR #57 in de bèta-build (zie V11) | P1 + PR #57 |
 | V4 | Registratie alleen op uitnodiging, L1, R4 en L4 (de enige pakket met een migratie), en eerlijke meldingen bij de limieten van Supabase Auth | P2 |
 | V5 | Stagingreview L5 en L6; onafhankelijke review, of het resterende risico schriftelijk geaccepteerd door de PO (O6), met een risico-overzicht | P3 + PO |
