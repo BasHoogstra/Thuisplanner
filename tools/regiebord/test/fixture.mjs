@@ -2,7 +2,8 @@
    Datums zijn relatief aan `nu`, zodat de tests elke dag hetzelfde gedrag zien. */
 export function maakFixture(nu = new Date()) {
   const iso = (uren) => new Date(nu.getTime() + uren * 36e5).toISOString();
-  const dag = (dagen) => iso(dagen * 24).slice(0, 10);
+  /* lokale kalenderdag, net als het bord (dagenTot); UTC zou rond middernacht een dag verschuiven */
+  const dag = (dagen) => { const d = new Date(nu.getTime() + dagen * 864e5); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
   return {
     meta: {
       stand: {
