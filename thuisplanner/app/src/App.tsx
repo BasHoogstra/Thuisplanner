@@ -295,7 +295,8 @@ function Schil({ klok, data, demo, huishouden: hh, voorkeuren, meldingen = null,
     const opHash = () => {
       const u = uitHash();
       zetScherm(u.scherm); zetVakantie(u.vakantie); zetSpullenPad(u.spullen); zetPlan(u.plan); zetInstellingenPad(u.instellingen);
-      if (u.item) zetItemDoel(u.item);
+      // Een nieuwe route zonder item (zelf genavigeerd): een wachtend meldingsdoel vervalt (review PR #98).
+      zetItemDoel(u.item);
     };
     window.addEventListener('hashchange', opHash);
     return () => window.removeEventListener('hashchange', opHash);
