@@ -12,6 +12,8 @@ import { STANDAARD } from '../src/lib/voorkeuren';
 import type { VoorkeurenToegang } from '../src/lib/voorkeuren-opslag';
 
 const APPLE = 'https://web.push.apple.com/QGuQyavXutnMH-proef';
+const P256DH = `BOr${'p'.repeat(84)}`;   // het formaat van de database: 80–100 base64url-tekens
+const AUTH = 'au-geheim-0123456789';
 
 interface Nep {
   toestel: PushToestel;
@@ -36,7 +38,7 @@ function nepToestel(begin: Partial<ToestelStand> & { sub?: Abonnement | null; an
       stand: () => stand,
       vraagToestemming: async () => { log.push('vraag'); stand = { ...stand, toestemming: antwoord }; return antwoord; },
       abonnement: async () => sub,
-      abonneer: async () => { log.push('abonneer'); sub ??= { endpoint: APPLE, p256dh: 'BOr', auth: 'au' }; return sub; },
+      abonneer: async () => { log.push('abonneer'); sub ??= { endpoint: APPLE, p256dh: P256DH, auth: AUTH }; return sub; },
       zegOp: async () => { log.push('zegOp'); sub = null; },
     },
   };
@@ -309,7 +311,7 @@ describe('adressen uit een melding (contract §7)', () => {
 describe('bij elke start en bij uitloggen (ontwerp §6.6)', () => {
   const ACCOUNT = 'acc-1';
   async function metToestel(api: MeldingenApi, opslag: Storage | ReturnType<typeof geheugenOpslag>) {
-    const r = await api.registreer({ endpoint: APPLE, p256dh: 'BOr', auth: 'au' }, 'iPhone', 'Europe/Amsterdam');
+    const r = await api.registreer({ endpoint: APPLE, p256dh: P256DH, auth: AUTH }, 'iPhone', 'Europe/Amsterdam');
     if (!r.ok) throw new Error('registreren');
     opslag.setItem(`thuisplanner-meldingen:${ACCOUNT}`, JSON.stringify({ id: r.data.id, hash: r.data.endpointHash }));
     return r.data;
@@ -320,7 +322,7 @@ describe('bij elke start en bij uitloggen (ontwerp §6.6)', () => {
     const api = geheugenApi({ log: x => log.push(x) });
     const opslag = geheugenOpslag();
     await metToestel(api, opslag);
-    nep = nepToestel({ toestemming: 'granted', sub: { endpoint: APPLE, p256dh: 'BOr', auth: 'au' } });
+    nep = nepToestel({ toestemming: 'granted', sub: { endpoint: APPLE, p256dh: P256DH, auth: AUTH } });
     const { result } = renderHook(() => useMeldingen({ api, toestel: nep.toestel, account: ACCOUNT, voorkeuren: null, aan: true, opslag }));
     await waitFor(() => expect(result.current?.stand).toBe('aan'));
     expect(log).toContain('touch_push_device');
@@ -331,7 +333,7 @@ describe('bij elke start en bij uitloggen (ontwerp §6.6)', () => {
     const api = geheugenApi();
     const opslag = geheugenOpslag();
     await metToestel(api, opslag);
-    nep = nepToestel({ toestemming: 'denied', sub: { endpoint: APPLE, p256dh: 'BOr', auth: 'au' } });
+    nep = nepToestel({ toestemming: 'denied', sub: { endpoint: APPLE, p256dh: P256DH, auth: AUTH } });
     const { result } = renderHook(() => useMeldingen({ api, toestel: nep.toestel, account: ACCOUNT, voorkeuren: null, aan: true, opslag }));
     await waitFor(() => expect(api.inhoud()).toHaveLength(0));
     expect(nep.log).toEqual(['zegOp']);
@@ -343,7 +345,7 @@ describe('bij elke start en bij uitloggen (ontwerp §6.6)', () => {
     const api = geheugenApi();
     const opslag = geheugenOpslag();
     opslag.setItem(`thuisplanner-meldingen:${ACCOUNT}`, JSON.stringify({ id: 'oud', hash: 'oud' }));
-    nep = nepToestel({ toestemming: 'granted', sub: { endpoint: APPLE, p256dh: 'BOr', auth: 'au' } });
+    nep = nepToestel({ toestemming: 'granted', sub: { endpoint: APPLE, p256dh: P256DH, auth: AUTH } });
     const { result } = renderHook(() => useMeldingen({ api, toestel: nep.toestel, account: ACCOUNT, voorkeuren: null, aan: true, opslag }));
     await waitFor(() => expect(result.current?.stand).toBe('aan'));
     expect(api.inhoud()).toHaveLength(1);
@@ -381,7 +383,7 @@ describe('bij elke start en bij uitloggen (ontwerp §6.6)', () => {
     const api = geheugenApi({ log: x => log.push(x) });
     const opslag = geheugenOpslag();
     await metToestel(api, opslag);
-    nep = nepToestel({ toestemming: 'granted', sub: { endpoint: APPLE, p256dh: 'BOr', auth: 'au' } });
+    nep = nepToestel({ toestemming: 'granted', sub: { endpoint: APPLE, p256dh: P256DH, auth: AUTH } });
     const volgorde: string[] = [];
     const zegOp = nep.toestel.zegOp;
     nep.toestel.zegOp = async () => { volgorde.push('unsubscribe'); await zegOp(); };
@@ -401,7 +403,7 @@ describe('bij elke start en bij uitloggen (ontwerp §6.6)', () => {
       const api = geheugenApi();
       const opslag = geheugenOpslag();
       await metToestel(api, opslag);
-      nep = nepToestel({ toestemming: 'granted', sub: { endpoint: APPLE, p256dh: 'BOr', auth: 'au' } });
+      nep = nepToestel({ toestemming: 'granted', sub: { endpoint: APPLE, p256dh: P256DH, auth: AUTH } });
       const { result } = renderHook(() => useMeldingen({ api, toestel: nep.toestel, account: ACCOUNT, voorkeuren: null, aan: true, opslag }));
       await waitFor(() => expect(result.current?.stand).toBe('aan'));
       api.toestellen = () => new Promise(() => undefined);   // de server antwoordt nooit
@@ -419,7 +421,7 @@ describe('bij elke start en bij uitloggen (ontwerp §6.6)', () => {
   it('review PR #98 (P1): een abonnement dat de server zeker niet aan dit account koppelt, blijft bij uitloggen staan', async () => {
     const api = geheugenApi();
     const opslag = geheugenOpslag();
-    nep = nepToestel({ toestemming: 'granted', sub: { endpoint: APPLE, p256dh: 'BOr', auth: 'au' } });
+    nep = nepToestel({ toestemming: 'granted', sub: { endpoint: APPLE, p256dh: P256DH, auth: AUTH } });
     const { result } = renderHook(() => useMeldingen({ api, toestel: nep.toestel, account: ACCOUNT, voorkeuren: null, aan: true, opslag }));
     await waitFor(() => expect(result.current?.stand).toBe('uit'));
     await act(async () => { await result.current!.afmelden(); });

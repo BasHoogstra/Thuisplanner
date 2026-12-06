@@ -111,15 +111,24 @@ export function serverApi(client: SupabaseClient): MeldingenApi {
 // Geheugen: de nabootsing (demo en tests)
 // -------------------------------------------------------------------------------------------------
 
-/** Toegelaten pushdiensten (contract §6, ontwerp §7.3). */
-const PUSHDIENST = /^(?:[a-z0-9-]+\.)*push\.apple\.com$|^fcm\.googleapis\.com$|^updates\.push\.services\.mozilla\.com$|^(?:[a-z0-9-]+\.)*notify\.windows\.com$/;
+// De controles van register_push_device (migratie 20261203120000_meldingen.sql), letterlijk overgenomen: de nabootsing
+// is nooit ruimer dan de database (integratie 1d). Toegelaten pushdiensten: contract §6, ontwerp §7.3.
+const ENDPOINT = /^https:\/\/(([a-z0-9-]+\.)+push\.apple\.com|fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|([a-z0-9-]+\.)+notify\.windows\.com)(\/[!-~]*)?$/;
+const P256DH = /^[A-Za-z0-9_-]{80,100}={0,2}$/;
+const AUTH = /^[A-Za-z0-9_-]{16,40}={0,2}$/;
 
 export function isToegelatenEndpoint(endpoint: string): boolean {
-  if (endpoint.length > 1000) return false;
-  try {
-    const u = new URL(endpoint);
-    return u.protocol === 'https:' && !u.port && !u.username && PUSHDIENST.test(u.hostname);
-  } catch { return false; }
+  return endpoint.length <= 1000 && ENDPOINT.test(endpoint) && !/[@\\]/.test(endpoint);
+}
+
+/** De sleutels van het abonnement in het formaat van de database (base64url). */
+export const isGeldigeSleutels = (a: Pick<Abonnement, 'p256dh' | 'auth'>): boolean =>
+  typeof a.p256dh === 'string' && P256DH.test(a.p256dh) && typeof a.auth === 'string' && AUTH.test(a.auth);
+
+/** Een bestaande IANA-tijdzone van hoogstens 64 tekens (de database kijkt in pg_timezone_names). */
+export function isTijdzone(tz: string): boolean {
+  if (!tz || tz.length > 64) return false;
+  try { new Intl.DateTimeFormat('en', { timeZone: tz }); return true; } catch { return false; }
 }
 
 /** Lowercase hex SHA-256 van de UTF-8-bytes van het endpoint (contract §3). */
@@ -161,7 +170,7 @@ export function geheugenApi(opties: GeheugenOpties = {}): GeheugenApi {
     async beschikbaar() { log('meldingen_beschikbaar'); return ok({ ...beschikbaar, soorten: [...beschikbaar.soorten] }); },
     async registreer(a, label, tijdzone) {
       log('register_push_device');
-      if (!isToegelatenEndpoint(a.endpoint) || !a.p256dh || !a.auth || !isLabel(label) || !tijdzone) return nee('22023');
+      if (!isToegelatenEndpoint(a.endpoint) || !isGeldigeSleutels(a) || !isLabel(label) || !isTijdzone(tijdzone)) return nee('22023');
       const hash = await endpointHash(a.endpoint);
       let t = toestellen.find(x => x.hash === hash);
       if (t) Object.assign(t, { label, tijdzone, enabled: true });

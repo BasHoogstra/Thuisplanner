@@ -30,7 +30,8 @@ export async function nabootsen(page: Page, n: BrowserNabootsing = {}) {
     let abonnement: PushSubscription | null = null;
     const maak = () => {
       const endpoint = `https://web.push.apple.com/e2e-${Math.random().toString(36).slice(2)}`;
-      const keys = { p256dh: 'BE2E-publiek', auth: 'e2e-auth' };
+      // In het formaat van de database (register_push_device): p256dh 80–100 en auth 16–40 base64url-tekens.
+      const keys = { p256dh: `BE2E${'x'.repeat(83)}`, auth: 'e2e-auth-proef-1234567' };
       return {
         endpoint, expirationTime: null, options: {},
         toJSON: () => ({ endpoint, expirationTime: null, keys }),

@@ -5,12 +5,14 @@ import {
   heledagTijd, hersteld, isGeldig, isStandaard, kwartieren, MELDING_SLEUTELS, MELDINGEN_STANDAARD, meldingenStandaard, metWaarde,
   SLEUTELS, STANDAARD, uitOpslag,
 } from '../src/lib/voorkeuren';
-import { endpointHash, geheugenApi, isToegelatenEndpoint, serverApi } from '../src/lib/meldingen/api';
+import { endpointHash, geheugenApi, isGeldigeSleutels, isTijdzone, isToegelatenEndpoint, serverApi } from '../src/lib/meldingen/api';
 import { labelVan } from '../src/lib/meldingen/toestel';
 import { afsprakenTekst, bereiktTekst, jaarlijksTekst, rustTekst, takenTekst, tijdKort, vakantieTekst } from '../src/screens/Meldingen';
 
 const APPLE = 'https://web.push.apple.com/QGuQyavXutnMH';
-const sub = (endpoint = APPLE) => ({ endpoint, p256dh: 'BOr_publiek', auth: 'geheim-auth' });
+const P256DH = `BOr_publiek${'p'.repeat(76)}`;   // het formaat van de database: 80–100 base64url-tekens
+const AUTH = 'geheim-auth-0123456';
+const sub = (endpoint = APPLE) => ({ endpoint, p256dh: P256DH, auth: AUTH });
 
 describe('voorkeurssleutels meldingen.* (contract §2)', () => {
   it('precies de 18 sleutels van het contract, elk met een geldige standaard', () => {
@@ -114,9 +116,26 @@ describe('toestel: label en hash', () => {
       expect(isToegelatenEndpoint(e)).toBe(true);
     }
     for (const e of ['http://web.push.apple.com/x', 'https://push.apple.com.example.com/x', 'https://example.com/x', 'https://fcm.googleapis.com:8443/x',
-      `https://fcm.googleapis.com/${'x'.repeat(1000)}`, 'niet-een-adres']) {
+      `https://fcm.googleapis.com/${'x'.repeat(1000)}`, 'niet-een-adres',
+      // Integratie 1d: zo streng als register_push_device (geen gebruiker, geen backslash, een subdomein bij Apple).
+      'https://iemand@web.push.apple.com/x', 'https://web.push.apple.com/a\\b', 'https://push.apple.com/x', 'https://fcm.googleapis.com/a b']) {
       expect(isToegelatenEndpoint(e)).toBe(false);
     }
+  });
+  it('integratie 1d: de sleutels en de tijdzone in het formaat van de database, anders 22023 (net als register_push_device)', async () => {
+    expect(isGeldigeSleutels({ p256dh: P256DH, auth: AUTH })).toBe(true);
+    expect(isGeldigeSleutels({ p256dh: `${P256DH}==`, auth: `${AUTH}=` })).toBe(true);
+    for (const s of [{ p256dh: 'BE2E-publiek', auth: AUTH }, { p256dh: P256DH, auth: 'e2e-auth' }, { p256dh: `${P256DH}+/`, auth: AUTH },
+      { p256dh: 'x'.repeat(101), auth: AUTH }, { p256dh: P256DH, auth: 'a'.repeat(41) }]) {
+      expect(isGeldigeSleutels(s)).toBe(false);
+    }
+    expect(isTijdzone('Europe/Amsterdam')).toBe(true);
+    expect(isTijdzone('Europa/Nergens')).toBe(false);
+    const api = geheugenApi();
+    expect(await api.registreer({ endpoint: APPLE, p256dh: 'BE2E-publiek', auth: 'e2e-auth' }, 'iPhone', 'Europe/Amsterdam'))
+      .toEqual({ ok: false, fout: { code: '22023' } });
+    expect(await api.registreer(sub(), 'iPhone', 'Europa/Nergens')).toEqual({ ok: false, fout: { code: '22023' } });
+    expect((await api.registreer(sub(), 'iPhone', 'Europe/Amsterdam')).ok).toBe(true);
   });
 });
 
@@ -135,7 +154,7 @@ describe('RPC\'s naar de server (contract §3)', () => {
     } as Record<string, { data: unknown; error: unknown }>)[naam] ?? { data: null, error: null });
     const api = serverApi(client);
     expect(await api.registreer(sub(), 'iPhone', 'Europe/Amsterdam')).toEqual({ ok: true, data: { id: 'd1', endpointHash: 'h1' } });
-    expect(rpc).toHaveBeenLastCalledWith('register_push_device', { p_endpoint: APPLE, p_p256dh: 'BOr_publiek', p_auth: 'geheim-auth', p_label: 'iPhone', p_timezone: 'Europe/Amsterdam' });
+    expect(rpc).toHaveBeenLastCalledWith('register_push_device', { p_endpoint: APPLE, p_p256dh: P256DH, p_auth: AUTH, p_label: 'iPhone', p_timezone: 'Europe/Amsterdam' });
     expect(await api.touch('h1', 'Europe/Amsterdam')).toEqual({ ok: true, data: false });
     expect(rpc).toHaveBeenLastCalledWith('touch_push_device', { p_endpoint_hash: 'h1', p_timezone: 'Europe/Amsterdam' });
     expect(await api.beschikbaar()).toEqual({ ok: true, data: { actief: true, soorten: ['s1', 's3'] } });
@@ -154,7 +173,7 @@ describe('RPC\'s naar de server (contract §3)', () => {
     const tpm = serverApi(nepClient(() => ({ data: null, error: { code: 'P0001', message: 'TPM01' } })).client);
     expect(await tpm.proefmelding('h')).toEqual({ ok: false, fout: { code: 'TPM01' } });
     const ongeldig = serverApi(nepClient(() => ({ data: null, error: { code: '22023', message: 'onbekend endpoint' } })).client);
-    expect(await ongeldig.registreer(sub(), 'iPhone', 'x')).toEqual({ ok: false, fout: { code: '22023' } });
+    expect(await ongeldig.registreer(sub(), 'iPhone', 'Europe/Amsterdam')).toEqual({ ok: false, fout: { code: '22023' } });
     const weg = serverApi({ rpc: async () => { throw new TypeError('Failed to fetch'); } } as unknown as SupabaseClient);
     expect(await weg.touch('h', 'x')).toEqual({ ok: false, fout: { code: 'NETWERK' } });
   });
@@ -186,13 +205,13 @@ describe('nabootsing in het geheugen', () => {
 
   it('weigert een onbekende pushdienst en een vrij label (22023)', async () => {
     const api = geheugenApi();
-    expect(await api.registreer(sub('https://example.com/x'), 'iPhone', 'x')).toEqual({ ok: false, fout: { code: '22023' } });
-    expect(await api.registreer(sub(), 'iPhone 15 Pro' as never, 'x')).toEqual({ ok: false, fout: { code: '22023' } });
+    expect(await api.registreer(sub('https://example.com/x'), 'iPhone', 'Europe/Amsterdam')).toEqual({ ok: false, fout: { code: '22023' } });
+    expect(await api.registreer(sub(), 'iPhone 15 Pro' as never, 'Europe/Amsterdam')).toEqual({ ok: false, fout: { code: '22023' } });
   });
 
   it('hoogstens 10 toestellen: het oudste valt weg', async () => {
     const api = geheugenApi();
-    for (let i = 0; i < 11; i++) await api.registreer(sub(`https://fcm.googleapis.com/fcm/send/${i}`), 'Android', 'x');
+    for (let i = 0; i < 11; i++) await api.registreer(sub(`https://fcm.googleapis.com/fcm/send/${i}`), 'Android', 'Europe/Amsterdam');
     expect(api.inhoud()).toHaveLength(10);
     expect(api.inhoud().map(t => t.id)).not.toContain('toestel-1');
   });
@@ -200,7 +219,7 @@ describe('nabootsing in het geheugen', () => {
   it('één proefmelding per minuut per toestel (TPM01)', async () => {
     let klok = 1_000_000;
     const api = geheugenApi({ nu: () => klok });
-    await api.registreer(sub(), 'iPhone', 'x');
+    await api.registreer(sub(), 'iPhone', 'Europe/Amsterdam');
     const hash = await endpointHash(APPLE);
     expect((await api.proefmelding(hash)).ok).toBe(true);
     expect(await api.proefmelding(hash)).toEqual({ ok: false, fout: { code: 'TPM01' } });
