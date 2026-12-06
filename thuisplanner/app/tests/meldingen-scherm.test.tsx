@@ -443,6 +443,23 @@ describe('bij elke start en bij uitloggen (ontwerp §6.6)', () => {
     await waitFor(() => expect(result.current?.zichtbaar).toBe(true));
   });
 
+  it('review PR #98 (P2): mislukt my_push_devices, dan geen "Uit" maar laden, en opnieuw zodra er weer verbinding is', async () => {
+    const api = geheugenApi();
+    const opslag = geheugenOpslag();
+    await metToestel(api, opslag);
+    const toestellen = api.toestellen;
+    let offline = true;
+    api.toestellen = async hash => (offline ? { ok: false, fout: { code: 'NETWERK' } } : toestellen(hash));
+    nep = nepToestel({ toestemming: 'granted', sub: { endpoint: APPLE, p256dh: P256DH, auth: AUTH } });
+    const { result } = renderHook(() => useMeldingen({ api, toestel: nep.toestel, account: ACCOUNT, voorkeuren: null, aan: true, opslag }));
+    await waitFor(() => expect(result.current?.zichtbaar).toBe(true));
+    await new Promise(r => setTimeout(r, 50));
+    expect(result.current?.stand).toBe('laden');   // nooit een ingeschakeld toestel als "Uit"
+    offline = false;
+    act(() => { window.dispatchEvent(new Event('online')); });
+    await waitFor(() => expect(result.current?.stand).toBe('aan'));
+  });
+
   it('review PR #98 (P2): lukt het vastleggen van de inhoud niet, dan geen toestel en meldingen.aan blijft zoals het was', async () => {
     const api = geheugenApi();
     const opslag = geheugenOpslag();

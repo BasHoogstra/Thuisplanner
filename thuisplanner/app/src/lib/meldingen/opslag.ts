@@ -106,7 +106,13 @@ export function useMeldingen({ api, toestel, account, voorkeuren, aan, opslag = 
     const st = toestel.stand();
     zetBrowser(st);
     const m = leesMerkje(opslag, account);
-    if (!st.ondersteund) { await haalToestellen(null); zetGecontroleerd(true); return; }
+    // Pas klaar als de toestelstand bekend is; mislukt my_push_devices, dan opnieuw bij terugkeren of verbinding terug
+    // (review PR #98). Tot dan blijft de stand 'laden': nooit een ingeschakeld toestel als 'Uit' tonen.
+    const klaar = (lijst: Toestel[] | null) => {
+      if (!lijst) { mislukt.current = true; return; }
+      if (actief.current) zetGecontroleerd(true);
+    };
+    if (!st.ondersteund) { klaar(await haalToestellen(null)); return; }
     let sub = await toestel.abonnement();
     if (st.toestemming !== 'granted') {
       // Toestemming ingetrokken (of nooit gegeven): een toestel van dit account op de server ruimt de app op.
@@ -116,20 +122,19 @@ export function useMeldingen({ api, toestel, account, voorkeuren, aan, opslag = 
         zetMerkje(null);
       }
       zetOpnieuw(false);
-      await haalToestellen(null);
-      zetGecontroleerd(true);
+      klaar(await haalToestellen(null));
       return;
     }
     if (!sub && m) sub = await toestel.abonneer();   // abonnement weg, toestemming nog aan: stil opnieuw
     if (!sub) {
       zetOpnieuw(!!m);
-      await haalToestellen(null);
-      zetGecontroleerd(true);
+      klaar(await haalToestellen(null));
       return;
     }
     zetOpnieuw(false);
     const hash = await endpointHash(sub.endpoint);
     const t = await api.touch(hash, tijdzone());
+    if (!t.ok) mislukt.current = true;   // de server wist niet of dit toestel er nog is: straks opnieuw
     if (t.ok && !t.data && m) {
       // De server kent dit toestel niet (meer): na een nieuw abonnement, een opruimronde of een ander account op dit
       // toestel. Dit account had het aangezet, dus opnieuw registreren (het oude toestel-id vervalt).
@@ -142,7 +147,7 @@ export function useMeldingen({ api, toestel, account, voorkeuren, aan, opslag = 
     const lijst = await haalToestellen(hash);
     const dit = lijst?.find(x => x.isDitToestel);
     if (dit && (!m || m.id !== dit.id || m.hash !== hash)) zetMerkje({ id: dit.id, hash });
-    if (actief.current) zetGecontroleerd(true);
+    klaar(lijst);
   }, [api, toestel, opslag, account, haalToestellen, zetMerkje]);
 
   useEffect(() => {
