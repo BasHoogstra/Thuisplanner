@@ -109,7 +109,8 @@ export function useMeldingen({ api, toestel, account, voorkeuren, aan, opslag = 
     // Pas klaar als de toestelstand bekend is; mislukt my_push_devices, dan opnieuw bij terugkeren of verbinding terug
     // (review PR #98). Tot dan blijft de stand 'laden': nooit een ingeschakeld toestel als 'Uit' tonen.
     const klaar = (lijst: Toestel[] | null) => {
-      if (!lijst) { mislukt.current = true; return; }
+      // Ook niet klaar als iets eerder in deze ronde mislukte (touch, of het stil opnieuw registreren): dan straks opnieuw.
+      if (!lijst || mislukt.current) { mislukt.current = true; return; }
       if (actief.current) zetGecontroleerd(true);
     };
     if (!st.ondersteund) { klaar(await haalToestellen(null)); return; }
@@ -145,6 +146,9 @@ export function useMeldingen({ api, toestel, account, voorkeuren, aan, opslag = 
       else {
         const oudUit = voor.data.some(x => x.id === m.id && !x.enabled);
         const r = await api.registreer(sub, st.label, tijdzone());
+        // Niet gelukt: bij geen verbinding straks opnieuw; anders (blijvend) de regel "Meldingen opnieuw aanzetten".
+        if (!r.ok && r.fout.code === 'NETWERK') mislukt.current = true;
+        else if (!r.ok) zetOpnieuw(true);
         if (r.ok && oudUit && !(await api.zetAan(r.data.id, false)).ok) {
           await api.verwijder(r.data.id);   // uit zetten lukte niet: dan liever (nog) geen nieuw toestel
           mislukt.current = true;

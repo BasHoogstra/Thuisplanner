@@ -372,6 +372,35 @@ describe('bij elke start en bij uitloggen (ontwerp §6.6)', () => {
     expect(api.inhoud()).toEqual([expect.objectContaining({ enabled: false, hash: nieuweHash })]);
   });
 
+  it('review PR #98 (P2): mislukt het stil opnieuw registreren door het netwerk, dan opnieuw zodra er weer verbinding is', async () => {
+    const api = geheugenApi();
+    const opslag = geheugenOpslag();
+    await metToestel(api, opslag);
+    const NIEUW = `${APPLE}-vernieuwd`;
+    const registreer = api.registreer;
+    let offline = true;
+    api.registreer = async (...a) => (offline ? { ok: false, fout: { code: 'NETWERK' } } : registreer(...a));
+    nep = nepToestel({ toestemming: 'granted', sub: { endpoint: NIEUW, p256dh: P256DH, auth: AUTH } });
+    const { result } = renderHook(() => useMeldingen({ api, toestel: nep.toestel, account: ACCOUNT, voorkeuren: null, aan: true, opslag }));
+    await waitFor(() => expect(result.current?.zichtbaar).toBe(true));
+    await new Promise(r => setTimeout(r, 50));
+    expect(result.current?.stand).toBe('laden');
+    offline = false;
+    act(() => { window.dispatchEvent(new Event('online')); });
+    await waitFor(() => expect(result.current?.stand).toBe('aan'));
+    expect(leesMerkje(opslag, ACCOUNT)?.hash).toBe(await endpointHash(NIEUW));
+  });
+
+  it('een blijvende fout bij het stil opnieuw registreren: de regel "Meldingen opnieuw aanzetten", geen eeuwig laden', async () => {
+    const api = geheugenApi();
+    const opslag = geheugenOpslag();
+    await metToestel(api, opslag);
+    api.registreer = async () => ({ ok: false, fout: { code: '22023' } });
+    nep = nepToestel({ toestemming: 'granted', sub: { endpoint: `${APPLE}-vernieuwd`, p256dh: P256DH, auth: AUTH } });
+    const { result } = renderHook(() => useMeldingen({ api, toestel: nep.toestel, account: ACCOUNT, voorkeuren: null, aan: true, opslag }));
+    await waitFor(() => expect(result.current?.stand).toBe('opnieuw'));
+  });
+
   it('abonnement weg maar toestemming nog aan: stil opnieuw abonneren', async () => {
     const api = geheugenApi();
     const opslag = geheugenOpslag();
