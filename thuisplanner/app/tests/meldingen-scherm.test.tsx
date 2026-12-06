@@ -358,6 +358,20 @@ describe('bij elke start en bij uitloggen (ontwerp §6.6)', () => {
     expect(api2.inhoud()).toHaveLength(0);
   });
 
+  it('review PR #98 (P2): een nieuw endpoint voor een toestel dat uit stond, blijft uit (nooit stil weer aan)', async () => {
+    const api = geheugenApi();
+    const opslag = geheugenOpslag();
+    const oud = await metToestel(api, opslag);   // het oude endpoint (APPLE), met merkje
+    await api.zetAan(oud.id, false);              // de gebruiker zette meldingen op dit toestel uit
+    const NIEUW = `${APPLE}-vernieuwd`;
+    nep = nepToestel({ toestemming: 'granted', sub: { endpoint: NIEUW, p256dh: P256DH, auth: AUTH } });
+    const { result } = renderHook(() => useMeldingen({ api, toestel: nep.toestel, account: ACCOUNT, voorkeuren: null, aan: true, opslag }));
+    const nieuweHash = await endpointHash(NIEUW);
+    await waitFor(() => expect(leesMerkje(opslag, ACCOUNT)?.hash).toBe(nieuweHash));
+    await waitFor(() => expect(result.current?.stand).toBe('uit'));
+    expect(api.inhoud()).toEqual([expect.objectContaining({ enabled: false, hash: nieuweHash })]);
+  });
+
   it('abonnement weg maar toestemming nog aan: stil opnieuw abonneren', async () => {
     const api = geheugenApi();
     const opslag = geheugenOpslag();

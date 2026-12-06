@@ -138,10 +138,20 @@ export function useMeldingen({ api, toestel, account, voorkeuren, aan, opslag = 
     if (t.ok && !t.data && m) {
       // De server kent dit toestel niet (meer): na een nieuw abonnement, een opruimronde of een ander account op dit
       // toestel. Dit account had het aangezet, dus opnieuw registreren (het oude toestel-id vervalt).
-      const r = await api.registreer(sub, st.label, tijdzone());
-      if (r.ok) {
-        if (m.id !== r.data.id && m.hash !== hash) await api.verwijder(m.id);
-        zetMerkje({ id: r.data.id, hash });
+      // Eerst de stand van het oude toestel: stond het uit, dan blijft het nieuwe ook uit (review PR #98). Is die stand
+      // niet te lezen, dan nu niets registreren en straks opnieuw: nooit stil weer aan.
+      const voor = await api.toestellen(null);
+      if (!voor.ok) mislukt.current = true;
+      else {
+        const oudUit = voor.data.some(x => x.id === m.id && !x.enabled);
+        const r = await api.registreer(sub, st.label, tijdzone());
+        if (r.ok && oudUit && !(await api.zetAan(r.data.id, false)).ok) {
+          await api.verwijder(r.data.id);   // uit zetten lukte niet: dan liever (nog) geen nieuw toestel
+          mislukt.current = true;
+        } else if (r.ok) {
+          if (m.id !== r.data.id && m.hash !== hash) await api.verwijder(m.id);
+          zetMerkje({ id: r.data.id, hash });
+        }
       }
     }
     const lijst = await haalToestellen(hash);
