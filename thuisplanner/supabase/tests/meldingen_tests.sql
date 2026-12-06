@@ -1263,5 +1263,46 @@ do $$ declare n int; begin
 end $$;
 rollback to savepoint sc;
 
-select 'KG-meldingen geslaagd: ' || (select last_value from pg_temp.geslaagd) || ' van 45' as uitslag;
+-- KG-M54 Aan jou gegeven om 23:00, geclaimd voor 07:00 (stille uren tot 07:00). Daarna zet Bert het einde van de stille
+-- uren op 08:00: om 07:00 gaat de melding niet weg maar wacht ze tot 08:00, en dan precies één keer.
+savepoint sc;
+insert into private.notification_outbox (household_id, task_id, assignee_member_id, actor_user_id, aangemaakt)
+  values (pg_temp.u('b001'), pg_temp.u('f001'), pg_temp.u('c002'), pg_temp.u('a001'), pg_temp.t('2027-03-10 23:00'));
+do $$ declare n int; begin
+  perform private.meldingen_claimen(pg_temp.t('2027-03-10 23:02'));
+  perform pg_temp.moet((select fire_at from private.notification_log where user_id = pg_temp.u('a002') and soort = 's3') = pg_temp.t('2027-03-11 07:00'),
+    'KG-M54: voorbereiding: niet geclaimd voor 07:00');
+  insert into public.account_preferences (user_id, prefs) values (pg_temp.u('a002'), '{"meldingen.stil.tot": "08:00"}')
+    on conflict (user_id) do update set prefs = public.account_preferences.prefs || excluded.prefs;
+  select count(*) into n from private.meldingen_pak_op(gen_random_uuid(), 200, pg_temp.t('2027-03-11 07:00')) x
+    join private.notification_log l on l.id = x.id where l.soort = 's3';
+  perform pg_temp.moet(n = 0, 'KG-M54: aan jou gegeven gaat om 07:00 weg terwijl de stille uren tot 08:00 duren');
+  perform pg_temp.moet((select fire_at = pg_temp.t('2027-03-11 08:00') and status = 'geclaimd' from private.notification_log
+    where user_id = pg_temp.u('a002') and soort = 's3'), 'KG-M54: niet uitgesteld naar 08:00');
+  select count(*) into n from private.meldingen_pak_op(gen_random_uuid(), 200, pg_temp.t('2027-03-11 08:00')) x
+    join private.notification_log l on l.id = x.id where l.soort = 's3';
+  perform pg_temp.moet(n = 1, 'KG-M54: aan jou gegeven gaat om 08:00 niet weg (' || n || ')');
+  perform pg_temp.ok('KG-M54');
+end $$;
+rollback to savepoint sc;
+
+-- KG-M55 Een toestel overgezet naar een ander account (zelfde browser): de claim van de vorige eigenaar blokkeert de
+-- nieuwe eigenaar niet. e012 om 17:00 (Anna en Bert), 30 minuten vooraf; Anna's claim op d001 staat al.
+savepoint sc;
+do $$ declare n int; begin
+  perform private.meldingen_claimen(pg_temp.t('2027-03-10 16:30'));
+  perform pg_temp.moet(pg_temp.st(pg_temp.u('a001'), pg_temp.u('e012'), 's1') = 'geclaimd', 'KG-M55: voorbereiding: geen claim voor Anna');
+  update private.push_devices set user_id = pg_temp.u('a002') where id = pg_temp.u('d001');
+  perform private.meldingen_claimen(pg_temp.t('2027-03-10 16:31'));
+  select count(*) into n from private.meldingen_pak_op(gen_random_uuid(), 200, pg_temp.t('2027-03-10 16:31')) x
+    join private.notification_log l on l.id = x.id
+    where l.item_id = pg_temp.u('e012') and l.device_id = pg_temp.u('d001') and l.user_id = pg_temp.u('a002');
+  perform pg_temp.moet(n = 1, 'KG-M55: Bert krijgt zijn herinnering niet op het overgezette toestel (' || n || ')');
+  perform pg_temp.moet(not exists (select 1 from private.notification_log where user_id = pg_temp.u('a001') and status = 'verzonden'),
+    'KG-M55: Anna krijgt iets op het toestel dat nu van Bert is');
+  perform pg_temp.ok('KG-M55');
+end $$;
+rollback to savepoint sc;
+
+select 'KG-meldingen geslaagd: ' || (select last_value from pg_temp.geslaagd) || ' van 47' as uitslag;
 rollback;

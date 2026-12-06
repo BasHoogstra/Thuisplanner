@@ -223,11 +223,12 @@ create table private.notification_log (
   afgerond_op timestamptz,
   constraint notification_log_payload_check check (payload is null or status = 'geclaimd')
 );
--- De idempotentiesleutel (ontwerp §6.1): per toestel, huishouden, soort, item, keer en variant hoogstens één melding. Het
--- huishouden hoort erbij: een bundel (S2, de hele dag) heeft geen item, en wie lid is van twee huishoudens krijgt er per
--- huishouden een.
+-- De idempotentiesleutel (ontwerp §6.1): per toestel, account, huishouden, soort, item, keer en variant hoogstens één
+-- melding. Het huishouden hoort erbij: een bundel (S2, de hele dag) heeft geen item, en wie lid is van twee huishoudens
+-- krijgt er per huishouden een. Het account ook: een toestel dat naar een ander account is overgezet, houdt zijn id, en de
+-- rijen van de vorige eigenaar mogen de nieuwe eigenaar niet blokkeren.
 create unique index notification_log_sleutel on private.notification_log
-  (device_id, coalesce(household_id, '00000000-0000-0000-0000-000000000000'::uuid), soort,
+  (device_id, user_id, coalesce(household_id, '00000000-0000-0000-0000-000000000000'::uuid), soort,
    coalesce(item_id, '00000000-0000-0000-0000-000000000000'::uuid), voorkomen, variant);
 create index notification_log_open_idx on private.notification_log (fire_at) where status = 'geclaimd';
 create index notification_log_token_idx on private.notification_log (claim_token) where claim_token is not null;
@@ -617,7 +618,8 @@ begin
           afgerond_op = case when f.st = 'geclaimd' then null else p_nu end,
           payload = null, claim_token = null, claim_tot = null, vorige_token = null
       from f
-      where l.device_id = f.device_id and l.household_id is not distinct from f.household_id and l.soort = f.soort
+      where l.device_id = f.device_id and l.user_id = f.user_id and l.household_id is not distinct from f.household_id
+        and l.soort = f.soort
         and l.item_id is not distinct from f.item_id and l.voorkomen = f.voorkomen and l.variant = f.variant
         and l.pogingen = 0 and l.status in ('geclaimd', 'overgeslagen', 'gemist') and l.fire_at <> f.eff
     returning l.status),
@@ -842,6 +844,7 @@ declare
   ttl integer;
   herhaling boolean;
   dv private.push_devices%rowtype;
+  later timestamptz;
 begin
   if p_token is null then raise exception 'Een token is verplicht' using errcode = '22023'; end if;
   -- Aanroepen met hetzelfde token na elkaar (zoals uitnodigingsmail_pak_ronde).
@@ -858,6 +861,18 @@ begin
     limit least(greatest(coalesce(p_max, 25), 1), 200)
     for update of l skip locked
   loop
+    -- Aan jou gegeven komt niet opnieuw uit de planner (de outbox is bij het claimen verwerkt). Zijn de stille uren
+    -- intussen verzet, dan hier het moment opnieuw berekend: valt dat nu later, dan wacht de rij tot dan.
+    if r.soort = 's3' and not herhaling and r.pogingen = 0 then
+      select private.meldingen_moment(x.aangemaakt + interval '2 minutes', null, d.timezone, private.meldingen_prefs(r.user_id))
+        into later
+        from private.notification_outbox x join private.push_devices d on d.id = r.device_id
+        where x.id::text = substr(r.variant, 3) and x.household_id = r.household_id;
+      if later > p_nu then
+        update private.notification_log l set fire_at = later, geldig_tot = later + interval '28 minutes' where l.id = r.id;
+        continue;
+      end if;
+    end if;
     inhoud := private.meldingen_inhoud(r.id, p_nu);
     ttl := least(900, floor(extract(epoch from r.geldig_tot - p_nu)))::int;
     if inhoud is null then
