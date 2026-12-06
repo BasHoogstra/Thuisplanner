@@ -103,6 +103,8 @@ export interface LokaalContext {
     captchaSitekey: string | null;
   };
   status: SyncStatus;
+  /** true zodra de eerste ophaalronde van de server is gelukt (ook als het later offline gaat). */
+  opgehaald: boolean;
   /** false: deze browser bewaart niets; onbevestigde opdrachten gaan verloren bij sluiten. */
   opslagDuurzaam: boolean | null;
   /** Melding van de sync-module (conflict, geen verbinding, niet bevestigd, ...). */

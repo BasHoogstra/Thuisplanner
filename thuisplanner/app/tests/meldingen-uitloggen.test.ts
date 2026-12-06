@@ -6,7 +6,7 @@ import { Sessie, type LokaleConfig } from '../src/lib/lokaal/sessie';
 const volgorde: string[] = [];
 vi.mock('../src/lib/meldingen/afmelden', async orig => ({
   ...(await orig<typeof import('../src/lib/meldingen/afmelden')>()),
-  afmeldenToestel: vi.fn(async ({ account }: { account: string }) => { volgorde.push(`afmelden ${account}`); }),
+  afmeldenToestel: vi.fn(async ({ account, alleToestellen }: { account: string; alleToestellen?: boolean }) => { volgorde.push(`afmelden ${account}${alleToestellen ? ' alle' : ''}`); }),
 }));
 
 const BASIS: LokaleConfig = { omgeving: 'staging', url: 'https://abcdefghijklmnopqrst.supabase.co', anonKey: 'anon', accounts: [] };
@@ -38,7 +38,7 @@ describe('uitloggen meldt eerst dit toestel af (ontwerp §6.6)', () => {
 
   it('overal uitloggen: eerst afmelden, dan de toestellen intrekken en signOut', async () => {
     await ingelogd({ ...BASIS, meldingen: true }).uitloggenOveral();
-    expect(volgorde).toEqual(['afmelden u-eva', 'mijn_toestellen_intrekken', 'signOut global']);
+    expect(volgorde).toEqual(['afmelden u-eva alle', 'mijn_toestellen_intrekken', 'signOut global']);
   });
 
   it('zonder VITE_MELDINGEN: niets van meldingen, en uitloggen gaat meteen (synchroon) naar "uitgelogd"', async () => {

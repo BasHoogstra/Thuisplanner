@@ -8,6 +8,7 @@ import type { Abonnement, MeldingenApi } from '../src/lib/meldingen/api';
 import { endpointHash, geheugenApi } from '../src/lib/meldingen/api';
 import type { PushToestel, ToestelStand } from '../src/lib/meldingen/toestel';
 import { AFMELDEN_MS, geheugenOpslag, leesMerkje, useMeldingen, ZEG_OP_MS } from '../src/lib/meldingen/opslag';
+import { afmeldenToestel } from '../src/lib/meldingen/afmelden';
 import { STANDAARD } from '../src/lib/voorkeuren';
 import type { VoorkeurenToegang } from '../src/lib/voorkeuren-opslag';
 
@@ -438,6 +439,30 @@ describe('bij elke start en bij uitloggen (ontwerp §6.6)', () => {
     expect(volgorde).toEqual(['unregister_push_device', 'unsubscribe']);
     expect(api.inhoud()).toHaveLength(0);
     expect(leesMerkje(opslag, ACCOUNT)).toBeNull();
+  });
+
+  it('review PR #98 (P1): overal uitloggen haalt ook de andere pushtoestellen van dit account weg', async () => {
+    const api = geheugenApi();
+    const opslag = geheugenOpslag();
+    await metToestel(api, opslag);
+    const ander = await api.registreer({ endpoint: 'https://fcm.googleapis.com/fcm/send/ander-toestel', p256dh: P256DH, auth: AUTH }, 'Android', 'Europe/Amsterdam');
+    expect(ander.ok).toBe(true);
+    expect(api.inhoud()).toHaveLength(2);
+    nep = nepToestel({ toestemming: 'granted', sub: { endpoint: APPLE, p256dh: P256DH, auth: AUTH } });
+    await afmeldenToestel({ api, toestel: nep.toestel, account: ACCOUNT, opslag, alleToestellen: true });
+    expect(api.inhoud()).toHaveLength(0);
+    expect(nep.log).toContain('zegOp');
+    expect(leesMerkje(opslag, ACCOUNT)).toBeNull();
+  });
+
+  it('gewoon uitloggen laat de andere toestellen staan', async () => {
+    const api = geheugenApi();
+    const opslag = geheugenOpslag();
+    await metToestel(api, opslag);
+    await api.registreer({ endpoint: 'https://fcm.googleapis.com/fcm/send/ander-toestel', p256dh: P256DH, auth: AUTH }, 'Android', 'Europe/Amsterdam');
+    nep = nepToestel({ toestemming: 'granted', sub: { endpoint: APPLE, p256dh: P256DH, auth: AUTH } });
+    await afmeldenToestel({ api, toestel: nep.toestel, account: ACCOUNT, opslag });
+    expect(api.inhoud()).toHaveLength(1);
   });
 
   it('uitloggen blijft nooit hangen op een trage verbinding', async () => {

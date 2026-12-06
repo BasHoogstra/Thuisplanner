@@ -70,10 +70,12 @@ export interface AfmeldOpties {
   toestel: PushToestel;
   account: string;
   opslag?: Opslag;
+  /** Overal uitloggen: daarna ook alle andere pushtoestellen van dit account bij de server weg (review PR #98). */
+  alleToestellen?: boolean;
 }
 
 /** Dit toestel weg bij de server en het abonnement opgezegd; daarna geen merkje meer. Gooit nooit. */
-export async function afmeldenToestel({ api, toestel, account, opslag = standaardOpslag() }: AfmeldOpties): Promise<void> {
+export async function afmeldenToestel({ api, toestel, account, opslag = standaardOpslag(), alleToestellen = false }: AfmeldOpties): Promise<void> {
   try {
     const m = leesMerkje(opslag, account);
     const sub = await binnen(toestel.abonnement(), ZEG_OP_MS);
@@ -90,6 +92,12 @@ export async function afmeldenToestel({ api, toestel, account, opslag = standaar
       if (id) await api.verwijder(id);
     })(), AFMELDEN_MS);
     if (sub && (vanDitAccount || !antwoord)) await binnen(toestel.zegOp(), ZEG_OP_MS);
+    if (alleToestellen) {
+      await binnen((async () => {
+        const r = await api.toestellen(null);
+        if (r.ok) await Promise.all(r.data.map(t => api.verwijder(t.id)));
+      })(), AFMELDEN_MS);
+    }
   } catch { /* uitloggen gaat altijd door */ }
   bewaarMerkje(opslag, account, null);
 }

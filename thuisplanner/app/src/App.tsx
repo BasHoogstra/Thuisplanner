@@ -4,9 +4,8 @@ import { isGeldigeDatum, naarDatum, naarTijd } from './lib/datum';
 import { Ctx, type AgendaStand, type AppContext, type LokaalContext, type Scherm } from './lib/context';
 import { useDemoStaat } from './lib/store';
 import type { Acties, Staat } from './lib/acties';
-import type { Datum, Huishouden } from './lib/types';
-import { vindAfspraak, voorkomenId } from './lib/herhaling';
-import { isBezetVanAnder } from './lib/rechten';
+import type { Huishouden } from './lib/types';
+import { beslisDoel, type ItemDoel } from './lib/meldingen/doel';
 import { appConfig, sessieVoor, useSessie, type LokaleConfig, type Momentopname, type Sessie, type UitnodigingVoorMij } from './lib/lokaal/sessie';
 import { useLokaleStaat } from './lib/lokaal/staat';
 import { naarHuishouden } from './lib/lokaal/omzetten';
@@ -45,8 +44,6 @@ function ontcijfer(s: string): string {
   try { return decodeURIComponent(s); } catch { return s; }
 }
 
-/** Een adres naar één afspraak of taak (uit een melding, contract pushmeldingen §5 en §7). */
-type ItemDoel = { soort: 'afspraak'; id: string; datum: Datum | null } | { soort: 'taak'; id: string };
 
 /**
  * "#/agenda" → agenda; "#/agenda/<id>/<datum>" → die afspraak op die dag; "#/taak/<id>" → die taak (meldingen);
@@ -219,6 +216,7 @@ function IngelogdeApp({ sessie, snap, uitnodigingen }: { sessie: Sessie; snap: M
       captchaSitekey: sessie.config.turnstile ?? null,
     },
     status: t.status,
+    opgehaald: t.laatstOpgehaald !== null,
     opslagDuurzaam: t.opslagDuurzaam,
     syncMelding: t.melding,
     syncMeldingWeg,
@@ -364,28 +362,22 @@ function Schil({ klok, data, demo, huishouden: hh, voorkeuren, meldingen = null,
   // of mag je het niet zien, dan één rustige regel die niet verraadt of het privé was (contract §7). In de lokale modus
   // pas als de gegevens er zijn.
   const status = lokaal?.status;
+  const opgehaald = lokaal ? lokaal.opgehaald : true;
   const { meld } = data;
   const items = data.staat.items;
   useEffect(() => {
     if (!itemDoel || status === 'laden') return;
-    let gevonden: string | null = null;
-    if (itemDoel.soort === 'afspraak') {
-      const los = items.find(i => i.id === itemDoel.id);
-      const a = los?.soort === 'afspraak' && (!los.herhaling || !itemDoel.datum) ? los
-        : itemDoel.datum ? vindAfspraak(items, voorkomenId(itemDoel.id, itemDoel.datum)) : undefined;
-      if (a && !isBezetVanAnder(a, hh.ik)) gevonden = a.id;
-      zetAgenda({ weergave: 'dag', datum: itemDoel.datum ?? a?.datum ?? vandaag, filter: null });
-    } else {
-      const t = items.find(i => i.id === itemDoel.id && i.soort === 'taak');
-      if (t) gevonden = t.id;
-      zetAgenda({ weergave: 'taken', filter: null });
-    }
+    const b = beslisDoel(itemDoel, items, hh.ik, opgehaald);
+    if (!b) return;
+    const gevonden = b.gevonden;
+    if (itemDoel.soort === 'afspraak') zetAgenda({ weergave: 'dag', datum: b.datum ?? vandaag, filter: null });
+    else zetAgenda({ weergave: 'taken', filter: null });
     try { window.history.replaceState(window.history.state, '', '#/agenda'); } catch { /* alleen het scherm */ }
     zetScherm('agenda');
     zetItemDoel(null);
     if (gevonden) zetVenster({ type: 'bewerk', id: gevonden });
     else meld(itemDoel.soort === 'afspraak' ? 'Deze afspraak is er niet (meer).' : 'Deze taak is er niet (meer).');
-  }, [itemDoel, status, items, hh.ik, vandaag, zetAgenda, meld]);
+  }, [itemDoel, status, opgehaald, items, hh.ik, vandaag, zetAgenda, meld]);
 
   const ctx: AppContext = {
     ...data,

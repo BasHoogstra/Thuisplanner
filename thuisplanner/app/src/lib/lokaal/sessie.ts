@@ -562,15 +562,15 @@ export class Sessie {
    * het account nog is aangemeld. Eén plek voor elke uitlogroute (ook het uitnodigings- en welkomstscherm; review
    * PR #98). Wacht hoogstens een paar seconden en gooit nooit.
    */
-  private async meldingenAf(): Promise<void> {
+  private async meldingenAf(alleToestellen = false): Promise<void> {
     const account = this.snap.account?.id;
     if (!this.config.meldingen || !account) return;
-    await afmeldenToestel({ api: serverApi(this.client), toestel: browserToestel(), account });
+    await afmeldenToestel({ api: serverApi(this.client), toestel: browserToestel(), account, alleToestellen });
   }
 
   /** Uitloggen op alle toestellen: alle sessies (direct, ook nog geldige toegangstokens) en alle bekende toestellen uit. */
   async uitloggenOveral({ wissen = false }: { wissen?: boolean } = {}): Promise<void> {
-    if (this.config.meldingen && this.snap.account) await this.meldingenAf();   // zonder meldingen: precies als voorheen (synchroon)
+    if (this.config.meldingen && this.snap.account) await this.meldingenAf(true);   // ook de andere pushtoestellen; zonder meldingen synchroon
     if (wissen) this.wisOnbevestigd();
     await this.client.rpc('mijn_toestellen_intrekken');
     vergeetToestellen();
