@@ -2225,7 +2225,9 @@ function hulpFormulier(w,s,ctx){
         stap_id:s?s.id:null, stap_titel:s?(s.titel||""):null, sessie:v.sessie, project:projectVan(w) };
       if(v.sessie_id) velden.sessie_id=v.sessie_id;
       await naarInbox(velden, files, velden.sleutel);
-      ta.value=""; inp.value=""; HULP_BESTANDEN.length=0; box.open=false;
+      /* alleen wat met deze vraag is meegegaan; tijdens het uploaden geplakte schermafdrukken blijven staan */
+      const nieuw=HULP_BESTANDEN.filter(f=>!files.includes(f)); HULP_BESTANDEN.length=0; HULP_BESTANDEN.push(...nieuw);
+      if(ta.value.trim()===tekst) ta.value=""; inp.value=""; if(!nieuw.length&&!ta.value) box.open=false;
       toon("Vraag verstuurd naar "+v.sessie+" (via de regie). Het antwoord verschijnt bij deze stap.");
     }catch(err){ st.textContent=err&&err.message==="bijlagen"?"Schermafdrukken kunnen hier niet worden opgeslagen; verstuur zonder.":"Niet verstuurd; je vraag staat er nog. "+foutUitleg(err); st.className="inbox-status fout"; }
     finally{ HULP_BEZIG=false; knop.disabled=false; }
