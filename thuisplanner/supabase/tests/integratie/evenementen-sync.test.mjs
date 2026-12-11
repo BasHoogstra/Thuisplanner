@@ -88,7 +88,10 @@ test('zonder de optie evenementen: precies de oude zoekopdrachten (geen evenemen
   ok(await c.auth.signInWithPassword({ email: `tim-${run}@test.invalid`, password: wachtwoord }));
   const s = maakSync({ supabase: c, huishoudenId: ha, vangnetMs: 60000 });
   syncs.push(s);
+  // Eerst echt starten (review PR #103): zonder start() doet vernieuw() niets, en bewijst de controle hieronder niets.
+  await s.start();
   await s.vernieuw();
+  assert.ok(gevraagd.some(u => u.includes('/rest/v1/tasks')), 'er is geen gewone ophaalronde gedaan');
   assert.ok(!gevraagd.some(u => /\/rest\/v1\/occasion/.test(u)), 'evenementtabellen gevraagd zonder de optie');
   assert.deepEqual(s.toestand.evenementen, []);
   assert.equal((await s.acties.evenementToevoegen(randomUUID(), { name: 'x', occasion_date: '2026-12-20' })).ok, false);

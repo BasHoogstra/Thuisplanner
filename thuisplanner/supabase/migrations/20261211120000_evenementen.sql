@@ -87,9 +87,11 @@ create index occasion_items_occasion_idx on public.occasion_items (household_id,
 -- Bewaking
 -- ---------------------------------------------------------------------------------------------
 -- Lijsten: het evenement ligt vast; een nieuwe lijst alleen in een bestaand, niet verwijderd evenement. Vergrendeld
--- (for share), zodat toevoegen en tegelijk verwijderen niet kunnen kruisen. Security definer: alleen als trigger.
+-- (for share), zodat toevoegen en tegelijk verwijderen niet kunnen kruisen. Security invoker (review PR #103): het
+-- evenement wordt met de RLS van de aanroeper gelezen, dus alleen een evenement van een eigen huishouden; for share mag,
+-- want authenticated heeft updaterecht op occasions. Het lidmaatschap zelf controleert ook guard_content.
 create function private.guard_occasion_list()
-returns trigger language plpgsql security definer set search_path = '' as $$
+returns trigger language plpgsql set search_path = '' as $$
 begin
   if tg_op = 'UPDATE' and new.occasion_id <> old.occasion_id then
     raise exception 'Vaste kolommen kunnen niet veranderen' using errcode = '42501';
@@ -104,7 +106,8 @@ begin
   return new;
 end $$;
 
--- Items: evenement en lijst liggen vast; een nieuw item alleen in een bestaande, niet verwijderde lijst. Afvinken: via de
+-- Items: evenement en lijst liggen vast; een nieuw item alleen in een bestaande, niet verwijderde lijst van een niet
+-- verwijderd evenement (review PR #103: verwijderen van een evenement laat zijn lijsten staan). Afvinken: via de
 -- API bepaalt de server het moment en wie het deed (de eigen ledenrij van de aanroeper); de app kan alleen aan of uit
 -- vragen. Al afgevinkt en nog eens afgevinkt: het eerste moment en de eerste persoon blijven staan.
 -- Invoker (zoals guard_task_plan): current_user moet de echte rol zijn. De lijst wordt dan met RLS gelezen, dus alleen
@@ -116,6 +119,11 @@ begin
     raise exception 'Vaste kolommen kunnen niet veranderen' using errcode = '42501';
   end if;
   if tg_op = 'INSERT' then
+    perform 1 from public.occasions o
+      where o.household_id = new.household_id and o.id = new.occasion_id and o.deleted_at is null for share;
+    if not found then
+      raise exception 'Evenement niet gevonden' using errcode = 'P0002';
+    end if;
     perform 1 from public.occasion_lists l
       where l.household_id = new.household_id and l.occasion_id = new.occasion_id and l.id = new.list_id
         and l.deleted_at is null for share;

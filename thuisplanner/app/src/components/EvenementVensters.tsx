@@ -10,6 +10,8 @@ import { useMeldingWegBijOpenen } from './VakantieVensters';
 import { Venster } from './Venster';
 
 const schoon = (s: string) => s.trim().replace(/\s+/g, ' ');
+/** Opslaan mislukte (geen verbinding of geweigerd): het venster blijft open met je invoer (review PR #103). */
+export const OPSLAAN_MISLUKT = 'Opslaan lukte niet. Je invoer staat er nog: probeer het zo opnieuw.';
 
 export function EvenementVenster({ bestaand, sluit }: { bestaand?: Evenement; sluit: () => void }) {
   const app = useApp();
@@ -34,11 +36,14 @@ export function EvenementVenster({ bestaand, sluit }: { bestaand?: Evenement; sl
     if (bestaand) {
       const u = await app.evenementBijwerken({ ...bestaand, ...velden, versie: conflict ? bestaand.versie : beginVersie }, `${n} aangepast`);
       if (u === 'conflict') { zetConflict(true); return; }
+      if (u !== 'ok') { zetFout(OPSLAAN_MISLUKT); return; }
       sluit();
       return;
     }
+    const id = await app.evenementToevoegen({ ...velden, gearchiveerdOp: null });
+    if (!id) { zetFout(OPSLAAN_MISLUKT); return; }
     sluit();
-    void app.evenementToevoegen({ ...velden, gearchiveerdOp: null }).then(id => { if (id) app.openEvenement(id); });
+    app.openEvenement(id);
   }
 
   return (
@@ -99,7 +104,8 @@ export function LijstVenster({ evenementId, bestaand, sluit }: { evenementId: st
     if (bestaand) {
       const u = await app.evenementLijstBijwerken({ ...bestaand, naam: n, deadline: deadline || null, versie: conflict ? bestaand.versie : beginVersie }, `${n} aangepast`);
       if (u === 'conflict') { zetConflict(true); return; }
-    } else void app.evenementLijstToevoegen(evenementId, n, deadline || null);
+      if (u !== 'ok') { zetFout(OPSLAAN_MISLUKT); return; }
+    } else if (!(await app.evenementLijstToevoegen(evenementId, n, deadline || null))) { zetFout(OPSLAAN_MISLUKT); return; }
     sluit();
   }
 
@@ -148,6 +154,7 @@ export function EvenementItemVenster({ item, sluit }: { item: EvenementItem; slu
     if (n !== item.naam) {
       const u = await app.evenementItemHernoemen({ ...item, versie: conflict ? item.versie : beginVersie }, n);
       if (u === 'conflict') { zetConflict(true); return; }
+      if (u !== 'ok') { zetFout(OPSLAAN_MISLUKT); return; }
     }
     sluit();
   }

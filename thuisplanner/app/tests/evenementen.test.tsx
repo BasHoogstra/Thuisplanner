@@ -5,6 +5,8 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App } from '../src/App';
+import { EvenementItemVenster, EvenementVenster, LijstVenster } from '../src/components/EvenementVensters';
+import { Ctx, type AppContext } from '../src/lib/context';
 import { beginStaat, reducer } from '../src/lib/store';
 import {
   aftelTekst, deadlineTekst, evenementenAan, evenementenOp, evenementSchermVoor, itemsVan, lijstenVan, telItems, verdeelEvenementen, voortgangEvenement,
@@ -246,5 +248,53 @@ describe('in de app', () => {
     naar('#/vandaag');
     render(<App />);
     for (const n of ['Bekertjes kopen', 'Traktatie maken', 'Slingers ophangen', 'Ballonnen opblazen']) expect(screen.queryByText(n)).not.toBeInTheDocument();
+  });
+});
+
+describe('vensters: mislukt opslaan houdt het venster open met je invoer (review PR #103)', () => {
+  const leden = [{ id: 'm-eva', naam: 'Eva', soort: 'volwassene', kleur: 'red', heeftAccount: true }];
+  const ctx = (extra: Record<string, unknown>) => ({
+    staat: { items: [], evenementen: [ev({ versie: 2 })], evenementLijsten: [lijst({ versie: 1 })], evenementItems: [item({ versie: 1 })], melding: null },
+    huishouden: { naam: 'Gezin', ik: 'm-eva', leden }, vandaag: V, lid: (id: string) => leden.find(l => l.id === id), meld: vi.fn(), openEvenement: vi.fn(), ...extra,
+  }) as unknown as AppContext;
+  const dlg = () => within(screen.getByRole('dialog'));
+
+  it('evenement aanpassen: fout → open, met melding en invoer; daarna ok → dicht', async () => {
+    const evenementBijwerken = vi.fn().mockResolvedValueOnce('fout').mockResolvedValueOnce('ok');
+    const sluit = vi.fn();
+    render(<Ctx.Provider value={ctx({ evenementBijwerken })}><EvenementVenster bestaand={ev({ versie: 2 })} sluit={sluit} /></Ctx.Provider>);
+    const user = userEvent.setup();
+    await user.clear(dlg().getByLabelText('Naam'));
+    await user.type(dlg().getByLabelText('Naam'), 'Groot feest');
+    await user.click(dlg().getByRole('button', { name: 'Opslaan' }));
+    expect(sluit).not.toHaveBeenCalled();
+    expect(dlg().getByRole('alert')).toHaveTextContent('Opslaan lukte niet');
+    expect(dlg().getByLabelText('Naam')).toHaveValue('Groot feest');
+    await user.click(dlg().getByRole('button', { name: 'Opslaan' }));
+    expect(sluit).toHaveBeenCalled();
+  });
+
+  it('nieuw evenement: mislukt toevoegen → open; nieuwe lijst en item hernoemen idem', async () => {
+    const user = userEvent.setup();
+    const sluit = vi.fn();
+    const { unmount } = render(<Ctx.Provider value={ctx({ evenementToevoegen: vi.fn().mockResolvedValue(null) })}><EvenementVenster sluit={sluit} /></Ctx.Provider>);
+    await user.type(dlg().getByLabelText('Naam'), 'Feest');
+    await user.type(dlg().getByLabelText('Datum'), '2026-12-20');
+    await user.click(dlg().getByRole('button', { name: 'Evenement maken' }));
+    expect(sluit).not.toHaveBeenCalled();
+    expect(dlg().getByRole('alert')).toHaveTextContent('Opslaan lukte niet');
+    unmount();
+    const { unmount: weg2 } = render(<Ctx.Provider value={ctx({ evenementLijstToevoegen: vi.fn().mockResolvedValue(null) })}><LijstVenster evenementId="e1" sluit={sluit} /></Ctx.Provider>);
+    await user.type(dlg().getByLabelText('Naam'), 'Cadeaus');
+    await user.click(dlg().getByRole('button', { name: 'Lijst toevoegen' }));
+    expect(sluit).not.toHaveBeenCalled();
+    expect(dlg().getByLabelText('Naam')).toHaveValue('Cadeaus');
+    weg2();
+    render(<Ctx.Provider value={ctx({ evenementItemHernoemen: vi.fn().mockResolvedValue('fout') })}><EvenementItemVenster item={item({ versie: 1 })} sluit={sluit} /></Ctx.Provider>);
+    await user.clear(dlg().getByLabelText('Naam'));
+    await user.type(dlg().getByLabelText('Naam'), 'Ander item');
+    await user.click(dlg().getByRole('button', { name: 'Opslaan' }));
+    expect(sluit).not.toHaveBeenCalled();
+    expect(dlg().getByRole('alert')).toHaveTextContent('Opslaan lukte niet');
   });
 });

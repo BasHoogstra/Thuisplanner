@@ -3392,7 +3392,7 @@ set local role authenticated;
 -- delete-recht; versiecontrole; seintjes alleen {t, id, v, op}.
 do $$ declare ha uuid := current_setting('test.ha')::uuid; hb uuid := current_setting('test.hb')::uuid; hv uuid := current_setting('test.hv')::uuid;
   ms uuid := current_setting('test.m_sara')::uuid; mt uuid := current_setting('test.m_tim')::uuid; mb uuid := current_setting('test.m_bo')::uuid;
-  e1 uuid := gen_random_uuid(); e2 uuid := gen_random_uuid(); l1 uuid := gen_random_uuid(); l2 uuid := gen_random_uuid(); l3 uuid := gen_random_uuid();
+  e1 uuid := gen_random_uuid(); e2 uuid := gen_random_uuid(); l1 uuid := gen_random_uuid(); l2 uuid := gen_random_uuid(); l3 uuid := gen_random_uuid(); l4 uuid := gen_random_uuid();
   i1 uuid := gen_random_uuid(); i2 uuid := gen_random_uuid(); i3 uuid := gen_random_uuid(); ev uuid := gen_random_uuid(); lv uuid := gen_random_uuid();
   eb uuid := gen_random_uuid(); moment timestamptz; v integer; m record; begin
   perform pg_temp.als('sara');
@@ -3440,8 +3440,11 @@ do $$ declare ha uuid := current_setting('test.ha')::uuid; hb uuid := current_se
   -- Verwijderde lijst neemt geen items aan; verwijderd evenement geen lijsten.
   update public.occasion_lists set deleted_at = now() where id = l3;
   if not pg_temp.faalt(format('insert into public.occasion_items (household_id, occasion_id, list_id, name) values (%L, %L, %L, %L)', ha, e2, l3, 'x')) then raise exception 'KG-T102: item in een verwijderde lijst'; end if;
+  insert into public.occasion_lists (id, household_id, occasion_id, name) values (l4, ha, e2, 'Inpakken');
   update public.occasions set deleted_at = now() where id = e2;
   if not pg_temp.faalt(format('insert into public.occasion_lists (household_id, occasion_id, name) values (%L, %L, %L)', ha, e2, 'x')) then raise exception 'KG-T102: lijst in een verwijderd evenement'; end if;
+  -- Ook een item in een (niet verwijderde) lijst van een verwijderd evenement: geweigerd (review PR #103).
+  if pg_temp.fout(format('insert into public.occasion_items (household_id, occasion_id, list_id, name) values (%L, %L, %L, %L)', ha, e2, l4, 'x')) is distinct from 'P0002' then raise exception 'KG-T102: item in een lijst van een verwijderd evenement'; end if;
   -- Bo (ander huishouden): niets lezen, niets wijzigen, niets toevoegen, ook niet met bekende ID's.
   perform pg_temp.als('bo');
   if pg_temp.aantal(format('select 1 from public.occasions where household_id = %L', ha)) <> 0 or pg_temp.aantal(format('select 1 from public.occasion_lists where household_id = %L', ha)) <> 0
