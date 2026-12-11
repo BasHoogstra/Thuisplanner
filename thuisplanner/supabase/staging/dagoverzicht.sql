@@ -6,6 +6,7 @@
 --
 -- De periode is de afgelopen 24 uur. Codes staan hoogstens 24 uur in de database (k1_opruimen); de tellers per adres
 -- beschrijven het lopende venster van de grenzen (k1_grenzen: H, U, D en de aanvraaggrenzen per kwartier en per dag).
+-- Pushmeldingen: alleen aantallen per soort en toestellen, nooit een titel, endpoint of sleutel.
 -- Wat er niet in kan, omdat de database het niet bijhoudt: het aantal geweigerde codeaanvragen ('te-vaak') en het aantal
 -- verwijderde onbevestigde accounts. De eerste is te zien als "adressen aan de aanvraaggrens"; de tweede in het logboek
 -- van de geplande taak (aantal opgeruimde rijen staat niet apart).
@@ -15,6 +16,7 @@ with g as (select * from private.k1_grenzen where id = 1),
 codes as (select * from private.k1_codes where gemaakt > now() - interval '24 hours'),
 tellers as (select a.* from private.k1_accounts a, g where a.venster_start > now() - g.venster),
 mail as (select * from private.uitnodigingsmail_stand()),
+meld as (select * from private.meldingen_stand()),
 taken as (
   select j.jobname,
          (select d.status from cron.job_run_details d where d.jobid = j.jobid order by d.start_time desc limit 1) as status,
@@ -56,10 +58,23 @@ regels (volgorde, onderdeel, waarde, let_op) as (
   union all select 50, 'geplande taak ' || jobname, coalesce(status, 'nog niet gelopen') || coalesce(' op ' || to_char(laatst at time zone 'Europe/Amsterdam', 'YYYY-MM-DD HH24:MI'), ''),
     case when not active then 'let op: staat uit'
          when status is distinct from 'succeeded' then 'let op'
-         when jobname <> 'thuisplanner-uitnodigingsmails-versturen' and laatst < now() - interval '26 hours' then 'let op: niet gelopen'
-         when jobname = 'thuisplanner-uitnodigingsmails-versturen' and laatst < now() - interval '10 minutes' then 'let op: niet gelopen' end
+         when jobname not in ('thuisplanner-uitnodigingsmails-versturen', 'thuisplanner-meldingen-versturen') and laatst < now() - interval '26 hours' then 'let op: niet gelopen'
+         when jobname in ('thuisplanner-uitnodigingsmails-versturen', 'thuisplanner-meldingen-versturen') and laatst < now() - interval '10 minutes' then 'let op: niet gelopen' end
   from taken
   union all select 59, 'geplande taken van Thuisplanner', (select count(*) from taken)::text,
-    case when (select count(*) from taken) <> 6 then 'let op: verwacht 6' end
+    case when (select count(*) from taken) <> 8 then 'let op: verwacht 8' end
+  -- Pushmeldingen (private.meldingen_stand, 24 uur per soort; s1 afspraken, s2 taken, s3 toegewezen, s4 jaarlijks, s5 vakantie)
+  union all select 60, 'pushmeldingen aan', (select case when actief then 'ja' else 'nee' end
+    || case when cardinality(alleen_accounts) > 0 then ' (alleen ' || cardinality(alleen_accounts) || ' accounts)' else '' end
+    from private.meldingen_config where id = 1), null
+  union all select 61, 'pushmeldingen verzonden (24 uur)', (select string_agg(soort || ' ' || verzonden, ', ' order by soort) from meld), null
+  union all select 62, 'pushmeldingen gemist (24 uur)', (select sum(gemist) from meld)::text, case when (select sum(gemist) from meld) > 0 then 'let op' end
+  union all select 63, 'pushmeldingen mislukt of onzeker (24 uur)', (select sum(mislukt + onzeker) from meld)::text,
+    case when (select sum(mislukt + onzeker) from meld) > 0 then 'let op' end
+  union all select 64, 'pushmeldingen naar een verlopen toestel (24 uur)', (select sum(verlopen) from meld)::text, null
+  union all select 65, 'toestellen met meldingen aan', (select count(*) from private.push_devices where enabled)::text, null
+  union all select 66, 'toestellen uitgezet na weigeringen', (select count(*) from private.push_devices where not enabled)::text,
+    case when (select count(*) from private.push_devices where not enabled) > 0 then 'let op' end
+  union all select 67, 'accounts met minstens één toestel', (select count(distinct user_id) from private.push_devices)::text, null
 )
 select onderdeel, waarde, coalesce(let_op, '') as let_op from regels order by volgorde, onderdeel;

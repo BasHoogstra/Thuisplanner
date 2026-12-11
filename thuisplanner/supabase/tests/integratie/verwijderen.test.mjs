@@ -269,6 +269,36 @@ test('(b) een partner vraagt om alleen het eigen account: persoonlijk weg, gedee
   } finally { await db.query('delete from private.k1_codes where user_id = $1', [dirk.id]); }
 });
 
+// Pushmeldingen (spoor 1a): toestel en herinnering gaan mee, en de lijst "eerst intern" noemt het account niet meer. Een
+// lege lijst betekent "iedereen": wordt de lijst door het verwijderen leeg, dan gaan de meldingen uit, nooit breder aan.
+test('(c) pushmeldingen: toestel weg, account uit "eerst intern"; een lege lijst zet de meldingen uit', async () => {
+  const vorig = (await db.query('select actief, alleen_accounts from private.meldingen_config where id = 1')).rows[0];
+  const toestel = wie => db.query(`insert into private.push_devices (user_id, endpoint, endpoint_hash, p256dh, auth, label, timezone)
+    values ($1, $2, encode(sha256(convert_to($2, 'UTF8')), 'hex'), $3, $4, 'Android', 'Europe/Amsterdam')`,
+    [wie.id, `https://fcm.googleapis.com/fcm/send/verwijderen-${wie.id}`, 'B'.repeat(87), 'A'.repeat(22)]);
+  try {
+    const eva = await account('eva'), fem = await account('fem'), blijft = await account('blijft');
+    for (const wie of [eva, fem, blijft]) { await huishouden(wie, wie === eva ? 'Eva' : wie === fem ? 'Fem' : 'Blijft'); await toestel(wie); }
+    // Twee in de lijst: na het verwijderen van Eva blijft alleen het andere account, en de meldingen blijven aan.
+    await db.query('update private.meldingen_config set actief = true, alleen_accounts = $1::uuid[] where id = 1', [[eva.id, blijft.id]]);
+    let r = await script(['--soort', 'account', '--adres', eva.email], bevestig(eva.email));
+    assert.equal(r.code, 0, r.uit);
+    assert.match(r.uit, /NIETS MEER AANWEZIG/);
+    let cfg = (await db.query('select actief, alleen_accounts from private.meldingen_config where id = 1')).rows[0];
+    assert.deepEqual([cfg.actief, cfg.alleen_accounts], [true, [blijft.id]]);
+    assert.equal(await tel('select count(*) as n from private.push_devices where user_id = $1', [eva.id]), 0);
+    assert.equal(await tel('select count(*) as n from private.push_devices where user_id = $1', [blijft.id]), 1);
+    // Alleen Fem in de lijst: na het verwijderen is de lijst leeg en staan de meldingen uit (niet: aan voor iedereen).
+    await db.query('update private.meldingen_config set actief = true, alleen_accounts = $1::uuid[] where id = 1', [[fem.id]]);
+    r = await script(['--soort', 'account', '--adres', fem.email], bevestig(fem.email));
+    assert.equal(r.code, 0, r.uit);
+    cfg = (await db.query('select actief, alleen_accounts from private.meldingen_config where id = 1')).rows[0];
+    assert.deepEqual([cfg.actief, cfg.alleen_accounts], [false, []]);
+  } finally {
+    await db.query('update private.meldingen_config set actief = $1, alleen_accounts = $2 where id = 1', [vorig.actief, vorig.alleen_accounts]);
+  }
+});
+
 test('weigeringen: de database zou weigeren, of de pepper klopt niet: er wordt niets verwijderd', async () => {
   const eva = await account('eva'), finn = await account('finn');
   const h = await huishouden(eva, 'Eva'); await erbij(eva, h, finn, 'Finn');
