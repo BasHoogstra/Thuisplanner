@@ -44,6 +44,11 @@ export interface LokaleConfig {
    */
   plannen?: boolean;
   /**
+   * Evenementen aan (VITE_EVENEMENTEN=aan in de build). Alleen met migratie 20261211120000 in de database: zonder die
+   * schakelaar vraagt de app precies wat ze daarvoor vroeg, en is Evenementen online niet zichtbaar.
+   */
+  evenementen?: boolean;
+  /**
    * Persoonlijke instellingen aan (VITE_VOORKEUREN=aan in de build; besluit 20). Alleen met migratie 20261124120000 in de
    * database: zonder die schakelaar is er online geen instellingenscherm en geldt overal de standaard.
    */
@@ -76,7 +81,7 @@ export function lokaleConfig(env: Record<string, string | undefined> = import.me
   if (!isLokaalAdres(url)) throw new Error('Weigering: de app praat alleen met een lokale Supabase (dit toestel of het eigen netwerk).');
   let accounts: DemoAccount[] = [];
   try { accounts = JSON.parse(env.VITE_DEMO_ACCOUNTS || '[]'); } catch { accounts = []; }
-  return { omgeving: 'lokaal', url, anonKey, accounts, wachtwoord: env.VITE_DEMO_WACHTWOORD || undefined, spullen: env.VITE_SPULLEN === 'aan', plannen: env.VITE_PLANNEN === 'aan', voorkeuren: env.VITE_VOORKEUREN === 'aan', sessiediagnose: env.VITE_SESSIEDIAGNOSE === 'aan' };
+  return { omgeving: 'lokaal', url, anonKey, accounts, wachtwoord: env.VITE_DEMO_WACHTWOORD || undefined, spullen: env.VITE_SPULLEN === 'aan', plannen: env.VITE_PLANNEN === 'aan', evenementen: env.VITE_EVENEMENTEN === 'aan', voorkeuren: env.VITE_VOORKEUREN === 'aan', sessiediagnose: env.VITE_SESSIEDIAGNOSE === 'aan' };
 }
 
 const WEIGERING: Record<OnlineOmgeving, string> = { staging: 'Weigering (testomgeving)', beta: 'Weigering (bèta)', productie: 'Weigering (productie)' };
@@ -93,7 +98,7 @@ export function appConfig(env: Record<string, string | undefined> = import.meta.
     const fouten = onlineFouten(env, omgeving);
     if (fouten.length) throw new Error(WEIGERING[omgeving] + ': ' + fouten[0]);
     return { omgeving, url: env.VITE_SUPABASE_URL as string, anonKey: env.VITE_SUPABASE_ANON_KEY as string, accounts: [],
-      turnstile: env.VITE_TURNSTILE_SITEKEY || undefined, spullen: env.VITE_SPULLEN === 'aan', plannen: env.VITE_PLANNEN === 'aan', voorkeuren: env.VITE_VOORKEUREN === 'aan', sessiediagnose: env.VITE_SESSIEDIAGNOSE === 'aan' };
+      turnstile: env.VITE_TURNSTILE_SITEKEY || undefined, spullen: env.VITE_SPULLEN === 'aan', plannen: env.VITE_PLANNEN === 'aan', evenementen: env.VITE_EVENEMENTEN === 'aan', voorkeuren: env.VITE_VOORKEUREN === 'aan', sessiediagnose: env.VITE_SESSIEDIAGNOSE === 'aan' };
   }
   if (omgeving && omgeving !== 'lokaal') throw new Error('Weigering: onbekende omgeving ' + omgeving + '.');
   return lokaleConfig(env);
@@ -442,6 +447,7 @@ export class Sessie {
       opWijziging: toestand => { if (this.sync === sync) this.zet({ toestand }); },
       spullen: !!this.config.spullen,
       plannen: !!this.config.plannen,
+      evenementen: !!this.config.evenementen,
     });
     this.sync = sync;
     this.zet({ fase: 'actief', huishouden: { id: eerste.household_id, naam, rol: (eerste.role ?? 'member') as Rol }, huishoudens, uitnodigingen, toestand: sync.toestand });

@@ -3384,6 +3384,102 @@ do $$ declare verwacht text; r text; begin
 end $$;
 set local role authenticated;
 
+-- KG-T102 (Evenementen V1, migratie 20261211120000; gate 9 voor het domein evenementen) Gedeeld binnen het huishouden:
+-- ieder actief lid leest en wijzigt evenementen, lijsten en items; een ander huishouden, een gearchiveerd lid en anon zien
+-- niets en schrijven niets. Een item hoort bij een lijst van hetzelfde evenement; geen nieuwe lijst in een verwijderd
+-- evenement en geen nieuw item in een verwijderde lijst; vaste kolommen blijven vast; afvinken legt de server vast (wie en
+-- wanneer; nog eens afvinken overschrijft niets; heropenen maakt beide leeg); "wie" is niet door de app te zetten; geen
+-- delete-recht; versiecontrole; seintjes alleen {t, id, v, op}.
+do $$ declare ha uuid := current_setting('test.ha')::uuid; hb uuid := current_setting('test.hb')::uuid; hv uuid := current_setting('test.hv')::uuid;
+  ms uuid := current_setting('test.m_sara')::uuid; mt uuid := current_setting('test.m_tim')::uuid; mb uuid := current_setting('test.m_bo')::uuid;
+  e1 uuid := gen_random_uuid(); e2 uuid := gen_random_uuid(); l1 uuid := gen_random_uuid(); l2 uuid := gen_random_uuid(); l3 uuid := gen_random_uuid();
+  i1 uuid := gen_random_uuid(); i2 uuid := gen_random_uuid(); i3 uuid := gen_random_uuid(); ev uuid := gen_random_uuid(); lv uuid := gen_random_uuid();
+  eb uuid := gen_random_uuid(); moment timestamptz; v integer; m record; begin
+  perform pg_temp.als('sara');
+  insert into public.occasions (id, household_id, name, occasion_date, description) values (e1, ha, 'Feestje Mila', '2026-12-20', 'Thuis');
+  insert into public.occasions (id, household_id, name, occasion_date) values (e2, ha, 'Sinterklaas', '2026-12-05');
+  insert into public.occasion_lists (id, household_id, occasion_id, name, due_date, position) values
+    (l1, ha, e1, 'Traktatie', '2026-12-18', 1), (l2, ha, e1, 'Boodschappen', '2026-12-20', 2), (l3, ha, e2, 'Cadeaus', null, 1);
+  insert into public.occasion_items (id, household_id, occasion_id, list_id, name) values
+    (i1, ha, e1, l1, 'Bekers kopen'), (i2, ha, e1, l1, 'Popcorn kopen'), (i3, ha, e1, l2, 'Taart ophalen');
+  -- Een evenement zonder datum, en te lange teksten: geweigerd.
+  if not pg_temp.faalt(format('insert into public.occasions (household_id, name) values (%L, %L)', ha, 'Zonder datum')) then raise exception 'KG-T102: evenement zonder datum'; end if;
+  if not pg_temp.faalt(format($q$ insert into public.occasion_items (household_id, occasion_id, list_id, name) values (%L, %L, %L, repeat('x', 201)) $q$, ha, e1, l1)) then raise exception 'KG-T102: te lange tekst'; end if;
+  -- Een item in een lijst van een ander evenement: geweigerd (samengestelde verwijzing).
+  if not pg_temp.faalt(format('insert into public.occasion_items (household_id, occasion_id, list_id, name) values (%L, %L, %L, %L)', ha, e1, l3, 'x')) then raise exception 'KG-T102: item in een lijst van een ander evenement'; end if;
+  -- Vaste kolommen: een item of lijst verhuist niet.
+  if not pg_temp.faalt(format('update public.occasion_items set list_id = %L where id = %L', l2, i1)) then raise exception 'KG-T102: item naar een andere lijst'; end if;
+  if not pg_temp.faalt(format('update public.occasion_lists set occasion_id = %L where id = %L', e2, l1)) then raise exception 'KG-T102: lijst naar een ander evenement'; end if;
+  -- Geen delete-recht; "wie" is niet door de app te zetten.
+  if not pg_temp.faalt(format('delete from public.occasion_items where id = %L', i1)) then raise exception 'KG-T102: delete-recht op items'; end if;
+  if not pg_temp.faalt(format('delete from public.occasions where id = %L', e2)) then raise exception 'KG-T102: delete-recht op evenementen'; end if;
+  if not pg_temp.faalt(format('update public.occasion_items set done_by_member_id = %L where id = %L', mt, i1)) then raise exception 'KG-T102: wie afvinkte is door de app te zetten'; end if;
+  -- Afvinken: de server legt het moment en de persoon vast, ook als de app een ander moment stuurt.
+  update public.occasion_items set done_at = '2000-01-01' where id = i1;
+  select done_at into moment from public.occasion_items where id = i1;
+  if moment < now() - interval '1 minute' or (select done_by_member_id from public.occasion_items where id = i1) is distinct from ms then raise exception 'KG-T102: afvinken niet door de server vastgelegd'; end if;
+  -- Tim (lid) leest alles en vinkt hetzelfde item nog eens af: moment en persoon blijven (niets overschreven).
+  perform pg_temp.als('tim');
+  if pg_temp.aantal(format('select 1 from public.occasions where household_id = %L', ha)) <> 2 or pg_temp.aantal(format('select 1 from public.occasion_lists where household_id = %L', ha)) <> 3
+     or pg_temp.aantal(format('select 1 from public.occasion_items where household_id = %L', ha)) <> 3 then raise exception 'KG-T102: Tim ziet de evenementen niet'; end if;
+  update public.occasion_items set done_at = now() where id = i1;
+  if (select done_at from public.occasion_items where id = i1) is distinct from moment or (select done_by_member_id from public.occasion_items where id = i1) is distinct from ms then raise exception 'KG-T102: nog eens afvinken overschrijft'; end if;
+  -- Tim vinkt een ander item af (gelijktijdig werken aan verschillende items raakt elkaar niet).
+  update public.occasion_items set done_at = now() where id = i2;
+  if (select done_by_member_id from public.occasion_items where id = i2) is distinct from mt or (select done_at from public.occasion_items where id = i1) is distinct from moment then raise exception 'KG-T102: twee vinkjes raken elkaar'; end if;
+  -- Heropenen maakt beide leeg.
+  update public.occasion_items set done_at = null where id = i2;
+  if (select done_by_member_id from public.occasion_items where id = i2) is not null then raise exception 'KG-T102: heropenen laat de persoon staan'; end if;
+  -- Versiecontrole: een update met een oude versie raakt niets.
+  v := (select version from public.occasions where id = e1);
+  if pg_temp.geraakt(format('update public.occasions set name = %L where id = %L and version = %s', 'Feest', e1, v)) <> 1 then raise exception 'KG-T102: Tim wijzigt een gedeeld evenement niet'; end if;
+  if pg_temp.geraakt(format('update public.occasions set name = %L where id = %L and version = %s', 'Oud', e1, v)) <> 0 then raise exception 'KG-T102: versie loopt niet op'; end if;
+  -- Archiveren en terugzetten.
+  if pg_temp.geraakt(format('update public.occasions set archived_on = current_date where id = %L', e2)) <> 1 then raise exception 'KG-T102: archiveren lukt niet'; end if;
+  if pg_temp.geraakt(format('update public.occasions set archived_on = null where id = %L', e2)) <> 1 then raise exception 'KG-T102: terugzetten lukt niet'; end if;
+  -- Verwijderde lijst neemt geen items aan; verwijderd evenement geen lijsten.
+  update public.occasion_lists set deleted_at = now() where id = l3;
+  if not pg_temp.faalt(format('insert into public.occasion_items (household_id, occasion_id, list_id, name) values (%L, %L, %L, %L)', ha, e2, l3, 'x')) then raise exception 'KG-T102: item in een verwijderde lijst'; end if;
+  update public.occasions set deleted_at = now() where id = e2;
+  if not pg_temp.faalt(format('insert into public.occasion_lists (household_id, occasion_id, name) values (%L, %L, %L)', ha, e2, 'x')) then raise exception 'KG-T102: lijst in een verwijderd evenement'; end if;
+  -- Bo (ander huishouden): niets lezen, niets wijzigen, niets toevoegen, ook niet met bekende ID's.
+  perform pg_temp.als('bo');
+  if pg_temp.aantal(format('select 1 from public.occasions where household_id = %L', ha)) <> 0 or pg_temp.aantal(format('select 1 from public.occasion_lists where household_id = %L', ha)) <> 0
+     or pg_temp.aantal(format('select 1 from public.occasion_items where household_id = %L', ha)) <> 0 then raise exception 'KG-T102: Bo ziet evenementen van HA'; end if;
+  if pg_temp.geraakt(format('update public.occasions set name = %L where id = %L', 'Gekaapt', e1)) <> 0 then raise exception 'KG-T102: Bo wijzigt een evenement van HA'; end if;
+  if pg_temp.geraakt(format('update public.occasion_items set done_at = now() where id = %L', i3)) <> 0 then raise exception 'KG-T102: Bo vinkt een item van HA af'; end if;
+  if not pg_temp.faalt(format('insert into public.occasions (household_id, name, occasion_date) values (%L, %L, current_date)', ha, 'Indringer')) then raise exception 'KG-T102: Bo maakt een evenement in HA'; end if;
+  if not pg_temp.faalt(format('insert into public.occasion_lists (household_id, occasion_id, name) values (%L, %L, %L)', hb, e1, 'x')) then raise exception 'KG-T102: lijst van HB in een evenement van HA'; end if;
+  if not pg_temp.faalt(format('insert into public.occasion_items (household_id, occasion_id, list_id, name) values (%L, %L, %L, %L)', ha, e1, l1, 'x')) then raise exception 'KG-T102: Bo voegt een item toe in HA'; end if;
+  if not pg_temp.faalt(format('insert into public.occasion_items (household_id, occasion_id, list_id, name) values (%L, %L, %L, %L)', hb, e1, l1, 'x')) then raise exception 'KG-T102: item van HB in een lijst van HA'; end if;
+  insert into public.occasions (id, household_id, name, occasion_date) values (eb, hb, 'Buren', current_date);
+  if (select done_at from public.occasion_items where id = i3) is not null then raise exception 'KG-T102: vinkje van Bo toch gezet'; end if;
+  -- Xan (gearchiveerd lid van HV): niets.
+  perform pg_temp.als('vera');
+  insert into public.occasions (id, household_id, name, occasion_date) values (ev, hv, 'Vakantiefeest', current_date);
+  insert into public.occasion_lists (id, household_id, occasion_id, name) values (lv, hv, ev, 'Lijst');
+  perform pg_temp.als('xan');
+  if pg_temp.aantal(format('select 1 from public.occasions where household_id = %L', hv)) <> 0 then raise exception 'KG-T102: gearchiveerd lid leest evenementen'; end if;
+  if not pg_temp.faalt(format('insert into public.occasion_items (household_id, occasion_id, list_id, name) values (%L, %L, %L, %L)', hv, ev, lv, 'x')) then raise exception 'KG-T102: gearchiveerd lid voegt een item toe'; end if;
+  -- anon: niets.
+  reset role;
+  set local role anon;
+  if not pg_temp.faalt('select 1 from public.occasions') or not pg_temp.faalt('select 1 from public.occasion_items') then raise exception 'KG-T102: anon leest evenementen'; end if;
+  reset role;
+  -- Catalogus: RLS aan, geen delete-recht, index met household_id voorop, seintjes alleen {t, id, v, op} en zonder inhoud.
+  if exists (select 1 from pg_class where oid in ('public.occasions'::regclass, 'public.occasion_lists'::regclass, 'public.occasion_items'::regclass) and not relrowsecurity) then raise exception 'KG-T102: tabel zonder RLS'; end if;
+  if has_column_privilege('authenticated', 'public.occasion_items', 'done_by_member_id', 'update') or has_column_privilege('authenticated', 'public.occasion_items', 'done_by_member_id', 'insert')
+     or has_column_privilege('authenticated', 'public.occasion_items', 'done_at', 'insert') then raise exception 'KG-T102: rechten te ruim'; end if;
+  for m in select payload from realtime.messages where payload->>'t' in ('occasions', 'occasion_lists', 'occasion_items') loop
+    if exists (select 1 from jsonb_object_keys(m.payload) k where k not in ('t', 'id', 'v', 'op')) then raise exception 'KG-T102: seintje bevat meer dan t/id/v/op'; end if;
+    if m.payload::text ~* '(mila|traktatie|bekers|popcorn|taart|sinterklaas|thuis)' then raise exception 'KG-T102: seintje bevat inhoud'; end if;
+  end loop;
+  if not exists (select 1 from realtime.messages where payload->>'t' = 'occasion_items' and payload->>'id' = i1::text) then raise exception 'KG-T102: geen seintje over een item'; end if;
+  set local role authenticated;
+  perform pg_temp.ok('KG-T102');
+end $$;
+set local role authenticated;
+
 -- KG-T94 Persoonlijk volgt het account, en de seintjes verraden niets: geen seintje over een persoonlijke rij; gedeelde
 -- seintjes alleen {t, id, v, op}; een gearchiveerd lid ziet niets; ontkoppelen, de bewaartermijn en een verwijderd
 -- account wissen de persoonlijke spullen en documenten.
@@ -3499,6 +3595,6 @@ do $$ declare r record; begin
 end $$;
 set local role authenticated;
 
-select 'KG-RLS-tests geslaagd: ' || current_setting('test.aantal') || ' van 101' as resultaat;
+select 'KG-RLS-tests geslaagd: ' || current_setting('test.aantal') || ' van 102' as resultaat;
 
 rollback;

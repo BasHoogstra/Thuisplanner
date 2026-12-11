@@ -3,13 +3,14 @@
 import { useMemo, useReducer } from 'react';
 import { demoItems, demoVakanties, huishouden, type Scenario } from '../data/demo';
 import { demoPlannen } from '../data/plannen-demo';
+import { demoEvenementen } from '../data/evenementen-demo';
 import { zichtbaarVoor } from './rechten';
 import { boodschappenMelding, voegBoodschappenToe } from './boodschappen';
 import { verwijderReeks, verwijderVoorkomen, wijzigVoorkomen } from './herhaling';
 import { alOpPaklijst, doelVan, doelVelden, groepNaam, inDoel, MOMENT_NIEUWE_VAKANTIE, pakSleutel, paklijstNaamFout, zelfdeDoel } from './vakantie';
 import type { Acties, DemoExtra, Opgeslagen, Staat as AppStaat } from './acties';
 import { zonderPlan, zonderTaken } from './plan-bijlagen';
-import type { Afspraak, Boodschap, Datum, Item, LidId, PakDoel, Pakitem, Paklijst, Plan, PlanKoppeling, PlanOnderdeel, Taak, TaakMoment, Vakantie, VakantieKoppeling } from './types';
+import type { Afspraak, Boodschap, Datum, Evenement, EvenementItem, EvenementLijst, Item, LidId, PakDoel, Pakitem, Paklijst, Plan, PlanKoppeling, PlanOnderdeel, Taak, TaakMoment, Vakantie, VakantieKoppeling } from './types';
 
 export interface Melding {
   id: number;
@@ -31,6 +32,10 @@ export interface Gegevens {
   onderdelen: PlanOnderdeel[];
   /** Bijlagen: alleen de koppeling met een document. Nog leeg: er is nog geen upload (docs/thuisplanner-plannen-bijlagen.md). */
   planKoppelingen: PlanKoppeling[];
+  /** Evenementen V1: online alleen met VITE_EVENEMENTEN=aan (anders leeg). */
+  evenementen: Evenement[];
+  evenementLijsten: EvenementLijst[];
+  evenementItems: EvenementItem[];
 }
 
 /**
@@ -92,13 +97,25 @@ type Actie =
   | ({ type: 'onderdeelToevoegen'; onderdeel: Omit<PlanOnderdeel, 'volgorde'> } & Wijziging)
   | ({ type: 'onderdeelHernoemen'; id: string; naam: string } & Wijziging)
   | { type: 'onderdeelVerplaatsen'; id: string; richting: -1 | 1 }
-  | ({ type: 'onderdeelVerwijderen'; id: string } & Wijziging);
+  | ({ type: 'onderdeelVerwijderen'; id: string } & Wijziging)
+  // Evenementen V1
+  | ({ type: 'evenementToevoegen'; evenement: Evenement } & Wijziging)
+  | ({ type: 'evenementBijwerken'; evenement: Evenement } & Wijziging)
+  | ({ type: 'evenementVerwijderen'; id: string } & Wijziging)
+  | ({ type: 'evenementLijstToevoegen'; lijst: Omit<EvenementLijst, 'volgorde'> } & Wijziging)
+  | ({ type: 'evenementLijstBijwerken'; lijst: EvenementLijst } & Wijziging)
+  | ({ type: 'evenementLijstVerwijderen'; id: string } & Wijziging)
+  | { type: 'evenementItemToevoegen'; item: EvenementItem }
+  | { type: 'evenementItemHernoemen'; id: string; naam: string }
+  | { type: 'evenementItemAfvinken'; id: string; door: LidId }
+  | ({ type: 'evenementItemVerwijderen'; id: string } & Wijziging);
 
 let meldingTeller = 0;
 const melding = (tekst: string | undefined, ongedaan: boolean): Melding | null =>
   tekst ? { id: ++meldingTeller, tekst, ongedaan } : null;
 
-const gegevens = (s: Staat): Gegevens => ({ items: s.items, vakanties: s.vakanties, pakitems: s.pakitems, paklijsten: s.paklijsten, koppelingen: s.koppelingen, plannen: s.plannen, onderdelen: s.onderdelen, planKoppelingen: s.planKoppelingen });
+const gegevens = (s: Staat): Gegevens => ({ items: s.items, vakanties: s.vakanties, pakitems: s.pakitems, paklijsten: s.paklijsten, koppelingen: s.koppelingen, plannen: s.plannen, onderdelen: s.onderdelen, planKoppelingen: s.planKoppelingen,
+  evenementen: s.evenementen, evenementLijsten: s.evenementLijsten, evenementItems: s.evenementItems });
 
 function wijzigAlles(s: Staat, nieuw: Partial<Gegevens>, tekst?: string): Staat {
   return { ...s, vorige: gegevens(s), ...nieuw, melding: melding(tekst, true) };
@@ -275,6 +292,33 @@ export function reducer(s: Staat, a: Actie): Staat {
         onderdelen: s.onderdelen.filter(o => o.id !== a.id),
         items: s.items.map(i => (i.soort === 'taak' && i.onderdeelId === a.id ? { ...i, onderdeelId: null } : i)),
       }, a.melding);
+    // ---- Evenementen V1: "Ongedaan maken" zet evenement, lijsten en items samen terug. ----
+    case 'evenementToevoegen':
+      return wijzigAlles(s, { evenementen: [...s.evenementen, a.evenement] }, a.melding);
+    case 'evenementBijwerken':
+      return wijzigAlles(s, { evenementen: s.evenementen.map(e => (e.id === a.evenement.id ? a.evenement : e)) }, a.melding);
+    case 'evenementVerwijderen': {
+      const lijsten = new Set(s.evenementLijsten.filter(l => l.evenementId === a.id).map(l => l.id));
+      return wijzigAlles(s, { evenementen: s.evenementen.filter(e => e.id !== a.id), evenementLijsten: s.evenementLijsten.filter(l => !lijsten.has(l.id)),
+        evenementItems: s.evenementItems.filter(i => !lijsten.has(i.lijstId)) }, a.melding);
+    }
+    case 'evenementLijstToevoegen': {
+      const volgorde = Math.max(0, ...s.evenementLijsten.filter(l => l.evenementId === a.lijst.evenementId).map(l => l.volgorde)) + 1;
+      return wijzigAlles(s, { evenementLijsten: [...s.evenementLijsten, { ...a.lijst, volgorde }] }, a.melding);
+    }
+    case 'evenementLijstBijwerken':
+      return wijzigAlles(s, { evenementLijsten: s.evenementLijsten.map(l => (l.id === a.lijst.id ? a.lijst : l)) }, a.melding);
+    case 'evenementLijstVerwijderen':
+      return wijzigAlles(s, { evenementLijsten: s.evenementLijsten.filter(l => l.id !== a.id), evenementItems: s.evenementItems.filter(i => i.lijstId !== a.id) }, a.melding);
+    case 'evenementItemToevoegen':
+      return { ...wijzigAlles(s, { evenementItems: [...s.evenementItems, a.item] }), melding: null };
+    case 'evenementItemHernoemen':
+      return { ...wijzigAlles(s, { evenementItems: s.evenementItems.map(i => (i.id === a.id ? { ...i, naam: a.naam } : i)) }), melding: null };
+    case 'evenementItemAfvinken':
+      return { ...wijzigAlles(s, { evenementItems: s.evenementItems.map(i => (i.id !== a.id ? i
+        : i.klaar ? { ...i, klaar: false, klaarDoor: null } : { ...i, klaar: true, klaarDoor: a.door })) }), melding: null };
+    case 'evenementItemVerwijderen':
+      return wijzigAlles(s, { evenementItems: s.evenementItems.filter(i => i.id !== a.id) }, a.melding);
     // ---- Extra inpaklijsten (§20) ----
     case 'paklijstToevoegen': {
       const fout = paklijstNaamFout(a.lijst.naam, huishouden, s.paklijsten, a.lijst.vakantieId);
@@ -330,6 +374,7 @@ export function beginStaat(vandaag: Datum, scenario: Scenario = 'gewoon'): Staat
   return {
     scenario, items: zichtbaarVoor([...demoItems(vandaag, scenario), ...v.items, ...pl.items], huishouden.ik),
     plannen: pl.plannen, onderdelen: pl.onderdelen, planKoppelingen: [],
+    ...demoEvenementen(vandaag),
     vakanties: v.vakanties, pakitems: v.pakitems, paklijsten: v.paklijsten, koppelingen: v.koppelingen,
     weggeklikt: new Set(), vorige: null, melding: null,
   };
@@ -413,6 +458,28 @@ export function useDemoStaat(vandaag: Datum) {
     onderdeelHernoemen: async (o: PlanOnderdeel, naam: string): Promise<Opgeslagen> => { dispatch({ type: 'onderdeelHernoemen', id: o.id, naam, melding: `Onderdeel heet nu ${naam}` }); return 'ok'; },
     onderdeelVerplaatsen: (o: PlanOnderdeel, richting: -1 | 1): void => dispatch({ type: 'onderdeelVerplaatsen', id: o.id, richting }),
     onderdeelVerwijderen: (o: PlanOnderdeel): void => dispatch({ type: 'onderdeelVerwijderen', id: o.id, melding: `${o.naam} verwijderd` }),
+    // ---- Evenementen V1 (dezelfde handelingen als online, zie lokaal/staat.ts) ----
+    evenementToevoegen: async (e: Omit<Evenement, 'id'>): Promise<string | null> => {
+      const id = nieuwId('ev');
+      dispatch({ type: 'evenementToevoegen', evenement: { ...e, id }, melding: `${e.naam} toegevoegd` });
+      return id;
+    },
+    evenementBijwerken: async (e: Evenement, melding?: string): Promise<Opgeslagen> => { dispatch({ type: 'evenementBijwerken', evenement: e, melding }); return 'ok'; },
+    evenementArchiveren: (e: Evenement, archief: boolean) => dispatch({ type: 'evenementBijwerken', evenement: { ...e, gearchiveerdOp: archief ? vandaag : null },
+      melding: archief ? `${e.naam} gearchiveerd` : `${e.naam} staat weer bij de evenementen` }),
+    evenementVerwijderen: (e: Evenement) => dispatch({ type: 'evenementVerwijderen', id: e.id, melding: `${e.naam} verwijderd` }),
+    evenementLijstToevoegen: async (evenementId: string, naam: string, deadline: Datum | null): Promise<string | null> => {
+      const id = nieuwId('evl');
+      dispatch({ type: 'evenementLijstToevoegen', lijst: { id, evenementId, naam: naam.trim().replace(/\s+/g, ' '), deadline }, melding: `${naam} toegevoegd` });
+      return id;
+    },
+    evenementLijstBijwerken: async (l: EvenementLijst, melding?: string): Promise<Opgeslagen> => { dispatch({ type: 'evenementLijstBijwerken', lijst: l, melding }); return 'ok'; },
+    evenementLijstVerwijderen: (l: EvenementLijst) => dispatch({ type: 'evenementLijstVerwijderen', id: l.id, melding: `${l.naam} verwijderd` }),
+    evenementItemToevoegen: (l: EvenementLijst, naam: string) => dispatch({ type: 'evenementItemToevoegen',
+      item: { id: nieuwId('evi'), evenementId: l.evenementId, lijstId: l.id, naam: naam.trim().replace(/\s+/g, ' '), klaar: false, klaarDoor: null } }),
+    evenementItemHernoemen: async (i: EvenementItem, naam: string): Promise<Opgeslagen> => { dispatch({ type: 'evenementItemHernoemen', id: i.id, naam: naam.trim().replace(/\s+/g, ' ') }); return 'ok'; },
+    evenementItemAfvinken: (i: EvenementItem) => dispatch({ type: 'evenementItemAfvinken', id: i.id, door: huishouden.ik }),
+    evenementItemVerwijderen: (i: EvenementItem) => dispatch({ type: 'evenementItemVerwijderen', id: i.id, melding: `${i.naam} verwijderd` }),
     /** Een afgelopen vakantie tonen (lokaal: haar paklijst ophalen). In de demo staat alles al klaar. */
     vakantieOpenen: (_id: string): Promise<void> => Promise.resolve(),
     vakantieSluiten: (_id: string) => {},

@@ -13,7 +13,8 @@ import { Afgerond, DagBlok } from '../components/DagBlok';
 import { lidKleur, TaakRij, WeekAfspraakRij, WeekTaakRij } from '../components/Rijen';
 import { RestVanDeWeek, Weekstrip } from '../components/Weekstrip';
 import { ZonderDatum } from '../components/ZonderDatum';
-import { IcKoffer, IcLinks, IcPijl, IcPlus } from '../components/Iconen';
+import { IcFeest, IcKoffer, IcLinks, IcPijl, IcPlus } from '../components/Iconen';
+import { evenementenOp } from '../lib/evenement';
 import { TAAKWEERGAVE_STANDAARD, taakSoort, toonInLijst, vakantiesOp } from '../lib/vakantie';
 
 /**
@@ -22,14 +23,21 @@ import { TAAKWEERGAVE_STANDAARD, taakSoort, toonInLijst, vakantiesOp } from '../
  * de week" noemen de vakantie in tekst.
  */
 function VakantieRegel({ datum }: { datum: Datum }) {
-  const { staat, openVakantie } = useApp();
+  const { staat, openVakantie, openEvenement } = useApp();
   const op = vakantiesOp(staat.vakanties, datum);
-  if (!op.length) return null;
+  // Evenementen V1: het evenement zelf als dagregel (de items niet). Online alleen met de schakelaar (anders leeg).
+  const ev = evenementenOp(staat.evenementen, datum);
+  if (!op.length && !ev.length) return null;
   return (
     <>
       {op.map(({ v, vertrek }) => (
         <button key={v.id} type="button" className="week-vakantie" onClick={() => openVakantie(v.id)} aria-label={`Vakantie ${v.naam}${vertrek ? ', vertrek' : ''}. Openen`}>
           <IcKoffer width={14} height={14} /> {v.naam}{vertrek && ' · vertrek'}
+        </button>
+      ))}
+      {ev.map(e => (
+        <button key={e.id} type="button" className="week-vakantie week-evenement" onClick={() => openEvenement(e.id)} aria-label={`Evenement ${e.naam}. Openen`}>
+          <IcFeest width={14} height={14} /> {e.naam}
         </button>
       ))}
     </>
@@ -235,7 +243,7 @@ function WeekDag({ datum, klaarOpen, wisselKlaar }: { datum: Datum; klaarOpen: b
   const { agenda, zetAgenda, staat, vandaag, nu, openToevoegen } = useApp();
   const { afspraken, taken } = dagInhoud(staat.items, datum, agenda.filter);
   // Een dag met (alleen) een vakantie is niet "Niets gepland": de vakantieregel staat onder de dagkop.
-  const vakantie = vakantiesOp(staat.vakanties, datum).length > 0;
+  const vakantie = vakantiesOp(staat.vakanties, datum).length > 0 || evenementenOp(staat.evenementen, datum).length > 0;
   const leeg = !afspraken.length && !taken.length && !vakantie;
   const isVandaag = datum === vandaag;
   const klaar = taken.filter(t => t.klaar);

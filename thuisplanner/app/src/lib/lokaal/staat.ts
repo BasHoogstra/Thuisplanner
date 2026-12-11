@@ -9,14 +9,14 @@
 //   "Ongedaan maken" alleen bij vakanties (verwijderen, overnemen, vinkjes opnieuw,
 //   ontkoppelen): de sync-module geeft daarvoor terug wat nodig is (versie, ID's, vorige vinkjes).
 import { useCallback, useMemo, useRef, useState } from 'react';
-import type { BoodschapRij, PakitemRij, PaklijstRij, PlanOnderdeelRij, PlanRij, Resultaat, TaakRij, VakantieKoppelingRij, VakantieRij } from '../../../../sync/thuisplanner-sync.js';
+import type { BoodschapRij, EvenementItemRij, EvenementLijstRij, EvenementRij, PakitemRij, PaklijstRij, PlanOnderdeelRij, PlanRij, Resultaat, TaakRij, VakantieKoppelingRij, VakantieRij } from '../../../../sync/thuisplanner-sync.js';
 import { boodschappenMelding } from '../boodschappen';
 import type { Acties, Opgeslagen, Staat } from '../acties';
 import type { Groep, Melding } from '../store';
-import type { Afspraak, Boodschap, Datum, Huishouden, Item, PakDoel, Pakitem, Paklijst, Plan, PlanOnderdeel, Taak, TaakMoment, Vakantie, VakantieKoppeling } from '../types';
+import type { Afspraak, Boodschap, Datum, Evenement, EvenementItem, EvenementLijst, Huishouden, Item, PakDoel, Pakitem, Paklijst, Plan, PlanOnderdeel, Taak, TaakMoment, Vakantie, VakantieKoppeling } from '../types';
 import { doelVan, doelVelden, groepNaam, paklijstNaamFout, zelfdeDoel } from '../vakantie';
 import { uuidV4 } from '../../../../sync/thuisplanner-sync.js';
-import { naarItems, naarNieuweAfspraak, naarOnderdeel, naarPaklijst, naarPlan, naarPlanVelden, naarTaakVelden, naarVakantieGegevens, VAN_MOMENT } from './omzetten';
+import { naarEvenement, naarEvenementItem, naarEvenementLijst, naarEvenementVelden, naarItems, naarNieuweAfspraak, naarOnderdeel, naarPaklijst, naarPlan, naarPlanVelden, naarTaakVelden, naarVakantieGegevens, VAN_MOMENT } from './omzetten';
 import type { Momentopname, Sessie } from './sessie';
 
 /** Een keuze die de gebruiker moet maken (mogelijk dubbele toevoeging, zie de sync-module). */
@@ -458,13 +458,119 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
         const r = rij<PlanOnderdeelRij>(t()?.planOnderdelen, o.id);
         if (r) void na(a()?.onderdeelVerwijderen(r), `${o.naam} verwijderd`);
       },
+
+      // ---- Evenementen V1 (optie evenementen; migratie 20261211120000). Elk item is een eigen rij: twee mensen die
+      // tegelijk afvinken raken elkaar niet. Naam, datum en deadline met versiecontrole. Verwijderen is deleted_at;
+      // "Ongedaan maken" zet het (met de versie van de server) weer leeg, dan komen lijsten en items mee terug. ----
+      evenementToevoegen: async (e: Omit<Evenement, 'id'>): Promise<string | null> => {
+        const id = uuidV4();
+        const r = await a()?.evenementToevoegen(id, naarEvenementVelden(e));
+        if (!r) return null;
+        if (r.ok) meld(`${e.naam} toegevoegd`);
+        return r.ok || r.onzeker ? id : null;
+      },
+      evenementBijwerken: async (e: Evenement, melding?: string): Promise<Opgeslagen> => {
+        const r = rij<EvenementRij>(t()?.evenementen, e.id);
+        return r ? na(a()?.evenementBijwerken(r, naarEvenementVelden(e), e.versie), melding) : 'fout';
+      },
+      evenementArchiveren: (e: Evenement, archief: boolean) => {
+        const r = rij<EvenementRij>(t()?.evenementen, e.id);
+        if (!r) return;
+        const was = r.archived_on;
+        void (async () => {
+          const u = await a()?.evenementBijwerken(r, { archived_on: archief ? vandaagRef.current : null });
+          const versie = (u?.data as { version: number }[] | undefined)?.[0]?.version;
+          if (!u?.ok || versie == null) return;
+          meldMetTerug(archief ? `${e.naam} gearchiveerd` : `${e.naam} staat weer bij de evenementen`, () => {
+            const nu = rij<EvenementRij>(t()?.evenementen, e.id) ?? r;
+            void na(a()?.evenementBijwerken(nu, { archived_on: was }, versie));
+          });
+        })();
+      },
+      evenementVerwijderen: (e: Evenement) => {
+        const r = rij<EvenementRij>(t()?.evenementen, e.id);
+        if (!r) return;
+        void (async () => {
+          const u = await a()?.evenementBijwerken(r, { deleted_at: new Date().toISOString() });
+          const versie = (u?.data as { version: number }[] | undefined)?.[0]?.version;
+          if (u?.ok && versie != null) meldMetTerug(`${e.naam} verwijderd`, () => {
+            void (async () => {
+              const h = await a()?.evenementBijwerken(r, { deleted_at: null }, versie);
+              if (!h?.ok) return;
+              // De lijsten en items stonden niet meer op dit toestel: opnieuw ophalen.
+              await sessie.syncObject?.vernieuw();
+              meld(`${e.naam} teruggezet`);
+            })();
+          });
+        })();
+      },
+      evenementLijstToevoegen: async (evenementId: string, naam: string, deadline: Datum | null): Promise<string | null> => {
+        const id = uuidV4();
+        const schoon = naam.trim().replace(/\s+/g, ' ');
+        const position = Math.max(0, ...(t()?.evenementLijsten ?? []).filter(l => l.occasion_id === evenementId).map(l => l.position)) + 1;
+        const r = await a()?.evenementLijstToevoegen(id, { occasion_id: evenementId, name: schoon, due_date: deadline, position });
+        if (!r) return null;
+        if (r.ok) meld(`${schoon} toegevoegd`);
+        return r.ok || r.onzeker ? id : null;
+      },
+      evenementLijstBijwerken: async (l: EvenementLijst, melding?: string): Promise<Opgeslagen> => {
+        const r = rij<EvenementLijstRij>(t()?.evenementLijsten, l.id);
+        return r ? na(a()?.evenementLijstBijwerken(r, { name: l.naam.trim().replace(/\s+/g, ' '), due_date: l.deadline }, l.versie), melding) : 'fout';
+      },
+      evenementLijstVerwijderen: (l: EvenementLijst) => {
+        const r = rij<EvenementLijstRij>(t()?.evenementLijsten, l.id);
+        if (!r) return;
+        void (async () => {
+          const u = await a()?.evenementLijstBijwerken(r, { deleted_at: new Date().toISOString() });
+          const versie = (u?.data as { version: number }[] | undefined)?.[0]?.version;
+          if (u?.ok && versie != null) meldMetTerug(`${l.naam} verwijderd`, () => {
+            void (async () => {
+              const h = await a()?.evenementLijstBijwerken(r, { deleted_at: null }, versie);
+              if (!h?.ok) return;
+              await sessie.syncObject?.vernieuw();
+              meld(`${l.naam} teruggezet`);
+            })();
+          });
+        })();
+      },
+      evenementItemToevoegen: (l: EvenementLijst, naam: string) => {
+        const schoon = naam.trim().replace(/\s+/g, ' ');
+        if (schoon) void na(a()?.evenementItemToevoegen(uuidV4(), { occasion_id: l.evenementId, list_id: l.id, name: schoon }));
+      },
+      evenementItemHernoemen: async (i: EvenementItem, naam: string): Promise<Opgeslagen> => {
+        const r = rij<EvenementItemRij>(t()?.evenementItems, i.id);
+        return r ? na(a()?.evenementItemBijwerken(r, { name: naam.trim().replace(/\s+/g, ' ') }, i.versie)) : 'fout';
+      },
+      // De gewenste stand is het tegendeel van wat dit toestel nu toont; de server houdt het eerste afvinkmoment vast.
+      evenementItemAfvinken: (i: EvenementItem) => {
+        const r = rij<EvenementItemRij>(t()?.evenementItems, i.id);
+        if (r) void na(a()?.evenementItemAfvinken(r, !r.done_at));
+      },
+      evenementItemVerwijderen: (i: EvenementItem) => {
+        const r = rij<EvenementItemRij>(t()?.evenementItems, i.id);
+        if (!r) return;
+        void (async () => {
+          const u = await a()?.evenementItemBijwerken(r, { deleted_at: new Date().toISOString() });
+          const versie = (u?.data as { version: number }[] | undefined)?.[0]?.version;
+          if (u?.ok && versie != null) meldMetTerug(`${i.naam} verwijderd`, () => {
+            void (async () => {
+              const h = await a()?.evenementItemBijwerken(r, { deleted_at: null }, versie);
+              if (h?.ok) meld(`${i.naam} teruggezet`);
+            })();
+          });
+        })();
+      },
     };
   }, [sessie, na, meld, meldMetTerug, rij]);
 
   // Plannen alleen met de optie (anders leeg; de schermen tonen Plannen dan niet). Bijlagen zijn er in v1 niet.
   const plannen = useMemo(() => (toestand?.plannen ?? []).map(naarPlan), [toestand]);
   const onderdelen = useMemo(() => (toestand?.planOnderdelen ?? []).map(naarOnderdeel), [toestand]);
-  const staat: Staat = { items, ...vak, plannen, onderdelen, planKoppelingen: [], weggeklikt, melding };
+  // Evenementen alleen met de optie (anders leeg; de schermen tonen Evenementen dan niet).
+  const evenementen = useMemo(() => (toestand?.evenementen ?? []).map(naarEvenement), [toestand]);
+  const evenementLijsten = useMemo(() => (toestand?.evenementLijsten ?? []).map(naarEvenementLijst), [toestand]);
+  const evenementItems = useMemo(() => (toestand?.evenementItems ?? []).map(naarEvenementItem), [toestand]);
+  const staat: Staat = { items, ...vak, plannen, onderdelen, planKoppelingen: [], evenementen, evenementLijsten, evenementItems, weggeklikt, melding };
   return { staat, ...acties, keuze, sluitKeuze: () => zetKeuze(null) };
 }
 
