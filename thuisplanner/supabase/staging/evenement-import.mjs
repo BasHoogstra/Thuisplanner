@@ -6,7 +6,7 @@
 // alleen SQL: het verbindt met niets en verandert niets. Uitvoeren gebeurt pas na het expliciete akkoord van de
 // producteigenaar, in het juiste huishouden (zie docs/thuisplanner-evenementen.md §7).
 //
-//   node evenement-import.mjs --bestand <pad buiten de repo>.json --huishouden <uuid> > import.sql
+//   node evenement-import.mjs --bestand <pad buiten de repo>.json --project <project-ref> --huishouden <uuid> > import.sql
 //   node evenement-import.mjs zelftest
 //
 // Het JSON-bestand:
@@ -53,10 +53,11 @@ export function controleer(invoer) {
 }
 
 /** Eén transactie met de controle op het huishouden; nieuwe UUID's (of uit `id`, voor de zelftest). */
-export function maakSql(evenement, huishouden, id = randomUUID) {
+export function maakSql(evenement, huishouden, id = randomUUID, project = '(onbekend)') {
   const e = id();
   const r = [
     '-- Evenementen V1: import van één evenement (gemaakt door evenement-import.mjs). Alleen uitvoeren na akkoord.',
+    `-- Doel: project ${project}, huishouden ${huishouden}. Alleen in de SQL-editor van precies dit project.`,
     'begin;',
     'do $$ begin',
     `  if not exists (select 1 from public.households where id = ${sql(huishouden)} and deleted_at is null) then`,
@@ -76,7 +77,7 @@ export function maakSql(evenement, huishouden, id = randomUUID) {
     });
   });
   const aantal = evenement.lijsten.reduce((s, l) => s + l.items.length, 0);
-  r.push(`select ${sql(evenement.naam)} as evenement, ${evenement.lijsten.length} as lijsten, ${aantal} as items;`, 'commit;');
+  r.push(`select (select name from public.households where id = ${sql(huishouden)}) as huishouden, ${sql(evenement.naam)} as evenement, ${evenement.lijsten.length} as lijsten, ${aantal} as items;`, 'commit;');
   return r.join('\n') + '\n';
 }
 
@@ -98,7 +99,9 @@ function zelftest() {
   is('zonder lijsten', controleer({ ...voorbeeld, lijsten: [] }).fouten.length > 0);
   let n = 0;
   const vast = () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`;
-  const s = maakSql(c.evenement, '11111111-1111-4111-8111-111111111111', vast);
+  const s = maakSql(c.evenement, '11111111-1111-4111-8111-111111111111', vast, 'abcdefghijklmnopqrst');
+  is('het doel staat bovenaan, en de naam van het huishouden als controle', s.includes('-- Doel: project abcdefghijklmnopqrst, huishouden 11111111')
+    && s.includes('select name from public.households'));
   is('één transactie met controle op het huishouden', s.includes('begin;') && s.trim().endsWith('commit;') && s.includes('raise exception'));
   is('aanhalingstekens veilig', s.includes("'Bekers ''roze'''") && !s.includes("'Bekers 'roze''"));
   is('lijsten op volgorde, deadline leeg als null', s.includes(", '2026-10-28', 1);") && s.includes(', null, 2);'));
@@ -113,13 +116,14 @@ function hoofd() {
   const args = process.argv.slice(2);
   if (args[0] === 'zelftest') return zelftest();
   const waarde = naam => { const i = args.indexOf(naam); return i >= 0 ? args[i + 1] : undefined; };
-  const bestand = waarde('--bestand'), huishouden = waarde('--huishouden');
-  if (!bestand || !huishouden) { console.error('Gebruik: node evenement-import.mjs --bestand <pad>.json --huishouden <uuid>'); process.exit(2); }
+  const bestand = waarde('--bestand'), huishouden = waarde('--huishouden'), project = waarde('--project');
+  if (!bestand || !huishouden || !project) { console.error('Gebruik: node evenement-import.mjs --bestand <pad>.json --project <project-ref> --huishouden <uuid>'); process.exit(2); }
+  if (!/^([a-z0-9]{20}|lokaal)$/.test(project)) { console.error('Weigering: --project is geen project-ref (20 tekens) of "lokaal".'); process.exit(2); }
   if (!UUID.test(huishouden)) { console.error('Weigering: --huishouden is geen UUID.'); process.exit(2); }
   if (binnenRepo(bestand)) { console.error('Weigering: het bestand staat in de repository. Persoonlijke gegevens horen daar niet; zet het erbuiten.'); process.exit(2); }
   const { fouten, evenement } = controleer(JSON.parse(readFileSync(bestand, 'utf8')));
   if (fouten.length) { console.error('Weigering: het bestand klopt niet:\n- ' + fouten.join('\n- ')); process.exit(2); }
-  process.stdout.write(maakSql(evenement, huishouden.toLowerCase()));
+  process.stdout.write(maakSql(evenement, huishouden.toLowerCase(), randomUUID, project));
 }
 
 hoofd();

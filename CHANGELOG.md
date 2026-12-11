@@ -1067,7 +1067,7 @@ Elke stap uit de roadmap krijgt hier een regel. Wijzigingen staan eerst in de te
 
 ## Thuisplanner: Evenementen V1 (11 december 2026, lokaal, niet uitgerold)
 - Aanleiding: Bas' opdracht van 11 december 2026, om Lynn haar verjaardag samen met Sanne voor te bereiden. Ontwerp, Productkompas-toets, uitrol en import staan in `docs/thuisplanner-evenementen.md`.
-- **Migratie `20261211120000`** (nummer voorlopig; nog nergens toegepast) met drie tabellen: `occasions`, `occasion_lists` en `occasion_items`.
+- **Migratie `20261211120000`** (nummer gereserveerd door de regie; nog nergens toegepast) met drie tabellen: `occasions`, `occasion_lists` en `occasion_items`.
   - RLS per huishouden; alleen kolomrechten; verwijderen via `deleted_at`; seintjes zonder inhoud.
   - Wie afvinkte zet de server; een tweede afvinking overschrijft de eerste niet.
 - **Sync:** de optie `evenementen` (standaard uit). Afvinken is een gewenste stand, dus gelijktijdig afvinken overschrijft niets. Naam, datum en deadline gaan met versiecontrole.

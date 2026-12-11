@@ -1,7 +1,7 @@
 # Thuisplanner Evenementen V1
 
 Stand: 11 december 2026. Status: **gebouwd op `claude/evenementen-v1`, niet uitgerold**. Migratie `20261211120000`
-(nummer voorlopig, aangevraagd bij de regie) staat nergens online. Opdracht: Bas, 11 december 2026 (regiebord).
+(nummer gereserveerd door de regie, na P2 `20261202120000` en push 1a `20261203120000`) staat nergens online. Opdracht: Bas, 11 december 2026 (regiebord).
 
 ## 1. Doel
 
@@ -103,13 +103,21 @@ Zo is de functie ook weer uit te zetten zonder de database aan te raken.
 
 ## 7. Uitrol en import
 
-**Volgorde, elke stap met een apart akkoord van Bas:**
+De uitrol is doel-onafhankelijk. Waar Bas en Sanne na de verhuizing werken (staging, of de bèta-omgeving
+`app.mijnthuisplanner.nl` met het eigen project `thuisplanner-beta`), beslist Bas. Per doel geldt dezelfde reeks,
+elke stap met een apart akkoord:
 
-1. De regie bevestigt het migratienummer.
-2. De migratie op staging (`verbinding.ps1 -Bijwerken`), dan de nacontrole en `scheiding.mjs`.
-3. Een staging-build met `VITE_EVENEMENTEN=aan`, en daarna de acceptatietest (§8).
-4. Daarna bèta of productie. Per besluit is dat na de bètastart van 14 december; volgens de planning rond 16–17
-   december. Eerst de migratie, dan de merge (de uitrolblokkade controleert dat).
+1. De migraties in nummervolgorde: P2 `20261202120000`, push 1a `20261203120000`, dan evenementen `20261211120000`.
+   Wie als eerste online gaat, bepaalt Bas; de volgorde van de nummers blijft. Toepassen gaat met
+   `verbinding.ps1 -Bijwerken` voor het gekozen project.
+2. De nacontrole (`verbinding-controle.mjs`, 29 migraties) en `scheiding.mjs` tegen dat project.
+3. Een build voor dat doel (`npm run build:staging` of `build:beta`) met `VITE_EVENEMENTEN=aan`, en de
+   acceptatietest (§8).
+4. De import van Lynn's lijst in het huishouden van Bas, in hetzelfde project.
+
+Pas na de bètastart (besluit, uiterlijk 13 december op het regiebord). Eerst de migratie, dan de merge: de
+uitrolblokkade controleert dat. Zonder de schakelaar is er online niets van Evenementen te zien, ook als de migratie
+er al staat.
 
 **Import van Lynn's lijst.** De persoonlijke gegevens staan niet in de repository en niet in testdata.
 
@@ -117,11 +125,14 @@ Zo is de functie ook weer uit te zetten zonder de database aan te raken.
   erbinnen.
 - Het controleert de grenzen en maakt één SQL-transactie: eerst de controle op het huishouden, dan het evenement,
   de lijsten en de items in volgorde. Het verbindt met niets.
-- Pas na Bas' expliciete akkoord voert Bas de SQL uit, of laat hij die uitvoeren, in zijn eigen huishouden in de
-  juiste omgeving.
+- Het doel is expliciet: `--project` (de project-ref van staging of `thuisplanner-beta`) en `--huishouden` (het id van
+  Bas' huishouden in dat project). Beide staan bovenaan de SQL. De laatste regel toont de naam van het huishouden, zodat
+  je ziet dat het het juiste is.
+- Pas na Bas' expliciete akkoord voert Bas de SQL uit, of laat hij die uitvoeren, in de SQL-editor van precies dat
+  project.
 
 ```sh
-node thuisplanner/supabase/staging/evenement-import.mjs --bestand <pad buiten de repo>.json --huishouden <uuid> > import.sql
+node thuisplanner/supabase/staging/evenement-import.mjs --bestand <pad buiten de repo>.json --project <project-ref> --huishouden <uuid> > import.sql
 ```
 
 Het alternatief zonder script is de lijst in de app overtikken (4 lijsten, 30 items, ongeveer 5 minuten).
