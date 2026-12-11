@@ -14,7 +14,7 @@
     "losbestand": "tsc --noEmit && vite build && node scripts/losbestand.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "e2e": "playwright test",
+    "e2e": "playwright test && playwright test -c playwright.meldingen.config.ts",
     "screenshots": "KG_SCREENSHOTS=1 playwright test --grep @screenshot",
     "lokaal": "node scripts/lokaal.mjs dev",
     "lokaal:lan": "node scripts/lokaal.mjs dev --lan",
@@ -22,6 +22,8 @@
     "e2e:staging": "playwright test -c playwright.staging.config.ts",
     "e2e:beta": "playwright test -c playwright.beta.config.ts",
     "e2e:lokaal": "playwright test -c playwright.lokaal.config.ts",
+    "e2e:meldingen": "playwright test -c playwright.meldingen.config.ts",
+    "screenshots:meldingen": "KG_SCREENSHOTS=1 playwright test -c playwright.meldingen.config.ts --grep @screenshot",
     "screenshots:lokaal": "KG_SCREENSHOTS=1 playwright test -c playwright.lokaal.config.ts --grep @screenshot",
     "lan-proef": "bash scripts/lan-proef.sh",
     "e2e:website": "playwright test -c playwright.website.config.ts"

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { huishouden } from './data/demo';
-import { naarDatum, naarTijd } from './lib/datum';
+import { isGeldigeDatum, naarDatum, naarTijd } from './lib/datum';
 import { Ctx, type AgendaStand, type AppContext, type LokaalContext, type Scherm } from './lib/context';
 import { useDemoStaat } from './lib/store';
 import type { Acties, Staat } from './lib/acties';
 import type { Huishouden } from './lib/types';
+import { beslisDoel, type ItemDoel } from './lib/meldingen/doel';
 import { appConfig, sessieVoor, useSessie, type LokaleConfig, type Momentopname, type Sessie, type UitnodigingVoorMij } from './lib/lokaal/sessie';
 import { useLokaleStaat } from './lib/lokaal/staat';
 import { naarHuishouden } from './lib/lokaal/omzetten';
@@ -28,25 +29,38 @@ import type { Toestand } from '../../sync/thuisplanner-sync.js';
 
 import { Plannen } from './screens/Plannen';
 import { plannenAan, schermVoor } from './lib/plan';
-import { Instellingen, type InstellingenPad } from './screens/Instellingen';
+import { Instellingen, INSTELLINGEN_PADEN, type InstellingenPad } from './screens/Instellingen';
 import { useDemoVoorkeuren, useServerVoorkeuren, type VoorkeurenToegang } from './lib/voorkeuren-opslag';
 import { isNieuweStart, neemStartBeurt, startDoel } from './lib/voorkeuren';
+import { geheugenApi, serverApi } from './lib/meldingen/api';
+import { browserToestel } from './lib/meldingen/toestel';
+import { geheugenOpslag, useMeldingen, type MeldingenToegang } from './lib/meldingen/opslag';
 
 const SCHERMEN: Scherm[] = ['vandaag', 'agenda', 'boodschappen', 'meer', 'vakanties', 'spullen', 'plannen', 'instellingen'];
 const TITELS: Record<Scherm, string> = { vandaag: 'Overzicht', agenda: 'Agenda', boodschappen: 'Boodschappen', meer: 'Meer', vakanties: 'Vakanties', spullen: 'Spullen & documenten', plannen: 'Plannen', instellingen: 'Persoonlijke instellingen' };
 
-const INSTELLINGEN_PADEN: InstellingenPad[] = ['startscherm', 'overzicht', 'agenda'];
+/** decodeURIComponent zonder fout: een kapot adres (een losse %) wordt gewoon een onbekend id. */
+function ontcijfer(s: string): string {
+  try { return decodeURIComponent(s); } catch { return s; }
+}
+
 
 /**
- * "#/agenda" → agenda; "#/vakanties/<id>" → die vakantie (F8); "#/spullen/<pad>" → Spullen & documenten; "#/plannen/<id>" →
- * dat plan (besluit 18); "#/instellingen/<deel>" → Persoonlijke instellingen (besluit 20).
+ * "#/agenda" → agenda; "#/agenda/<id>/<datum>" → die afspraak op die dag; "#/taak/<id>" → die taak (meldingen);
+ * "#/vakanties/<id>" → die vakantie (F8); "#/spullen/<pad>" → Spullen & documenten; "#/plannen/<id>" → dat plan (besluit 18);
+ * "#/instellingen/<deel>" → Persoonlijke instellingen (besluit 20), ook "#/instellingen/meldingen/<deel>".
  */
-function uitHash(): { scherm: Scherm; vakantie: string | null; spullen: string; plan: string | null; instellingen: InstellingenPad } {
+function uitHash(): { scherm: Scherm; vakantie: string | null; spullen: string; plan: string | null; instellingen: InstellingenPad; item: ItemDoel | null } {
   const [h, id, ...rest] = window.location.hash.replace('#/', '').replace('#', '').split('/') as [Scherm, string | undefined, ...string[]];
-  if (!SCHERMEN.includes(h)) return { scherm: 'vandaag', vakantie: null, spullen: '', plan: null, instellingen: '' };
+  const leeg = { vakantie: null, spullen: '', plan: null, instellingen: '' as const, item: null };
+  if ((h as string) === 'taak') return { ...leeg, scherm: 'agenda', item: id ? { soort: 'taak', id: ontcijfer(id) } : null };
+  if (!SCHERMEN.includes(h)) return { ...leeg, scherm: 'vandaag' };
+  const deel = [id, ...rest.slice(0, 1)].filter(Boolean).join('/');
   return { scherm: h, vakantie: h === 'vakanties' && id ? decodeURIComponent(id) : null, spullen: h === 'spullen' ? [id, ...rest].filter(Boolean).join('/') : '',
     plan: h === 'plannen' && id ? decodeURIComponent(id) : null,
-    instellingen: h === 'instellingen' && INSTELLINGEN_PADEN.includes(id as InstellingenPad) ? id as InstellingenPad : '' };
+    instellingen: h === 'instellingen' && INSTELLINGEN_PADEN.includes(deel as InstellingenPad) ? deel as InstellingenPad
+      : h === 'instellingen' && INSTELLINGEN_PADEN.includes(id as InstellingenPad) ? id as InstellingenPad : '',
+    item: h === 'agenda' && id ? { soort: 'afspraak', id: ontcijfer(id), datum: rest[0] && isGeldigeDatum(rest[0]) ? rest[0] : null } : null };
 }
 function schermUitHash(): Scherm { return uitHash().scherm; }
 
@@ -105,9 +119,12 @@ function DemoApp() {
   const { kiesScenario, vervangAlles: _alleenDemo, ...data } = demo;
   const demoExtra = useMemo(() => ({ scenario: demo.staat.scenario, kiesScenario }), [demo.staat.scenario, kiesScenario]);
   const voorkeuren = useDemoVoorkeuren();
+  // Pushmeldingen (fase 1): alleen met VITE_MELDINGEN=aan, met de RPC's nagebootst in het geheugen van dit tabblad.
+  const meldingAfh = useMemo(() => ({ api: geheugenApi(), toestel: browserToestel(), opslag: geheugenOpslag() }), []);
+  const meldingen = useMeldingen({ ...meldingAfh, account: 'demo', voorkeuren, aan: import.meta.env.VITE_MELDINGEN === 'aan' });
   return (
     <SpullenCtx.Provider value={spullen}>
-      <Schil klok={klok} data={data} demo={demoExtra} huishouden={huishouden} voorkeuren={voorkeuren} balk={<DemoBalk />} titelSoort="demo">
+      <Schil klok={klok} data={data} demo={demoExtra} huishouden={huishouden} voorkeuren={voorkeuren} meldingen={meldingen} balk={<DemoBalk />} titelSoort="demo">
         <SpullenLaag invoer={invoer} sluit={sluitInvoer} />
       </Schil>
     </SpullenCtx.Provider>
@@ -174,6 +191,10 @@ function IngelogdeApp({ sessie, snap, uitnodigingen }: { sessie: Sessie; snap: M
   // Besluit 20: alleen met VITE_VOORKEUREN=aan (en migratie 20261124120000); anders null en overal de standaard.
   const online = t.status === 'verbonden' || t.status === 'synchroniseren';
   const voorkeuren = useServerVoorkeuren(sessie.client, snap.account!.id, online, data.meld, !!sessie.config.voorkeuren);
+  // Pushmeldingen (fase 1, contract §7): alleen met VITE_MELDINGEN=aan, en alleen samen met de voorkeuren.
+  const meldingAfh = useMemo(() => ({ api: serverApi(sessie.client), toestel: browserToestel() }), [sessie.client]);
+  const meldingen = useMeldingen({ ...meldingAfh, account: snap.account!.id, voorkeuren, aan: !!sessie.config.meldingen && !!voorkeuren });
+  // Uitloggen: Sessie.uitloggen() en uitloggenOveral() melden eerst dit toestel af (ontwerp §6.6; lib/meldingen/afmelden.ts).
   const lokaal: LokaalContext = {
     omgeving: sessie.config.omgeving,
     plannen: !!sessie.config.plannen,
@@ -195,6 +216,7 @@ function IngelogdeApp({ sessie, snap, uitnodigingen }: { sessie: Sessie; snap: M
       captchaSitekey: sessie.config.turnstile ?? null,
     },
     status: t.status,
+    opgehaald: t.laatstOpgehaald !== null,
     opslagDuurzaam: t.opslagDuurzaam,
     syncMelding: t.melding,
     syncMeldingWeg,
@@ -207,7 +229,7 @@ function IngelogdeApp({ sessie, snap, uitnodigingen }: { sessie: Sessie; snap: M
     uitloggen: (o?: { wissen?: boolean }) => { void sessie.uitloggen(o); },
   };
   const schil = (extra?: ReactNode) => (
-    <Schil klok={klok} data={data} huishouden={hh} lokaal={lokaal} voorkeuren={voorkeuren} balk={<LokaleBalk />} titelSoort={TITELSOORT[sessie.config.omgeving]}>
+    <Schil klok={klok} data={data} huishouden={hh} lokaal={lokaal} voorkeuren={voorkeuren} meldingen={meldingen} balk={<LokaleBalk />} titelSoort={TITELSOORT[sessie.config.omgeving]}>
       {keuze && <KeuzeVenster keuze={keuze} sluit={sluitKeuze} />}
       {extra}
     </Schil>
@@ -226,8 +248,9 @@ function EchteSpullen({ sessie, toestand, meld, children }: { sessie: Sessie; to
   return <SpullenCtx.Provider value={spullen}>{children(<SpullenLaag invoer={invoer} sluit={sluitInvoer} />)}</SpullenCtx.Provider>;
 }
 
-function Schil({ klok, data, demo, huishouden: hh, voorkeuren, balk, lokaal, titelSoort, children }: {
+function Schil({ klok, data, demo, huishouden: hh, voorkeuren, meldingen = null, balk, lokaal, titelSoort, children }: {
   klok: Date; data: Acties & { staat: Staat }; demo?: AppContext['demo']; huishouden: Huishouden; voorkeuren: VoorkeurenToegang | null;
+  meldingen?: MeldingenToegang | null;
   balk: ReactNode; lokaal?: LokaalContext;
   /** Tussen haakjes achter "Thuisplanner" in de tabtitel; null (bèta, productie): geen toevoeging. */
   titelSoort: string | null; children?: ReactNode;
@@ -253,6 +276,7 @@ function Schil({ klok, data, demo, huishouden: hh, voorkeuren, balk, lokaal, tit
   const [spullenPad, zetSpullenPad] = useState<string>(() => uitHash().spullen);
   const [plan, zetPlan] = useState<string | null>(() => uitHash().plan);
   const [instellingenPad, zetInstellingenPad] = useState<InstellingenPad>(() => uitHash().instellingen);
+  const [itemDoel, zetItemDoel] = useState<ItemDoel | null>(() => uitHash().item);
   const [venster, zetVenster] = useState<VensterOpdracht | null>(null);
   // Besluit 20: de Agenda opent in de eigen standaardweergave en met "Iedereen" of "Ik". Daarna blijft de Agenda staan waar
   // je was (ook na even een ander scherm), zoals altijd.
@@ -271,6 +295,8 @@ function Schil({ klok, data, demo, huishouden: hh, voorkeuren, balk, lokaal, tit
     const opHash = () => {
       const u = uitHash();
       zetScherm(u.scherm); zetVakantie(u.vakantie); zetSpullenPad(u.spullen); zetPlan(u.plan); zetInstellingenPad(u.instellingen);
+      // Een nieuwe route zonder item (zelf genavigeerd): een wachtend meldingsdoel vervalt (review PR #98).
+      zetItemDoel(u.item);
     };
     window.addEventListener('hashchange', opHash);
     return () => window.removeEventListener('hashchange', opHash);
@@ -333,6 +359,27 @@ function Schil({ klok, data, demo, huishouden: hh, voorkeuren, balk, lokaal, tit
 
   const sluitVenster = useCallback(() => zetVenster(null), []);
 
+  // Een adres naar één afspraak of taak (een melding): de dag of de takenlijst, met het item open. Is het er niet (meer)
+  // of mag je het niet zien, dan één rustige regel die niet verraadt of het privé was (contract §7). In de lokale modus
+  // pas als de gegevens er zijn.
+  const status = lokaal?.status;
+  const opgehaald = lokaal ? lokaal.opgehaald : true;
+  const { meld } = data;
+  const items = data.staat.items;
+  useEffect(() => {
+    if (!itemDoel || status === 'laden') return;
+    const b = beslisDoel(itemDoel, items, hh.ik, opgehaald);
+    if (!b) return;
+    const gevonden = b.gevonden;
+    if (itemDoel.soort === 'afspraak') zetAgenda({ weergave: 'dag', datum: b.datum ?? vandaag, filter: null });
+    else zetAgenda({ weergave: 'taken', filter: null });
+    try { window.history.replaceState(window.history.state, '', '#/agenda'); } catch { /* alleen het scherm */ }
+    zetScherm('agenda');
+    zetItemDoel(null);
+    if (gevonden) zetVenster({ type: 'bewerk', id: gevonden });
+    else meld(itemDoel.soort === 'afspraak' ? 'Deze afspraak is er niet (meer).' : 'Deze taak is er niet (meer).');
+  }, [itemDoel, status, opgehaald, items, hh.ik, vandaag, zetAgenda, meld]);
+
   const ctx: AppContext = {
     ...data,
     huishouden: hh,
@@ -355,6 +402,7 @@ function Schil({ klok, data, demo, huishouden: hh, voorkeuren, balk, lokaal, tit
     voorkeuren,
     instellingenPad,
     openInstellingen,
+    meldingen,
     lokaal,
     demo,
   };

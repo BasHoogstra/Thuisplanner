@@ -13,6 +13,9 @@ import { foutTekst, TOEGANG_TEKSTEN } from '../foutcodes';
 import { bewaarAanvraagVooraf, bewaarToestel, controleerBijServer, leesToestel, vergeetAanvraag, vergeetToestellen } from './code';
 import { isOnlineOmgeving, onlineFouten, type OnlineOmgeving } from '../omgeving';
 import { vergeetCaches as vergeetVoorkeuren } from '../voorkeuren';
+import { serverApi } from '../meldingen/api';
+import { afmeldenToestel } from '../meldingen/afmelden';
+import { browserToestel } from '../meldingen/toestel';
 import { bewaardeSessie, noteer, veiligeCode, vraagBlijvendeOpslag, type Gebeurtenis } from '../sessielogboek';
 
 export { foutTekst };
@@ -49,6 +52,11 @@ export interface LokaleConfig {
    */
   voorkeuren?: boolean;
   /**
+   * Pushmeldingen aan (VITE_MELDINGEN=aan in de build; pushmeldingen fase 1, contract §7). Alleen samen met de
+   * voorkeuren en met de meldingenmigratie in de database: zonder die schakelaar is er geen rij "Meldingen".
+   */
+  meldingen?: boolean;
+  /**
    * Sessiediagnose aan (VITE_SESSIEDIAGNOSE=aan in de build; P1 sessiebehoud iPhone): een logboek op dit toestel van
    * start, herstel, vernieuwen en afmelden (src/lib/sessielogboek.ts), zichtbaar onder Meer. Nooit tokens of adressen.
    */
@@ -76,7 +84,7 @@ export function lokaleConfig(env: Record<string, string | undefined> = import.me
   if (!isLokaalAdres(url)) throw new Error('Weigering: de app praat alleen met een lokale Supabase (dit toestel of het eigen netwerk).');
   let accounts: DemoAccount[] = [];
   try { accounts = JSON.parse(env.VITE_DEMO_ACCOUNTS || '[]'); } catch { accounts = []; }
-  return { omgeving: 'lokaal', url, anonKey, accounts, wachtwoord: env.VITE_DEMO_WACHTWOORD || undefined, spullen: env.VITE_SPULLEN === 'aan', plannen: env.VITE_PLANNEN === 'aan', voorkeuren: env.VITE_VOORKEUREN === 'aan', sessiediagnose: env.VITE_SESSIEDIAGNOSE === 'aan' };
+  return { omgeving: 'lokaal', url, anonKey, accounts, wachtwoord: env.VITE_DEMO_WACHTWOORD || undefined, spullen: env.VITE_SPULLEN === 'aan', plannen: env.VITE_PLANNEN === 'aan', voorkeuren: env.VITE_VOORKEUREN === 'aan', meldingen: env.VITE_MELDINGEN === 'aan', sessiediagnose: env.VITE_SESSIEDIAGNOSE === 'aan' };
 }
 
 const WEIGERING: Record<OnlineOmgeving, string> = { staging: 'Weigering (testomgeving)', beta: 'Weigering (bèta)', productie: 'Weigering (productie)' };
@@ -93,7 +101,7 @@ export function appConfig(env: Record<string, string | undefined> = import.meta.
     const fouten = onlineFouten(env, omgeving);
     if (fouten.length) throw new Error(WEIGERING[omgeving] + ': ' + fouten[0]);
     return { omgeving, url: env.VITE_SUPABASE_URL as string, anonKey: env.VITE_SUPABASE_ANON_KEY as string, accounts: [],
-      turnstile: env.VITE_TURNSTILE_SITEKEY || undefined, spullen: env.VITE_SPULLEN === 'aan', plannen: env.VITE_PLANNEN === 'aan', voorkeuren: env.VITE_VOORKEUREN === 'aan', sessiediagnose: env.VITE_SESSIEDIAGNOSE === 'aan' };
+      turnstile: env.VITE_TURNSTILE_SITEKEY || undefined, spullen: env.VITE_SPULLEN === 'aan', plannen: env.VITE_PLANNEN === 'aan', voorkeuren: env.VITE_VOORKEUREN === 'aan', meldingen: env.VITE_MELDINGEN === 'aan', sessiediagnose: env.VITE_SESSIEDIAGNOSE === 'aan' };
   }
   if (omgeving && omgeving !== 'lokaal') throw new Error('Weigering: onbekende omgeving ' + omgeving + '.');
   return lokaleConfig(env);
@@ -549,8 +557,20 @@ export class Sessie {
     return { ok: true, waarde: 'nog-een' };
   }
 
+  /**
+   * Pushmeldingen (ontwerp §6.6): vóór elk uitloggen dit toestel bij de server weg en het abonnement opgezegd, zolang
+   * het account nog is aangemeld. Eén plek voor elke uitlogroute (ook het uitnodigings- en welkomstscherm; review
+   * PR #98). Wacht hoogstens een paar seconden en gooit nooit.
+   */
+  private async meldingenAf(alleToestellen = false): Promise<void> {
+    const account = this.snap.account?.id;
+    if (!this.config.meldingen || !account) return;
+    await afmeldenToestel({ api: serverApi(this.client), toestel: browserToestel(), account, alleToestellen });
+  }
+
   /** Uitloggen op alle toestellen: alle sessies (direct, ook nog geldige toegangstokens) en alle bekende toestellen uit. */
   async uitloggenOveral({ wissen = false }: { wissen?: boolean } = {}): Promise<void> {
+    if (this.config.meldingen && this.snap.account) await this.meldingenAf(true);   // ook de andere pushtoestellen; zonder meldingen synchroon
     if (wissen) this.wisOnbevestigd();
     await this.client.rpc('mijn_toestellen_intrekken');
     vergeetToestellen();
@@ -644,6 +664,7 @@ export class Sessie {
    * (P2). Het wissen gebeurt vóór het stoppen, zolang het account nog bekend is.
    */
   async uitloggen({ wissen = false }: { wissen?: boolean } = {}): Promise<void> {
+    if (this.config.meldingen && this.snap.account) await this.meldingenAf();   // zonder meldingen: precies als voorheen (synchroon)
     if (wissen) this.wisOnbevestigd();
     vergeetVoorkeuren();   // besluit 20: de kopie van de persoonlijke voorkeuren hoort niet op een afgemeld toestel
     const g = ++this.generatie;

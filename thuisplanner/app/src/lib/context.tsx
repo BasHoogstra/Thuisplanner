@@ -7,6 +7,7 @@ import type { GezinsFilter } from './filter';
 import type { OnlineOmgeving } from './omgeving';
 import type { Datum, Huishouden, Item, Lid, LidId, Tijd } from './types';
 import type { VoorkeurenToegang } from './voorkeuren-opslag';
+import type { MeldingenToegang } from './meldingen/opslag';
 import type { InstellingenPad } from '../screens/Instellingen';
 
 /** taken: de takenweergave binnen de Agenda (besluit Bas, 10 november 2026), geen eigen hoofdknop. */
@@ -57,6 +58,8 @@ export interface AppContext extends Acties {
   /** Waar je bent in Persoonlijke instellingen ("" is het overzicht). */
   instellingenPad: InstellingenPad;
   openInstellingen: (pad: InstellingenPad) => void;
+  /** Pushmeldingen (fase 1): null zonder VITE_MELDINGEN=aan of zonder voorkeuren; dan nergens iets over meldingen. */
+  meldingen?: MeldingenToegang | null;
   lokaal?: LokaalContext;
 }
 
@@ -100,6 +103,8 @@ export interface LokaalContext {
     captchaSitekey: string | null;
   };
   status: SyncStatus;
+  /** true zodra de eerste ophaalronde van de server is gelukt (ook als het later offline gaat). */
+  opgehaald: boolean;
   /** false: deze browser bewaart niets; onbevestigde opdrachten gaan verloren bij sluiten. */
   opslagDuurzaam: boolean | null;
   /** Melding van de sync-module (conflict, geen verbinding, niet bevestigd, ...). */
