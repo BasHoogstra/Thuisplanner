@@ -205,6 +205,6 @@ KG-T102|alter policy occasion_items_select on public.occasion_items using (true)
 KG-T102|drop trigger occasion_items_refs on public.occasion_items;
 KG-T102|create or replace function private.guard_occasion_list() returns trigger language plpgsql security definer set search_path = '' as $$ begin return new; end $$;
 KG-T102|grant update (done_by_member_id) on public.occasion_items to authenticated;
-KG-T102|grant delete on public.occasion_items to authenticated;
+KG-T40|grant delete on public.occasion_items to authenticated;
 KG-T102|drop trigger occasion_items_ping on public.occasion_items;
 KG-T102|alter table public.occasions alter column occasion_date drop not null;
