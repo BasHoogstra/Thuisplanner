@@ -2228,6 +2228,7 @@ function hulpFormulier(w,s,ctx){
       /* alleen wat met deze vraag is meegegaan; tijdens het uploaden geplakte schermafdrukken blijven staan */
       const nieuw=HULP_BESTANDEN.filter(f=>!files.includes(f)); HULP_BESTANDEN.length=0; HULP_BESTANDEN.push(...nieuw);
       if(ta.value.trim()===tekst) ta.value=""; inp.value=""; if(!nieuw.length&&!ta.value) box.open=false;
+      if(nieuw.length){ st.textContent="Schermafdruk toegevoegd ("+nieuw.length+")."; st.className="inbox-status ok"; } else { st.textContent=""; st.className="inbox-status"; }
       toon("Vraag verstuurd naar "+v.sessie+" (via de regie). Het antwoord verschijnt bij deze stap.");
     }catch(err){ st.textContent=err&&err.message==="bijlagen"?"Schermafdrukken kunnen hier niet worden opgeslagen; verstuur zonder.":"Niet verstuurd; je vraag staat er nog. "+foutUitleg(err); st.className="inbox-status fout"; }
     finally{ HULP_BEZIG=false; knop.disabled=false; }
