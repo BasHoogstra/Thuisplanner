@@ -8,21 +8,29 @@ Opgesteld door de bèta-integrator op 2 december 2026. Dit is een werkdocument. 
 bèta-integrator. Geheimen en wachtwoorden typt alleen de producteigenaar, in het dashboard of bij een verborgen prompt.
 Ze komen nooit in de chat of in dit document.
 
-## 1. Stand op 3 december 2026
+## 1. Stand op 4 december 2026
 
 - **Besluit O1, opzet II:** de bèta krijgt een eigen project in een nieuwe organisatie op Pro. Staging blijft gratis in
   de organisatie Thuisplanner.
-- **2 december:** Supabase Pro werd per ongeluk geactiveerd op de organisatie **Thuisplanner** (staging,
-  `mcyjpnnjqxlqfwqhkqrl`).
-- **3 december, gemeld door de producteigenaar:**
-  - Thuisplanner (staging) staat weer op **Free**.
-  - De nieuwe organisatie **Thuisplanner Beta** is aangemaakt, op **Free**.
-  - Supabase Support kan het tegoed overzetten; het verzoek daarvoor is verstuurd.
-  - **Keuze B:** Pro wordt pas geactiveerd na de bevestiging van die overdracht.
-- **Het bètaproject bestaat nog niet.** In `thuisplanner/omgevingen.json` staat `beta.supabaseRef` op `null`, dus alle
-  scripts en de bètabuild weigeren de bèta. Dat is bewust zo.
-- **Afspraak van de producteigenaar:** geen extra kosten en geen online wijziging zonder akkoord. De vier gratis
-  stappen (§3a) worden voorbereid en gebundeld voorgelegd.
+- **2–3 december:** Pro werd per ongeluk geactiveerd op de organisatie Thuisplanner (staging). Die is teruggezet naar
+  Free. De organisatie **Thuisplanner Beta** is aangemaakt, op Free.
+- **4 december:** Supabase Support heeft bevestigd dat er **$24,19 aan tegoed** is overgezet naar Thuisplanner Beta
+  (gemeld door de producteigenaar).
+  - De volgende stap is dat de producteigenaar zelf **Pro activeert** in Thuisplanner Beta en het project aanmaakt
+    (§4, deel 1).
+  - Met het tegoed is de eerste maand Pro ($25) bijna helemaal gedekt.
+- **Alleen lezend nagekeken op 4 december:**
+  - De organisatie Thuisplanner staat op **Free**, met één project: `thuisplanner-staging`, ACTIVE_HEALTHY.
+  - Thuisplanner Beta en het tegoed zijn **niet zichtbaar** voor de koppeling van de bèta-integrator, die alleen toegang
+    heeft tot de organisatie Thuisplanner. Het tegoed controleert de producteigenaar zelf, onder Organization settings →
+    Billing van Thuisplanner Beta.
+- **Het bètaproject bestaat nog niet.** `beta.supabaseRef` staat op `null`, dus alle scripts en de bètabuild weigeren
+  de bèta.
+- **De gratis stappen G1–G5 (§3a):** gemeld als gedaan op 3 december, maar de controle van 3 en 4 december vindt geen
+  `app.mijnthuisplanner.nl` en geen `thuisplanner-app.pages.dev` in de DNS. Op `thuisplanner-beta` staat ook geen
+  Pages-build. G3 en G4 zijn dus nog niet aantoonbaar. G1, G2 en G5 zijn van buitenaf niet te zien.
+- **Afspraak van de producteigenaar (4 december):** "Geen deployments of databasewijzigingen zonder mijn expliciete
+  akkoord." Pro activeren doet hij zelf.
 
 ## 2. Wat al klaar is (en lokaal nagekeken op 2 december)
 
@@ -32,7 +40,7 @@ Alles hieronder staat op `thuisplanner-staging` (8874f7e; op 3 december bef0d04)
 | --- | --- |
 | Omgevingsbewaking | `omgevingen.json` kent `beta` (Pages `thuisplanner-app`, `https://app.mijnthuisplanner.nl/`, afzender `Thuisplanner <noreply@mail.mijnthuisplanner.nl>`). Een bèta zonder kenmerk, of met het kenmerk van staging, wordt geweigerd. Tests groen |
 | Buildmodus | `npm run build:beta` bestaat, met kenmerkbewaking en het vangnet voor nog niet uitgerolde migraties (P1, V3) |
-| Migraties | `verbinding.ps1 -Ref <kenmerk> -Omgeving beta` (dry-run, daarna `-Push`). Op deze stand zijn het **28** migraties, t/m `20261201120000_schema_versie` (staging had er bij stap B 26) |
+| Migraties | `verbinding.ps1 -Ref <kenmerk> -Omgeving beta` (dry-run, daarna `-Push`). Op deze stand zijn het **28** migraties, t/m `20261201120000_schema_versie`. Komt P2 (`20261202120000`, PR #97) eerst op staging, dan gaan er **29** naar de bèta |
 | Edge Functions | `functies.ps1 -Ref <kenmerk> -Omgeving beta [-Deploy]`, met de getypte bevestiging `deploy beta <kenmerk>` |
 | Nacontrole | De foutieve afwijking met publishable keys is opgelost in PR #84: de schemacontrole gebruikt nu een tabel-adres. Daarmee is het open punt vóór B8 weg. Tests groen |
 | Testerslijst | `thuisplanner/supabase/staging/testers.sql` (P6) |
@@ -199,19 +207,46 @@ Dit kan pas ná B5.
   `https://` beginnen (L5);
 - `thuisplanner_wachtrij_geheim` = dezelfde waarde als `WACHTRIJ_GEHEIM`.
 
-## 6. Planning en risico (bijgewerkt 3 december)
+## 6. Akkoorden na Pro, gebundeld
 
-- **Afhankelijkheid:** spoor C (V2, V7, V9) en de verhuizing wachten op Pro in de organisatie Thuisplanner Beta. Pro
-  komt pas na de bevestiging van Supabase Support over de overdracht van het tegoed (keuze B).
-- **Wat parallel kan:**
-  - G1–G5 (§3a), na één gebundeld akkoord;
-  - de 8-dagenproef op staging (uiterlijk 5 december, §2.5);
-  - de pakketten P1–P6.
-- **Inschatting:** na Pro en het project kosten deel 1 en B1–B9 met de eerste uitrol ongeveer 1 tot 2 werkdagen, als de
-  producteigenaar beschikbaar is voor de geheimen en de akkoorden. Doordat G1–G5 dan al klaar zijn, scheelt dat ongeveer
-  een halve dag. Daarna duren de Access-poort, de hersteloefening, de verhuizing en de korte reeks samen nog enkele
-  dagen (roadmap, "Versnelling").
-- **Beslismoment:** staan Pro en het project er uiterlijk **maandag 7 december**, dan blijft de start op 14 december
-  haalbaar. Na ongeveer 9 december schuift het eerste gezin op. Een nieuwe datum is dan een besluit van de
-  producteigenaar.
-- **Kosten:** geen dubbele kosten meer. Staging staat op Free en de bèta-organisatie ook, tot de overdracht rond is.
+Doel: zo weinig mogelijk vragen, en toch voor elke database- of uitrolstap een uitdrukkelijk akkoord in de chat van de
+bèta-integrator. Elke bundel heeft een eigen zin. Binnen een bundel stopt alles bij de eerste fout. Het script vraagt
+daarbij nog steeds de getypte bevestiging.
+
+| Bundel | Akkoordzin | Inhoud | Online |
+| --- | --- | --- | --- |
+| I | "Akkoord bundel I bèta" | B1 (kenmerk in `omgevingen.json`, Draft PR) en B2 (dry-run van alle migraties) | nee |
+| II | "Akkoord bundel II bèta" | B3 (migraties met `-Push` en de nacontrole), B5 (de zes functies), B7 (de schakelaars en de testerslijst) | **database en functies** |
+| III | door de producteigenaar zelf, in het dashboard | B4 (geheimen, hook, Vault, Lettermint-webhook ná B5) en B6 (Auth-instellingen). Daarna controleer ik met B8 | instellingen |
+| IV | "Akkoord bundel IV bèta" | `thuisplanner-beta` vooruit zetten naar een groene stand van `thuisplanner-staging`; de Pages-variabelen (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_TURNSTILE_SITEKEY`) zet de producteigenaar zelf; daarna de eerste uitrol van de app achter Access | **uitrol** |
+| V | "Akkoord bundel V bèta" | B9 (eigen export en hersteltoets), de Access-poort (V7: scheidingsscript, H1–H19, verwijderproef) en de hersteloefening (V9) | testgegevens op de bèta |
+| VI | eigen akkoord, met datum | de verhuizing van Bas en Sanne (export en import), daarna de korte reeks "Eén keer inloggen" (V11) | **gegevens** |
+
+Access van `app.mijnthuisplanner.nl` halen en het eerste gezin uitnodigen blijven elk een apart besluit.
+
+## 7. Planning en risico (bijgewerkt 4 december)
+
+**Kritiek pad naar het eerste gezin:**
+1. Pro activeren en het project aanmaken (PO).
+2. G3 en G4 alsnog afronden (PO, 30 minuten).
+3. Bundel I–IV (1 tot 1,5 werkdag, met de PO erbij voor de geheimen).
+4. Bundel V: Access-poort en herstel. Een Pro-back-up bestaat pas na de eerste nacht; reken op 1 tot 2 dagen.
+5. Bundel VI: de verhuizing en de korte reeks (1 dag).
+6. Go/no-go en de uitnodiging.
+
+**Wat los daarvan moet:**
+- de 8-dagenproef op staging, begin uiterlijk 5 december (V11);
+- P2 groen en op staging (PR #97, eigen akkoord voor de migratie);
+- O6 schriftelijk (V5);
+- de DPA van Supabase voor de nieuwe organisatie en de bedrijfsgegevens in de privacyverklaring (V8);
+- de acceptatietest (V1).
+
+**Herbeoordeling 14 december:** haalbaar, maar **zonder speling**.
+- Staan Pro en het project er op **maandag 7 december**, dan kunnen bundel I–IV op 8 en 9 december, bundel V op 10 en
+  11 december, en de verhuizing en de korte reeks op 11 tot 13 december.
+- Elke dag later in stap 1 schuift het eerste gezin een dag op. Na een go/no-go op vrijdag 11 december kan een nieuwe
+  datum nog vóór de feestdagen vallen (bijvoorbeeld 16 of 17 december).
+- Of het later in januari wordt, is een besluit van de producteigenaar. Bij de besluiten van 25 november stond: geen
+  start en support in de feestdagen.
+
+**Kosten:** Pro $25 per maand. Het tegoed van $24,19 dekt de eerste maand bijna helemaal. Staging blijft gratis.
