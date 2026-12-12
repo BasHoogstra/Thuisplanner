@@ -209,6 +209,7 @@ const TABELLEN = [
   ['trips', 'id', 'name'], ['trip_packing_lists', 'id', 'name'], ['trip_packing_items', 'id', 'name'], ['trip_shopping_links', 'id', 'deleted_at'],
   ['possessions', 'id', 'name'], ['documents', 'id', 'title'], ['document_links', 'id', 'deleted_at'],
   ['plans', 'id', 'title'], ['plan_sections', 'id', 'name'],
+  ['occasions', 'id', 'name'], ['occasion_lists', 'id', 'name'], ['occasion_items', 'id', 'name'],
 ];
 const huishoudKolom = t => (t === 'households' ? 'id' : 'household_id');
 
@@ -351,6 +352,11 @@ async function hoofd() {
       ok(await par.from('plans').insert({ id: x.plan, household_id: x.h, title: `Plan ${merk}` }), 'plan');
       ok(await par.from('plan_sections').insert({ id: x.onderdeel, household_id: x.h, plan_id: x.plan, name: `Onderdeel ${merk}` }), 'onderdeel');
       ok(await par.from('tasks').insert({ id: x.plantaak, household_id: x.h, title: `Plantaak ${merk}`, plan_id: x.plan, plan_section_id: x.onderdeel }), 'plantaak');
+      // Evenementen (migratie 20261211120000): een evenement met een lijst en een item.
+      x.evenement = randomUUID(); x.evlijst = randomUUID(); x.evitem = randomUUID();
+      ok(await par.from('occasions').insert({ id: x.evenement, household_id: x.h, name: `Evenement ${merk}`, occasion_date: '2026-12-20' }), 'evenement');
+      ok(await par.from('occasion_lists').insert({ id: x.evlijst, household_id: x.h, occasion_id: x.evenement, name: `Evlijst ${merk}` }), 'evenementlijst');
+      ok(await par.from('occasion_items').insert({ id: x.evitem, household_id: x.h, occasion_id: x.evenement, list_id: x.evlijst, name: `Evitem ${merk}` }), 'evenementitem');
       return x;
     }
     const A = await gezin('a');
@@ -417,7 +423,8 @@ async function hoofd() {
       await probeer(`${wie} zoeken op de tekst van B`, async () => {
         const gevonden = [];
         for (const [t, kol] of [['event_details', 'title'], ['tasks', 'title'], ['shopping_items', 'name'], ['trips', 'name'],
-          ['trip_packing_items', 'name'], ['possessions', 'name'], ['documents', 'title'], ['plans', 'title'], ['plan_sections', 'name']]) {
+          ['trip_packing_items', 'name'], ['possessions', 'name'], ['documents', 'title'], ['plans', 'title'], ['plan_sections', 'name'],
+          ['occasions', 'name'], ['occasion_lists', 'name'], ['occasion_items', 'name']]) {
           const r = await c.from(t).select(kol).ilike(kol, `%${B.merk}%`);
           if (r.error) return `${t}: ${r.error.message}`;
           if (r.data.length) gevonden.push(t);
@@ -584,6 +591,9 @@ async function hoofd() {
         documents: { household_id: B.h, title: 'Van A', kind: 'factuur', owner_member_id: B.lidEig, mime: 'application/pdf', size_bytes: 10, visibility: 'household' },
         document_links: { household_id: B.h, document_id: B.docs[0].id, possession_id: B.spul },
         plans: { household_id: B.h, title: 'Van A' }, plan_sections: { household_id: B.h, plan_id: B.plan, name: 'Van A' },
+        occasions: { household_id: B.h, name: 'Van A', occasion_date: '2026-12-20' },
+        occasion_lists: { household_id: B.h, occasion_id: B.evenement, name: 'Van A' },
+        occasion_items: { household_id: B.h, occasion_id: B.evenement, list_id: B.evlijst, name: 'Van A' },
       };
       // In het eigen huishouden, maar met een verwijzing naar iets van B.
       const kruis = {
@@ -594,6 +604,8 @@ async function hoofd() {
         'koppeling met een document van B': ['document_links', { household_id: A.h, document_id: B.docs[0].id, possession_id: A.spul }],
         'koppeling met een spul van B': ['document_links', { household_id: A.h, document_id: A.docs[0].id, possession_id: B.spul }],
         'onderdeel in een plan van B': ['plan_sections', { household_id: A.h, plan_id: B.plan, name: 'Kruis' }],
+        'lijst bij een evenement van B': ['occasion_lists', { household_id: A.h, occasion_id: B.evenement, name: 'Kruis' }],
+        'item op een lijst van B': ['occasion_items', { household_id: A.h, occasion_id: A.evenement, list_id: B.evlijst, name: 'Kruis' }],
         'paklijst bij een vakantie van B': ['trip_packing_lists', { household_id: A.h, trip_id: B.reis, name: 'Kruis' }],
         'boodschap van B aan een eigen vakantie': ['trip_shopping_links', { household_id: A.h, trip_id: A.reis, shopping_item_id: B.boodschap }],
         'eigen document met de eigenaar van B': ['documents', { household_id: A.h, title: 'Kruis', kind: 'factuur', owner_member_id: B.lidEig, mime: 'application/pdf', size_bytes: 10, visibility: 'household' }],

@@ -12,7 +12,7 @@
 //   verschijnt dan niet. Zie tests/acties-contract.test.tsx.
 import type { Scenario } from '../data/demo';
 import type { Gegevens, Groep, Melding } from './store';
-import type { Afspraak, Boodschap, Datum, Item, PakDoel, Pakitem, Paklijst, Plan, PlanOnderdeel, Taak, TaakMoment, Vakantie, VakantieKoppeling } from './types';
+import type { Afspraak, Boodschap, Datum, Evenement, EvenementItem, EvenementLijst, Item, PakDoel, Pakitem, Paklijst, Plan, PlanOnderdeel, Taak, TaakMoment, Vakantie, VakantieKoppeling } from './types';
 
 /**
  * De uitkomst van bewaren vanuit een venster (P1, review PR #54): ok, een versieconflict (iemand anders heeft het intussen
@@ -94,6 +94,26 @@ export interface Acties {
   onderdeelHernoemen: (o: PlanOnderdeel, naam: string) => Promise<Opgeslagen>;
   onderdeelVerplaatsen: (o: PlanOnderdeel, richting: -1 | 1) => void;
   onderdeelVerwijderen: (o: PlanOnderdeel) => void;
+
+  // ---- Evenementen V1. De items zijn geen taken: ze staan niet in het Overzicht of de Agenda. ----
+  /** Geeft het id van het nieuwe evenement (om het meteen te openen), of null. */
+  evenementToevoegen: (e: Omit<Evenement, 'id'>) => Promise<string | null>;
+  /** Naam, datum en omschrijving, met de versie van het moment waarop het venster openging. */
+  evenementBijwerken: (e: Evenement, melding?: string) => Promise<Opgeslagen>;
+  /** Archiveren (true) of weer actief maken (false), met "Ongedaan maken". */
+  evenementArchiveren: (e: Evenement, archief: boolean) => void;
+  /** Het evenement met zijn lijsten weg, met "Ongedaan maken". */
+  evenementVerwijderen: (e: Evenement) => void;
+  /** Geeft het id van de nieuwe lijst, of null. */
+  evenementLijstToevoegen: (evenementId: string, naam: string, deadline: Datum | null) => Promise<string | null>;
+  /** Naam en deadline. */
+  evenementLijstBijwerken: (l: EvenementLijst, melding?: string) => Promise<Opgeslagen>;
+  evenementLijstVerwijderen: (l: EvenementLijst) => void;
+  evenementItemToevoegen: (l: EvenementLijst, naam: string) => void;
+  evenementItemHernoemen: (i: EvenementItem, naam: string) => Promise<Opgeslagen>;
+  /** Afvinken of heropenen (de gewenste stand is het tegendeel van wat je ziet); direct, zonder venster. */
+  evenementItemAfvinken: (i: EvenementItem) => void;
+  evenementItemVerwijderen: (i: EvenementItem) => void;
 }
 
 /** Alleen in de demo: voorbeelddagen kiezen en alles vervangen. Nooit online. */
