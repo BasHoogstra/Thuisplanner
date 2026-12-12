@@ -1079,6 +1079,18 @@ body.geen-scroll .melding-plek { opacity: 0; clip-path: inset(50%); }
 .diagnose-logboek { margin: 0; padding: 12px; max-height: 320px; overflow: auto; white-space: pre-wrap; word-break: break-word;
   font-size: 12px; line-height: 1.5; background: var(--vlak-2); border-radius: var(--radius-klein); }
 
+/* ---------- Pushmeldingen fase 1: Persoonlijke instellingen → Meldingen. Alleen bestaande tokens; één kolom. ---------- */
+.melding-blok { margin: 0; padding: 14px 16px; background: var(--vlak); border: 1px solid var(--lijn); border-radius: var(--radius); }
+.melding-links { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin-top: 18px; }
+.melding-links .link { min-height: 44px; font-size: 15px; }
+.melding-links .link:disabled { color: var(--inkt-2); }
+.melding-tijd select { flex: 0 0 auto; min-height: 40px; padding: 0 10px; border: 1px solid var(--lijn); border-radius: var(--radius-klein); background: var(--vlak); color: var(--inkt); font: inherit; }
+.rij .melding-tijd { padding-top: 0; }
+.instelling-regel.melding-tijd + .instelling-regel { border-top: 0; }
+.melding-toestel { display: flex; align-items: center; gap: 8px; padding-right: 12px; }
+.melding-keuzes { margin-top: 16px; }
+.instelling-groep.blok { margin-top: 20px; }
+
 /* Evenementen V1 (screens/Evenementen.tsx): dezelfde kaarten, blokken en rijen als Plannen en Vakanties; alleen tokens. */
 .veld textarea { width: 100%; min-height: 72px; padding: 12px 14px; border-radius: var(--radius-klein); border: 1.5px solid var(--lijn-sterk);
   background: var(--bg); font: inherit; font-size: 17px; resize: vertical; }

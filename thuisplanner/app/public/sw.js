@@ -41,7 +41,7 @@ function tekst(waarde, max) {
   return typeof waarde === 'string' && waarde.trim() ? waarde.trim().slice(0, max) : '';
 }
 
-/** Titel en opties van de melding uit de push-inhoud (JSON {title, body, url, tag}; gewone tekst wordt de tekst). */
+/** Titel en opties van de melding uit de push-inhoud (JSON {title, body, url, tag, ts}; gewone tekst wordt de tekst). */
 function melding(data) {
   var inhoud = {};
   if (data) {
@@ -56,7 +56,13 @@ function melding(data) {
     data: { url: veiligAdres(inhoud.url) },
   };
   var tag = tekst(inhoud.tag, 64);
-  if (tag) opties.tag = tag;
+  if (tag) {
+    opties.tag = tag;
+    // Een nieuwe melding met dezelfde tag (een gewijzigde afspraak) vervangt de oude stil: geen tweede trilling.
+    opties.renotify = false;
+  }
+  // Het moment van het item (contract pushmeldingen §5, `ts` in ms), zodat de telefoon de melding goed sorteert.
+  if (typeof inhoud.ts === 'number' && isFinite(inhoud.ts) && inhoud.ts > 0) opties.timestamp = Math.round(inhoud.ts);
   return { titel: tekst(inhoud.title, 80) || STANDAARD_TITEL, opties: opties };
 }
 

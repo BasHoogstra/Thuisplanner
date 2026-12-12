@@ -118,6 +118,20 @@ describe('service worker (public/sw.js)', () => {
     }));
   });
 
+  it('push: met een tag vervangt een nieuwe melding de oude stil (renotify false); ts wordt het tijdstip (contract §5, §7)', async () => {
+    const { wacht, toon } = laadServiceWorker();
+    await wacht('push', { data: pushData({ title: 'Thuisplanner', body: 'Afspraak om 15:30', url: '#/agenda/e1/2026-12-17', tag: 's1:e1:2026-12-17', ts: 1765981800000 }) });
+    expect((toon.mock.calls[0] as unknown[])[1]).toMatchObject({ tag: 's1:e1:2026-12-17', renotify: false, timestamp: 1765981800000 });
+    // Zonder tag geen renotify (dat mag de browser niet zonder tag); een ongeldige ts geeft geen tijdstip.
+    for (const ts of ['1765981800000', -5, Number.NaN, null]) {
+      const z = laadServiceWorker();
+      await z.wacht('push', { data: pushData({ body: 'x', ts }) });
+      const opties = (z.toon.mock.calls[0] as unknown[])[1] as Record<string, unknown>;
+      expect(opties).not.toHaveProperty('timestamp');
+      expect(opties).not.toHaveProperty('renotify');
+    }
+  });
+
   it('push: een adres buiten de app wordt de start van de app', async () => {
     for (const url of ['https://voorbeeld.nl/', '//voorbeeld.nl/x', 'javascript:alert(1)']) {
       const { wacht, toon } = laadServiceWorker();
