@@ -35,12 +35,19 @@ export interface Bezorging { berichtId: string; uitkomst: 'bezorgd' | 'niet_bezo
 export interface Aanbieder {
   naam: string;
   idempotent: boolean;
-  verstuur(m: Mail, sleutel?: string): Promise<{ berichtId: string | null }>;
+  verstuur(m: Mail, sleutel?: string, limiet?: number): Promise<{ berichtId: string | null }>;
   /** Een geldige melding over één bericht, 'negeren' (geldig maar niet over bezorging), of null (ongeldig). */
   bezorging(req: Request, body: string): Promise<Bezorging | 'negeren' | null>;
 }
 
-const TIJDSLIMIET_MS = 2500;
+/** De harde tijdslimiet van één verzoek aan de aanbieder (de uitnodigingsmails, in de wachtrij). */
+export const TIJDSLIMIET_MS = 2500;
+/**
+ * De kortere tijdslimiet voor een mail uit de Send Email-hook (inlogcode en uitlegmail). Supabase Auth wacht hoogstens
+ * 5 seconden op de hook, inclusief het opstarten van de functie; de vaste antwoordtijd van stuur-code volgt hieruit
+ * (_gedeeld/antwoordtijd.ts).
+ */
+export const TIJDSLIMIET_CODE_MS = 2000;
 
 function afzender(): { naam: string; email: string } {
   const a = Deno.env.get('MAIL_AFZENDER') ?? 'Thuisplanner <noreply@thuisplanner.test>';
@@ -62,9 +69,9 @@ const wachtTijd = (r: Antwoord) => {
  * gewone (onzekere) fout, nooit NietAangenomen: de mail kan al aangenomen zijn. Bij een foutstatus is alleen de kop nodig
  * (status en Retry-After); die body wordt niet afgewacht maar afgebroken.
  */
-async function post(url: string, kop: Record<string, string>, body: unknown): Promise<Antwoord> {
+async function post(url: string, kop: Record<string, string>, body: unknown, limiet = TIJDSLIMIET_MS): Promise<Antwoord> {
   const ctl = new AbortController();
-  const klok = setTimeout(() => ctl.abort(), TIJDSLIMIET_MS);
+  const klok = setTimeout(() => ctl.abort(), limiet);
   try {
     const r = await fetch(url, { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json', ...kop }, body: JSON.stringify(body) });
     if (!r.ok) {
@@ -83,13 +90,13 @@ async function post(url: string, kop: Record<string, string>, body: unknown): Pr
 function mailpit(): Aanbieder {
   return {
     naam: 'mailpit', idempotent: false,
-    async verstuur(m, sleutel) {
+    async verstuur(m, sleutel, limiet) {
       const { naam, email } = afzender();
       // Mailpit kent geen idempotentie; de sleutel gaat als kop mee, zodat de tests hem zien.
       const r = await post(`${instelling('MAILPIT_URL')}/api/v1/send`, {}, {
         From: { Email: email, Name: naam }, To: [{ Email: m.aan }], Subject: m.onderwerp, Text: m.tekst, HTML: m.html,
         ...(sleutel ? { Headers: { 'X-Thuisplanner-Sleutel': sleutel } } : {}),
-      });
+      }, limiet);
       if (!r.ok) throw new NietAangenomen(r.status, wachtTijd(r));
       return { berichtId: typeof r.json.ID === 'string' ? r.json.ID : null };
     },
@@ -103,10 +110,10 @@ function testaanbieder(idempotent: boolean): Aanbieder {
   if (!/^http:\/\/(host\.docker\.internal|localhost|127\.0\.0\.1):\d+$/.test(basis)) throw new Error('testaanbieder alleen lokaal');
   return {
     naam: idempotent ? 'test-idempotent' : 'test', idempotent,
-    async verstuur(m, sleutel) {
+    async verstuur(m, sleutel, limiet) {
       const { naam, email } = afzender();
       const r = await post(`${basis}/send`, idempotent && sleutel ? { 'Idempotency-Key': sleutel } : {},
-        { van: `${naam} <${email}>`, aan: m.aan, onderwerp: m.onderwerp, tekst: m.tekst, html: m.html, sleutel: sleutel ?? null });
+        { van: `${naam} <${email}>`, aan: m.aan, onderwerp: m.onderwerp, tekst: m.tekst, html: m.html, sleutel: sleutel ?? null }, limiet);
       if (!r.ok) throw new NietAangenomen(r.status, wachtTijd(r));
       return { berichtId: typeof r.json.id === 'string' ? r.json.id : null };
     },
@@ -140,11 +147,11 @@ export function lettermint(): Aanbieder {
   return {
     naam: 'lettermint',
     idempotent: Deno.env.get('LETTERMINT_IDEMPOTENT_BEWEZEN') === 'ja',
-    async verstuur(m, sleutel) {
+    async verstuur(m, sleutel, limiet) {
       const { naam, email } = afzender();
       const route = Deno.env.get('LETTERMINT_ROUTE');
       const r = await post(`${basis}/v1/send`, { 'x-lettermint-token': instelling('LETTERMINT_TOKEN'), ...(sleutel ? { 'Idempotency-Key': sleutel } : {}) },
-        { from: `${naam} <${email}>`, to: [m.aan], subject: m.onderwerp, text: m.tekst, html: m.html, ...(route ? { route } : {}) });
+        { from: `${naam} <${email}>`, to: [m.aan], subject: m.onderwerp, text: m.tekst, html: m.html, ...(route ? { route } : {}) }, limiet);
       if (r.status === 202 || r.status === 200) {
         return { berichtId: typeof r.json.message_id === 'string' ? r.json.message_id : null };
       }
@@ -179,7 +186,7 @@ export function kiesAanbieder(testInstelling: string | null = null): Aanbieder {
   throw new Error(`onbekende mailaanbieder ${naam}`);
 }
 
-/** Voor de codes (K1): altijd de ingestelde aanbieder, met de tijdslimiet. */
+/** Voor de codes (K1): altijd de ingestelde aanbieder, met de kortere tijdslimiet van de hook. */
 export async function verstuur(m: Mail, sleutel?: string): Promise<string | null> {
-  return (await kiesAanbieder().verstuur(m, sleutel)).berichtId;
+  return (await kiesAanbieder().verstuur(m, sleutel, TIJDSLIMIET_CODE_MS)).berichtId;
 }

@@ -312,12 +312,14 @@ test('geen adresverraad via de tijd: ook zonder mail duurt het antwoord even lan
     assert.ifError(r.error);
     return ms;
   };
-  // Daarna gaat er niets meer (registratie-stil); toch even lang als een verstuurde inlogcode.
+  // Daarna gaat er niets meer (registratie-stil); toch even lang als een verstuurde inlogcode. Beide duren minstens de
+  // tijdslimiet van de hook plus een marge (2,3 s; _gedeeld/antwoordtijd.ts), en dus even lang.
   for (let i = 0; i < 2; i++) {
     const stil = await duur(vreemd);
     const code = await duur(bestaand);
-    assert.ok(stil >= 1400, `het stille antwoord kwam na ${Math.round(stil)} ms`);
-    assert.ok(code >= 1400, `de inlogcode kwam na ${Math.round(code)} ms`);
+    assert.ok(stil >= 2200, `het stille antwoord kwam na ${Math.round(stil)} ms`);
+    assert.ok(code >= 2200, `de inlogcode kwam na ${Math.round(code)} ms`);
+    assert.ok(Math.abs(stil - code) < 500, `stil ${Math.round(stil)} ms tegenover inlogcode ${Math.round(code)} ms`);
   }
   assert.equal((await mails(vreemd, 0)).filter(m => m.onderwerp === 'Thuisplanner is nog in een besloten test').length, 1);
 });
@@ -424,21 +426,53 @@ test('herstel en herbevestiging: stil geweigerd, zonder mail, met hetzelfde antw
   assert.equal((await mails(bestaand, sinds)).length, 0, 'er ging toch een mail uit');
 });
 
-test('uitlegmail mislukt: dezelfde 503 als bij een inlogcode die niet verstuurd kan worden', { timeout: 120000 }, async () => {
-  // De mailaanbieder van de lokale stack (Mailpit) tijdelijk uit: versturen mislukt voor allebei.
+test('uitlegmail mislukt en storing: overal dezelfde 503, ook op de stille route; daarna weer de uitleg', { timeout: 180000 }, async () => {
+  // De mailaanbieder van de lokale stack (Mailpit) tijdelijk uit: versturen mislukt.
   const vreemd = adres('storing-vreemd');
   const bestaand = adres('storing-bestaand');
+  const stil = adres('storing-stil');
   await bestaandAccount(bestaand);
+  assert.ifError((await vraag(stil)).r.error);   // de uitlegmail ging al: hierna de stille route
+  await wacht(1100);
   const mailpit = `supabase_inbucket_${PROJECT}`;
   execFileSync('docker', ['stop', mailpit], { stdio: 'ignore' });
-  let n, b;
+  let n, b, z;
   try {
     n = await vraag(vreemd);
     b = await vraag(bestaand);
+    z = await vraag(stil);
   } finally {
     execFileSync('docker', ['start', mailpit], { stdio: 'ignore' });
     for (let i = 0; i < 60; i++) { try { if ((await fetch(`${MAIL}/api/v1/messages?limit=1`)).ok) break; } catch { /* nog niet */ } await wacht(500); }
   }
-  assert.ok(b.r.error, 'de inlogcode ging toch');
-  assert.equal(antwoord(n), antwoord(b), 'een storing verraadt welk adres een account heeft');
+  try {
+    assert.ok(b.r.error, 'de inlogcode ging toch');
+    assert.equal(antwoord(n), antwoord(b), 'een storing verraadt welk adres een account heeft');
+    assert.equal(antwoord(z), antwoord(b), 'bij een storing verraadt de stille route dat dit adres geen code krijgt');
+    // De mislukte uitleg telt niet als verstuurd: de volgende aanvraag krijgt de uitlegmail alsnog. Die verzending lukt,
+    // en daarmee is de storing voorbij: de stille route antwoordt weer gewoon.
+    await wacht(1100);
+    const later = await vraag(vreemd);
+    assert.ifError(later.r.error);
+    assert.equal((await laatsteMail(vreemd, later.sinds)).onderwerp, 'Thuisplanner is nog in een besloten test');
+    await wacht(1100);
+    assert.ifError((await vraag(stil)).r.error);
+  } finally { await db.query('update private.k1_verzending set laatste_fout = null'); }
+});
+
+test('R4 na verwijderen: een nieuw huishouden begint niet opnieuw bij nul', { timeout: 90000 }, async () => {
+  const a = await tester('r4-verwijderen');
+  const gast = adres('r4-verwijderen-gast');
+  await db.query('update private.uitnodigingsmail_grenzen set per_adres = 1, per_account = 2');
+  try {
+    const h1 = await huishouden(a.c, `R4 weg ${run}`);
+    assert.notEqual(await eersteMail(await uitnodigen(a.c, h1, gast)), 'daglimiet');
+    assert.ifError((await a.c.rpc('delete_household', { p_household: h1 })).error);
+    const h2 = await huishouden(a.c, `R4 opnieuw ${run}`);
+    // Dezelfde ontvanger: de grens per adres (1) is al bereikt, ook al is het eerste huishouden weg.
+    assert.equal(await eersteMail(await uitnodigen(a.c, h2, gast)), 'daglimiet');
+    // Een andere ontvanger: nog één plek per account (2), daarna niet meer.
+    assert.notEqual(await eersteMail(await uitnodigen(a.c, h2, adres('r4-verwijderen-b'))), 'daglimiet');
+    assert.equal(await eersteMail(await uitnodigen(a.c, h2, adres('r4-verwijderen-c'))), 'daglimiet');
+  } finally { await db.query('update private.uitnodigingsmail_grenzen set per_adres = 3, per_account = 5'); }
 });
