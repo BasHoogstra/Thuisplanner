@@ -236,16 +236,16 @@ const checks = {
     });
   },
 
-  'meldingentests: één transactie die wordt teruggedraaid, 47 genummerde scenario\'s, gate 9 volledig'() {
+  'meldingentests: één transactie die wordt teruggedraaid, 50 genummerde scenario\'s, gate 9 volledig'() {
     const sql = sqlZonderCommentaar(fs.readFileSync(path.join(TESTS, 'meldingen_tests.sql'), 'utf8'));
     assert(/^\s*begin;/i.test(sql), 'meldingen_tests.sql moet met begin; starten');
     assert(/rollback;\s*$/i.test(sql), 'meldingen_tests.sql moet met rollback; eindigen');
     assert(!/\bcommit\b/i.test(sql), 'meldingen_tests.sql mag geen commit bevatten');
     const nummers = [...new Set([...sql.matchAll(/pg_temp\.ok\('(KG-M\d\d)'\)/g)].map(m => m[1]))];
-    assert(nummers.length === 47, 'Verwacht 47 genummerde meldingenscenario\'s, gevonden ' + nummers.length);
-    assert(/' van 47' as uitslag/.test(sql), 'meldingen_tests.sql: het eindtotaal is niet 47');
+    assert(nummers.length === 50, 'Verwacht 50 genummerde meldingenscenario\'s, gevonden ' + nummers.length);
+    assert(/' van 50' as uitslag/.test(sql), 'meldingen_tests.sql: het eindtotaal is niet 50');
     const run = fs.readFileSync(path.join(TESTS, 'run.sh'), 'utf8');
-    assert(run.includes('MELDINGEN_VERWACHT="KG-meldingen geslaagd: 47 van 47"'), 'run.sh verwacht een ander aantal meldingenscenario\'s');
+    assert(run.includes('MELDINGEN_VERWACHT="KG-meldingen geslaagd: 50 van 50"'), 'run.sh verwacht een ander aantal meldingenscenario\'s');
     // Gate 9 (ontwerp §7.2): de tegenproeven 1–15 zijn KG-M01 … KG-M15, en elk heeft een sabotage.
     const regels = fs.readFileSync(path.join(TESTS, 'tegenproeven_meldingen.txt'), 'utf8').split('\n').filter(Boolean);
     regels.forEach(r => {

@@ -270,7 +270,7 @@ insert into public.account_preferences (user_id, prefs) values (pg_temp.u('a001'
 do $$ declare b text; h text; begin
   select string_agg(p::text, ' ') into b from pg_temp.ronde(pg_temp.t('2027-03-10 12:30'), pg_temp.u('a001')) p where p->>'url' like '%' || pg_temp.u('e004')::text || '%';
   perform pg_temp.moet(b like '%13:00 · Privé-afspraak%' and b not like '%TITEL-e004%', 'KG-M04: eigen privé-afspraak toont de titel: ' || coalesce(b, '(leeg)'));
-  select string_agg(p::text, ' ') into h from pg_temp.ronde(pg_temp.t('2027-03-10 08:00'), pg_temp.u('a001')) p where p->>'tag' like 's1:bundel:%';
+  select string_agg(p::text, ' ') into h from pg_temp.ronde(pg_temp.t('2027-03-10 08:00'), pg_temp.u('a001')) p where p->>'tag' like 's1:bundel-%';
   perform pg_temp.moet(h like '%Vandaag: Privé-afspraak en 1 andere afspraak%' and h not like '%TITEL-e005%',
     'KG-M04: bundel hele dag toont de titel van de eigen privé-afspraak: ' || coalesce(h, '(leeg)'));
   perform pg_temp.ok('KG-M04');
@@ -1304,5 +1304,67 @@ do $$ declare n int; begin
 end $$;
 rollback to savepoint sc;
 
-select 'KG-meldingen geslaagd: ' || (select last_value from pg_temp.geslaagd) || ' van 47' as uitslag;
+-- KG-M56 De stille uren opnieuw bij het uitgeven, ook voor andere soorten dan S3: Berts takenbundel om 06:00 schuift door
+-- de stille uren (tot 07:00) naar 07:00 en is om 06:59:30 geclaimd. Daarna zet hij het einde op 08:00: om 07:00 gaat de
+-- bundel niet weg, om 08:00 precies één keer.
+savepoint sc;
+insert into public.account_preferences (user_id, prefs) values (pg_temp.u('a002'), '{"meldingen.taken.tijd": "06:00"}')
+  on conflict (user_id) do update set prefs = public.account_preferences.prefs || excluded.prefs;
+do $$ declare n int; begin
+  perform private.meldingen_claimen(pg_temp.t('2027-03-10 06:59:30'));
+  perform pg_temp.moet((select fire_at from private.notification_log where user_id = pg_temp.u('a002') and soort = 's2' and item_id is null)
+    = pg_temp.t('2027-03-10 07:00'), 'KG-M56: voorbereiding: de bundel is niet geclaimd voor 07:00');
+  update public.account_preferences set prefs = prefs || '{"meldingen.stil.tot": "08:00"}' where user_id = pg_temp.u('a002');
+  select count(*) into n from private.meldingen_pak_op(gen_random_uuid(), 200, pg_temp.t('2027-03-10 07:00')) x
+    join private.notification_log l on l.id = x.id where l.user_id = pg_temp.u('a002') and l.soort = 's2' and l.item_id is null;
+  perform pg_temp.moet(n = 0, 'KG-M56: de takenbundel gaat om 07:00 weg terwijl de stille uren tot 08:00 duren');
+  perform pg_temp.moet((select fire_at = pg_temp.t('2027-03-10 08:00') and status = 'geclaimd' from private.notification_log
+    where user_id = pg_temp.u('a002') and soort = 's2' and item_id is null), 'KG-M56: de bundel is niet uitgesteld naar 08:00');
+  select count(*) into n from private.meldingen_pak_op(gen_random_uuid(), 200, pg_temp.t('2027-03-10 08:00')) x
+    join private.notification_log l on l.id = x.id where l.user_id = pg_temp.u('a002') and l.soort = 's2' and l.item_id is null;
+  perform pg_temp.moet(n = 1, 'KG-M56: de takenbundel gaat om 08:00 niet weg (' || n || ')');
+  perform pg_temp.ok('KG-M56');
+end $$;
+rollback to savepoint sc;
+
+-- KG-M57 Na een storing nemen verlopen toewijzingen de verse niet mee: Bert krijgt f001 om 10:00 en f002 om 10:58, en de
+-- ronde draait pas weer om 11:00. f001 is verlopen en gaat niet meer weg; f002 gaat precies één keer weg.
+savepoint sc;
+insert into private.notification_outbox (household_id, task_id, assignee_member_id, actor_user_id, aangemaakt) values
+  (pg_temp.u('b001'), pg_temp.u('f001'), pg_temp.u('c002'), pg_temp.u('a001'), pg_temp.t('2027-03-10 10:00')),
+  (pg_temp.u('b001'), pg_temp.u('f002'), pg_temp.u('c002'), pg_temp.u('a001'), pg_temp.t('2027-03-10 10:58'));
+do $$ declare n int; u text; begin
+  perform private.meldingen_claimen(pg_temp.t('2027-03-10 11:00'));
+  select count(*), min(x.payload->>'url') into n, u from private.meldingen_pak_op(gen_random_uuid(), 200, pg_temp.t('2027-03-10 11:00')) x
+    join private.notification_log l on l.id = x.id where l.user_id = pg_temp.u('a002') and l.soort = 's3';
+  perform pg_temp.moet(n = 1 and u = '#/taak/' || pg_temp.u('f002'), 'KG-M57: de verse toewijzing gaat niet weg (' || n || ', ' || coalesce(u, '-') || ')');
+  -- De verlopen toewijzing valt buiten het venster: geen melding en geen logregel (zoals elke kandidaat buiten het venster).
+  perform pg_temp.moet(pg_temp.st(pg_temp.u('a002'), pg_temp.u('f001'), 's3') is null, 'KG-M57: de verlopen toewijzing gaat alsnog weg');
+  perform pg_temp.moet(not exists (select 1 from private.notification_outbox where verwerkt_op is null), 'KG-M57: outbox niet verwerkt');
+  perform pg_temp.moet(private.meldingen_claimen(pg_temp.t('2027-03-10 11:01')) = 0, 'KG-M57: een tweede ronde claimt opnieuw');
+  perform pg_temp.ok('KG-M57');
+end $$;
+rollback to savepoint sc;
+
+-- KG-M58 Bundeltags per huishouden (contract §5): Bert in twee huishoudens krijgt twee takenbundels met elk een eigen tag
+-- `s2:bundel-<huishouden>:<datum>`, zodat de tweede de eerste op het toestel niet vervangt.
+savepoint sc;
+insert into public.household_members (id, household_id, user_id, display_name, kind, role, linked_at, sort)
+  values (pg_temp.u('c009'), pg_temp.u('b002'), pg_temp.u('a002'), 'Bert', 'adult', 'member', now(), 2);
+insert into public.tasks (id, household_id, title, due_date, assignee_member_id, created_at)
+  values (pg_temp.u('f010'), pg_temp.u('b002'), 'TITEL-F10', '2027-03-10', pg_temp.u('c009'), '2027-03-01');
+delete from private.notification_outbox;
+do $$ declare tags text[]; begin
+  perform private.meldingen_claimen(pg_temp.t('2027-03-10 08:00'));
+  select array_agg(x.payload->>'tag' order by x.payload->>'tag') into tags
+    from private.meldingen_pak_op(gen_random_uuid(), 200, pg_temp.t('2027-03-10 08:00')) x
+    join private.notification_log l on l.id = x.id where l.user_id = pg_temp.u('a002') and l.soort = 's2' and l.item_id is null;
+  perform pg_temp.moet(tags = (select array_agg(t order by t) from unnest(array[
+      's2:bundel-' || pg_temp.u('b001') || ':2027-03-10', 's2:bundel-' || pg_temp.u('b002') || ':2027-03-10']) t),
+    'KG-M58: bundeltags niet per huishouden: ' || coalesce(array_to_string(tags, ' / '), '-'));
+  perform pg_temp.ok('KG-M58');
+end $$;
+rollback to savepoint sc;
+
+select 'KG-meldingen geslaagd: ' || (select last_value from pg_temp.geslaagd) || ' van 50' as uitslag;
 rollback;

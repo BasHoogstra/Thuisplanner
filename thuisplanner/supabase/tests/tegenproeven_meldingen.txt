@@ -47,3 +47,6 @@ KG-M53|select pg_temp.vervang('private.meldingen_claimen(timestamptz)', 'and l.p
 KG-M40|select pg_temp.vervang('private.meldingen_claimen(timestamptz)', '(''geclaimd'', ''overgeslagen'', ''gemist'') and l.fire_at <> f.eff', '(''geclaimd'', ''overgeslagen'', ''gemist'')');
 KG-M54|select pg_temp.vervang('private.meldingen_pak_op(uuid, integer, timestamptz)', 'if later > p_nu then', 'if false then');
 KG-M55|drop index private.notification_log_sleutel; create unique index notification_log_sleutel on private.notification_log (device_id, coalesce(household_id, '00000000-0000-0000-0000-000000000000'::uuid), soort, coalesce(item_id, '00000000-0000-0000-0000-000000000000'::uuid), voorkomen, variant);
+KG-M56|select pg_temp.vervang('private.meldingen_pak_op(uuid, integer, timestamptz)', 'and r.soort <> ''proef'' then', 'and r.soort = ''s3'' then');
+KG-M57|select pg_temp.vervang('private.meldingen_te_versturen(timestamptz, uuid)', 'group by o.uid, (x.aangemaakt + interval ''30 minutes'' <= p_nu)', 'group by o.uid');
+KG-M58|select pg_temp.vervang('private.meldingen_inhoud(uuid, timestamptz)', 'tag := ''s2:bundel-'' || r.household_id::text || '':'' ||', 'tag := ''s2:bundel:'' ||');

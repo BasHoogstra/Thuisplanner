@@ -513,6 +513,8 @@ begin
                           and (tm.fire_at at time zone h.tz)::date = dg.dag)
       group by o.uid, o.p, dg.dag),
     -- Aan jou gegeven: alle open outboxrijen per persoon worden één melding, 2 minuten na de oudste.
+    -- Rijen van 30 minuten of ouder (bundeltijd + venster: zonder stille uren verlopen) vormen een eigen groep, zodat
+    -- ze na een storing de verse toewijzingen niet meenemen. Het uitstel door de stille uren rekent de claim per groep.
     toegewezen as (
       select o.uid, min(x.aangemaakt) + interval '2 minutes' as fire_at,
         (array_agg(x.id order by x.aangemaakt, x.id))[1] as oudste,
@@ -520,7 +522,7 @@ begin
       from private.notification_outbox x join ontv2 o on o.lid = x.assignee_member_id
       where x.household_id = h.id and x.verwerkt_op is null and x.aangemaakt <= p_nu
         and (o.p->>'meldingen.toegewezen')::boolean
-      group by o.uid
+      group by o.uid, (x.aangemaakt + interval '30 minutes' <= p_nu)
       having min(x.aangemaakt) + interval '2 minutes' <= p_nu),
     -- Vakanties: één melding, het gekozen aantal dagen vóór vertrek.
     vakantie as (
@@ -634,16 +636,19 @@ begin
   select (select count(*) filter (where status = 'geclaimd') from ins) + (select count(*) filter (where status = 'geclaimd') from upd)
     into n;
   -- Aan jou gegeven: elke groep waarvan de bundeltijd voorbij is, is verwerkt (ook zonder toestel of met de soort uit).
+  -- Dezelfde groepen als de planner: verlopen (30 minuten of ouder) en vers, elk met een eigen bundel.
   update private.notification_outbox x
     set verwerkt_op = p_nu,
         bundel = (select y.id from private.notification_outbox y
                   where y.household_id = x.household_id and y.assignee_member_id = x.assignee_member_id
                     and y.verwerkt_op is null and y.aangemaakt <= p_nu
+                    and (y.aangemaakt + interval '30 minutes' <= p_nu) = (x.aangemaakt + interval '30 minutes' <= p_nu)
                   order by y.aangemaakt, y.id limit 1)
     where x.verwerkt_op is null and x.aangemaakt <= p_nu
       and exists (select 1 from private.notification_outbox z
                   where z.household_id = x.household_id and z.assignee_member_id = x.assignee_member_id
-                    and z.verwerkt_op is null and z.aangemaakt + interval '2 minutes' <= p_nu);
+                    and z.verwerkt_op is null and z.aangemaakt + interval '2 minutes' <= p_nu
+                    and (z.aangemaakt + interval '30 minutes' <= p_nu) = (x.aangemaakt + interval '30 minutes' <= p_nu));
   return n;
 end $$;
 revoke all on function private.meldingen_bijwerken(timestamptz), private.meldingen_claimen(timestamptz) from public, anon, authenticated;
@@ -744,7 +749,8 @@ begin
                                                 and t.household_id = r.household_id and t.assignee_member_id = lid
                                                 and t.done_on is null and t.deleted_at is null order by t.created_at, t.id limit 1)
                 else '#/vandaag' end;
-    tag := 's3:' || case when n = 1 then substr(url, 8) else 'bundel' end || ':' || to_char(r.voorkomen, 'YYYY-MM-DD');
+    -- Een bundel krijgt het huishouden in de tag (contract §5): wie in twee huishoudens zit, houdt beide meldingen.
+    tag := 's3:' || case when n = 1 then substr(url, 8) else 'bundel-' || r.household_id::text end || ':' || to_char(r.voorkomen, 'YYYY-MM-DD');
     ts := r.fire_at;
   else
     -- De planner beslist met de actuele gegevens: bestaat deze melding (zelfde soort, item, keer en variant) nog?
@@ -790,7 +796,7 @@ begin
         when n = 1 then titel
         else titel || ' en ' || private.meldingen_meervoud(n - 1, 'andere afspraak', 'andere afspraken') end;
       url := '#/agenda/' || c.items[1]::text || '/' || to_char(r.voorkomen, 'YYYY-MM-DD');
-      tag := 's1:bundel:' || to_char(r.voorkomen, 'YYYY-MM-DD');
+      tag := 's1:bundel-' || r.household_id::text || ':' || to_char(r.voorkomen, 'YYYY-MM-DD');
     elsif r.soort = 's2' and r.item_id is not null then
       select t.title into titel from public.tasks t where t.id = r.item_id;
       body := case when details then 'Herinnering: ' || titel else 'Herinnering aan een taak' end;
@@ -805,7 +811,7 @@ begin
         else private.meldingen_meervoud(n, 'taak', 'taken') || ' voor vandaag' end
         || case when laat > 0 then ', ' || laat || ' te laat' else '' end;
       url := '#/vandaag';
-      tag := 's2:bundel:' || to_char(r.voorkomen, 'YYYY-MM-DD');
+      tag := 's2:bundel-' || r.household_id::text || ':' || to_char(r.voorkomen, 'YYYY-MM-DD');
     elsif r.soort = 's5' then
       select t.name into titel from public.trips t where t.id = r.item_id;
       select count(*)::int into n from public.tasks t where t.trip_id = r.item_id and t.household_id = r.household_id
@@ -845,6 +851,9 @@ declare
   herhaling boolean;
   dv private.push_devices%rowtype;
   later timestamptz;
+  basis timestamptz;
+  start_at timestamptz;
+  venster interval;
 begin
   if p_token is null then raise exception 'Een token is verplicht' using errcode = '22023'; end if;
   -- Aanroepen met hetzelfde token na elkaar (zoals uitnodigingsmail_pak_ronde).
@@ -861,15 +870,38 @@ begin
     limit least(greatest(coalesce(p_max, 25), 1), 200)
     for update of l skip locked
   loop
-    -- Aan jou gegeven komt niet opnieuw uit de planner (de outbox is bij het claimen verwerkt). Zijn de stille uren
-    -- intussen verzet, dan hier het moment opnieuw berekend: valt dat nu later, dan wacht de rij tot dan.
-    if r.soort = 's3' and not herhaling and r.pogingen = 0 then
-      select private.meldingen_moment(x.aangemaakt + interval '2 minutes', null, d.timezone, private.meldingen_prefs(r.user_id))
-        into later
-        from private.notification_outbox x join private.push_devices d on d.id = r.device_id
-        where x.id::text = substr(r.variant, 3) and x.household_id = r.household_id;
+    -- Het werkelijke moment opnieuw, met de actuele stille uren (ontwerp §6.3), voor een rij die nog nooit is uitgegeven:
+    -- het basismoment komt van de planner (S1, S2, S4, S5) of, voor aan jou gegeven (de outbox is bij het claimen al
+    -- verwerkt), van de oudste outboxrij van de bundel. Valt het werkelijke moment nu later, dan wacht de rij tot dan; komt
+    -- het daardoor na de start van de afspraak (A7 geldt dan niet), dan is ze overgeslagen, zoals bij het claimen.
+    later := null; basis := null; start_at := null; venster := null;
+    if not herhaling and r.pogingen = 0 and r.soort <> 'proef' then
+      if r.soort = 's3' then
+        select x.aangemaakt + interval '2 minutes', interval '28 minutes' into basis, venster
+          from private.notification_outbox x where x.id::text = substr(r.variant, 3) and x.household_id = r.household_id;
+      else
+        select k.fire_at, k.start_at, k.venster into basis, start_at, venster
+          from private.meldingen_te_versturen(p_nu, r.user_id) k
+          where k.household_id = r.household_id and k.soort = r.soort and k.item_id is not distinct from r.item_id
+            and k.voorkomen = r.voorkomen and k.variant = r.variant
+          limit 1;
+      end if;
+      if basis is not null then
+        select private.meldingen_moment(basis, start_at, d.timezone, private.meldingen_prefs(r.user_id)) into later
+          from private.push_devices d where d.id = r.device_id;
+      end if;
       if later > p_nu then
-        update private.notification_log l set fire_at = later, geldig_tot = later + interval '28 minutes' where l.id = r.id;
+        if start_at is not null and later > start_at and later <> basis then
+          update private.notification_log l set status = 'overgeslagen', payload = null, afgerond_op = p_nu,
+              claim_token = coalesce(l.claim_token, p_token), claim_tot = null
+            where l.id = r.id;
+        else
+          update private.notification_log l
+            set fire_at = later,
+                geldig_tot = case when start_at is not null then least(later + venster, start_at + interval '2 minutes')
+                                  else later + venster end
+            where l.id = r.id;
+        end if;
         continue;
       end if;
     end if;
