@@ -33,7 +33,9 @@ Het live bord vervangen is een uitrol en vraagt Bas' eigen akkoord. Werkwijze:
 3. Capabilities: de bestaande negen db-regels, plus `{"path":"regietijd","read":"view","write":"owner"}`, en
    `assets: {}`, `user: {}` (eigenaar herkennen voor de regietijdmeting), `dictation: {}` (inspreken waar het toestel
    dat aanbiedt) en, vanaf v5.1, `sample: {}` (de projectassistent; claude.ai vraagt de kijker bij de eerste vraag om
-   toestemming, en het verbruik telt mee op het account van die kijker).
+   toestemming, en het verbruik telt mee op het account van die kijker). Vanaf v6 (Lynn en Loïs) daarbij de db-regel
+   `{"path":"assistent","read":"owner","write":"owner"}` (geheugen en gesprek, alleen de eigenaar) en, als gesproken
+   antwoorden gewenst zijn, `tts: {}`. Declareer de regel vóór het publiceren; zonder regel slaat het bord niets op.
 4. Terugdraaien kan door de vorige versie opnieuw te publiceren; de database verandert niet mee.
 
 ## Nieuwe, optionele velden
@@ -67,13 +69,33 @@ De pagina werkt zonder deze velden en toont dan "niet beschikbaar" of de oude we
 | `meta/stand.fase_masterplan`, `fase_masterplan_naam` | huidige fase van het masterplan (1–6); staat als chip naast de dagstart | regie |
 | `inbox` met `soort: "hulpvraag"` | `actie_id` (of `test:<id>`), `stap_id`, `stap_titel`, `sessie`, `sessie_id`; de regie stuurt door en zet `antwoord` (+ `beantwoord_door`) en `status: klaar` | pagina; regie antwoordt |
 
+## Lynn en Loïs (v6)
+
+Lynn (regie, blauw) en Loïs (resultaten, mintgroen) vervangen de projectassistent en staan op elk scherm bovenaan het
+Overzicht; het tabblad Assistent is weg (`#assistent` opent het Overzicht). Ze antwoorden via `sample` met de actuele
+gegevens van het bord, inclusief open acties met id, onderdelen, sessies en je eigen inboxberichten.
+
+- **Alleen de eigenaar**: anders geen gesprek, geen terugkoppeling en geen illustraties (dan alleen initialen). De
+  gezichten komen uit de bijlagen van het bord (`/_blob/…`); er komt geen beeld in deze repository.
+- **Opdrachten**: Claude zet met `stel_opdracht_voor` hoogstens een concept klaar. Pas na "Verstuur naar de regie"
+  schrijft het bord een inboxbericht met `soort: "opdracht"`, `bron: "lynn-lois"`, `aan` en `actie_id`. Tekst die op een
+  geheim lijkt, gaat niet weg. Een opdracht is nooit een akkoord voor commit, merge, uitrol, database of kosten.
+- **Terugkoppeling**: de status en `terugkoppeling` van een verstuurde opdracht verschijnen live bij het concept. Loïs
+  meldt bij een volgend bezoek wat er veranderde aan je opdrachten en aan de fase van onderdelen; "Gezien" zet de stand.
+- **Geheugen** (`assistent/geheugen`: feiten, opdrachten, gezien) en **gesprek** (`assistent/gesprek`: laatste 20
+  beurten) staan in de database, zodat desktop en iPhone hetzelfde zien.
+- **Inspreken**: `dictation` waar claude.ai die aanbiedt; anders de spraakherkenning van de browser (Safari op iPhone,
+  `nl-NL`); lukt ook dat niet, dan een verwijzing naar de microfoon van het toetsenbord.
+- **Hulpmiddelen** `onthoud`, `open_tab` en `begeleid_acties`. Weigert de runtime hulpmiddelen, dan volgt één gewone
+  vraag zonder hulpmiddelen.
+
 ## Ontwerp v5.1 (stand van de app)
 
 - **Stand van de app** bovenaan Overzicht: een onderdeel is een werkpakket, "gereed" is uitgerold (`fase: live`). De
   voortgang is het aandeel uitgerolde onderdelen, met het aantal erbij; er komt geen percentage zonder bron. De strip
   toont de laatst gehaalde en de volgende mijlpalen plus de acceptatietests.
 - **Projectassistent** (`sample`): alleen voor de eigenaar. Hij krijgt alleen de gegevens van dit bord mee, schrijft
-  niets en geeft nooit een akkoord. Op de iPhone heeft hij een eigen tabblad; Historie staat daar in het snelmenu.
+  niets en geeft nooit een akkoord. Opgevolgd door Lynn en Loïs (v6, hierboven); Historie staat op de iPhone in het snelmenu.
 - **Voor en na** op Ontwerp & Test: uit `meta/ontwerp`, of met twee eigen beelden. Die blijven in de browser en worden
   niet geüpload. Goedkeuren stuurt een inboxbericht met soort `besluit` en is nooit een akkoord voor merge of uitrol.
 

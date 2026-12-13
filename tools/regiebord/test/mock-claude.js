@@ -95,7 +95,12 @@
   const sample = async (invoer, opts = {}) => {
     samples.push(kopie(invoer));
     if (opties.sampleFout) throw Object.assign(new Error(opties.sampleFout), { code: opties.sampleFout });
-    const text = "Testantwoord van de assistent.";
+    /* `sampleHulpmiddel` = {name, input}: de nagebootste Claude roept dat hulpmiddel van de pagina aan.
+       `sampleAntwoord` = eigen antwoordtekst; `sampleZonderHulpmiddelen` = een aanroep met tools wordt geweigerd. */
+    if (opties.sampleZonderHulpmiddelen && opts.tools) throw Object.assign(new Error("tools"), { code: "tools_unavailable" });
+    if (opties.sampleHulpmiddel && opts.tools) { const h = opts.tools.find((x) => x.name === opties.sampleHulpmiddel.name); if (h) await h.execute(opties.sampleHulpmiddel.input || {}); }
+    window.__sampleOpties = (window.__sampleOpties || []).concat([{ tools: (opts.tools || []).map((x) => x.name), cache: opts.cache }]);
+    const text = opties.sampleAntwoord || "Testantwoord van de assistent.";
     opts.onText?.({ text, delta: text });
     return { text, truncated: false };
   };
