@@ -464,8 +464,8 @@ test.describe("regiebord", () => {
   test("geen horizontale scroll en bediening binnen duimbereik", async ({ page }, info) => {
     await openBord(page);
     await expect(page.locator("#dagtitel")).toHaveText(/acties wachten/);
-    // iPhone: Historie zit niet in de duimbalk, Assistent wel (ontwerp v5.1); op de computer andersom
-    const tabs = info.project.name === "iphone" ? ["vandaag", "werk", "testen", "planning", "assistent"] : ["vandaag", "werk", "testen", "planning", "historie"];
+    // iPhone: Historie zit niet in de duimbalk; Lynn en Loïs staan op elk scherm bovenaan het Overzicht (v6)
+    const tabs = info.project.name === "iphone" ? ["vandaag", "werk", "testen", "planning"] : ["vandaag", "werk", "testen", "planning", "historie"];
     for (const tab of tabs) {
       await page.locator("#t-" + tab).click();
       const breed = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
@@ -476,7 +476,7 @@ test.describe("regiebord", () => {
       const hoogte = page.viewportSize().height;
       expect(nav.y + nav.height).toBeGreaterThan(hoogte - 2); // tabbalk onderaan
       const knoppen = await page.locator("#tablijst .tab:visible").evaluateAll((b) => b.map((x) => x.getBoundingClientRect().height));
-      expect(knoppen.length).toBe(5);
+      expect(knoppen.length).toBe(4); // v6: geen tabblad Assistent meer; Lynn en Loïs staan bovenaan het Overzicht
       for (const h of knoppen) expect(h).toBeGreaterThanOrEqual(44);
     }
   });
@@ -517,12 +517,12 @@ test.describe("regiebord", () => {
     await expect(page.locator("#appstatus .mstrip")).toHaveCount(0);
   });
 
-  test("v5.1: projectassistent stuurt de vraag met de gegevens van het bord en schrijft niets", async ({ page }) => {
+  test("v6: Lynn en Loïs sturen de vraag met de gegevens van het bord en schrijven alleen hun eigen gesprek", async ({ page }) => {
     await openBord(page, { hash: "#assistent" });
     const vraag = page.locator("#assist-vraag");
     await expect(vraag).toBeVisible();
     await page.locator("#vraagchips").getByRole("button", { name: "Hoe ver zijn we?" }).click();
-    await expect(page.locator("#chatlog .bel").last()).toHaveText("Testantwoord van de assistent.");
+    await expect(page.locator("#chatlog .bel").last()).toContainText("Testantwoord van de assistent.");
     const s = await page.evaluate(() => window.__samples);
     expect(s).toHaveLength(1);
     expect(s[0][0].role).toBe("user");
@@ -535,7 +535,7 @@ test.describe("regiebord", () => {
     const s2 = await page.evaluate(() => window.__samples[1]);
     expect(s2.map((b) => b.role)).toEqual(["user", "assistant", "user"]);
     expect(s2[2].content).toBe("En de bèta?");
-    expect(await writes(page)).toEqual([]);
+    expect((await writes(page)).every((w) => w.pad.startsWith("assistent/"))).toBe(true);
   });
 
   test("v5.1: assistent is er niet voor een niet-eigenaar", async ({ page }) => {
@@ -622,13 +622,9 @@ test.describe("regiebord", () => {
     await openBord(page);
     await expect(page.locator("#t-testen")).toContainText(info.project.name === "iphone" ? "Test" : "Ontwerp & Test");
     await expect(page.locator("#t-werk .levend")).toHaveCount(1);
-    if (info.project.name === "iphone") {
-      await expect(page.locator("#t-historie")).toBeHidden();
-      await expect(page.locator("#t-assistent")).toBeVisible();
-    } else {
-      await expect(page.locator("#t-assistent")).toBeHidden();
-      await expect(page.locator("#zijkolom #sec-assistent")).toBeVisible();
-    }
+    if (info.project.name === "iphone") await expect(page.locator("#t-historie")).toBeHidden();
+    await expect(page.locator("#t-assistent")).toHaveCount(0);
+    await expect(page.locator("#p-vandaag > #sec-assistent")).toBeVisible();
   });
 });
 
