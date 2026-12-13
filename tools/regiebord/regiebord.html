@@ -1195,11 +1195,13 @@ function antwoordenOp(b){
   if(b.beantwoord_op) uit.push({op:b.beantwoord_op, tekst:b.laatste_antwoord||""});
   const kern="(\""+String(b.tekst||"").slice(0,60)+"…\")";
   for(const x of S.inbox){ if(x===b||!x.verstuurd_op) continue;
-    if(x.antwoord_op_bericht===b._id || (b.tekst && /^Antwoord op mijn bericht/.test(String(x.tekst||"")) && String(x.tekst).includes(kern)))
+    /* Codex #105: de terugval op tekst telt alleen een antwoord dat ná de vraag is verstuurd (twee berichten kunnen hetzelfde begin hebben). */
+    const naVraag=!b.verstuurd_op || msVan(x.verstuurd_op)>=msVan(b.verstuurd_op);
+    if(x.antwoord_op_bericht===b._id || (naVraag && b.tekst && /^Antwoord op mijn bericht/.test(String(x.tekst||"")) && String(x.tekst).includes(kern)))
       uit.push({op:x.verstuurd_op, tekst:String(x.tekst||"").replace(/^Antwoord op mijn bericht[\s\S]*?\):\s*/,"")}); }
   return uit;
 }
-function inboxAntwoord(b){ const grens=tijdVan(b.vraag_op); let beste=null; for(const a of antwoordenOp(b)) if(tijdVan(a.op)>=grens&&(!beste||tijdVan(a.op)>tijdVan(beste.op))) beste=a; return beste; }
+function inboxAntwoord(b){ const grens=msVan(b.vraag_op); let beste=null; for(const a of antwoordenOp(b)) if(msVan(a.op)>=grens&&(!beste||msVan(a.op)>msVan(beste.op))) beste=a; return beste; }
 function vraagOpen(b){ return b.status==="vraag" && !inboxAntwoord(b); }
 function statusVan(b){ const s=STATUS_IN[b.status]?b.status:"nieuw"; return s==="vraag"&&!vraagOpen(b)?"beantwoord":s; }
 let ANTWOORD_OP=null; /* {id, voorvoegsel}: het inboxbericht waarop Bas nu antwoordt */
@@ -1295,7 +1297,8 @@ let INBOX_POGING=null;
 async function naarInbox(velden, files, sleutel){
   if(EIGENAAR===false) throw {code:"invalid_argument"};
   if(!INBOX_POGING||INBOX_POGING.sleutel!==sleutel||files.length) INBOX_POGING={sleutel, id:nieuwId()};
-  const ref=DB.collection("inbox").doc(INBOX_POGING.id);
+  const poging=INBOX_POGING; /* Codex #105: een gelijktijdige andere verzending kan INBOX_POGING intussen leegmaken */
+  const ref=DB.collection("inbox").doc(poging.id);
   /* Codex #83: de bestaanscontrole hoort bij elke poging, ook de automatische herhaling; mislukt die controle, dan
      niet schrijven (anders zou een tweede set de voortgang van de regie overschrijven met status "nieuw"). */
   const al=await metHerhaling(()=>ref.get());
@@ -1306,7 +1309,7 @@ async function naarInbox(velden, files, sleutel){
     await metHerhaling(async()=>{ if(!eerste){ const s=await ref.get(); if(s.exists) return; } eerste=false;
       await ref.set({ ...velden, bijlagen, status:"nieuw", verstuurd_op:new Date().toISOString() }); });
   }
-  const id=INBOX_POGING.id; INBOX_POGING=null; return id;
+  if(INBOX_POGING===poging) INBOX_POGING=null; return poging.id;
 }
 /* Tegen dubbel versturen (Enter tijdens uploaden, dubbel tikken): één verzending tegelijk, en de sleutel van een
    verzonden bericht telt als "al in de inbox" tot de database het bericht terugmeldt. */
@@ -1397,8 +1400,10 @@ function antwoordVan(w){ return LOKAAL_ANTWOORD.get(w._id) || (w.antwoord_op?{te
 /* Beantwoord blijft beantwoord, ook nadat de regie het antwoord heeft verwerkt (antwoord_verwerkt): de kaart staat dan
    onder 'Wacht op anderen' tot de regie hem afsluit. Alleen een nieuwe vraag van de regie op dezelfde kaart (`vraag_op`
    later dan het antwoord) zet hem weer open; meestal maakt de regie daarvoor een nieuwe kaart. */
-function tijdVan(iso){ const d=parse(iso); return d?d.getTime():0; }
-function beantwoord(w){ const a=antwoordVan(w); return !!a && !(w.vraag_op && tijdVan(w.vraag_op)>tijdVan(a.op)); }
+/* Codex #105: eigen naam; tijdVan() is de bestaande klokweergave (hh:mm) van de historie. */
+function msVan(iso){ const d=parse(iso); return d?d.getTime():0; }
+function nieuwereVraag(d, antwoordOp){ return !!(d.vraag_op && msVan(d.vraag_op)>msVan(antwoordOp)); }
+function beantwoord(w){ const a=antwoordVan(w); return !!a && !nieuwereVraag(w, a.op); }
 function kanAntwoorden(w){ return !altijdMens(w) && ((Array.isArray(w.keuzes)&&w.keuzes.length>0) || w.soort==="Besluit"); }
 /* De soort is de indeling van de regie. Valt die onder ALTIJD_MENS, dan is het nooit via het bord te beantwoorden,
    ook niet als er `keuzes` of een lager `niveau` bij staan. */
@@ -1421,9 +1426,10 @@ async function stuurAntwoord(w, tekst){
     try{
       if(EIGENAAR===false) throw {code:"invalid_argument"};
       /* Vóór een (her)poging: staat dit antwoord er al? Dan niet opnieuw schrijven (de regie stuurt het nooit dubbel). */
-      /* Codex #83: een mislukte controlelezing stopt de poging (geen schrijfactie zonder bevestiging). */
+      /* Codex #83: een mislukte controlelezing stopt de poging (geen schrijfactie zonder bevestiging).
+         Codex #105: na een vervolgvraag (vraag_op na het oude antwoord) telt hetzelfde antwoord als nieuw. */
       await metHerhaling(async()=>{ const s=await ref.get(); const d=s.exists?s.data():null;
-        if(d && d.antwoord===tekst && d.antwoord_op) return; await ref.update({antwoord:tekst, antwoord_op:op, antwoord_verwerkt:false}); });
+        if(d && d.antwoord===tekst && d.antwoord_op && !nieuwereVraag(d, d.antwoord_op)) return; await ref.update({antwoord:tekst, antwoord_op:op, antwoord_verwerkt:false}); });
       toon("Antwoord opgeslagen; de regie zet het binnen 5 minuten letterlijk door naar de sessie.", ()=>trekAntwoordIn(w));
     }catch(e){ LOKAAL_ANTWOORD.delete(w._id); plan(); toon("Niet opgeslagen; je antwoord staat weer open. "+foutUitleg(e), null, true); }
   });

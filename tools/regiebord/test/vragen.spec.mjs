@@ -53,8 +53,11 @@ test.describe("vragen aan jou", () => {
       status: "doorgezet", sleutel: "kc", verstuurd_op: uur(-90), bijlagen: [] };
     // d: beantwoord, maar daarna stelde de regie op dezelfde kaart een nieuwe vraag
     f.inbox.d = vraag("Vraag D over de startdatum", { beantwoord_op: uur(-200), vraag: "Welke datum precies?", vraag_op: uur(-10) });
+    // e (Codex #105): zelfde begin als c, maar pas ná het oude antwoord gesteld: dat antwoord telt niet voor e
+    f.inbox.e = vraag("Automatische reviews zijn ingesteld voor het project, controleer de werking opnieuw", { verstuurd_op: uur(-50), bijgewerkt: uur(-50) });
     await openBord(page, { fixture: f });
-    await expect(page.locator("#n-inbox")).toContainText("1 vraag aan jou");
+    await expect(page.locator("#n-inbox")).toContainText("2 vragen aan jou");
+    await expect(kaart(page, "e").locator(".vraag")).toContainText("Akkoord?");
     for (const id of ["a", "b", "c"]) {
       await expect(kaart(page, id).locator(".vraag")).toHaveCount(0);
       await expect(kaart(page, id).locator(".pil").first()).toHaveText("Beantwoord");
@@ -74,7 +77,30 @@ test.describe("vragen aan jou", () => {
     const l = page.locator('#loopt [data-id="l:verwerkt"]');
     await expect(l).toContainText("doorgestuurd naar de sessie");
     await expect(l.getByRole("button", { name: "Antwoord intrekken" })).toHaveCount(0);
-    await expect(page.locator('#aandacht [data-id="w:opnieuw"], #todo [data-id="w:opnieuw"]').first().getByRole("button", { name: /Ja/ }).first()).toBeVisible();
+    const ja = page.locator('#aandacht [data-id="w:opnieuw"], #todo [data-id="w:opnieuw"]').first().getByRole("button", { name: /Ja/ }).first();
+    await expect(ja).toBeVisible();
+    // Codex #105: hetzelfde antwoord op de vervolgvraag wordt wél opnieuw opgeslagen (nieuw tijdstip, nog niet verwerkt)
+    await ja.click();
+    await expect.poll(async () => (await writes(page)).find((w) => w.op === "update" && w.pad === "wacht/opnieuw")?.data).toMatchObject({ antwoord: "Ja.", antwoord_verwerkt: false });
+    await expect(page.locator('#p-vandaag [data-id="w:opnieuw"]')).toHaveCount(0);
+  });
+
+  test("historie toont kloktijden, geen getallen (Codex #105)", async ({ page }) => {
+    await openBord(page);
+    const tijden = await page.locator(".gebeurtenis .tijd").allTextContents();
+    expect(tijden.length).toBeGreaterThan(0);
+    for (const t of tijden) expect(t).toMatch(/^(\d{2}:\d{2})?$/);
+  });
+
+  test("twee verzendroutes tegelijk: de eerste die klaar is breekt de tweede niet (Codex #105)", async ({ page }) => {
+    const fouten = await openBord(page);
+    const uitslag = await page.evaluate(async () => {
+      const een = naarInbox({ tekst: "Bericht een (test)" }, [], "k-een");
+      INBOX_POGING = null; // zoals een andere verzending die intussen klaar is
+      try { return typeof (await een); } catch (e) { return "fout: " + e.message; }
+    });
+    expect(uitslag).toBe("string");
+    expect(fouten).toEqual([]);
   });
 
   test("wacht: de hele cyclus antwoorden, verwerken, afsluiten", async ({ page }) => {
