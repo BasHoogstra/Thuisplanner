@@ -155,3 +155,50 @@ Reken vanaf **dag D**: de dag waarop Pro en het project er zijn en Bas het kenme
 | B-4 | Uitslag van de 8-dagenproef onbekend | Bas, actie 4 | vr 18 december |
 | B-5 | Staging-functies lopen achter op de repository | S1 (geen blokkade voor de bèta) | — |
 | B-6 | De bèta-integrator kan Thuisplanner Beta niet inzien. De Supabase-koppeling ziet alleen de organisatie Thuisplanner. | Na Pro controleert de bèta-integrator via de CLI met een token van Bas, of Bas leest zelf af | — |
+
+## 9. Daarna: de externe gezinsbèta (3 tot 5 gezinnen)
+
+Aanvulling van 13 december, uit werkpakket 4 van "Productontwikkeling 2.0": "Bereid deelname van drie tot vijf
+testgezinnen voor. – Controleer beveiliging, gegevensscheiding". Het bericht is afgekapt; de regie vraagt Bas om de
+rest. Dit is een voorbereiding, geen akkoord.
+
+### 9a. Controle beveiliging en gegevensscheiding op staging (13 december, alleen lezend)
+
+| Controle | Uitkomst |
+| --- | --- |
+| RLS op alle tabellen die de API openzet | **In orde.** Alle 20 tabellen in `public` hebben RLS aan. |
+| Supabase-beveiligingsadviseur | Geen fout, wel drie meldingen. Elke melding is verklaard: |
+| — `private.k1_verzending`, `uitnodigingsmail_tellingen`, `uitnodigingsmail_vroege_meldingen`: RLS aan, geen beleid | Zo bedoeld: alleen `service_role` mag erbij. Het schema `private` staat niet open via de API. |
+| — `public.schema_versie()` is voor `anon` en `authenticated` uitvoerbaar | Zo bedoeld (de uitrolblokkade, besluit van 1 december). De functie geeft alleen de stand van de migraties terug, geen gegevens. **Op de bèta en in productie meenemen in O6:** de stand van het schema is daar openbaar. |
+| — "Leaked password protection" uit | Niet van toepassing: Thuisplanner logt in met een code, niet met een wachtwoord. Wachtwoordsessies staan uit. |
+| Gegevensscheiding tussen huishoudens | Het scheidingsscript (`thuisplanner/supabase/staging/scheiding.mjs`, V7) was lokaal groen: 316 van 316 controles, met de tegenproeven (25 november). Online draait het op de bèta in bundel V. Staging heeft maar één huishouden, dus scheiding is daar online niet te bewijzen. |
+| Dekking van het script | **Leemte E-1.** Het script dekt 19 van de 20 tabellen. `account_preferences` (persoonlijke instellingen, 24 november) ontbreekt. Die tabel zit wel in de RLS-tests in de CI (`rls_tests.sql`, 16 verwijzingen). |
+
+### 9b. Wat er vóór het tweede gezin bij komt (bovenop V1–V11 van de eigen overstap)
+
+| # | Wat | Wie | Wanneer |
+| --- | --- | --- | --- |
+| E-1 | Het scheidingsscript uitbreiden met `account_preferences`, met tegenproef. Hetzelfde later voor de meldingentabellen van #99. | bèta-integrator (Draft PR) | vóór bundel V |
+| E-2 | Het scheidingsscript online op de bèta, met twee testhuishoudens. Dat gebeurt in bundel V; daarna opnieuw na elke nieuwe migratie vóór er een gezin bij komt. | bèta-integrator, met akkoord | bundel V, en per migratie |
+| E-3 | Tweede 8-dagenproef op de bèta groen (besluit van 26 november) | Bas en Sanne | vanaf de overstap, 8 dagen |
+| E-4 | V8: privacyverklaring met bedrijfsgegevens gepubliceerd; DPA's van Supabase en Cloudflare; "Feedback of hulp" in Meer | Bas (KvK, gegevens), P6 | vóór 11 januari |
+| E-5 | V10: onboardingtest met één nieuwe gebruiker van buiten het gezin | Bas | vóór 11 januari |
+| E-6 | O6 met de bèta-specifieke punten: `schema_versie()` openbaar, de technische hostnamen afgeschermd, en Access uit op `app` | Bas | vóór 11 januari |
+| E-7 | Per gezin: een adres op de testerslijst (`testers.sql`), uitleg voor testers, de partner via een uitnodiging, `huishouden_open` uit | bèta-integrator en Bas | per gezin |
+| E-8 | De mailgrens van Supabase Auth ruim genoeg voor 5 gezinnen (Sanne liep op 22 november vast op een 429) | Bas (instelling, eigen akkoord) | bundel II |
+| E-9 | Verwijderen op verzoek en AVG-inzage aantoonbaar op de bèta (V6: de proef op de bèta) | bèta-integrator | bundel V |
+
+**Datum.** Gezinnen op **11 januari** blijft haalbaar bij een overstap op 21 december. Bij een overstap op 4 januari
+wordt het 18 januari: dan moet de tweede 8-dagenproef nog lopen.
+
+### 9c. Open PR's: wat is noodzakelijk
+
+| PR | Wat | Noodzakelijk? | Stand 13 december |
+| --- | --- | --- | --- |
+| #104 | Dit beslispakket (docs) | ja | Draft, CI groen, mergebaar. Merge door Bas. |
+| #100 | Draaiboek met de stand van 4 december en de akkoordbundels (docs) | ja: het draaiboek voor bundel I–VI | Draft, CI groen, mergebaar. Merge door Bas. |
+| (nieuw) | E-1: het scheidingsscript uitbreiden | ja, vóór bundel V | nog te maken |
+| #99, #96 | Pushmeldingen 1a en 1b | nee, voor de overstap; ja, voor de gezinnen op 11 januari (planning A) | #99 klaar voor review; volgt K3 |
+| #103 | Evenementen V1 | nee | Draft; volgt K3 |
+| #102 | Regiebord | nee | Draft |
+| #50, #46, #16–#18 | A1-contract, het Pages-vangnet op main, het Huisplan-spoor | nee | blijven open (besluit van 1 december) |
