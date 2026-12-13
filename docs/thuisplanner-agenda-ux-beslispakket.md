@@ -1,5 +1,11 @@
 # Beslispakket agenda en overzicht op de iPhone (13 december 2026)
 
+**Besluit (13 december 2026, 11:07 UTC, via het regiebord):** Bas: "Agenda 2.0: ik kies prototype B en neem de adviezen K1–K8 over." Daarmee gelden de aanbevelingen bij K1–K8 in §13 als besloten productkeuzes, met deze grenzen:
+- **K6** (migratie voor "Taken in de agenda tonen") vraagt bij de bouw nog een apart akkoord;
+- het besluit is geen akkoord voor commit, push, merge, uitrol of databasewijzigingen; die blijven per stap apart;
+- bouwen pas vanaf ±5 januari, volgens §12;
+- bij **K8** staat nog open hoe Bas de prototypes op de iPhone opent: een privépagina of lokaal via de laptop.
+
 **Status:** onderzoek en ontwerp. Er is niets in de app gebouwd, niets uitgerold en niets aan de database veranderd. Alles in dit pakket staat lokaal en op de branch `claude/agenda-ux-beslispakket` (Draft PR). Niets hiervan is live.
 
 **Vraag aan Bas:** één beslismoment met acht keuzes (K1–K8, onderaan). De aanbevolen antwoorden staan erbij; "akkoord met alle aanbevelingen" is één antwoord.
