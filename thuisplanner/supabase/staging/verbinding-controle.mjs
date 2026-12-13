@@ -250,12 +250,21 @@ export const SCHEMA_PER_STAND = Object.freeze({
     Object.freeze({ schema: 'private', relaties: 12, functies: 143, policies: 0 }),
     Object.freeze({ schema: 'public', relaties: 21, functies: 52, policies: 46 }),
   ]),
-  // Plus Evenementen V1 (migratie 20261211120000; nog niet online): +3 relaties in public (occasions, occasion_lists,
-  // occasion_items), +9 policies (drie per tabel) en +2 functies in private (de triggers guard_occasion_list en
-  // guard_occasion_item). Geen functie in public. Berekend op de stand ervoor; de nacontrole op de lokale stack (CI) toetst het.
+  // Plus de Codex-review van PR #64 (migratie 20261202120000; nog niet online): private +2 relaties
+  // (uitnodigingsmail_tellingen, k1_verzending) en +4 functies (uitnodigingsmail_tellen, k1_uitleg_mislukt,
+  // k1_verzending_melden, k1_storing); public +3 functies (de wrappers, alleen voor de service-rol). Gemeten op een
+  // geïsoleerde lokale database met alle 29 migraties (3 december 2026).
+  '20261202120000': Object.freeze([
+    Object.freeze({ schema: 'private', relaties: 14, functies: 147, policies: 0 }),
+    Object.freeze({ schema: 'public', relaties: 21, functies: 55, policies: 46 }),
+  ]),
+  // Plus Evenementen V1 (migratie 20261211120000; nog niet online), ná P2 (20261202120000): +3 relaties in public
+  // (occasions, occasion_lists, occasion_items), +9 policies (drie per tabel) en +2 functies in private (de triggers
+  // guard_occasion_list en guard_occasion_item). Geen functie in public. Berekend op de stand ervoor; de nacontrole op de
+  // lokale stack (CI) toetst het.
   '20261211120000': Object.freeze([
-    Object.freeze({ schema: 'private', relaties: 12, functies: 145, policies: 0 }),
-    Object.freeze({ schema: 'public', relaties: 24, functies: 52, policies: 55 }),
+    Object.freeze({ schema: 'private', relaties: 14, functies: 149, policies: 0 }),
+    Object.freeze({ schema: 'public', relaties: 24, functies: 55, policies: 55 }),
   ]),
 });
 
