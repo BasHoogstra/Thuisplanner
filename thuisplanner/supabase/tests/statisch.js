@@ -265,15 +265,17 @@ const checks = {
     const { fouten, app, db } = contract.controleer();
     assert(fouten.length === 0, fouten.join('\n'));
     // Tegenproeven: een app-sleutel die de database niet kent, een ontbrekende of extra meldingensleutel in de database, en
-    // een app met maar een deel van de meldingensleutels: elk moet gevonden worden.
+    // een app die één meldingensleutel mist (sinds #98 heeft de app ze alle 18): elk moet gevonden worden.
     const bron = fs.readFileSync(path.join(ROOT, 'thuisplanner', 'app', 'src', 'lib', 'voorkeuren.ts'), 'utf8');
     const metSleutel = regel => bron.replace(/export const SLEUTELS\s*=\s*\{/, 'export const SLEUTELS = {\n  ' + regel);
+    const zonderInhoud = bron.replace(/\n[ \t]*'meldingen\.inhoud':[^\n]*/, '');
+    assert(zonderInhoud !== bron, "tegenproef voorkeurencontract: 'meldingen.inhoud' niet gevonden in SLEUTELS van de app");
     const dbSleutels = contract.leesDatabaseSleutels().sleutels;
     const proeven = [
       { appBron: metSleutel("'agenda.nieuw': [true, false],") },
       { dbSleutels: dbSleutels.filter(s => s !== 'meldingen.stil.tot') },
       { dbSleutels: [...dbSleutels, 'meldingen.extra'] },
-      { appBron: metSleutel("'meldingen.aan': [true, false],") },
+      { appBron: zonderInhoud },
     ];
     const gevangen = proeven.filter(p => contract.controleer(p).fouten.length > 0).length;
     assert(gevangen === proeven.length, `tegenproeven voorkeurencontract: ${gevangen} van ${proeven.length} gevangen`);
