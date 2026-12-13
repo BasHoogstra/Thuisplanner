@@ -88,12 +88,13 @@ function EvenementOverzicht({ nietGevonden }: { nietGevonden: boolean }) {
 // ---------------------------------------------------------------- Eén evenement
 
 /** Eén item: tik op het rondje = afvinken of heropenen; tik op de tekst = aanpassen. */
-function ItemRij({ i, openen }: { i: EvenementItem; openen: () => void }) {
+export function ItemRij({ i, openen }: { i: EvenementItem; openen: () => void }) {
   const app = useApp();
   const door = i.klaar && i.klaarDoor ? app.lid(i.klaarDoor)?.naam : undefined;
   return (
     <li className={'rij pakitem' + (i.klaar ? ' klaar' : '')}>
-      <button type="button" className="vink-knop" role="checkbox" aria-checked={i.klaar} aria-label={i.naam}
+      {/* Uit zolang het item synchroniseert (review PR #103): zo kunnen afvinken en heropenen elkaar niet inhalen. */}
+      <button type="button" className="vink-knop" role="checkbox" aria-checked={i.klaar} aria-label={i.naam} disabled={!!i.sync}
         onClick={() => app.evenementItemAfvinken(i)}>
         <Vinkje aan={i.klaar} />
       </button>
@@ -108,7 +109,7 @@ function ItemRij({ i, openen }: { i: EvenementItem; openen: () => void }) {
 }
 
 /** De regel om een item toe te voegen: Enter, en meteen de volgende typen. */
-function ItemInvoer({ l }: { l: EvenementLijst }) {
+export function ItemInvoer({ l }: { l: EvenementLijst }) {
   const app = useApp();
   const [naam, zetNaam] = useState('');
   const veld = useRef<HTMLInputElement>(null);
@@ -117,9 +118,12 @@ function ItemInvoer({ l }: { l: EvenementLijst }) {
     e.preventDefault();
     const n = naam.trim().replace(/\s+/g, ' ');
     if (!n) return;
-    app.evenementItemToevoegen(l, n);
     zetNaam('');
     veld.current?.focus();
+    // Meteen leeg voor het volgende item; mislukt het opslaan, dan komt je tekst terug (review PR #103).
+    void app.evenementItemToevoegen(l, n).then(u => {
+      if (u !== 'ok') zetNaam(nu => nu || n);
+    });
   }
   return (
     <form className="snel vak-snel" onSubmit={voegToe}>

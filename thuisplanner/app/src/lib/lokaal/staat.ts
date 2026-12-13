@@ -533,9 +533,9 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
           });
         })();
       },
-      evenementItemToevoegen: (l: EvenementLijst, naam: string) => {
+      evenementItemToevoegen: async (l: EvenementLijst, naam: string): Promise<Opgeslagen> => {
         const schoon = naam.trim().replace(/\s+/g, ' ');
-        if (schoon) void na(a()?.evenementItemToevoegen(uuidV4(), { occasion_id: l.evenementId, list_id: l.id, name: schoon }));
+        return schoon ? na(a()?.evenementItemToevoegen(uuidV4(), { occasion_id: l.evenementId, list_id: l.id, name: schoon })) : 'fout';
       },
       evenementItemHernoemen: async (i: EvenementItem, naam: string): Promise<Opgeslagen> => {
         const r = rij<EvenementItemRij>(t()?.evenementItems, i.id);

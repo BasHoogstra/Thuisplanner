@@ -109,7 +109,8 @@ export interface Acties {
   /** Naam en deadline. */
   evenementLijstBijwerken: (l: EvenementLijst, melding?: string) => Promise<Opgeslagen>;
   evenementLijstVerwijderen: (l: EvenementLijst) => void;
-  evenementItemToevoegen: (l: EvenementLijst, naam: string) => void;
+  /** Geeft 'ok' of 'fout'; bij 'fout' zet het scherm de tekst terug (review PR #103). */
+  evenementItemToevoegen: (l: EvenementLijst, naam: string) => Promise<Opgeslagen>;
   evenementItemHernoemen: (i: EvenementItem, naam: string) => Promise<Opgeslagen>;
   /** Afvinken of heropenen (de gewenste stand is het tegendeel van wat je ziet); direct, zonder venster. */
   evenementItemAfvinken: (i: EvenementItem) => void;

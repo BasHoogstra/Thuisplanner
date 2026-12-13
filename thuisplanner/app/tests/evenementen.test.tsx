@@ -13,6 +13,7 @@ import {
 } from '../src/lib/evenement';
 import { naarEvenement, naarEvenementItem, naarEvenementLijst, naarEvenementVelden } from '../src/lib/lokaal/omzetten';
 import { appConfig } from '../src/lib/lokaal/sessie';
+import { ItemInvoer, ItemRij } from '../src/screens/Evenementen';
 import type { Evenement, EvenementItem, EvenementLijst } from '../src/lib/types';
 
 const V = '2026-10-21';
@@ -296,5 +297,34 @@ describe('vensters: mislukt opslaan houdt het venster open met je invoer (review
     await user.click(dlg().getByRole('button', { name: 'Opslaan' }));
     expect(sluit).not.toHaveBeenCalled();
     expect(dlg().getByRole('alert')).toHaveTextContent('Opslaan lukte niet');
+  });
+});
+
+describe('items: tweede review PR #103', () => {
+  const leden = [{ id: 'm-eva', naam: 'Eva', soort: 'volwassene', kleur: 'red', heeftAccount: true }];
+  const ctx = (extra: Record<string, unknown>) => ({
+    staat: { items: [], evenementen: [ev()], evenementLijsten: [lijst()], evenementItems: [item()], melding: null },
+    huishouden: { naam: 'Gezin', ik: 'm-eva', leden }, vandaag: V, lid: (id: string) => leden.find(l => l.id === id), meld: vi.fn(), ...extra,
+  }) as unknown as AppContext;
+
+  it('mislukt toevoegen: de tekst komt terug in het veld; gelukt: het veld blijft leeg', async () => {
+    const evenementItemToevoegen = vi.fn().mockResolvedValueOnce('fout').mockResolvedValueOnce('ok');
+    render(<Ctx.Provider value={ctx({ evenementItemToevoegen })}><ItemInvoer l={lijst()} /></Ctx.Provider>);
+    const user = userEvent.setup();
+    const veld = screen.getByLabelText('Item toevoegen aan Lijst');
+    await user.type(veld, 'Slingers{Enter}');
+    expect(evenementItemToevoegen).toHaveBeenCalledWith(expect.objectContaining({ id: 'l1' }), 'Slingers');
+    expect(veld).toHaveValue('Slingers');
+    await user.type(veld, '{Enter}');
+    expect(veld).toHaveValue('');
+  });
+
+  it('afvinken kan niet zolang het item nog synchroniseert (geen inhaalrace tussen afvinken en heropenen)', async () => {
+    const evenementItemAfvinken = vi.fn();
+    const { rerender } = render(<Ctx.Provider value={ctx({ evenementItemAfvinken })}><ul><ItemRij i={item({ klaar: true, sync: 'wachtend' })} openen={vi.fn()} /></ul></Ctx.Provider>);
+    expect(screen.getByRole('checkbox', { name: 'Item' })).toBeDisabled();
+    rerender(<Ctx.Provider value={ctx({ evenementItemAfvinken })}><ul><ItemRij i={item({ klaar: true })} openen={vi.fn()} /></ul></Ctx.Provider>);
+    await userEvent.setup().click(screen.getByRole('checkbox', { name: 'Item' }));
+    expect(evenementItemAfvinken).toHaveBeenCalledTimes(1);
   });
 });

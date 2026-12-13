@@ -475,8 +475,11 @@ export function useDemoStaat(vandaag: Datum) {
     },
     evenementLijstBijwerken: async (l: EvenementLijst, melding?: string): Promise<Opgeslagen> => { dispatch({ type: 'evenementLijstBijwerken', lijst: l, melding }); return 'ok'; },
     evenementLijstVerwijderen: (l: EvenementLijst) => dispatch({ type: 'evenementLijstVerwijderen', id: l.id, melding: `${l.naam} verwijderd` }),
-    evenementItemToevoegen: (l: EvenementLijst, naam: string) => dispatch({ type: 'evenementItemToevoegen',
-      item: { id: nieuwId('evi'), evenementId: l.evenementId, lijstId: l.id, naam: naam.trim().replace(/\s+/g, ' '), klaar: false, klaarDoor: null } }),
+    evenementItemToevoegen: async (l: EvenementLijst, naam: string): Promise<Opgeslagen> => {
+      dispatch({ type: 'evenementItemToevoegen',
+        item: { id: nieuwId('evi'), evenementId: l.evenementId, lijstId: l.id, naam: naam.trim().replace(/\s+/g, ' '), klaar: false, klaarDoor: null } });
+      return 'ok';
+    },
     evenementItemHernoemen: async (i: EvenementItem, naam: string): Promise<Opgeslagen> => { dispatch({ type: 'evenementItemHernoemen', id: i.id, naam: naam.trim().replace(/\s+/g, ' ') }); return 'ok'; },
     evenementItemAfvinken: (i: EvenementItem) => dispatch({ type: 'evenementItemAfvinken', id: i.id, door: huishouden.ik }),
     evenementItemVerwijderen: (i: EvenementItem) => dispatch({ type: 'evenementItemVerwijderen', id: i.id, melding: `${i.naam} verwijderd` }),
