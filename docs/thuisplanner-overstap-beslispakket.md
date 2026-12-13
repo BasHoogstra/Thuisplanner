@@ -1,4 +1,9 @@
-# Overstap van Bas en Sanne naar de bèta: beslispakket (13 december 2026)
+# Verhuizing van staging naar de bèta-omgeving: beslispakket (13 december 2026)
+
+> **Bijgewerkt 13 december (Masterplan 2027):** Bas en Sanne gebruiken Thuisplanner al dagelijks; Huisplan wordt niet
+> meer gebruikt. De eigen gezinstest is daarmee gestart en is **geen openstaande mijlpaal** meer. Wat hieronder
+> volgt, is de **verhuizing** van hun gegevens van staging naar de bèta-omgeving (`app.mijnthuisplanner.nl`), en daarna
+> de externe gezinsbèta (§9). Waar in de keuzeteksten op het bord nog "overstap" staat, is de verhuizing bedoeld.
 
 Opgesteld door de bèta-integrator op verzoek van de regie (13 december 08:09). Dit document is **geen akkoord** voor
 merge, uitrol, migratie, geheimen of kosten. Elk akkoord hieronder geeft Bas apart, in de chat van de bèta-integrator.
@@ -14,7 +19,7 @@ staat in Draft PR #100), het regiebord (stand 13 december) en de controles hiero
    `thuisplanner-beta` moet aangemaakt worden. Ook de gratis stappen G3 en G4 (Pages en het domein app) zijn nog niet
    aantoonbaar gedaan.
 3. **14 december is niet meer haalbaar.** Na Pro en het project is ongeveer 4 werkdagen nodig (§5).
-4. **Voorstel: overstap op maandag 21 december**, met go/no-go op vrijdag 18 december. Voorwaarde: Pro en het
+4. **Voorstel: verhuizing op maandag 21 december**, met go/no-go op vrijdag 18 december. Voorwaarde: Pro en het
    project staan er uiterlijk **dinsdag 15 december**. Komt dat later, dan wordt het **maandag 4 januari**.
 5. Bas beslist over vijf punten: K1–K5 in §6. Daarnaast volgen zes akkoordbundels, op het moment dat ze aan de beurt
    zijn.
@@ -41,9 +46,9 @@ De telgrens voor uitnodigingen (R4) werkt al, want die zit in de database.
 **Gevolg voor de bèta.** Geen. De bèta krijgt bij bundel II alle functies vers uit de repository. Voor staging is
 een nieuwe functie-uitrol nodig om de testomgeving gelijk te trekken. Dat is akkoord **S1** (§7).
 
-## 3. Wat is noodzakelijk voor de overstap, en wat kan wachten
+## 3. Wat is noodzakelijk voor de verhuizing, en wat kan wachten
 
-### 3a. Noodzakelijk: blokkeert de overstap
+### 3a. Noodzakelijk: blokkeert de verhuizing
 
 | # | Wat | Stand 13 december | Wie |
 | --- | --- | --- | --- |
@@ -60,11 +65,11 @@ een nieuwe functie-uitrol nodig om de testomgeving gelijk te trekken. Dat is akk
 
 | # | Wat | Advies |
 | --- | --- | --- |
-| V8 | Privacyverklaring met bedrijfsgegevens, DPA Supabase, feedbackkanaal | Vóór het **tweede** gezin (januari), niet vóór de eigen overstap. Dat wachten hangt aan de KvK-inschrijving. |
+| V8 | Privacyverklaring met bedrijfsgegevens, DPA Supabase, feedbackkanaal | Vóór het **tweede** gezin (januari), niet vóór de verhuizing. Dat wachten hangt aan de KvK-inschrijving. |
 | V10 | Onboardingtest met een nieuwe gebruiker | Vóór het tweede gezin. Bas en Sanne kennen de app al. |
-| V6 | Verwijderen op verzoek, AVG-inzage | Het gereedschap is klaar (P4). De herstelkeuze A is genomen. Niets meer te doen vóór de overstap. |
+| V6 | Verwijderen op verzoek, AVG-inzage | Het gereedschap is klaar (P4). De herstelkeuze A is genomen. Niets meer te doen vóór de verhuizing. |
 
-### 3c. Kan wachten: na de overstap, elk met een eigen gate en akkoord
+### 3c. Kan wachten: na de verhuizing, elk met een eigen gate en akkoord
 
 - **Pushmeldingen fase 1:** #99 (migratie 20261203120000), #96 en het al gemergde #98. Volgens planning A intern
   vanaf 17 december, gezinnen op 11 januari.
@@ -72,7 +77,7 @@ een nieuwe functie-uitrol nodig om de testomgeving gelijk te trekken. Dat is akk
 - **Notities** (NT1–NT9), **Belangrijke dagen** (O1–O9), agenda fase A (vanaf 16 december), paklijstcategorieën,
   Plannen (echte versie), personalisatievoorstellen.
 - Regiebord #102, robuustere tests, de Codex-commandoregel, de Access-servicetoken voor de rooktest.
-- KvK, D-U-N-S en het Google-project. Die raken de lancering in juni, niet de overstap.
+- KvK, D-U-N-S en het Google-project. Die raken de lancering in juni, niet de verhuizing.
 
 ## 4. Resterende acceptatietests (één lijst)
 
@@ -80,15 +85,15 @@ een nieuwe functie-uitrol nodig om de testomgeving gelijk te trekken. Dat is akk
 | --- | --- | --- | --- |
 | 8-dagenproef "Eén keer inloggen" op staging: uitslag melden | staging, iPhone en desktop | nu | Bas |
 | N1: adres zonder uitnodiging krijgt geen account | staging, daarna de bèta | vóór go/no-go | Bas |
-| N3: pushproef | staging | is geen voorwaarde; mag na de overstap | Bas |
+| N3: pushproef | staging | is geen voorwaarde; mag na de verhuizing | Bas |
 | H1–H19 en de verwijderproef (Access-poort, V7) | bèta | bundel V | bèta-integrator |
 | Export en hersteloefening mét bestanden (V1, V9) | bèta | bundel V, na de eerste nachtelijke back-up | bèta-integrator en Bas |
 | Proefmail vanaf de bèta: SPF, DKIM en DMARC moeten pass geven | bèta | bundel II | bèta-integrator |
 | Korte reeks "Eén keer inloggen", testpunt 1–5 en 8–13 (V11) | `app.mijnthuisplanner.nl` | bundel VI, na de verhuizing | Bas en Sanne |
 | Rooktest op twee telefoons na de verhuizing: alle gegevens aanwezig, inloggen, toevoegen, delen | bèta | bundel VI | Bas en Sanne |
-| Tweede 8-dagenproef op de bèta | bèta | loopt vanaf de overstap; moet groen zijn vóór het tweede gezin | Bas en Sanne |
+| Tweede 8-dagenproef op de bèta | bèta | loopt vanaf de verhuizing; moet groen zijn vóór het tweede gezin | Bas en Sanne |
 
-## 5. Realistische overstapdatum
+## 5. Realistische datum voor de verhuizing
 
 Reken vanaf **dag D**: de dag waarop Pro en het project er zijn en Bas het kenmerk heeft gemeld.
 
@@ -103,20 +108,20 @@ Reken vanaf **dag D**: de dag waarop Pro en het project er zijn en Bas het kenme
   gedaan zijn.
 - Is D woensdag 16 december of later, dan **maandag 4 januari**. Een verhuizing vlak voor of in de kerstdagen raden
   we af: er is dan weinig ruimte om te herstellen.
-- De andere gezinnen blijven op **11 januari**. Dat kan als de tweede 8-dagenproef groen is. Bij een overstap op
+- De andere gezinnen blijven op **11 januari**. Dat kan als de tweede 8-dagenproef groen is. Bij een verhuizing op
   21 december is die proef af op 29 december; bij 4 januari op 12 januari. In dat laatste geval schuiven de gezinnen
   één week op.
-- **Rust op staging tot de overstap (K3).** Elke migratie die vóór bundel II in `thuisplanner-staging` komt, gaat ook
+- **Rust op staging tot de verhuizing (K3).** Elke migratie die vóór bundel II in `thuisplanner-staging` komt, gaat ook
   mee naar de bèta. Zo'n migratie kan de generale repetitie dus ongeldig maken.
 
 ## 6. Keuzes voor Bas (via het bord)
 
 | # | Vraag | Opties | Advies |
 | --- | --- | --- | --- |
-| K1 | Overstapdatum | A "Overstap maandag 21 december, go/no-go vrijdag 18 december; lukt Pro niet vóór woensdag, dan 4 januari" · B "Overstap maandag 4 januari" | **A** |
-| K2 | V8 en V10 voor de eigen overstap | A "V8 en V10 zijn voorwaarden vóór het tweede gezin, niet vóór onze eigen overstap" · B "V8 en V10 blijven voorwaarden vóór onze overstap" | **A** |
-| K3 | Migraties op staging tot de overstap | A "Geen nieuwe migratie naar staging tot na de overstap; #99 en #103 daarna, op staging en de bèta samen" · B "#99 en/of #103 mogen eerder; de bèta-inrichting neemt ze mee" | **A**. Dit kost Evenementen wel de verjaardag van Lynn op 20 december. Wil Bas die halen, dan is B voor alleen #103 de uitzondering, mét een generale repetitie. |
-| K4 | Gegevens bij de overstap | A "Verhuizen: onze staginggegevens gaan mee naar de bèta (bundel VI)" · B "Vers beginnen op de bèta" | **A**, zoals het draaiboek voorschrijft. Het besluit "vers beginnen" ging over Huisplan, niet over staging. |
+| K1 | Datum van de verhuizing (tekst op het bord zegt nog "overstap") | A "Overstap maandag 21 december, go/no-go vrijdag 18 december; lukt Pro niet vóór woensdag, dan 4 januari" · B "Overstap maandag 4 januari" | **A** |
+| K2 | V8 en V10 vóór de verhuizing | A "V8 en V10 zijn voorwaarden vóór het tweede gezin, niet vóór onze eigen overstap" · B "V8 en V10 blijven voorwaarden vóór onze overstap" | **A** |
+| K3 | Migraties op staging tot de verhuizing | A "Geen nieuwe migratie naar staging tot na de overstap; #99 en #103 daarna, op staging en de bèta samen" · B "#99 en/of #103 mogen eerder; de bèta-inrichting neemt ze mee" | **A**. Dit kost Evenementen wel de verjaardag van Lynn op 20 december. Wil Bas die halen, dan is B voor alleen #103 de uitzondering, mét een generale repetitie. |
+| K4 | Gegevens bij de verhuizing | A "Verhuizen: onze staginggegevens gaan mee naar de bèta (bundel VI)" · B "Vers beginnen op de bèta" | **A**, zoals het draaiboek voorschrijft. Het besluit "vers beginnen" ging over Huisplan, niet over staging. |
 | K5 | Nieuwe uitrol van de functies op staging | A "S1: stuur-code, stuur-uitnodiging en mail-bezorging opnieuw uitrollen op staging" · B "Staging laten zoals het is; de bèta krijgt de nieuwe code toch" | **A**, zodat staging en de bèta gelijk lopen. Dit vraagt een token van Bas. |
 
 ## 7. Akkoorden en acties (op volgorde)
@@ -174,21 +179,23 @@ rest. Dit is een voorbereiding, geen akkoord.
 | Gegevensscheiding tussen huishoudens | Het scheidingsscript (`thuisplanner/supabase/staging/scheiding.mjs`, V7) was lokaal groen: 316 van 316 controles, met de tegenproeven (25 november). Online draait het op de bèta in bundel V. Staging heeft maar één huishouden, dus scheiding is daar online niet te bewijzen. |
 | Dekking van het script | **Leemte E-1.** Het script dekt 19 van de 20 tabellen. `account_preferences` (persoonlijke instellingen, 24 november) ontbreekt. Die tabel zit wel in de RLS-tests in de CI (`rls_tests.sql`, 16 verwijzingen). |
 
-### 9b. Wat er vóór het tweede gezin bij komt (bovenop V1–V11 van de eigen overstap)
+### 9b. Wat er vóór het tweede gezin bij komt (bovenop V1–V11 van de verhuizing; E-10 en E-11 zijn vrijgavevoorwaarden)
 
 | # | Wat | Wie | Wanneer |
 | --- | --- | --- | --- |
 | E-1 | Het scheidingsscript uitbreiden met `account_preferences`, met tegenproef. Hetzelfde later voor de meldingentabellen van #99. | bèta-integrator (Draft PR) | vóór bundel V |
 | E-2 | Het scheidingsscript online op de bèta, met twee testhuishoudens. Dat gebeurt in bundel V; daarna opnieuw na elke nieuwe migratie vóór er een gezin bij komt. | bèta-integrator, met akkoord | bundel V, en per migratie |
-| E-3 | Tweede 8-dagenproef op de bèta groen (besluit van 26 november) | Bas en Sanne | vanaf de overstap, 8 dagen |
+| E-3 | Tweede 8-dagenproef op de bèta groen (besluit van 26 november) | Bas en Sanne | vanaf de verhuizing, 8 dagen |
 | E-4 | V8: privacyverklaring met bedrijfsgegevens gepubliceerd; DPA's van Supabase en Cloudflare; "Feedback of hulp" in Meer | Bas (KvK, gegevens), P6 | vóór 11 januari |
 | E-5 | V10: onboardingtest met één nieuwe gebruiker van buiten het gezin | Bas | vóór 11 januari |
 | E-6 | O6 met de bèta-specifieke punten: `schema_versie()` openbaar, de technische hostnamen afgeschermd, en Access uit op `app` | Bas | vóór 11 januari |
 | E-7 | Per gezin: een adres op de testerslijst (`testers.sql`), uitleg voor testers, de partner via een uitnodiging, `huishouden_open` uit | bèta-integrator en Bas | per gezin |
 | E-8 | De mailgrens van Supabase Auth ruim genoeg voor 5 gezinnen (Sanne liep op 22 november vast op een 429) | Bas (instelling, eigen akkoord) | bundel II |
 | E-9 | Verwijderen op verzoek en AVG-inzage aantoonbaar op de bèta (V6: de proef op de bèta) | bèta-integrator | bundel V |
+| E-10 | **Feedback- en incidentprocedure** (vrijgavevoorwaarde, Masterplan 2027 TP-10/TP-11): "Feedback of hulp" in Meer en een vast adres; wie reageert en hoe snel; wat een incident is (storing, datalek, gegevens kwijt); de eerste stappen, inclusief de meldplicht bij de AP binnen 72 uur bij een datalek; hoe gezinnen worden geïnformeerd. Vastgelegd in één kort document, vóór het eerste externe gezin | bèta-integrator (concept), Bas (vaststellen) | vóór 11 januari |
+| E-11 | **Gecontroleerde back-up en herstelproef** (vrijgavevoorwaarde): de hersteloefening van bundel V (V9, mét bestanden) met een vastgelegde uitslag (wat is teruggezet, hoe lang het duurde, wat ontbrak); laag 3 buiten Supabase (de versleutelde USB-kopie); en een afspraak hoe vaak de proef wordt herhaald | bèta-integrator en Bas | bundel V; herhaling vóór 11 januari |
 
-**Datum.** Gezinnen op **11 januari** blijft haalbaar bij een overstap op 21 december. Bij een overstap op 4 januari
+**Datum.** Gezinnen op **11 januari** blijft haalbaar bij een verhuizing op 21 december. Bij een verhuizing op 4 januari
 wordt het 18 januari: dan moet de tweede 8-dagenproef nog lopen.
 
 ### 9c. Open PR's: wat is noodzakelijk
@@ -198,7 +205,7 @@ wordt het 18 januari: dan moet de tweede 8-dagenproef nog lopen.
 | #104 | Dit beslispakket (docs) | ja | Draft, CI groen, mergebaar. Merge door Bas. |
 | #100 | Draaiboek met de stand van 4 december en de akkoordbundels (docs) | ja: het draaiboek voor bundel I–VI | Draft, CI groen, mergebaar. Merge door Bas. |
 | (nieuw) | E-1: het scheidingsscript uitbreiden | ja, vóór bundel V | nog te maken |
-| #99, #96 | Pushmeldingen 1a en 1b | nee, voor de overstap; ja, voor de gezinnen op 11 januari (planning A) | #99 klaar voor review; volgt K3 |
+| #99, #96 | Pushmeldingen 1a en 1b | nee, voor de verhuizing; ja, voor de gezinnen op 11 januari (planning A) | #99 klaar voor review; volgt K3 |
 | #103 | Evenementen V1 | nee | Draft; volgt K3 |
 | #102 | Regiebord | nee | Draft |
 | #50, #46, #16–#18 | A1-contract, het Pages-vangnet op main, het Huisplan-spoor | nee | blijven open (besluit van 1 december) |
