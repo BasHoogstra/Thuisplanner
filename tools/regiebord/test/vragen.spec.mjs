@@ -71,18 +71,47 @@ test.describe("vragen aan jou", () => {
       keuzes: [{ label: "Ja", tekst: "Ja.", advies: true }, { label: "Nee", tekst: "Nee." }], sessie_id: "local_00000000-0000-4000-8000-000000000002", ...extra });
     f.wacht["verwerkt"] = besluit({ wat: "Al beantwoord besluit", antwoord: "Ja.", antwoord_op: uur(-40), antwoord_verwerkt: true });
     f.wacht["opnieuw"] = besluit({ wat: "Besluit met nieuwe vraag", antwoord: "Ja.", antwoord_op: uur(-40), antwoord_verwerkt: true, vraag_op: uur(-5) });
+    // Codex #105: ook als de kaart al in uitvoering staat, gaat een nieuwe vraag voor
+    f.wacht["uitv"] = besluit({ wat: "Besluit in uitvoering met nieuwe vraag", antwoord: "Ja.", antwoord_op: uur(-40), antwoord_verwerkt: true, stap: "uitvoering", vraag_op: uur(-5), prioriteit: 2 });
     await openBord(page, { fixture: f });
     await expect(page.locator('#p-vandaag [data-id="w:verwerkt"]')).toHaveCount(0);
     await page.locator("#loopt-blok > summary").click();
     const l = page.locator('#loopt [data-id="l:verwerkt"]');
     await expect(l).toContainText("doorgestuurd naar de sessie");
     await expect(l.getByRole("button", { name: "Antwoord intrekken" })).toHaveCount(0);
+    await expect(page.locator('#p-vandaag [data-id="w:uitv"]')).toHaveCount(1); // weer een open actie (staat lager in de lijst)
+    await expect(page.locator('#loopt [data-id="l:uitv"]')).toHaveCount(0);
     const ja = page.locator('#aandacht [data-id="w:opnieuw"], #todo [data-id="w:opnieuw"]').first().getByRole("button", { name: /Ja/ }).first();
     await expect(ja).toBeVisible();
     // Codex #105: hetzelfde antwoord op de vervolgvraag wordt wél opnieuw opgeslagen (nieuw tijdstip, nog niet verwerkt)
     await ja.click();
     await expect.poll(async () => (await writes(page)).find((w) => w.op === "update" && w.pad === "wacht/opnieuw")?.data).toMatchObject({ antwoord: "Ja.", antwoord_verwerkt: false });
     await expect(page.locator('#p-vandaag [data-id="w:opnieuw"]')).toHaveCount(0);
+  });
+
+  test("inbox: hetzelfde antwoord op een vervolgvraag wordt verstuurd, en een andere 'Beantwoorden' tijdens het versturen verandert niets (Codex #105)", async ({ page }) => {
+    const f = maakFixture();
+    f.inbox.q1 = { tekst: "Hoe vaak controleert de regie de inbox?", status: "vraag", vraag: "Elke 5 of 10 minuten?", sleutel: "kq-1", verstuurd_op: uur(-48), bijgewerkt: uur(-47), bijlagen: [] };
+    f.inbox.q2 = { tekst: "Een tweede vraag met een veel langer begin, zodat het voorvoegsel duidelijk langer wordt dan dat van de eerste", status: "vraag", vraag: "Akkoord?", sleutel: "kq-2", verstuurd_op: uur(-30), bijgewerkt: uur(-30), bijlagen: [] };
+    const fouten = await openBord(page, { fixture: f });
+    const antwoord = async () => {
+      await kaart(page, "q1").getByRole("button", { name: "Beantwoorden" }).click();
+      const ta = page.locator("#inbox-tekst"); await ta.press("End"); await ta.pressSequentially("Elke 5");
+      // versturen, en direct daarna (tijdens het versturen) 'Beantwoorden' bij een andere vraag
+      await page.evaluate(() => { document.getElementById("inbox-form").requestSubmit(); ANTWOORD_OP = { id: "q2", voorvoegsel: "x".repeat(400) }; });
+    };
+    const antwoorden = async () => (await writes(page)).filter((w) => w.op === "set" && w.data.antwoord_op_bericht === "q1");
+    await antwoord();
+    await expect.poll(async () => (await antwoorden()).length).toBe(1);
+    await expect.poll(async () => (await writes(page)).filter((w) => w.op === "update" && w.pad === "inbox/q1").map((w) => w.data.laatste_antwoord)).toEqual(["Elke 5"]);
+    // de regie stelt op hetzelfde bericht een vervolgvraag; Bas geeft hetzelfde antwoord
+    await page.evaluate(() => window.__zetDoc("inbox/q1", { vraag: "Ook 's nachts?", vraag_op: new Date(Date.now() + 1000).toISOString() }));
+    await expect(kaart(page, "q1").locator(".vraag")).toContainText("Ook 's nachts?");
+    await page.waitForTimeout(1100);
+    await antwoord();
+    await expect.poll(async () => (await antwoorden()).length).toBe(2);
+    await expect(page.locator("#inbox-status")).not.toContainText("staat al in de inbox");
+    expect(fouten).toEqual([]);
   });
 
   test("historie toont kloktijden, geen getallen (Codex #105)", async ({ page }) => {

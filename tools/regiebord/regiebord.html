@@ -1323,17 +1323,21 @@ document.getElementById("inbox-form").addEventListener("submit", async e=>{
   if(/^Antwoord op mijn bericht[\s\S]*\):\s*$/.test(tekst) && !files.length){ zet("inbox-status","Typ eerst je antwoord achter de dubbele punt.","fout"); ta.focus(); return; }
   if(bevatGeheim(tekst)){ zet("inbox-status",GEHEIM_MELDING,"fout"); return; }
   if(!DB){ zet("inbox-status","Niet verbonden. Open het regiebord op claude.ai en probeer opnieuw.","fout"); return; }
-  const sleutel=sleutelVan(tekst);
+  /* Antwoord op een vraag van de regie: de context (vraag-id + voorvoegsel) wordt hier vastgelegd, vóór het versturen;
+     een klik op 'Beantwoorden' bij een andere vraag tijdens het versturen verandert dit antwoord niet (Codex #105).
+     De sleutel hoort bij déze vraag (id + vraag_op): hetzelfde antwoord op een vervolgvraag is een nieuw bericht. */
+  const ctx=ANTWOORD_OP&&tekst.startsWith(ANTWOORD_OP.voorvoegsel)?ANTWOORD_OP:null;
+  const vraagId=ctx?ctx.id:null;
+  const sleutel=vraagId?sleutelVan(tekst+"\n#"+vraagId+"@"+((S.inbox.find(x=>x._id===vraagId)||{}).vraag_op||"")):sleutelVan(tekst);
   if(tekst && !files.length && alInInbox(sleutel)){ zet("inbox-status","Dit bericht staat al in de inbox en wordt nog verwerkt.","fout"); return; }
   INBOX_BEZIG=true; knop.disabled=true; zet("inbox-status", files.length?"Bijlagen uploaden…":"Versturen…");
   try{
     const velden={ tekst, sleutel }; if(inboxSoort) velden.soort=inboxSoort; if(project!=="alle") velden.project=project;
     const gok=indeling(tekst); if(gok){ if(!velden.soort){ velden.soort=gok.soort; velden.soort_auto=true; } if(!velden.project){ velden.project=gok.project; velden.project_auto=true; } }
-    /* Antwoord op een vraag van de regie: koppel het bericht aan die vraag, zodat de vraag meteen als beantwoord geldt. */
-    const vraagId=ANTWOORD_OP&&tekst.startsWith(ANTWOORD_OP.voorvoegsel)?ANTWOORD_OP.id:null;
+    /* Koppel een antwoord aan de vraag, zodat de vraag meteen als beantwoord geldt. */
     if(vraagId){ velden.antwoord_op_bericht=vraagId; velden.soort="antwoord"; delete velden.soort_auto; }
     await naarInbox(velden, files, sleutel); if(tekst) VERZONDEN.add(sleutel);
-    if(vraagId){ const op=new Date().toISOString(), kaal=tekst.slice(ANTWOORD_OP.voorvoegsel.length).trim(); ANTWOORD_OP=null;
+    if(vraagId){ const op=new Date().toISOString(), kaal=tekst.slice(ctx.voorvoegsel.length).trim(); if(ANTWOORD_OP===ctx) ANTWOORD_OP=null;
       LOKAAL_INBOX_ANTWOORD.set(vraagId,{op, tekst:kaal}); plan();
       /* Ook op de vraag zelf vastleggen; lukt dat niet, dan telt het gekoppelde antwoordbericht (dat is al opgeslagen). */
       try{ await metHerhaling(()=>DB.collection("inbox").doc(vraagId).update({beantwoord_op:op, laatste_antwoord:kaal})); }catch(e){} }
@@ -1393,7 +1397,8 @@ function ruimLokaalOp(){
 /* Opeenvolgende stappen: een actie met `na` (id van de vorige stap) verschijnt pas als die vorige is afgehandeld. */
 function klaarVoor(w){ if(!w.na) return true; const v=S.wacht.find(x=>x._id===w.na); return !v || v.status==="afgehandeld"; }
 /* `stap`: akkoord (jij moet iets doen) · uitvoering (akkoord gegeven, loopt) · mislukt · klaar. */
-function loopt(w){ return (w.stap==="uitvoering" && !w.jouw_invoer) || beantwoord(w); }
+/* Codex #105: een openstaande vervolgvraag (vraag_op zonder antwoord daarna) gaat voor op stap "uitvoering". */
+function loopt(w){ return (w.stap==="uitvoering" && !w.jouw_invoer && !(w.vraag_op && !beantwoord(w))) || beantwoord(w); }
 /* Centraal antwoorden: een besluit met `keuzes` (of soort Besluit) beantwoord je hier; de regie stuurt het letterlijk door. */
 const LOKAAL_ANTWOORD=new Map();
 function antwoordVan(w){ return LOKAAL_ANTWOORD.get(w._id) || (w.antwoord_op?{tekst:w.antwoord,op:w.antwoord_op}:null); }
