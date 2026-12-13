@@ -103,20 +103,22 @@ Zo is de functie ook weer uit te zetten zonder de database aan te raken.
 
 ## 7. Uitrol en import
 
-De uitrol is doel-onafhankelijk. Waar Bas en Sanne na de verhuizing werken (staging, of de bèta-omgeving
-`app.mijnthuisplanner.nl` met het eigen project `thuisplanner-beta`), beslist Bas. Per doel geldt dezelfde reeks,
-elke stap met een apart akkoord:
+**Planning (verhuisbesluit #104, K3 A, door Bas gekozen):** geen nieuwe migratie naar staging tot na de verhuizing
+van 21 december. Daarna gaat Evenementen op staging en de bèta-omgeving (`app.mijnthuisplanner.nl`, project
+`thuisplanner-beta`) tegelijk online. Het eerdere bordbesluit A/B/C is daarmee vervallen. Gevolg: Lynn's verjaardag
+(20 december) valt vóór de uitrol, dus haar lijst staat dan nog niet in de app.
+
+De uitrol is doel-onafhankelijk. Per project (staging en bèta) geldt dezelfde reeks, elke stap met een apart akkoord:
 
 1. De migraties in nummervolgorde: P2 `20261202120000`, push 1a `20261203120000`, dan evenementen `20261211120000`.
    Wie als eerste online gaat, bepaalt Bas; de volgorde van de nummers blijft. Toepassen gaat met
    `verbinding.ps1 -Bijwerken` voor het gekozen project.
-2. De nacontrole (`verbinding-controle.mjs`, 29 migraties) en `scheiding.mjs` tegen dat project.
+2. De nacontrole (`verbinding-controle.mjs`, 30 migraties) en `scheiding.mjs` tegen dat project.
 3. Een build voor dat doel (`npm run build:staging` of `build:beta`) met `VITE_EVENEMENTEN=aan`, en de
    acceptatietest (§8).
 4. De import van Lynn's lijst in het huishouden van Bas, in hetzelfde project.
 
-Pas na de bètastart (besluit, uiterlijk 13 december op het regiebord). Eerst de migratie, dan de merge: de
-uitrolblokkade controleert dat. Zonder de schakelaar is er online niets van Evenementen te zien, ook als de migratie
+Pas na de verhuizing (K3 A). Eerst de migratie, dan de merge: de uitrolblokkade controleert dat. Zonder de schakelaar is er online niets van Evenementen te zien, ook als de migratie
 er al staat.
 
 **Import van Lynn's lijst.** De persoonlijke gegevens staan niet in de repository en niet in testdata.
