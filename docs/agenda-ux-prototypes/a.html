@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#f2f4f1">
+<title>Proef A · Zo dicht mogelijk bij Apple Agenda</title>
+<meta name="claude:search" content="Klikbaar iPhone-prototype A, een gezinsagenda in de stijl van Apple Agenda: overzicht, agenda, invoer in één zin en voorkeuren, met een verzonnen gezin. Onderdeel van een vergelijking van drie agendavarianten.">
+<link rel="stylesheet" href="gemeen.css">
+<style>
+  /* Variant A: de opbouw van Apple Agenda (iOS 18–27): navigatiebalk met terugknop, doorlopende maand met vier
+     dichtheden, dag met weekstrook, hele-dagstrook en tijdraster, Meerdaags en Lijst. */
+  .nav-a { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); display: flex; align-items: center; gap: 2px; padding: 0 6px 0 4px; min-height: 48px; }
+  .nav-a .terug { display: inline-flex; align-items: center; color: var(--accent); font-size: 17px; min-height: 44px; padding-right: 6px; }
+  .nav-a .terug svg { width: 22px; height: 22px; }
+  .nav-a .rechts { margin-left: auto; display: flex; align-items: center; gap: 2px; }
+  .vandaag-knop { color: var(--accent); font-weight: 600; font-size: 15px; min-height: 44px; padding: 0 8px; }
+  .icoon.aan { background: var(--accent); color: var(--accent-inkt); }
+  .titel-a { font: 700 32px/1.1 var(--font-kop); margin: 0 16px 4px; }
+  .koppen-vast { position: sticky; top: 48px; z-index: 9; background: var(--bg); border-bottom: 1px solid var(--lijn); }
+  .dagregel { text-align: center; font-size: 15px; color: var(--inkt); padding: 2px 0 8px; font-weight: 600; }
+  .strip-vast { position: sticky; top: 48px; z-index: 9; background: var(--bg); border-bottom: 1px solid var(--lijn); }
+  .multi { display: grid; grid-template-columns: 1fr 1fr; }
+  .multi > div:nth-child(2) .tijdlijn { margin-left: 2px; }
+  .multi > div:nth-child(2) .uur span { display: none; }
+  .multi-kop { display: grid; grid-template-columns: 1fr 1fr; padding: 4px 10px 6px 52px; font-size: 14px; font-weight: 600; }
+  .menu-optie { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 50px; padding: 0 14px; border-top: 1px solid var(--lijn); text-align: left; }
+  .menu-optie:first-child { border-top: 0; }
+  .menu-optie .v { color: var(--accent); font-weight: 700; }
+  .lijst-a .dagkop { position: sticky; top: 48px; background: var(--bg); padding: 12px 18px 6px; font-size: 14px; font-weight: 700; color: var(--inkt-2); z-index: 2; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="gemeen.js"></script>
+<script src="overzicht.js"></script>
+<script>
+'use strict';
+(() => {
+  const { S, VANDAAG, esc, ICOON, plus, van, iso, wd, maandag, plusMaand, MAANDEN, WD_KORT, afsprakenOp, takenOp, titelVan, kleurAfspraak, drukte, tijdlijn, taakRij, afspraakRij, hoofd, langeDatum, isBezet } = TP;
+  // weergave: 'maand' | 'dag' | 'meerdaags' | 'lijst' | 'taken'; maandModus: 'compact' | 'gestapeld' | 'details' | 'lijst'
+  const A = { weergave: 'maand', maandModus: 'compact', eersteKeer: true };
+  const MODI = [['compact', 'Compact', 'Eén stip per dag'], ['gestapeld', 'Gestapeld', 'Een balkje per afspraak'], ['details', 'Details', 'Titels in het raster'], ['lijst', 'Lijst', 'Maand met de dag eronder']];
+
+  function nav(terug, terugActie) {
+    const isNu = (A.weergave === 'maand' && A.maandModus !== 'lijst') ? false : S.datum === VANDAAG;
+    return `<div class="nav-a">${terug ? `<button class="terug" data-actie="${terugActie}">${ICOON.links}${esc(terug)}</button>` : '<span style="width:8px"></span>'}
+      <div class="rechts">
+        <button class="vandaag-knop" data-actie="vandaag" aria-label="Naar vandaag">${isNu ? 'Vandaag' : `${WD_KORT[wd(VANDAAG)]} ${van(VANDAAG).getDate()}`}</button>
+        <button class="icoon" data-actie="menu" aria-label="Weergave">${ICOON.weergave}</button>
+        <button class="icoon${S.filter.size ? ' aan' : ''}" data-actie="filter" aria-label="Gezin: ${esc(TP.filterNaam())}">${ICOON.mensen}</button>
+      </div></div>`;
+  }
+  const maandCel = (d, inMaand) => {
+    if (!inMaand) return '<div class="mdag leeg"></div>';
+    const af = afsprakenOp(d); const tk = S.vk.takenInAgenda ? takenOp(d).filter(t => !t.klaar) : [];
+    const kl = ['mdag', d === VANDAAG ? 'vandaag' : '', d === S.datum && A.maandModus === 'lijst' ? 'gekozen' : '', d < VANDAAG ? 'voorbij' : '', wd(d) > 5 ? 'weekend' : ''].join(' ');
+    let inh = '';
+    if (A.maandModus === 'compact' || A.maandModus === 'lijst') inh = af.length + tk.length ? '<span class="stippen"><i></i></span>' : '<span class="stippen"></span>';
+    else if (A.maandModus === 'gestapeld') inh = `<span class="balkjes">${af.slice(0, 4).map(a => `<i style="--k:${kleurAfspraak(a)}"></i>`).join('')}${tk.length ? '<i style="--k:var(--lijn-sterk)"></i>' : ''}</span>`;
+    else inh = `<span class="mtitels">${af.slice(0, 3).map(a => `<span style="--k:${kleurAfspraak(a)}">${esc(titelVan(a))}</span>`).join('')}${af.length > 3 ? `<span class="nog">+${af.length - 3}</span>` : ''}${tk.length ? `<span class="nog">○ ${tk.length}</span>` : ''}</span>`;
+    const lbl = `${langeDatum(d)}: ${af.length} afspraken${tk.length ? `, ${tk.length} taken` : ''}`;
+    return `<button class="${kl}" data-actie="kies-dag" data-d="${d}" aria-label="${lbl}" ${A.maandModus === 'details' ? 'style="min-height:84px"' : ''}><span class="nr">${van(d).getDate()}</span>${inh}</button>`;
+  };
+  function maandRaster(eerste) {
+    const start = maandag(eerste); const m = van(eerste).getMonth(); let cel = '';
+    for (let d = start; ; d = plus(d, 1)) { if (van(d).getMonth() !== m && d > eerste && wd(d) === 1) break; cel += maandCel(d, van(d).getMonth() === m); }
+    return `<div class="maand-grid">${cel}</div>`;
+  }
+  const koppen = () => `<div class="maand-koppen">${['M', 'D', 'W', 'D', 'V', 'Z', 'Z'].map(k => `<span>${k}</span>`).join('')}</div>`;
+
+  function maand() {
+    const huidig = plusMaand(S.datum, 0);
+    if (A.maandModus === 'lijst') {
+      const af = afsprakenOp(S.datum), tk = S.vk.takenInAgenda ? takenOp(S.datum) : [];
+      return nav(String(van(huidig).getFullYear()), 'jaar') + `<h1 class="titel-a">${hoofd(MAANDEN[van(huidig).getMonth()])}</h1>
+        <div class="koppen-vast">${koppen()}</div><div class="maand-blok" id="veeg-maand">${maandRaster(huidig)}</div>
+        <div class="dagregel" style="text-align:left;margin:10px 18px 4px">${hoofd(langeDatum(S.datum))}</div>
+        <div class="sectie" style="margin-top:4px"><div class="kaart lijst">${af.map(a => afspraakRij(a)).join('') + tk.map(t => taakRij(t)).join('') || '<p class="leeg-tekst">Geen afspraken</p>'}</div></div>`;
+    }
+    let blokken = '';
+    for (let n = -2; n <= 4; n++) { const m = plusMaand(huidig, n); blokken += `<section data-maand="${m}"><h2 class="maand-naam${m === plusMaand(VANDAAG, 0) ? ' huidig' : ''}">${hoofd(MAANDEN[van(m).getMonth()])}${van(m).getFullYear() !== van(VANDAAG).getFullYear() ? ' ' + van(m).getFullYear() : ''}</h2><div class="maand-blok">${maandRaster(m)}</div></section>`; }
+    return nav(String(van(huidig).getFullYear()), 'jaar') + `<div class="koppen-vast">${koppen()}</div>${blokken}`;
+  }
+  function weekstrip() {
+    const ma = maandag(S.datum);
+    return `<div class="strip" id="veeg-strip">${[0, 1, 2, 3, 4, 5, 6].map(n => { const d = plus(ma, n); return `<button data-actie="kies-dag" data-d="${d}" class="${d === VANDAAG ? 'vandaag' : ''}" aria-pressed="${d === S.datum}" aria-label="${langeDatum(d)}"><span class="wd">${WD_KORT[n + 1].slice(0, 1).toUpperCase()}</span><span class="nr">${van(d).getDate()}</span></button>`; }).join('')}</div>`;
+  }
+  function heleDagStrook(d) {
+    const af = afsprakenOp(d).filter(a => a.heleDag), tk = S.vk.takenInAgenda ? takenOp(d) : [];
+    if (!af.length && !tk.length) return '';
+    return `<div class="heledag"><span class="label">hele dag</span>
+      ${af.map(a => `<button class="heledag-item" data-open="${a.bron.id}" data-op="${d}" style="--k:${kleurAfspraak(a)}">${a.vakantie ? ICOON.koffer.replace('<svg', '<svg width="15" height="15"') : ''}${esc(titelVan(a))}</button>`).join('')}
+      ${tk.map(t => `<div class="heledag-taak${t.klaar ? ' taak-klaar' : ''}"><button class="vink-knop" data-vink="${t.id}" style="width:36px;height:34px;margin:0" aria-label="Afvinken: ${esc(t.titel)}"><span class="rondje${t.klaar ? ' klaar' : ''}" style="--k:${t.voor ? TP.lid(t.voor).k : 'var(--lijn-sterk)'}"></span></button><button data-open="${t.id}" class="titel" style="text-align:left;flex:1">${esc(t.titel)}${t.voor ? ` <span class="stil">· ${TP.lid(t.voor).naam}</span>` : ''}</button></div>`).join('')}</div>`;
+  }
+  function dag() {
+    const m = MAANDEN[van(S.datum).getMonth()];
+    return nav(hoofd(m), 'naar-maand') + `<div class="strip-vast">${weekstrip()}<div class="dagregel">${hoofd(langeDatum(S.datum))} ${van(S.datum).getFullYear()}</div>${heleDagStrook(S.datum)}</div>
+      <div id="veeg-dag"><div style="padding-top:12px">${tijdlijn(S.datum)}</div></div>`;
+  }
+  function meerdaags() {
+    const d2 = plus(S.datum, 1);
+    return nav(hoofd(MAANDEN[van(S.datum).getMonth()]), 'naar-maand') + `<div class="strip-vast">${weekstrip()}<div class="multi-kop"><span>${hoofd(TP.kortDag(S.datum))}</span><span>${hoofd(TP.kortDag(d2))}</span></div></div>
+      <div id="veeg-dag" class="multi"><div>${heleDagStrook(S.datum)}<div style="padding-top:12px">${tijdlijn(S.datum, { uurH: 48 })}</div></div><div>${heleDagStrook(d2).replace('class="heledag"', 'class="heledag" style="padding-left:6px"').replace(/<span class="label">hele dag<\/span>/, '')}<div style="padding-top:12px">${tijdlijn(d2, { uurH: 48 })}</div></div></div>`;
+  }
+  function lijst() {
+    let html = ''; let d = S.datum;
+    for (let n = 0; n < 21; n++, d = plus(d, 1)) {
+      const af = afsprakenOp(d), tk = S.vk.takenInAgenda ? takenOp(d).filter(t => !t.klaar) : [];
+      if (!af.length && !tk.length) continue;
+      html += `<div class="dagkop">${hoofd(TP.dagNaam(d))}${TP.dagNaam(d).length < 10 ? ' · ' + langeDatum(d) : ''}</div><div class="sectie" style="margin-top:0"><div class="kaart lijst">${af.map(a => afspraakRij(a)).join('')}${tk.map(t => taakRij(t)).join('')}</div></div>`;
+    }
+    return nav(hoofd(MAANDEN[van(S.datum).getMonth()]), 'naar-maand') + `<div class="lijst-a">${html}</div>`;
+  }
+  function taken() { return nav('Agenda', 'naar-maand') + `<h1 class="titel-a">Taken</h1>${TP.takenLijst()}`; }
+
+  function menu() {
+    const opties = A.weergave === 'maand' || A.weergave === 'taken'
+      ? MODI.map(([k, n, s]) => `<button class="menu-optie" data-m="${k}"><span>${n}<br><span class="stil" style="font-size:13.5px">${s}</span></span>${A.weergave === 'maand' && A.maandModus === k ? '<span class="v">✓</span>' : ''}</button>`).join('')
+      : [['dag', 'Dag'], ['meerdaags', 'Meerdaags'], ['lijst', 'Lijst']].map(([k, n]) => `<button class="menu-optie" data-w="${k}"><span>${n}</span>${A.weergave === k ? '<span class="v">✓</span>' : ''}</button>`).join('');
+    const v = TP.venster(`<div class="venster-kop"><span style="min-width:72px"></span><h2>Weergave</h2><button class="link rechts" data-x>Gereed</button></div>
+      <div class="groep">${opties}</div><div class="groep"><button class="menu-optie" data-w="taken"><span>Taken</span>${A.weergave === 'taken' ? '<span class="v">✓</span>' : ''}</button></div>
+      <p class="stil" style="font-size:13.5px;margin:6px 4px">Zoals in Apple Agenda: de maand in vier dichtheden, de dag als dag, meerdaags of lijst.</p>`);
+    v.el.querySelector('[data-x]').onclick = v.sluit;
+    v.el.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { A.weergave = 'maand'; A.maandModus = b.dataset.m; A.eersteKeer = true; v.sluit(); TP.render(); });
+    v.el.querySelectorAll('[data-w]').forEach(b => b.onclick = () => { A.weergave = b.dataset.w; A.eersteKeer = true; v.sluit(); TP.render(); });
+  }
+
+  TP.start({
+    letter: 'A', naam: 'Zo dicht mogelijk bij Apple Agenda', standaard: 'maand',
+    weergaven: [['maand', 'Maand'], ['dag', 'Dag'], ['lijst', 'Lijst'], ['taken', 'Taken']],
+    zetWeergave: w => { A.weergave = w; A.eersteKeer = true; },
+    opAgenda: () => { A.eersteKeer = true; },
+    sub: () => A.weergave + A.maandModus,
+    overzicht: () => TPOverzicht({ filter: 'knop' }),
+    plus: () => TP.snelleInvoer({ stijl: 'apple', datum: S.scherm === 'agenda' ? S.datum : VANDAAG }),
+    agenda: () => ({ maand, dag, meerdaags, lijst, taken }[A.weergave])(),
+    actie(actie, el) {
+      if (TPOverzichtActie(actie, () => { A.weergave = 'taken'; })) return;
+      if (actie === 'menu') return menu();
+      if (actie === 'vandaag') { S.datum = VANDAAG; A.eersteKeer = true; return TP.render(); }
+      if (actie === 'naar-maand') { A.weergave = 'maand'; A.eersteKeer = true; return TP.render(); }
+      if (actie === 'jaar') return TP.toast('De jaarweergave valt buiten deze proef');
+      if (actie === 'kies-dag') {
+        S.datum = el.dataset.d;
+        if (A.weergave === 'maand' && A.maandModus !== 'lijst') { A.weergave = 'dag'; A.eersteKeer = true; }
+        return TP.render();
+      }
+    },
+    naRender(sc, nieuw) {
+      if (S.scherm !== 'agenda') return;
+      if (A.eersteKeer || nieuw) {
+        A.eersteKeer = false;
+        if (A.weergave === 'maand' && A.maandModus !== 'lijst') { const s = sc.querySelector(`[data-maand="${plusMaand(S.datum, 0)}"]`); if (s) sc.scrollTop = s.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop - 76; }
+        if (A.weergave === 'dag' || A.weergave === 'meerdaags') { const u = S.datum === VANDAAG ? Math.max(6, new Date().getHours() - 1) : 7; const l = sc.querySelector('.tijdlijn'); const vast = sc.querySelector('.strip-vast'); if (l) sc.scrollTop = l.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop + (u - 6) * Number(l.dataset.uurh) - (vast ? vast.offsetHeight : 0) - 70; }
+      }
+      const stap = n => { S.datum = A.weergave === 'maand' ? plusMaand(S.datum, n) : plus(S.datum, n); TP.render(); };
+      TP.veeg(sc.querySelector('#veeg-strip'), () => { S.datum = plus(S.datum, 7); TP.render(); }, () => { S.datum = plus(S.datum, -7); TP.render(); });
+      TP.veeg(sc.querySelector('#veeg-dag'), () => stap(1), () => stap(-1));
+      TP.veeg(sc.querySelector('#veeg-maand'), () => stap(1), () => stap(-1));
+    },
+  });
+})();
+</script>
+</body>
+</html>
