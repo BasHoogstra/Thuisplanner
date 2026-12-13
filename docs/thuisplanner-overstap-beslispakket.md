@@ -3,7 +3,7 @@
 > **Bijgewerkt 13 december (Masterplan 2027):** Bas en Sanne gebruiken Thuisplanner al dagelijks; Huisplan wordt niet
 > meer gebruikt. De eigen gezinstest is daarmee gestart en is **geen openstaande mijlpaal** meer. Wat hieronder
 > volgt, is de **verhuizing** van hun gegevens van staging naar de bèta-omgeving (`app.mijnthuisplanner.nl`), en daarna
-> de externe gezinsbèta (§9). Waar in de keuzeteksten op het bord nog "overstap" staat, is de verhuizing bedoeld.
+> de externe gezinsbèta (§9).
 
 Opgesteld door de bèta-integrator op verzoek van de regie (13 december 08:09). Dit document is **geen akkoord** voor
 merge, uitrol, migratie, geheimen of kosten. Elk akkoord hieronder geeft Bas apart, in de chat van de bèta-integrator.
@@ -118,11 +118,19 @@ Reken vanaf **dag D**: de dag waarop Pro en het project er zijn en Bas het kenme
 
 | # | Vraag | Opties | Advies |
 | --- | --- | --- | --- |
-| K1 | Datum van de verhuizing (tekst op het bord zegt nog "overstap") | A "Overstap maandag 21 december, go/no-go vrijdag 18 december; lukt Pro niet vóór woensdag, dan 4 januari" · B "Overstap maandag 4 januari" | **A** |
-| K2 | V8 en V10 vóór de verhuizing | A "V8 en V10 zijn voorwaarden vóór het tweede gezin, niet vóór onze eigen overstap" · B "V8 en V10 blijven voorwaarden vóór onze overstap" | **A** |
-| K3 | Migraties op staging tot de verhuizing | A "Geen nieuwe migratie naar staging tot na de overstap; #99 en #103 daarna, op staging en de bèta samen" · B "#99 en/of #103 mogen eerder; de bèta-inrichting neemt ze mee" | **A**. Dit kost Evenementen wel de verjaardag van Lynn op 20 december. Wil Bas die halen, dan is B voor alleen #103 de uitzondering, mét een generale repetitie. |
+| K1 | Datum van de verhuizing | A "Verhuizing naar de bèta maandag 21 december, go/no-go vrijdag 18 december; lukt Pro niet vóór woensdag, dan 4 januari" · B "Verhuizing naar de bèta maandag 4 januari" | **A** |
+| K2 | V8 en V10 vóór de verhuizing | A "V8 en V10 zijn voorwaarden vóór het tweede gezin, niet vóór onze verhuizing" · B "V8 en V10 blijven voorwaarden vóór onze verhuizing" | **A** |
+| K3 | Migraties op staging tot de verhuizing | A "Geen nieuwe migratie naar staging tot na de verhuizing; #99 en #103 daarna, op staging en de bèta samen" · B "#99 en/of #103 mogen eerder; de bèta-inrichting neemt ze mee" | **A**. Dit kost Evenementen wel de verjaardag van Lynn op 20 december. Wil Bas die halen, dan is B voor alleen #103 de uitzondering, mét een generale repetitie. |
 | K4 | Gegevens bij de verhuizing | A "Verhuizen: onze staginggegevens gaan mee naar de bèta (bundel VI)" · B "Vers beginnen op de bèta" | **A**, zoals het draaiboek voorschrijft. Het besluit "vers beginnen" ging over Huisplan, niet over staging. |
 | K5 | Nieuwe uitrol van de functies op staging | A "S1: stuur-code, stuur-uitnodiging en mail-bezorging opnieuw uitrollen op staging" · B "Staging laten zoals het is; de bèta krijgt de nieuwe code toch" | **A**, zodat staging en de bèta gelijk lopen. Dit vraagt een token van Bas. |
+
+**Gebundelde antwoorden op het bord** (letterlijk, door de regie gezet op 13 december; Bas kan ook per K afwijken):
+
+1. (advies) "K1 A: verhuizing naar de bèta maandag 21 december, go/no-go vrijdag 18 december; lukt Pro niet vóór woensdag, dan 4 januari. K2 A: V8 en V10 zijn voorwaarden vóór het tweede gezin, niet vóór onze verhuizing. K3 A: geen nieuwe migratie naar staging tot na de verhuizing; #99 en #103 daarna, op staging en de bèta samen. K4 A: onze staginggegevens gaan mee naar de bèta (bundel VI). K5 A: S1, stuur-code, stuur-uitnodiging en mail-bezorging opnieuw uitrollen op staging."
+2. "K1 A, K2 A, K4 A en K5 A volgens advies. K3 B: #103 (Evenementen) mag eerder naar staging, zodat Lynn's verjaardag op 20 december gehaald wordt; de bèta-inrichting neemt hem mee."
+3. "K1 B: verhuizing naar de bèta maandag 4 januari. K2 A, K3 A, K4 A en K5 A volgens advies."
+
+Een antwoord op het bord is geen akkoord voor S1, de bundels, de verhuizing of merges.
 
 ## 7. Akkoorden en acties (op volgorde)
 
