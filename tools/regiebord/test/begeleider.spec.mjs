@@ -220,6 +220,49 @@ test.describe("actiebegeleider", () => {
     await expect(g.locator(".testkaart")).toContainText("Melding ontvangen");
   });
 
+  test("Codex #101: invoer tijdens een trage verzending blijft staan; alleen wat is meegegaan verdwijnt", async ({ page }) => {
+    const fouten = await openBord(page, { fixture: scenarioFixture(), opties: { uploadWacht: true } });
+    await kaart(page, "pushproef-vars").getByRole("button", { name: /Begeleid mij/ }).click();
+    const g = gids(page);
+    const blok = g.locator(".gidsstap.huidig .hulpblok");
+    const ta = blok.locator("textarea.hulptekst");
+    const status = blok.locator(".inbox-status");
+    const plak = (naam) => ta.evaluate((t, naam) => {
+      const dt = new DataTransfer(); dt.items.add(new File([new Uint8Array([137, 80, 78, 71])], naam, { type: "image/png" }));
+      t.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
+    }, naam);
+    await blok.locator("summary").click();
+    await ta.fill("Vraag A");
+    await plak("a.png");
+    await expect(status).toHaveText("Schermafdruk toegevoegd (1).");
+    await blok.getByRole("button", { name: "Verstuur vraag" }).click();
+    await expect(status).toHaveText("Schermafdruk uploaden…");
+    await expect.poll(() => page.evaluate(() => window.__uploadsWachtend())).toBe(1);
+    // tijdens het uploaden: een tweede schermafdruk plakken en de tekst aanpassen
+    await plak("b.png");
+    await ta.fill("Vraag B");
+    await page.evaluate(() => window.__laatUploadsGaan());
+    await expect.poll(async () => (await writes(page)).filter((w) => w.pad?.startsWith("inbox/")).length).toBe(1);
+    const eerste = (await writes(page)).find((w) => w.pad?.startsWith("inbox/"));
+    expect(eerste.data.tekst).toBe("Vraag A");
+    expect((await writes(page)).filter((w) => w.op === "upload")).toHaveLength(1);
+    // de nieuwe invoer staat er nog, het formulier blijft open en telt alleen de nieuwe schermafdruk
+    await expect(ta).toHaveValue("Vraag B");
+    await expect(blok).toHaveAttribute("open", "");
+    await expect(status).toHaveText("Schermafdruk toegevoegd (1).");
+    // de tweede vraag gaat met alleen de tweede schermafdruk; daarna is het formulier leeg en dicht
+    await blok.getByRole("button", { name: "Verstuur vraag" }).click();
+    await expect.poll(() => page.evaluate(() => window.__uploadsWachtend())).toBe(1);
+    await page.evaluate(() => window.__laatUploadsGaan());
+    await expect.poll(async () => (await writes(page)).filter((w) => w.pad?.startsWith("inbox/")).length).toBe(2);
+    const tweede = (await writes(page)).filter((w) => w.pad?.startsWith("inbox/"))[1];
+    expect(tweede.data.tekst).toBe("Vraag B");
+    expect((await writes(page)).filter((w) => w.op === "upload")).toHaveLength(2);
+    await expect(ta).toHaveValue("");
+    await expect(blok).not.toHaveAttribute("open", "");
+    expect(fouten).toEqual([]);
+  });
+
   test("Codex #88: een niet-verstuurde hulpvraag blokkeert na sluiten het bord en een andere actie niet", async ({ page }) => {
     await openBord(page, { fixture: scenarioFixture() });
     await kaart(page, "pushproef-vars").getByRole("button", { name: /Begeleid mij/ }).click();
