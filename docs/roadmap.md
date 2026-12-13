@@ -40,6 +40,8 @@ afwijking dan eerst.
   volgen als update (mijlpaal 1b). Op 28 oktober 2026 is Mijn spullen & Documenten (besluit 17) toegevoegd als
   mijlpaal 2d, in ontwikkeling. Stap 2.10 hieronder (Huisplan-spoor) gaat daarin op voor Thuisplanner.
 - **Bijgewerkt op 4 november 2026:** Plannen (besluit 18) als mijlpaal 2e, eerst alleen als demo.
+- 📝 **Voorstel van 13 december 2026:** Masterplan 2027 (TP-01 t/m TP-13) ingepast; zie "Masterplan 2027" hieronder.
+  Geldt pas na een besluit van de producteigenaar.
 - **Status:** volgens `CHANGELOG.md`.
 
 **Legenda**
@@ -392,6 +394,50 @@ ingekort.
   push (APNs) komt met de app-schil via TestFlight (±februari 2027).
 - Elke commit, migratie, account, kostenpost en uitrol houdt een afzonderlijk akkoord. Uitwerking:
   `lanceringsscenarios-agenda.md` (notitiemap van de regie).
+
+### 📝 Masterplan 2027: werkpakketten TP-01 t/m TP-13 (voorstel, 13 december 2026)
+
+Op 13 december 2026 heeft de producteigenaar het "Thuisplanner Masterplan 2027" (versie 1.0) als centrale
+productstrategie aanvaard. Het masterplan beschrijft de volledige ambitie, maar is geen opdracht om alles direct te
+starten: toekomstig werk heeft een startvoorwaarde (bericht van de producteigenaar, 13 december).
+
+**Deze sectie is een voorstel.** Ze geldt pas na een besluit van de producteigenaar over de beslispunten B1–B8. Tot dan
+gaan het Productkompas, de besluiten 1–20 en de secties hierboven voor. Het volledige uitvoeringsplan staat in
+`docs/thuisplanner-masterplan-2027-uitvoeringsplan.md`: botsingen, aansluiting op het bestaande werk, en per pakket de
+status, uitvoerder, afhankelijkheden, acceptatiecriteria en het opleveringsmoment.
+
+**Stand van de mijlpalen:** mijlpaal 1 (Sanne en Bas gebruiken Thuisplanner dagelijks) is **bereikt**, en Huisplan
+wordt niet meer gebruikt. De verhuizing van staging naar de bèta-omgeving is een andere stap en staat nog open
+(beslispakket K1–K5, voorstel 21 december).
+
+| TP | Werkpakket | Prio | Past in de roadmap bij | Voorgesteld opleveringsmoment |
+| --- | --- | --- | --- | --- |
+| TP-01 | Stabiliteit en de boodschappenbug | P1 | Acceptatiepoort bèta (V1); P2-verbeterpunt "kan nu niet laden" | Herstel op staging 17 december, vóór de verhuizing |
+| TP-02 | Concurrentieonderzoek | P1 | Nieuw: input voor de navigatietoets (beslissing 2) en Agenda-stap 5–7 | Rapport 18 december |
+| TP-03 | Agenda 2.0 | P1 | Agenda-stap 5–7 (mijlpaal 2c) gaat erin op; Belangrijke dagen O1–O9 | Prototypes 22 december; keuze 8 januari; bouw januari–februari 2027 |
+| TP-04 | UX 2.0 | P1/P2 | Acceptatiepoort mobiele UX (V10), Notities, taakstatus (P8); ⛔ gate beslissing 2 voor de navigatie | Audit 8 januari; ontwerpen 22 januari; realisatie februari–maart 2027 |
+| TP-05 | Slimme invoer (Inbox) | P1 onderzoek / P2 | Fase 3 (centrale +, 3.4 en 3.8); ⛔ gate besluit 13 vóór AI | Onderzoek 22 december; stap 1 zonder AI februari 2027 |
+| TP-06 | Native iPhone-integratie | P1 onderzoek | Agendakoppelingen S2 (hybride schil, besluit 25 november) | Advies 22 december; besluit begin januari |
+| TP-07 | Externe agendakoppelingen | P2 | Agendakoppelingen S0–S6 | Fase A vanaf 4 januari (was 16 december); S1–S6 na de herbeoordeling van de lancering |
+| TP-08 | Digitale gezinsassistent | P2/P3 | Pushmeldingen (planning A), Evenementen, herhalende taken (besluit 15), Plannen en slimme projecten (besluiten 13 en 18) | Push bij de gezinnen 11 januari; herhalende taken januari 2027; ontwerp van de rest maart 2027 |
+| TP-09 | Persoonlijke gebruikservaring | P2 | Besluit 20; ⛔ gate "Persoonlijke instellingen" | Meldingenvoorkeuren 11 januari; weergave februari 2027 |
+| TP-10 | Externe gezinsbèta | P1 | Mijlpaal 2 (besloten bèta): V1–V11 en E-1 t/m E-11 | Verhuizing 21 december (anders 4 januari); gezinnen 11 januari (anders 18 januari) |
+| TP-11 | Privacy en betrouwbaarheid | P1 | V5–V9, E-1 t/m E-11 | E-1 15 december; de rest vóór 11 januari |
+| TP-12 | Regiebord en AI-samenwerking | P1 | Proces (geen app-stap) | Lynn en Loïs als prototype 21 december; meting van de regietijd tot 10 januari |
+| TP-13 | Commerciële voorbereiding | P3 | Mijlpaal 3 (publieke lancering), fase 4.5 | KvK-onderzoek 18 december; marktonderzoek na de productvalidatie (vroegst half februari 2027) |
+
+**Voorgestelde wijzigingen in deze roadmap (alleen na een besluit):**
+- **B3:** tweerichting blijft een eis voor de lancering. Fase A van de agendakoppelingen begint op 4 januari 2027 in
+  plaats van 16 december. Het Google-prototype in de kerstweek vervalt, zolang het Google-project geparkeerd is.
+- **B4:** de streefdatum "begin juni 2027" voor de publieke lancering (scenario 2) vervalt, nu de KvK geparkeerd is
+  (B-l5). Nieuwe norm: lanceren na de productvalidatie, met een herbeoordeling rond 1 februari 2027.
+- **B5:** de volgorde tot 11 januari: TP-10/11, TP-01, het onderzoek, dan TP-12. Hoogstens vijf actieve sessies naast
+  de regie, en geen nieuwe starts van 24 december tot en met 3 januari.
+- **B2:** offline blijft "bewust later". TP-05 komt niet als nieuwe hoofdmodule, en TP-06 onderzoekt binnen het besluit
+  van 25 november.
+
+**Wat niet verandert:** het Productkompas, de besluiten 1–20 en alle gates, en de regel dat elke commit, merge,
+migratie, uitrol, kostenpost en elk gezin een afzonderlijk akkoord vraagt.
 
 ## Productkompas-toets (werkwijze vanaf nu)
 
