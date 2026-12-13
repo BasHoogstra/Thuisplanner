@@ -87,7 +87,11 @@
   const db = { doc: docRef, collection: (c) => colRef(c) };
   /* Testhulp: de regie (of een andere kijker) wijzigt een document buiten de pagina om. */
   window.__zetDoc = (pad, data) => { store.set(pad, samenvoegen(store.get(pad) || {}, data)); melding(pad); };
-  const assets = { upload: async (f) => { const id = "a" + ++teller; writes.push({ op: "upload", naam: f.name }); return { id, url: "/_blob/" + id, contentType: f.type }; } };
+  /* `uploadWacht`: elke upload wacht tot de test window.__laatUploadsGaan() aanroept (een trage verbinding). */
+  const uploadWachters = [];
+  window.__laatUploadsGaan = () => { while (uploadWachters.length) uploadWachters.shift()(); };
+  window.__uploadsWachtend = () => uploadWachters.length;
+  const assets = { upload: async (f) => { if (opties.uploadWacht) await new Promise((r) => uploadWachters.push(r)); const id = "a" + ++teller; writes.push({ op: "upload", naam: f.name }); return { id, url: "/_blob/" + id, contentType: f.type }; } };
   const user = { isOwner: async () => opties.eigenaar !== false, canEdit: async () => true };
   /* Projectassistent: een vast testantwoord; elke vraag komt in window.__samples. `geenSample` = niet beschikbaar,
      `sampleFout` = de aanroep wordt geweigerd met deze code. */
