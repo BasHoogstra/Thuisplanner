@@ -3,6 +3,7 @@ import { useApp } from '../lib/context';
 import { splitsBoodschappen } from '../lib/boodschappen';
 import { isBoodschap } from '../lib/vandaag';
 import { BoodschapRij } from '../components/Rijen';
+import { BoodschappenNotities } from './Notities';
 import { IcPijl } from '../components/Iconen';
 import { perCategorie } from '../lib/categorie';
 import { vakantiesVoorBoodschap } from '../lib/vakantie';
@@ -44,6 +45,7 @@ export function Boodschappen() {
           placeholder="Bijv. kaas, appels" autoComplete="off" maxLength={200} />
         <button className="knop" type="submit" onClick={voegToe}>Toevoegen</button>
       </form>
+      <BoodschappenNotities />
 
       <section aria-labelledby="h-nodig">
         <h2 id="h-nodig" className="sectie-kop">Nu te kopen <span className="teller">{open.length}</span></h2>

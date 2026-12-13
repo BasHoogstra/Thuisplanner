@@ -9,14 +9,15 @@
 //   "Ongedaan maken" alleen bij vakanties (verwijderen, overnemen, vinkjes opnieuw,
 //   ontkoppelen): de sync-module geeft daarvoor terug wat nodig is (versie, ID's, vorige vinkjes).
 import { useCallback, useMemo, useRef, useState } from 'react';
-import type { BoodschapRij, PakitemRij, PaklijstRij, PlanOnderdeelRij, PlanRij, Resultaat, TaakRij, VakantieKoppelingRij, VakantieRij } from '../../../../sync/thuisplanner-sync.js';
+import type { BoodschapRij, NotitieKoppelingRij, NotitieRegelRij, NotitieRij, PakitemRij, PaklijstRij, PlanOnderdeelRij, PlanRij, Resultaat, TaakRij, VakantieKoppelingRij, VakantieRij } from '../../../../sync/thuisplanner-sync.js';
 import { boodschappenMelding } from '../boodschappen';
-import type { Acties, Opgeslagen, Staat } from '../acties';
+import type { Acties, Bewaard, Opgeslagen, Staat } from '../acties';
+import { MAX_REGELS } from '../notitie';
 import type { Groep, Melding } from '../store';
-import type { Afspraak, Boodschap, Datum, Huishouden, Item, PakDoel, Pakitem, Paklijst, Plan, PlanOnderdeel, Taak, TaakMoment, Vakantie, VakantieKoppeling } from '../types';
+import type { Afspraak, Boodschap, Datum, Huishouden, Item, NieuweNotitie, Notitie, NotitieDoel, NotitieKoppeling, NotitieRegel, PakDoel, Pakitem, Paklijst, Plan, PlanOnderdeel, Taak, TaakMoment, Vakantie, VakantieKoppeling } from '../types';
 import { doelVan, doelVelden, groepNaam, paklijstNaamFout, zelfdeDoel } from '../vakantie';
 import { uuidV4 } from '../../../../sync/thuisplanner-sync.js';
-import { naarItems, naarNieuweAfspraak, naarOnderdeel, naarPaklijst, naarPlan, naarPlanVelden, naarTaakVelden, naarVakantieGegevens, VAN_MOMENT } from './omzetten';
+import { naarItems, naarNieuweAfspraak, naarNotities, naarOnderdeel, naarPaklijst, naarPlan, naarPlanVelden, naarTaakVelden, naarVakantieGegevens, VAN_MOMENT } from './omzetten';
 import type { Momentopname, Sessie } from './sessie';
 
 /** Een keuze die de gebruiker moet maken (mogelijk dubbele toevoeging, zie de sync-module). */
@@ -89,6 +90,19 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
       } else {
         void na(a()?.boodschapToevoegen(item.naam, { bewustNieuw }), melding, b => voegToe(item, melding, b));
       }
+    };
+
+    const notitieRij = (id: string) => rij<NotitieRij>(t()?.notities, id);
+    const regelRij = (id: string) => rij<NotitieRegelRij>(t()?.notitieRegels, id);
+    const notitieDoelVelden = (doel: NotitieDoel) => (doel.soort === 'vakantie' ? { target: 'trip' as const, trip_id: doel.id }
+      : doel.soort === 'plan' ? { target: 'plan' as const, plan_id: doel.id } : { target: 'shopping' as const });
+    const regelsErbij = async (notitieId: string, namen: string[]): Promise<boolean> => {
+      const eigen = (t()?.notitieRegels ?? []).filter(r => r.note_id === notitieId);
+      const basis = Math.max(0, ...eigen.map(r => r.position));
+      const plek = MAX_REGELS - eigen.length;
+      if (namen.length > plek) { meld(`Een notitie heeft hoogstens ${MAX_REGELS} regels.`); return false; }
+      const r = await a()?.regelsToevoegen(notitieId, namen.map((name, i) => ({ id: uuidV4(), name, position: basis + i + 1 })));
+      return !!r?.ok;
     };
 
     return {
@@ -458,13 +472,65 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
         const r = rij<PlanOnderdeelRij>(t()?.planOnderdelen, o.id);
         if (r) void na(a()?.onderdeelVerwijderen(r), `${o.naam} verwijderd`);
       },
+      // ---- Notities (besluit 22): de acties van de sync-module (optie notities). ----
+      notitieToevoegen: async (n: NieuweNotitie): Promise<string | null> => {
+        const id = uuidV4();
+        const r = await a()?.notitieToevoegen(id, { title: n.titel, body: n.tekst?.trim() ? n.tekst : null,
+          visibility: n.zichtbaarheid === 'prive' ? 'private' : 'household', owner_member_id: hhRef.current?.ik });
+        if (!r?.ok) return null;
+        // Eerst ophalen: dan kent de app de versie en de regels tellen op de goede plek.
+        await sessie.syncObject?.vernieuw();
+        if (n.regels?.length) await regelsErbij(id, n.regels.slice(0, MAX_REGELS));
+        if (n.doel) await a()?.notitieKoppelen(id, notitieDoelVelden(n.doel), uuidV4());
+        meld(`${n.titel} toegevoegd`);
+        return id;
+      },
+      notitieBijwerken: async (n: Notitie): Promise<Bewaard> => {
+        const r = notitieRij(n.id);
+        if (!r) return { uitkomst: 'fout' };
+        const u = await a()?.notitieBijwerken(r, { title: n.titel, body: n.tekst.trim() ? n.tekst : null,
+          visibility: n.zichtbaarheid === 'prive' ? 'private' : 'household' }, n.versie ?? r.version);
+        if (u?.ok) return { uitkomst: 'ok', versie: (u.data as { version: number }[] | undefined)?.[0]?.version };
+        return { uitkomst: u?.melding?.soort === 'conflict' ? 'conflict' : 'fout' };
+      },
+      notitieVerwijderen: (n: Notitie) => {
+        const r = notitieRij(n.id);
+        if (!r) return;
+        void (async () => {
+          const u = await a()?.notitieBijwerken(r, { deleted_at: new Date().toISOString() });
+          const versie = (u?.data as { version: number }[] | undefined)?.[0]?.version;
+          if (u?.ok && versie != null) meldMetTerug(`${n.titel} verwijderd`, () => { void na(a()?.notitieBijwerken({ ...r, version: versie }, { deleted_at: null }), `${n.titel} teruggezet`); });
+        })();
+      },
+      notitieTerugzetten: (n: Notitie) => {
+        const r = notitieRij(n.id);
+        if (r) void na(a()?.notitieBijwerken(r, { deleted_at: null }), `${n.titel} teruggezet`);
+      },
+      notitieRegelsToevoegen: regelsErbij,
+      notitieRegelWissel: (regel: NotitieRegel) => { const r = regelRij(regel.id); if (r) void na(a()?.regelAfvinken(r)); },
+      notitieRegelHernoemen: (regel: NotitieRegel, naam: string) => { const r = regelRij(regel.id); if (r) void na(a()?.regelHernoemen(r, naam, regel.versie)); },
+      notitieRegelVerwijderen: (regel: NotitieRegel) => {
+        const r = regelRij(regel.id);
+        if (!r) return;
+        void (async () => {
+          const u = await a()?.regelVerwijderen(r);
+          if (u?.ok) meldMetTerug(`${regel.naam} verwijderd`, () => { void na(a()?.regelHerstellen(r), `${regel.naam} teruggezet`); });
+        })();
+      },
+      notitieKoppelen: (notitieId: string, doel: NotitieDoel) => { void na(a()?.notitieKoppelen(notitieId, notitieDoelVelden(doel), uuidV4())); },
+      notitieOntkoppelen: (k: NotitieKoppeling) => {
+        const r = rij<NotitieKoppelingRij>(t()?.notitieKoppelingen, k.id);
+        if (r) void na(a()?.notitieOntkoppelen(r));
+      },
+      notitiePinnen: (n: Notitie, vast: boolean) => { void na(a()?.notitiePinnen(n.id, hhRef.current?.ik ?? '', vast, uuidV4())); },
     };
   }, [sessie, na, meld, meldMetTerug, rij]);
 
   // Plannen alleen met de optie (anders leeg; de schermen tonen Plannen dan niet). Bijlagen zijn er in v1 niet.
   const plannen = useMemo(() => (toestand?.plannen ?? []).map(naarPlan), [toestand]);
   const onderdelen = useMemo(() => (toestand?.planOnderdelen ?? []).map(naarOnderdeel), [toestand]);
-  const staat: Staat = { items, ...vak, plannen, onderdelen, planKoppelingen: [], weggeklikt, melding };
+  const notities = useMemo(() => naarNotities(toestand ?? {}), [toestand]);
+  const staat: Staat = { items, ...vak, plannen, onderdelen, planKoppelingen: [], ...notities, weggeklikt, melding };
   return { staat, ...acties, keuze, sluitKeuze: () => zetKeuze(null) };
 }
 
