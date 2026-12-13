@@ -60,6 +60,11 @@ De pagina werkt zonder deze velden en toont dan "niet beschikbaar" of de oude we
 | `wacht.geverifieerd_iso`, `wacht.vervalt_iso`, `wacht.actueel` | wanneer de regie nakeek of de actie nog nodig is; na `vervalt_iso` of bij `actueel: false` verdwijnt de actie | regie |
 | `wacht.voortgang` | `{stappen: {<stap-id>: tijdstip}, bijgewerkt}`; bij de laatste stap zonder regiecontrole ook `gemeld_gereed` | pagina |
 | `wacht.controles` | `{<stap-id>: {uitkomst: "ok" \| "mislukt", tekst, op}}`; zijn alle stappen klaar, dan verdwijnt de actie vanzelf | regie |
+| `inbox.antwoord_op_bericht`, `inbox.soort: "antwoord"` | id van de vraag waarop Bas antwoordt (via "Beantwoorden") | pagina |
+| `inbox.beantwoord_op`, `inbox.laatste_antwoord` | tijdstip en tekst van Bas' laatste antwoord op deze vraag | pagina |
+| `inbox.vraag_op`, `wacht.vraag_op` | tijdstip waarop de regie een (nieuwe) vraag op dit document stelde; alleen een antwoord daarna telt | regie |
+| `wacht.status: "geparkeerd"` (+ `startvoorwaarde`, `werkpakket`) | nog niet aan de orde; alleen in de ingeklapte lijst "Later (met startvoorwaarde)"; de regie zet `status: open` zodra de voorwaarde is gehaald | regie |
+| `meta/stand.fase_masterplan`, `fase_masterplan_naam` | huidige fase van het masterplan (1–6); staat als chip naast de dagstart | regie |
 | `inbox` met `soort: "hulpvraag"` | `actie_id` (of `test:<id>`), `stap_id`, `stap_titel`, `sessie`, `sessie_id`; de regie stuurt door en zet `antwoord` (+ `beantwoord_door`) en `status: klaar` | pagina; regie antwoordt |
 
 ## Ontwerp v5.1 (stand van de app)
@@ -87,6 +92,21 @@ Doel: binnen vijf seconden zien wat aandacht vraagt. Met de momentopname van 2 d
 - **Inbox:** staat bovenaan de zijkolom, met een telling (vragen aan jou). Per bericht één korte regel en details uitklapbaar. Afgeronde berichten staan in Historie.
 - **Uitklapbaar:** 'Deze week', 'Later', 'Binnenkort op je telefoon', 'Kosten', de onderdelenlijst en de legenda.
 - **Mobiel:** eerst de dagstart en je acties, daarna de stand van de app.
+
+## Vragen aan jou (13 dec)
+
+Een beantwoorde vraag komt niet terug. Het bord leidt dat af uit de database, dus verversen, synchroniseren of herstarten verandert er niets aan.
+
+- **Inbox:** een bericht met status `vraag` staat onder "Vraag aan jou" tot er een antwoord van Bas op is. Dat herkent het bord aan `beantwoord_op`, aan een inboxbericht met `antwoord_op_bericht` = id van de vraag, of aan een ouder antwoordbericht "Antwoord op mijn bericht van … ("<begin van de vraag>…"): …". Daarna toont het bord status **Beantwoord** met het antwoord erbij, tot de regie het bericht op `klaar` zet; dan gaat het naar de historie.
+- **Wacht:** een kaart met keuzes blijft beantwoord, ook nadat de regie `antwoord_verwerkt` op true zet. Tot de regie de kaart afsluit (`status: afgehandeld`), staat hij onder "Wacht op anderen".
+- **Vervolgvraag:** maak bij voorkeur een nieuw inboxbericht of een nieuwe wacht-kaart. Stelt de regie toch een nieuwe vraag op hetzelfde document, dan zet zij `vraag_op`; alleen een antwoord daarna sluit die vraag.
+- **Werkwijze regie:** een verwerkt antwoord sluit de vraag af (inbox `status: klaar`, wacht `status: afgehandeld`) met een historie-item. Zo blijft de vraag- en antwoordhistorie bewaard.
+
+## Fase-afhankelijke acties (13 dec)
+
+Acties die pas later aan de orde zijn, zoals KvK, abonnementen en marketing vóór de commerciële fase, krijgen van de regie `status: "geparkeerd"` met een `startvoorwaarde`. Ze tellen niet mee in "Jouw aandacht nodig", de dagstart of de risicoradar. Ze staan ingeklapt onder **Later (met startvoorwaarde)**, met het werkpakket (TP-nr.) en de voorwaarde erbij. Is de voorwaarde gehaald, dan zet de regie de status terug op `open`. Dat geldt ook voor toekomstige projecten.
+
+Productkompas-toets: het regiebord is intern gereedschap. Naar analogie raakt deze stap principe 2 (rust boven volledigheid) en 6 (aandacht besparen). Ze neemt denkwerk weg, want acties die nog niet aan de orde zijn hoeft Bas niet te wegen. Ze is zo eenvoudig mogelijk, met één status en één tekstveld, en raakt geen privacy. Er geldt geen gate, er is geen botsing.
 
 ## Open chat ↗
 

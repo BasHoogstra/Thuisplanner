@@ -161,6 +161,7 @@ tr:last-child td{border-bottom:0}
 .dagchip{display:inline-flex;align-items:center;gap:7px;font:500 .78rem var(--tekst);color:var(--mint);background:var(--mint-zacht);border-radius:999px;padding:5px 11px}
 .dagchip::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--mint)}
 .dagtitel{font:500 clamp(1.35rem,3.2vw,1.85rem)/1.2 var(--serif);margin:8px 0 4px;letter-spacing:-.01em;text-wrap:balance}
+.fasechip{margin-left:6px} .pil.tp{font-variant-numeric:tabular-nums}
 .dagzin{font-size:.92rem;color:var(--zacht);max-width:68ch;text-wrap:pretty}
 .dagzin.ingeklapt{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .meerlezen{font:600 .78rem var(--tekst);background:none;border:0;color:var(--mint);cursor:pointer;padding:2px 0}
@@ -287,13 +288,14 @@ footer details>summary{cursor:pointer}
 .bericht .tekst{font-size:.9rem;white-space:pre-wrap;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .bericht .vraag{font-size:.88rem;background:var(--let-z);border-radius:12px;padding:8px 11px;display:grid;gap:6px}
 .bericht .vraag b{color:var(--let)}
+.bericht .beantwoord{font-size:.86rem;background:var(--f-ontw-z);border-radius:12px;padding:7px 11px}
 .bericht .terug{font-size:.86rem;background:var(--vlak2);border-radius:12px;padding:7px 11px}
 .onderdelen{list-style:none;margin:0;padding:0;display:grid;gap:4px}
 .onderdelen li{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:.82rem}
 .onderdelen a{font-weight:600}
 .st-nieuw{background:var(--f-gepland-z);color:var(--f-gepland)} .st-ontvangen{background:var(--f-ontw-z);color:var(--f-ontw)}
 .st-doorgezet{background:var(--f-uitrol-z);color:var(--f-uitrol)} .st-vraag{background:var(--let-z);color:var(--let)}
-.st-klaar{background:var(--f-live-z);color:var(--f-live)} .st-afgewezen{background:var(--stop-z);color:var(--stop)}
+.st-beantwoord{background:var(--f-ontw-z);color:var(--f-ontw)} .st-klaar{background:var(--f-live-z);color:var(--f-live)} .st-afgewezen{background:var(--stop-z);color:var(--stop)}
 .statuspad{display:flex;gap:4px;align-items:center;font-size:.7rem;color:var(--flauw);flex-wrap:wrap}
 .statuspad span.aan{color:var(--mint);font-weight:700}
 .antwoord{justify-self:start;font:600 .8rem var(--tekst);background:var(--vlak);border:1px solid var(--lijn);border-radius:10px;padding:7px 11px;cursor:pointer}
@@ -693,7 +695,7 @@ body.rust .vandaag-grid{grid-template-columns:minmax(0,1fr)}
       <section class="dagstart" aria-labelledby="dagtitel">
         <div class="boven">
           <div style="min-width:0;flex:1 1 380px">
-            <span class="dagchip" id="dagchip"></span>
+            <span class="dagchip" id="dagchip"></span><span class="dagchip fasechip" id="fasechip" hidden></span>
             <h2 class="dagtitel" id="dagtitel" style="text-transform:none;letter-spacing:-.01em;color:var(--fg);display:block"></h2>
             <div class="dagzin ingeklapt" id="dagzin"></div>
             <button type="button" class="meerlezen" id="meerlezen" hidden>Lees verder</button>
@@ -742,6 +744,10 @@ body.rust .vandaag-grid{grid-template-columns:minmax(0,1fr)}
             <details class="blok" id="geparkeerd-blok" data-vast="geparkeerd" hidden style="margin-top:12px">
               <summary>Geparkeerd (<span id="n-geparkeerd">0</span>)</summary>
               <ul class="acties" id="geparkeerd" style="margin-top:10px"></ul>
+            </details>
+            <details class="blok" id="later-blok" data-vast="later" hidden style="margin-top:12px">
+              <summary>Later (met startvoorwaarde) (<span id="n-later">0</span>)</summary>
+              <ul class="lijst" id="later" style="margin-top:10px"></ul>
             </details>
           </section>
           <section id="sec-telefoon">
@@ -1174,7 +1180,31 @@ document.getElementById("themaknop").addEventListener("click",()=>{ const t=docu
 /* ---------- inbox ---------- */
 /* Bas schrijft een bericht (met bijlagen); de regie leest de collectie `inbox`, zet `status`, `onderdelen` (per sessie),
    `vraag` en `terugkoppeling`. Status: nieuw → ontvangen → doorgezet → klaar (of vraag / afgewezen). */
-const STATUS_IN={nieuw:"Verzonden",ontvangen:"Ontvangen",doorgezet:"Opgepakt",vraag:"Vraag aan jou",klaar:"Afgerond",afgewezen:"Niet uitgevoerd"};
+const STATUS_IN={nieuw:"Verzonden",ontvangen:"Ontvangen",doorgezet:"Opgepakt",vraag:"Vraag aan jou",beantwoord:"Beantwoord",klaar:"Afgerond",afgewezen:"Niet uitgevoerd"};
+/* Vragen aan Bas (13 dec): een vraag is beantwoord zodra er een antwoord van Bas op is opgeslagen. Dat staat in de
+   database, dus verversen, synchroniseren of herstarten brengt een beantwoorde vraag niet terug:
+   - `beantwoord_op` op de vraag zelf (het bord zet dat na het opslaan van het antwoord), of
+   - een inboxbericht met `antwoord_op_bericht` = id van de vraag, of
+   - een ouder antwoordbericht "Antwoord op mijn bericht van … ("<begin van de vraag>…"): …" (zo antwoordde Bas vóór 13 dec).
+   Stelt de regie op dezelfde kaart een nieuwe vraag, dan zet zij `vraag_op`; alleen een antwoord daarna telt dan.
+   De regie sluit een verwerkte vraag af met status klaar (naar de historie); een vervolgvraag wordt een nieuw bericht. */
+const LOKAAL_INBOX_ANTWOORD=new Map();
+function antwoordVoorvoegsel(b){ return "Antwoord op mijn bericht van "+(relatief(b.verstuurd_op)||"eerder")+" (\""+String(b.tekst||"").slice(0,60)+"…\"): "; }
+function antwoordenOp(b){
+  const uit=[]; const l=LOKAAL_INBOX_ANTWOORD.get(b._id); if(l) uit.push(l);
+  if(b.beantwoord_op) uit.push({op:b.beantwoord_op, tekst:b.laatste_antwoord||""});
+  const kern="(\""+String(b.tekst||"").slice(0,60)+"…\")";
+  for(const x of S.inbox){ if(x===b||!x.verstuurd_op) continue;
+    /* Codex #105: de terugval op tekst telt alleen een antwoord dat ná de vraag is verstuurd (twee berichten kunnen hetzelfde begin hebben). */
+    const naVraag=!b.verstuurd_op || msVan(x.verstuurd_op)>=msVan(b.verstuurd_op);
+    if(x.antwoord_op_bericht===b._id || (naVraag && b.tekst && /^Antwoord op mijn bericht/.test(String(x.tekst||"")) && String(x.tekst).includes(kern)))
+      uit.push({op:x.verstuurd_op, tekst:String(x.tekst||"").replace(/^Antwoord op mijn bericht[\s\S]*?\):\s*/,"")}); }
+  return uit;
+}
+function inboxAntwoord(b){ const grens=msVan(b.vraag_op); let beste=null; for(const a of antwoordenOp(b)) if(msVan(a.op)>=grens&&(!beste||msVan(a.op)>msVan(beste.op))) beste=a; return beste; }
+function vraagOpen(b){ return b.status==="vraag" && !inboxAntwoord(b); }
+function statusVan(b){ const s=STATUS_IN[b.status]?b.status:"nieuw"; return s==="vraag"&&!vraagOpen(b)?"beantwoord":s; }
+let ANTWOORD_OP=null; /* {id, voorvoegsel}: het inboxbericht waarop Bas nu antwoordt */
 const PAD=["nieuw","ontvangen","doorgezet","klaar"];
 const SOORTEN_IN=[["opdracht","Opdracht"],["vraag","Vraag"],["idee","Idee"],["bug","Bug"],["besluit","Besluit"]];
 let inboxSoort=null;
@@ -1186,7 +1216,7 @@ function berichtKaart(b, compact){
   const nieuw=isNieuw(b.bijgewerkt);
   const li=el("li","kaart bericht"+(nieuw?" is-nieuw":"")+(compact?" compact":"")); li.dataset.id="i:"+(b._id||b.sleutel);
   const echt=li; let doel=li; const meer=compact?el("details","tech"):null; if(meer){ meer.dataset.vast="bericht"; meer.append(el("summary",null,"Details")); }
-  const r=el("div","rij"); const tijd=relatief(b.verstuurd_op)||""; const ms=el("span","meta",tijd+(b.soort?" · "+b.soort:"")); if(nieuw) ms.append(nieuwStip()); r.append(ms); const st=STATUS_IN[b.status]?b.status:"nieuw"; r.append(el("span","pil st-"+st, STATUS_IN[st])); li.append(r);
+  const r=el("div","rij"); const tijd=relatief(b.verstuurd_op)||""; const ms=el("span","meta",tijd+(b.soort?" · "+b.soort:"")); if(nieuw) ms.append(nieuwStip()); r.append(ms); const st=statusVan(b); r.append(el("span","pil st-"+st, STATUS_IN[st])); li.append(r);
   const tk=compact?kortTekst(b.tekst,90):(b.tekst||""); li.append(el("div","tekst",tk));
   if(compact&&tk!==String(b.tekst||"").replace(/\s+/g," ").trim()) meer.append(el("div","tekst",b.tekst||""));
   if(meer) doel=meer;
@@ -1199,13 +1229,15 @@ function berichtKaart(b, compact){
       if(o.terugkoppeling) x.append(el("span","meta",o.terugkoppeling)); ul.append(x); }
     doel.append(ul);
   }
-  if(b.vraag && b.status!=="klaar"){ const v=el("div","vraag"); const p=el("div",compact?"vraagtekst":null); const vk=compact?kortTekst(b.vraag,120):b.vraag; p.append(el("b",null,"Vraag aan jou: "), vk); v.append(p);
-    if(compact&&vk!==String(b.vraag).replace(/\s+/g," ").trim()){ const vv=el("div","vraag"); vv.append(el("b",null,"Vraag aan jou: "), b.vraag); meer.append(vv); }
+  const ant=b.status==="vraag"?inboxAntwoord(b):null;
+  if(ant){ const v=el("div","beantwoord"); v.append(el("b",null,"Jouw antwoord"+(relatief(ant.op)?" ("+relatief(ant.op)+")":"")+": "), kortTekst(ant.tekst||"verstuurd",120), el("span","meta"," · in verwerking bij de regie")); li.append(v); }
+  if(vraagOpen(b)){ const vraagtekst=b.vraag||b.terugkoppeling||"De regie wacht op je antwoord."; const v=el("div","vraag"); const p=el("div",compact?"vraagtekst":null); const vk=compact?kortTekst(vraagtekst,120):vraagtekst; p.append(el("b",null,"Vraag aan jou: "), vk); v.append(p);
+    if(compact&&vk!==String(vraagtekst).replace(/\s+/g," ").trim()){ const vv=el("div","vraag"); vv.append(el("b",null,"Vraag aan jou: "), vraagtekst); meer.append(vv); }
     const sl=sessieLink(b.antwoord_link);
     if(sl){ const a=el("a","ga"); a.href=sl; a.append("Antwoord in de chat van de sessie", svg("pijl")); v.append(a); if(b.stuur_tekst){ v.append(el("code","stuurtekst",b.stuur_tekst)); } li.append(v); }
     else {
-    const k=el("button","antwoord","Beantwoorden"); k.type="button"; k.addEventListener("click",()=>{ kiesTab("vandaag"); const ta=document.getElementById("inbox-tekst"); ta.value="Antwoord op mijn bericht van "+(relatief(b.verstuurd_op)||"eerder")+" (\""+String(b.tekst||"").slice(0,60)+"…\"): "; ta.focus(); ta.setSelectionRange(ta.value.length,ta.value.length); ta.scrollIntoView({behavior:"smooth",block:"center"}); }); v.append(k); li.append(v); } }
-  if(b.terugkoppeling) doel.append(el("div","terug",b.terugkoppeling));
+    const k=el("button","antwoord","Beantwoorden"); k.type="button"; k.addEventListener("click",()=>{ kiesTab("vandaag"); const ta=document.getElementById("inbox-tekst"); const vv=antwoordVoorvoegsel(b); ANTWOORD_OP={id:b._id, voorvoegsel:vv}; ta.value=vv; ta.focus(); ta.setSelectionRange(ta.value.length,ta.value.length); ta.scrollIntoView({behavior:"smooth",block:"center"}); }); v.append(k); li.append(v); } }
+  if(b.terugkoppeling&&!(vraagOpen(b)&&!b.vraag)) doel.append(el("div","terug",b.terugkoppeling));
   doel.append(bijgewerktMeta(b.bijgewerkt||b.verstuurd_op));
   if(meer&&meer.childNodes.length>1) echt.append(meer);
   return echt;
@@ -1214,8 +1246,8 @@ function tekenInbox(){
   const lijst=[...S.inbox].filter(inProject).sort((a,b)=>String(b.verstuurd_op||"").localeCompare(String(a.verstuurd_op||"")));
   const actief=lijst.filter(b=>b.status!=="klaar"&&b.status!=="afgewezen"); const ouder=lijst.filter(b=>b.status==="klaar"||b.status==="afgewezen");
   /* Rust: hoogstens drie lopende berichten zichtbaar (vragen aan jou eerst); de rest achter een uitklapper. */
-  actief.sort((a,b)=>(b.status==="vraag")-(a.status==="vraag"));
-  const vragen=actief.filter(b=>b.status==="vraag").length; document.getElementById("n-inbox").textContent=vragen?"("+vragen+(vragen===1?" vraag aan jou)":" vragen aan jou)"):actief.length?"("+actief.length+" lopend)":"";
+  actief.sort((a,b)=>vraagOpen(b)-vraagOpen(a));
+  const vragen=actief.filter(vraagOpen).length; document.getElementById("n-inbox").textContent=vragen?"("+vragen+(vragen===1?" vraag aan jou)":" vragen aan jou)"):actief.length?"("+actief.length+" lopend)":"";
   const ul=document.getElementById("inbox-lijst"); ul.replaceChildren(); for(const b of actief.slice(0,2)) ul.append(berichtKaart(b,true));
   if(actief.length>2){ const li=el("li"); const d=el("details","blok"); d.dataset.vast="inbox-meer"; d.append(el("summary",null,"Nog "+(actief.length-2)+" lopende berichten"));
     const sub=el("ul","lijst"); sub.style.marginTop="10px"; for(const b of actief.slice(2)) sub.append(berichtKaart(b,true)); d.append(sub); li.append(d); ul.append(li); }
@@ -1265,7 +1297,8 @@ let INBOX_POGING=null;
 async function naarInbox(velden, files, sleutel){
   if(EIGENAAR===false) throw {code:"invalid_argument"};
   if(!INBOX_POGING||INBOX_POGING.sleutel!==sleutel||files.length) INBOX_POGING={sleutel, id:nieuwId()};
-  const ref=DB.collection("inbox").doc(INBOX_POGING.id);
+  const poging=INBOX_POGING; /* Codex #105: een gelijktijdige andere verzending kan INBOX_POGING intussen leegmaken */
+  const ref=DB.collection("inbox").doc(poging.id);
   /* Codex #83: de bestaanscontrole hoort bij elke poging, ook de automatische herhaling; mislukt die controle, dan
      niet schrijven (anders zou een tweede set de voortgang van de regie overschrijven met status "nieuw"). */
   const al=await metHerhaling(()=>ref.get());
@@ -1276,7 +1309,7 @@ async function naarInbox(velden, files, sleutel){
     await metHerhaling(async()=>{ if(!eerste){ const s=await ref.get(); if(s.exists) return; } eerste=false;
       await ref.set({ ...velden, bijlagen, status:"nieuw", verstuurd_op:new Date().toISOString() }); });
   }
-  INBOX_POGING=null;
+  if(INBOX_POGING===poging) INBOX_POGING=null; return poging.id;
 }
 /* Tegen dubbel versturen (Enter tijdens uploaden, dubbel tikken): één verzending tegelijk, en de sleutel van een
    verzonden bericht telt als "al in de inbox" tot de database het bericht terugmeldt. */
@@ -1290,13 +1323,24 @@ document.getElementById("inbox-form").addEventListener("submit", async e=>{
   if(/^Antwoord op mijn bericht[\s\S]*\):\s*$/.test(tekst) && !files.length){ zet("inbox-status","Typ eerst je antwoord achter de dubbele punt.","fout"); ta.focus(); return; }
   if(bevatGeheim(tekst)){ zet("inbox-status",GEHEIM_MELDING,"fout"); return; }
   if(!DB){ zet("inbox-status","Niet verbonden. Open het regiebord op claude.ai en probeer opnieuw.","fout"); return; }
-  const sleutel=sleutelVan(tekst);
+  /* Antwoord op een vraag van de regie: de context (vraag-id + voorvoegsel) wordt hier vastgelegd, vóór het versturen;
+     een klik op 'Beantwoorden' bij een andere vraag tijdens het versturen verandert dit antwoord niet (Codex #105).
+     De sleutel hoort bij déze vraag (id + vraag_op): hetzelfde antwoord op een vervolgvraag is een nieuw bericht. */
+  const ctx=ANTWOORD_OP&&tekst.startsWith(ANTWOORD_OP.voorvoegsel)?ANTWOORD_OP:null;
+  const vraagId=ctx?ctx.id:null;
+  const sleutel=vraagId?sleutelVan(tekst+"\n#"+vraagId+"@"+((S.inbox.find(x=>x._id===vraagId)||{}).vraag_op||"")):sleutelVan(tekst);
   if(tekst && !files.length && alInInbox(sleutel)){ zet("inbox-status","Dit bericht staat al in de inbox en wordt nog verwerkt.","fout"); return; }
   INBOX_BEZIG=true; knop.disabled=true; zet("inbox-status", files.length?"Bijlagen uploaden…":"Versturen…");
   try{
     const velden={ tekst, sleutel }; if(inboxSoort) velden.soort=inboxSoort; if(project!=="alle") velden.project=project;
     const gok=indeling(tekst); if(gok){ if(!velden.soort){ velden.soort=gok.soort; velden.soort_auto=true; } if(!velden.project){ velden.project=gok.project; velden.project_auto=true; } }
+    /* Koppel een antwoord aan de vraag, zodat de vraag meteen als beantwoord geldt. */
+    if(vraagId){ velden.antwoord_op_bericht=vraagId; velden.soort="antwoord"; delete velden.soort_auto; }
     await naarInbox(velden, files, sleutel); if(tekst) VERZONDEN.add(sleutel);
+    if(vraagId){ const op=new Date().toISOString(), kaal=tekst.slice(ctx.voorvoegsel.length).trim(); if(ANTWOORD_OP===ctx) ANTWOORD_OP=null;
+      LOKAAL_INBOX_ANTWOORD.set(vraagId,{op, tekst:kaal}); plan();
+      /* Ook op de vraag zelf vastleggen; lukt dat niet, dan telt het gekoppelde antwoordbericht (dat is al opgeslagen). */
+      try{ await metHerhaling(()=>DB.collection("inbox").doc(vraagId).update({beantwoord_op:op, laatste_antwoord:kaal})); }catch(e){} }
     ta.value=""; GEPLAKT.length=0; toonBestanden(); inboxSoort=null; tekenSoortchips();
     zet("inbox-status","Verzonden en opgeslagen"+(velden.soort_auto||velden.project_auto?", ingedeeld bij "+(velden.project==="Regiebord"?"Regiebord zelf":velden.project)+" ("+String((SOORTEN_IN.find(x=>x[0]===velden.soort)||[0,velden.soort])[1]).toLowerCase()+")":"")+". De regie bevestigt de ontvangst hieronder.","ok");
   }catch(err){
@@ -1317,7 +1361,7 @@ document.getElementById("mic").addEventListener("click",()=>{
 /* Volgorde: urgentie (prioriteit; laag getal = urgenter), dan de uiterste datum, dan sinds wanneer het wacht. */
 const LOKAAL_GEDAAN=new Map();
 function gemeld(w){ const l=LOKAAL_GEDAAN.get(w._id); return l!==undefined?l:!!w.gemeld_gereed; }
-function controleActies(){ return S.wacht.filter(w=>w.status!=="afgehandeld"&&afgerond(w)&&!nietMeerNodig(w)&&inProject(w)); }
+function controleActies(){ return S.wacht.filter(w=>inBeeld(w)&&afgerond(w)&&!nietMeerNodig(w)&&inProject(w)); }
 let toastTimer=null;
 function toon(tekst, ongedaan, fout){
   const t=document.getElementById("toast"); document.getElementById("toast-tekst").textContent=tekst; t.className="toast"+(fout?" fout":""); t.hidden=false;
@@ -1347,16 +1391,24 @@ async function zetGedaan(w, aan){
    regie een melding terugzet). */
 function ruimLokaalOp(){
   for(const [id,aan] of LOKAAL_GEDAAN){ const w=S.wacht.find(x=>x._id===id); if(!w||!!w.gemeld_gereed===aan) LOKAAL_GEDAAN.delete(id); }
+  for(const id of [...LOKAAL_INBOX_ANTWOORD.keys()]){ const b=S.inbox.find(x=>x._id===id); if(!b||b.beantwoord_op||S.inbox.some(x=>x.antwoord_op_bericht===id)) LOKAAL_INBOX_ANTWOORD.delete(id); }
   for(const [id,a] of LOKAAL_ANTWOORD){ const w=S.wacht.find(x=>x._id===id); if(!w||(w.antwoord_op&&w.antwoord===a.tekst)) LOKAAL_ANTWOORD.delete(id); }
 }
 /* Opeenvolgende stappen: een actie met `na` (id van de vorige stap) verschijnt pas als die vorige is afgehandeld. */
 function klaarVoor(w){ if(!w.na) return true; const v=S.wacht.find(x=>x._id===w.na); return !v || v.status==="afgehandeld"; }
 /* `stap`: akkoord (jij moet iets doen) · uitvoering (akkoord gegeven, loopt) · mislukt · klaar. */
-function loopt(w){ return (w.stap==="uitvoering" && !w.jouw_invoer) || beantwoord(w); }
+/* Codex #105: een openstaande vervolgvraag (vraag_op zonder antwoord daarna) gaat voor op stap "uitvoering". */
+function loopt(w){ return (w.stap==="uitvoering" && !w.jouw_invoer && !(w.vraag_op && !beantwoord(w))) || beantwoord(w); }
 /* Centraal antwoorden: een besluit met `keuzes` (of soort Besluit) beantwoord je hier; de regie stuurt het letterlijk door. */
 const LOKAAL_ANTWOORD=new Map();
 function antwoordVan(w){ return LOKAAL_ANTWOORD.get(w._id) || (w.antwoord_op?{tekst:w.antwoord,op:w.antwoord_op}:null); }
-function beantwoord(w){ return !!antwoordVan(w) && !w.antwoord_verwerkt; }
+/* Beantwoord blijft beantwoord, ook nadat de regie het antwoord heeft verwerkt (antwoord_verwerkt): de kaart staat dan
+   onder 'Wacht op anderen' tot de regie hem afsluit. Alleen een nieuwe vraag van de regie op dezelfde kaart (`vraag_op`
+   later dan het antwoord) zet hem weer open; meestal maakt de regie daarvoor een nieuwe kaart. */
+/* Codex #105: eigen naam; tijdVan() is de bestaande klokweergave (hh:mm) van de historie. */
+function msVan(iso){ const d=parse(iso); return d?d.getTime():0; }
+function nieuwereVraag(d, antwoordOp){ return !!(d.vraag_op && msVan(d.vraag_op)>msVan(antwoordOp)); }
+function beantwoord(w){ const a=antwoordVan(w); return !!a && !nieuwereVraag(w, a.op); }
 function kanAntwoorden(w){ return !altijdMens(w) && ((Array.isArray(w.keuzes)&&w.keuzes.length>0) || w.soort==="Besluit"); }
 /* De soort is de indeling van de regie. Valt die onder ALTIJD_MENS, dan is het nooit via het bord te beantwoorden,
    ook niet als er `keuzes` of een lager `niveau` bij staan. */
@@ -1379,9 +1431,10 @@ async function stuurAntwoord(w, tekst){
     try{
       if(EIGENAAR===false) throw {code:"invalid_argument"};
       /* Vóór een (her)poging: staat dit antwoord er al? Dan niet opnieuw schrijven (de regie stuurt het nooit dubbel). */
-      /* Codex #83: een mislukte controlelezing stopt de poging (geen schrijfactie zonder bevestiging). */
+      /* Codex #83: een mislukte controlelezing stopt de poging (geen schrijfactie zonder bevestiging).
+         Codex #105: na een vervolgvraag (vraag_op na het oude antwoord) telt hetzelfde antwoord als nieuw. */
       await metHerhaling(async()=>{ const s=await ref.get(); const d=s.exists?s.data():null;
-        if(d && d.antwoord===tekst && d.antwoord_op) return; await ref.update({antwoord:tekst, antwoord_op:op, antwoord_verwerkt:false}); });
+        if(d && d.antwoord===tekst && d.antwoord_op && !nieuwereVraag(d, d.antwoord_op)) return; await ref.update({antwoord:tekst, antwoord_op:op, antwoord_verwerkt:false}); });
       toon("Antwoord opgeslagen; de regie zet het binnen 5 minuten letterlijk door naar de sessie.", ()=>trekAntwoordIn(w));
     }catch(e){ LOKAAL_ANTWOORD.delete(w._id); plan(); toon("Niet opgeslagen; je antwoord staat weer open. "+foutUitleg(e), null, true); }
   });
@@ -1415,7 +1468,13 @@ function antwoordBlok(w, compact){
   else box.append(rij);
   return box;
 }
-function lopendeActies(){ return S.wacht.filter(w=>w.status!=="afgehandeld"&&loopt(w)&&inProject(w)); }
+/* Fase-afhankelijk (13 dec): een actie met status "geparkeerd" (+ `startvoorwaarde`, `werkpakket`) is nog niet aan de orde,
+   bijvoorbeeld KvK, abonnementen of marketing vóór de commerciële fase. Ze staat alleen in de ingeklapte lijst
+   "Later (met startvoorwaarde)"; de regie zet de status terug op open zodra de voorwaarde is gehaald. */
+function wachtOpStart(w){ return w.status==="geparkeerd"; }
+function inBeeld(w){ return w.status!=="afgehandeld" && !wachtOpStart(w); }
+function laterActies(){ return S.wacht.filter(w=>wachtOpStart(w)&&inProject(w)).sort((a,b)=>String(a.werkpakket||"").localeCompare(String(b.werkpakket||""))||String(titelVan(a)).localeCompare(String(titelVan(b)))); }
+function lopendeActies(){ return S.wacht.filter(w=>inBeeld(w)&&loopt(w)&&inProject(w)); }
 /* Parkeren: een actie verdwijnt tot `geparkeerd_tot` uit je lijst en komt daarna vanzelf terug. Parkeren is uitstellen,
    nooit een akkoord. Parkeren tot een mijlpaal of afhankelijkheid (`geparkeerd_tot_voorwaarde`) bewaakt de regie. */
 /* Met een datum beslist die datum (ook bij parkeren tot een mijlpaal: dan is het de mijlpaaldatum).
@@ -1462,9 +1521,9 @@ function parkeerKnop(w){
   const x=el("button","gedaan","Parkeer…"); x.type="button"; x.title="Tot een datum, mijlpaal of afhankelijkheid"; x.addEventListener("click",()=>openParkeer(w));
   f.append(m,v,x); return f;
 }
-function geparkeerdeActies(){ return S.wacht.filter(w=>w.status!=="afgehandeld"&&!afgerond(w)&&!nietMeerNodig(w)&&inProject(w)&&geparkeerd(w)); }
+function geparkeerdeActies(){ return S.wacht.filter(w=>inBeeld(w)&&!afgerond(w)&&!nietMeerNodig(w)&&inProject(w)&&geparkeerd(w)); }
 function openActies(){
-  return S.wacht.filter(w=>w.status!=="afgehandeld"&&!afgerond(w)&&!nietMeerNodig(w)&&klaarVoor(w)&&!loopt(w)&&inProject(w)&&!geparkeerd(w)).sort((a,b)=>
+  return S.wacht.filter(w=>inBeeld(w)&&!afgerond(w)&&!nietMeerNodig(w)&&klaarVoor(w)&&!loopt(w)&&inProject(w)&&!geparkeerd(w)).sort((a,b)=>
     (a.prioriteit??9)-(b.prioriteit??9) ||
     String(a.uiterlijk_iso||"9999").localeCompare(String(b.uiterlijk_iso||"9999")) ||
     String(a.sinds||"").localeCompare(String(b.sinds||"")));
@@ -1579,8 +1638,8 @@ function tekenLoopt(){
   for(const w of l){ const li=el("li","actie u-laag"); li.dataset.id="l:"+(w._id||""); li.append(el("span","urg"));
     const mid=el("div"); mid.style.minWidth="0"; mid.append(el("div","wat",titelVan(w)));
     const a=beantwoord(w)?antwoordVan(w):null;
-    if(a){ mid.append(el("div","wanneer","Jouw antwoord ("+(relatief(a.op)||"zojuist")+"): “"+a.tekst+"” · de regie stuurt het door naar de sessie"));
-      if(DB&&w._id){ const u=el("button","gedaan","Antwoord intrekken"); u.type="button"; u.style.marginTop="4px"; u.addEventListener("click",()=>trekAntwoordIn(w)); mid.append(u); } }
+    if(a){ mid.append(el("div","wanneer","Jouw antwoord ("+(relatief(a.op)||"zojuist")+"): “"+a.tekst+"” · "+(w.antwoord_verwerkt?"doorgestuurd naar de sessie; de regie sluit dit af":"de regie stuurt het door naar de sessie")));
+      if(DB&&w._id&&!w.antwoord_verwerkt){ const u=el("button","gedaan","Antwoord intrekken"); u.type="button"; u.style.marginTop="4px"; u.addEventListener("click",()=>trekAntwoordIn(w)); mid.append(u); } }
     else mid.append(el("div","wanneer kortuitleg","Akkoord gegeven · loopt"+(w.loopt_tekst?(" · "+w.loopt_tekst):"")));
     li.append(mid); ul.append(li); }
 }
@@ -1613,6 +1672,10 @@ function tekenControle(){
   const ul=document.getElementById("controle"); ul.replaceChildren(); for(const w of c) ul.append(actieRij(w));
   const g=geparkeerdeActies(); document.getElementById("geparkeerd-blok").hidden=!g.length; document.getElementById("n-geparkeerd").textContent=g.length;
   const ug=document.getElementById("geparkeerd"); ug.replaceChildren(); for(const w of g) ug.append(actieRij(w));
+  const lt=laterActies(); document.getElementById("later-blok").hidden=!lt.length; document.getElementById("n-later").textContent=lt.length;
+  const ul2=document.getElementById("later"); ul2.replaceChildren();
+  for(const w of lt){ const li=el("li","kort later"); li.dataset.id="lt:"+(w._id||""); const kop=el("div","wat"); if(w.werkpakket) kop.append(el("span","pil tp",w.werkpakket)," "); kop.append(titelVan(w)); li.append(kop);
+    li.append(el("div","meta",w.startvoorwaarde?"Start zodra: "+w.startvoorwaarde:"Nog niet aan de orde; de regie zet hem terug zodra het zover is.")); ul2.append(li); }
 }
 /* Niet opnieuw tekenen zolang er ergens onopgeslagen invoer staat (ook zonder focus, bijvoorbeeld tijdens het kiezen
    van een foto op de iPhone): een eigen antwoord, een gewijzigde testopmerking of een gekozen schermafdruk. */
@@ -1647,6 +1710,8 @@ function afgerondSinds(ms){ const grens=Date.now()-ms; return S.historie.filter(
 function tekenDagstart(){
   const m=S.meta||{}; const open=openActies(); const nu=new Date();
   document.getElementById("dagchip").textContent="Dagstart · "+new Intl.DateTimeFormat("nl-NL",{timeZone:TZ,weekday:"long",day:"numeric",month:"long"}).format(nu);
+  /* Huidige fase van het masterplan (meta/stand.fase_masterplan, 1–6, + fase_masterplan_naam), door de regie gezet. */
+  const fc=document.getElementById("fasechip"); const fn=m.fase_masterplan; fc.hidden=!fn; fc.textContent=fn?"Fase "+fn+(m.fase_masterplan_naam?" · "+m.fase_masterplan_naam:""):"";
   const t=document.getElementById("dagtitel");
   t.textContent=!S.geladen?"De stand wordt geladen…":open.length?(open.length===1?"Eén actie wacht op jou":open.length+" acties wachten op jou"):"Je hoeft nu niets te doen";
   const z=document.getElementById("dagzin"); z.textContent=m.dag_samenvatting||m.schema_toelichting||(S.geladen?"De regie vult de samenvatting van vandaag in bij de ochtendronde.":"");
@@ -2838,7 +2903,7 @@ tekenLegenda(); tekenSoortchips(); plaatsAssistent(); tabUitHash(); tekenAlles()
     db.doc(pad).onSnapshot(s=>{ S[sleutel]=s.exists?s.data():null; plan(); }, ()=>{});
   for(const c of ["pakketten","speerpunten","wacht","migraties","historie","mijlpalen","inbox","acceptatie"])
     db.collection(c).onSnapshot(q=>{ klaar(); S[c]=q.docs.map(d=>({...d.data(), _id:d.id}));
-      if(c==="wacht"){ ruimLokaalOp(); ruimVoortgangOp(); }
+      if(c==="wacht"){ ruimLokaalOp(); ruimVoortgangOp(); } else if(c==="inbox") ruimLokaalOp();
       if(c==="inbox") for(const k of [...VERZONDEN]) if(S.inbox.some(b=>b.sleutel===k)) VERZONDEN.delete(k);
       plan(); }, fout);
   /* Regietijd: alleen de eigenaar wordt gemeten (de pagina kan ook door anderen worden bekeken). */
