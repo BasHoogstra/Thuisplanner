@@ -40,8 +40,9 @@ afwijking dan eerst.
   volgen als update (mijlpaal 1b). Op 28 oktober 2026 is Mijn spullen & Documenten (besluit 17) toegevoegd als
   mijlpaal 2d, in ontwikkeling. Stap 2.10 hieronder (Huisplan-spoor) gaat daarin op voor Thuisplanner.
 - **Bijgewerkt op 4 november 2026:** Plannen (besluit 18) als mijlpaal 2e, eerst alleen als demo.
-- 📝 **Voorstel van 13 december 2026:** Masterplan 2027 (TP-01 t/m TP-13) ingepast; zie "Masterplan 2027" hieronder.
-  Geldt pas na een besluit van de producteigenaar.
+- **Bijgewerkt op 13 december 2026:** Masterplan 2027 (TP-01 t/m TP-13) ingepast, en de adviezen B1–B8 van het
+  uitvoeringsplan zijn besloten (besluit 21). Zie "Masterplan 2027" hieronder. De agendakoppelingen (fase A) en de
+  streefdatum van de publieke lancering zijn daarop aangepast.
 - **Status:** volgens `CHANGELOG.md`.
 
 **Legenda**
@@ -189,7 +190,7 @@ privacy en veiligheid gaan voor de datum: liever iets minder functies dan half w
 | 2d. Mijn spullen & Documenten (besluit 17) | **In ontwikkeling** sinds 28 oktober 2026, met hoge prioriteit; **bedoeld voor bèta 1** (3–5 gezinnen), mits beveiliging, documentopslag, huishoudrechten, verwijderprocedure en tests aantoonbaar in orde zijn. Is de functie dan nog niet veilig of stabiel genoeg, dan start bèta 1 zonder deze functie. | Aankoopdossiers en documenten, gekoppeld zonder duplicaten; PDF- en foto-invoer met handmatige correctie; zoeken en vragen via de + ("Welk modelnummer heeft onze vaatwasser?"); een demoflow met een verzonnen vaatwasser. Wordt lokaal gebouwd in een eigen worktree (`Thuisplanner-spullen`), met de echte opslag direct veilig ontworpen (privé-bucket per huishouden, RLS, bestandscontrole, verwijderen en back-up). Een migratie, bucket of uitrol alleen na een eigen akkoord; de bestaande onderdelen en de bèta-voorbereiding blijven ongemoeid. Uitwerking: `docs/thuisplanner-spullen-documenten.md`. |
 | 2e. Plannen (besluit 18) | **Demo: na een eigen akkoord**, zonder bèta-belofte en zonder 1b, bèta 1 of Maaltijden te vertragen. **Echte versie: niet vóór bèta 1**, na KG-5E licht, op zijn vroegst bij 2c. *Bijgewerkt 11 november 2026 (aanvulling op besluit 18): de echte versie hoort in de gezinsbèta, na KG-5E licht; v1 met één verantwoordelijke en zonder bijlagen, online achter `VITE_PLANNEN`.* | Demo: plannen met taken, voortgang, optionele onderdelen, meer verantwoordelijken en nagespeelde bijlagen; plan-taken zonder datum in een inklapbare groep in de Agenda. Alleen in de demomodus, niet op staging. Plek: **voorlopig onder Meer**, te evalueren na gebruikerstesten. ⛔ De gates "Plannen" en "Meerdere verantwoordelijken". Uitwerking: `docs/thuisplanner-plannen.md`. |
 | 2c. Bèta 2 | **Vanaf week 10**, gefaseerd | Minimale herinneringen (na de pushproef), huishoudkennis en contacten met verjaardagen, slimme projecten (sjablonen, en AI na de kwaliteitsproef; ze komen terecht in Plannen, mijlpaal 2e), Instagram-tekst plakken, Agenda-stap 5–7, Vandaag versie 2 |
-| 3. Publieke lancering | **Streefdatum begin juni 2027** (vroegst eind mei 2027), zodra de eisen zijn gehaald. *Bijgewerkt 25 november 2026 (besluit scenario 2). Tweerichting met Apple, Google en Outlook is een eis voor de lancering (zie "Agendakoppelingen en hybride app" en "Planning publieke lancering"); de eerdere inschatting week 12–16 vervalt.* | Een productieproject met back-ups, export en account verwijderen in de app, quota, een externe review van het inloggen, privacyverklaring en voorwaarden, monitoring, een eigen domein zonder Access, en een privé-repository of licentie |
+| 3. Publieke lancering | ✏️ **Na de productvalidatie**; herbeoordeling van de datum rond 1 februari 2027 (besluit 21, B4, 13 december 2026). De streefdatum "begin juni 2027" vervalt, omdat de KvK geparkeerd is (B-l5). *Bijgewerkt 25 november 2026 (besluit scenario 2). Tweerichting met Apple, Google en Outlook is een eis voor de lancering (zie "Agendakoppelingen en hybride app" en "Planning publieke lancering"); de eerdere inschatting week 12–16 vervalt.* | Een productieproject met back-ups, export en account verwijderen in de app, quota, een externe review van het inloggen, privacyverklaring en voorwaarden, monitoring, een eigen domein zonder Access, en een privé-repository of licentie |
 
 **Bewust later:** offline werken, abonnementen (F10), co-ouderschap (besluit 12), de import vanuit Huisplan, en
 Instagram-video of -beeldherkenning (pas na een proef die laat zien dat het mag en werkt).
@@ -331,6 +332,11 @@ december 2026 niet:** vóór de start alleen besluiten en aanvragen door de prod
   pushtokens. App Store-privacylabels, privacymanifest en Play Data safety.
 - **Gratis of Premium:** uitgesteld.
 
+✏️ **Aangepast op 13 december 2026 (besluit 21, B3):** fase A begint op **maandag 4 januari 2027** in plaats van 16
+december. Het Google-prototype in de kerstweek vervalt, zolang het Google-project geparkeerd is. Tweerichting met
+Apple, Google en Outlook blijft een eis voor de lancering. De oorspronkelijke tekst hieronder blijft staan als
+achtergrond.
+
 **Start agendawerk, beperkt (besluit van de producteigenaar, 25 november 2026: "Ja, start agendawerk beperkt op 16
 december"):** fase A begint op **16 december 2026** met één sessie, alleen lokaal; geen migratie op staging vóór ±11
 januari 2027. Het Google-prototype draait in de kerstweek intern op staging (uitrol met een eigen akkoord). De
@@ -370,6 +376,9 @@ ingekort.
 | **2. Maximaal verantwoord parallel (5 sessies, Codex-reviews) — gekozen** | **±begin mei 2027** | **±eind mei** | **±eind mei – begin juni 2027** |
 | 3. Versneld met een iOS-specialist (betaald) | ±eind april 2027 | ±half mei | ±half – eind mei 2027 |
 
+- ✏️ **Aangepast op 13 december 2026 (besluit 21, B4):** de streefdatum begin juni 2027 vervalt, omdat de KvK
+  geparkeerd is (B-l5). De lancering volgt na de productvalidatie, met een herbeoordeling rond 1 februari 2027, samen
+  met B-l3 hieronder. De scenario's blijven staan als rekenbasis.
 - **Werkplan: scenario 2**, streefdatum voor de publieke lancering **begin juni 2027**, vroegst eind mei (B-l1).
 - **Terugval:** valt de EventKit-proef in januari tegen, dan beslist de producteigenaar rond **1 februari 2027** over het
   inhuren van een iOS-specialist (B-l3; kosten met een eigen akkoord).
@@ -395,14 +404,15 @@ ingekort.
 - Elke commit, migratie, account, kostenpost en uitrol houdt een afzonderlijk akkoord. Uitwerking:
   `lanceringsscenarios-agenda.md` (notitiemap van de regie).
 
-### 📝 Masterplan 2027: werkpakketten TP-01 t/m TP-13 (voorstel, 13 december 2026)
+### Masterplan 2027: werkpakketten TP-01 t/m TP-13 (besluit van de producteigenaar, 13 december 2026)
 
 Op 13 december 2026 heeft de producteigenaar het "Thuisplanner Masterplan 2027" (versie 1.0) als centrale
 productstrategie aanvaard. Het masterplan beschrijft de volledige ambitie, maar is geen opdracht om alles direct te
 starten: toekomstig werk heeft een startvoorwaarde (bericht van de producteigenaar, 13 december).
 
-**Deze sectie is een voorstel.** Ze geldt pas na een besluit van de producteigenaar over de beslispunten B1–B8. Tot dan
-gaan het Productkompas, de besluiten 1–20 en de secties hierboven voor. Het volledige uitvoeringsplan staat in
+**Besloten op 13 december 2026:** de producteigenaar nam alle adviezen B1–B8 van het uitvoeringsplan over ("Uitvoeringsplan:
+ik neem alle adviezen B1–B8 over.", via het regiebord); vastgelegd als besluit 21. Het Productkompas en de besluiten
+1–20 blijven leidend. De streefdata in de tabel zijn streefdata, geen harde deadlines. Het volledige uitvoeringsplan staat in
 `docs/thuisplanner-masterplan-2027-uitvoeringsplan.md`: botsingen, aansluiting op het bestaande werk, en per pakket de
 status, uitvoerder, afhankelijkheden, acceptatiecriteria en het opleveringsmoment.
 
@@ -426,7 +436,7 @@ wordt niet meer gebruikt. De verhuizing van staging naar de bèta-omgeving is ee
 | TP-12 | Regiebord en AI-samenwerking | P1 | Proces (geen app-stap) | Lynn en Loïs als prototype 21 december; meting van de regietijd tot 10 januari |
 | TP-13 | Commerciële voorbereiding | P3 | Mijlpaal 3 (publieke lancering), fase 4.5 | KvK-onderzoek 18 december; marktonderzoek na de productvalidatie (vroegst half februari 2027) |
 
-**Voorgestelde wijzigingen in deze roadmap (alleen na een besluit):**
+**Besloten wijzigingen in deze roadmap (besluit 21):**
 - **B3:** tweerichting blijft een eis voor de lancering. Fase A van de agendakoppelingen begint op 4 januari 2027 in
   plaats van 16 december. Het Google-prototype in de kerstweek vervalt, zolang het Google-project geparkeerd is.
 - **B4:** de streefdatum "begin juni 2027" voor de publieke lancering (scenario 2) vervalt, nu de KvK geparkeerd is

@@ -1,8 +1,10 @@
-# Masterplan 2027: geïntegreerd uitvoeringsplan (voorstel, 13 december 2026)
+# Masterplan 2027: geïntegreerd uitvoeringsplan (besloten, 13 december 2026)
 
-📝 **Voorstel.** Dit plan geldt pas na een besluit van de producteigenaar. Het verandert niets aan
-`PRODUCT_PRINCIPLES.md`, `docs/productkompas-beslissingen.md` of de gates. Er volgt geen merge, uitrol of
-databasewijziging uit.
+**Besloten op 13 december 2026.** De producteigenaar nam alle adviezen B1–B8 over ("Uitvoeringsplan: ik neem alle
+adviezen B1–B8 over.", via het regiebord, 13 december 2026 14:43). Het besluit staat als besluit 21 in
+`docs/productkompas-beslissingen.md`. `PRODUCT_PRINCIPLES.md` en de gates veranderen niet. Het besluit geldt voor de
+productkeuzes, niet als akkoord voor een commit, merge, uitrol of databasewijziging; die houden elk een eigen akkoord.
+B8 (de zichtbaarheid van het regiebord) voert Bas zelf uit.
 
 - **Bron:** "Thuisplanner Masterplan 2027" versie 1.0 van Bas (13 december 2026, regiebord `inbox/imxljaxpredhkso`).
   Daarnaast zijn de aanvullingen van dezelfde ochtend verwerkt:
@@ -352,6 +354,8 @@ TP-01 moet vóór 18 december op staging staan.
 | 6–12 (vanaf 18 jan) | TP-08-ontwerp (maart); TP-13-markt (vanaf half februari) | De realisatie van UX 2.0 (fase 4); TP-05 stap 1 en TP-07 S1–S3 | Weekreview; besluit ±1 februari over de lancering (B4) en de iOS-specialist |
 
 ## 5. Eén beslismoment voor Bas
+
+**Uitkomst (13 december 2026):** alle adviezen B1–B8 overgenomen. Bij B8 wijzigt Bas de deelinstelling zelf.
 
 Antwoord kan met één zin, bijvoorbeeld "Alle adviezen B1–B8", of per punt anders. Dit staat los van het beslispakket
 K1–K5 voor de verhuizing (#104). Dat pakket is urgenter: uiterlijk di 15 december.
