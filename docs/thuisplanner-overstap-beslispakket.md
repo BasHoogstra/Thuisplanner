@@ -65,7 +65,7 @@ een nieuwe functie-uitrol nodig om de testomgeving gelijk te trekken. Dat is akk
 
 | # | Wat | Advies |
 | --- | --- | --- |
-| V8 | Privacyverklaring met bedrijfsgegevens, DPA Supabase, feedbackkanaal | Vóór het **tweede** gezin (januari), niet vóór de verhuizing. Dat wachten hangt aan de KvK-inschrijving. |
+| V8 | Privacyverklaring, verwerkersovereenkomsten, feedbackkanaal | Vóór het **tweede** gezin (januari), niet vóór de verhuizing. Hangt niet aan de KvK (zie E-4a/E-4b, §9b). |
 | V10 | Onboardingtest met een nieuwe gebruiker | Vóór het tweede gezin. Bas en Sanne kennen de app al. |
 | V6 | Verwijderen op verzoek, AVG-inzage | Het gereedschap is klaar (P4). De herstelkeuze A is genomen. Niets meer te doen vóór de verhuizing. |
 
@@ -194,7 +194,8 @@ rest. Dit is een voorbereiding, geen akkoord.
 | E-1 | Het scheidingsscript uitbreiden met `account_preferences`, met tegenproef. Hetzelfde later voor de meldingentabellen van #99. | bèta-integrator (Draft PR) | vóór bundel V |
 | E-2 | Het scheidingsscript online op de bèta, met twee testhuishoudens. Dat gebeurt in bundel V; daarna opnieuw na elke nieuwe migratie vóór er een gezin bij komt. | bèta-integrator, met akkoord | bundel V, en per migratie |
 | E-3 | Tweede 8-dagenproef op de bèta groen (besluit van 26 november) | Bas en Sanne | vanaf de verhuizing, 8 dagen |
-| E-4 | V8: privacyverklaring met bedrijfsgegevens gepubliceerd; DPA's van Supabase en Cloudflare; "Feedback of hulp" in Meer | Bas (KvK, gegevens), P6 | vóór 11 januari |
+| E-4a | V8: privacyverklaring gepubliceerd, met **Bas als natuurlijk persoon** als verwerkingsverantwoordelijke (naam en een contactadres per mail; een woonadres is daarvoor niet nodig), plus "Feedback of hulp" in Meer. **Niet afhankelijk van de KvK** (voorlopige toets hieronder; de juridische toets volgt uit TP-13) | Bas (naam, mailadres), P6 | vóór 11 januari |
+| E-4b | Verwerkersovereenkomsten met Supabase, Cloudflare en Lettermint, vastgelegd op naam van de rekeninghouder. Staat los van de KvK en blijft een voorwaarde | Bas | vóór 11 januari |
 | E-5 | V10: onboardingtest met één nieuwe gebruiker van buiten het gezin | Bas | vóór 11 januari |
 | E-6 | O6 met de bèta-specifieke punten: `schema_versie()` openbaar, de technische hostnamen afgeschermd, en Access uit op `app` | Bas | vóór 11 januari |
 | E-7 | Per gezin: een adres op de testerslijst (`testers.sql`), uitleg voor testers, de partner via een uitnodiging, `huishouden_open` uit | bèta-integrator en Bas | per gezin |
@@ -202,6 +203,13 @@ rest. Dit is een voorbereiding, geen akkoord.
 | E-9 | Verwijderen op verzoek en AVG-inzage aantoonbaar op de bèta (V6: de proef op de bèta) | bèta-integrator | bundel V |
 | E-10 | **Feedback- en incidentprocedure** (vrijgavevoorwaarde, Masterplan 2027 TP-10/TP-11): "Feedback of hulp" in Meer en een vast adres; wie reageert en hoe snel; wat een incident is (storing, datalek, gegevens kwijt); de eerste stappen, inclusief de meldplicht bij de AP binnen 72 uur bij een datalek; hoe gezinnen worden geïnformeerd. Vastgelegd in één kort document, vóór het eerste externe gezin | bèta-integrator (concept), Bas (vaststellen) | vóór 11 januari |
 | E-11 | **Gecontroleerde back-up en herstelproef** (vrijgavevoorwaarde): de hersteloefening van bundel V (V9, mét bestanden) met een vastgelegde uitslag (wat is teruggezet, hoe lang het duurde, wat ontbrak); laag 3 buiten Supabase (de versleutelde USB-kopie); en een afspraak hoe vaak de proef wordt herhaald | bèta-integrator en Bas | bundel V; herhaling vóór 11 januari |
+
+**Voorlopige toets: is de KvK nodig voor de besloten, gratis bèta?** (bèta-integrator, 13 december; geen juridisch advies, de toets van TP-13 gaat voor)
+
+- *AVG:* de privacyverklaring moet de identiteit en contactgegevens van de verwerkingsverantwoordelijke noemen (art. 13 lid 1 sub a). Dat mag een natuurlijk persoon zijn; de AVG vraagt geen KvK-nummer. De huishoudelijke uitzondering geldt niet, want het gaat om gegevens van andere gezinnen. De AVG-plichten (verklaring, verwerkersovereenkomsten, register, datalekprocedure E-10) gelden dus hoe dan ook, met of zonder KvK.
+- *Handelsregister en informatieplicht (art. 3:15d BW):* die gelden voor een onderneming. Of een gratis, besloten bèta met het oog op een latere commerciële lancering al een onderneming is, is de open juridische vraag voor TP-13. Is het antwoord ja, dan komen de KvK-gegevens erbij; de rest van E-4a verandert niet.
+- *Technisch:* geen reden gevonden. De bèta-inrichting (Supabase, Cloudflare, Lettermint) en de app vragen geen KvK-nummer. Of Supabase en Lettermint hun verwerkersovereenkomst ook aan een particuliere rekeninghouder geven, controleert Bas in het dashboard (E-4b); dat is een vraag over de leverancier, niet over de KvK.
+- *Gevolg:* de KvK is **geen blokkade** voor de verhuizing of voor de gezinnen op 11 januari, tenzij TP-13 iets anders vindt. KvK, D-U-N-S en het Google-project blijven bij de lancering (TP-13).
 
 **Datum.** Gezinnen op **11 januari** blijft haalbaar bij een verhuizing op 21 december. Bij een verhuizing op 4 januari
 wordt het 18 januari: dan moet de tweede 8-dagenproef nog lopen.
