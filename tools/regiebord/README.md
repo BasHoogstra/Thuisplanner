@@ -75,6 +75,10 @@ Lynn (regie, blauw) en Loïs (resultaten, mintgroen) vervangen de projectassiste
 Overzicht; het tabblad Assistent is weg (`#assistent` opent het Overzicht). Ze antwoorden via `sample` met de actuele
 gegevens van het bord, inclusief open acties met id, onderdelen, sessies en je eigen inboxberichten.
 
+- **Gesprek**: de instructie komt uit het prototype (v2.3), getest met de echte Claude. Lynn redeneert en adviseert,
+  Loïs analyseert en duidt. Ze herhalen geen bordtekst of codes, markeren zinnen met Feit, Aanname of Advies (als label
+  in de bel) en stellen zelf een vervolgvraag. Een laatste regel `Vervolg: a | b | c` wordt knoppen onder het gesprek;
+  die regel wordt niet getoond, uitgesproken of bewaard. Het gesprek stuurt de laatste zes rondes mee.
 - **Alleen de eigenaar**: anders geen gesprek, geen terugkoppeling en geen illustraties (dan alleen initialen). De
   gezichten komen uit de bijlagen van het bord (`/_blob/…`); er komt geen beeld in deze repository.
 - **Opdrachten**: Claude zet met `stel_opdracht_voor` hoogstens een concept klaar. Pas na "Verstuur naar de regie"

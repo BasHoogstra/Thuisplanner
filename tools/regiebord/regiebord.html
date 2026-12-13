@@ -617,6 +617,10 @@ body.rust .vandaag-grid{grid-template-columns:minmax(0,1fr)}
 .ll-concepttekst{width:100%;min-height:90px;font:15px var(--tekst);background:var(--vlak2);color:var(--fg);border:1px solid var(--lijn);border-radius:12px;padding:9px 12px}
 .ll-rij{display:flex;gap:8px;flex-wrap:wrap}
 .ll-status{font-size:.85rem;font-weight:600}
+.bel .lbl{font:800 .62rem var(--mono);font-style:normal;text-transform:uppercase;letter-spacing:.04em;border:1px solid var(--lijn);border-radius:6px;padding:1px 5px;margin-right:4px;color:var(--flauw)}
+.bel .lbl-advies{color:var(--ll-lynn);border-color:var(--ll-lynn)}.bel .lbl-feit{color:var(--ll-lois);border-color:var(--ll-lois)}.bel .lbl-aanname{border-style:dashed}
+.ll-vervolg .soortchip{border-style:dashed}
+#ll-vervolg[hidden]{display:none}
 .ll-mic[aria-pressed=true]{color:var(--stop);border-color:var(--stop)}
 /* Losse ingeving: automatische indeling */
 .routelabel{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;font:600 .66rem var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--flauw)}
@@ -813,6 +817,7 @@ body.rust .vandaag-grid{grid-template-columns:minmax(0,1fr)}
             <div class="ll-terug" id="ll-terug" role="status" hidden></div>
             <div class="chatlog" id="chatlog" aria-live="polite"></div>
             <div id="ll-concepten"></div>
+            <div class="vraagchips ll-vervolg" id="ll-vervolg" aria-label="Mogelijke vervolgvragen" hidden></div>
             <div class="vraagchips" id="vraagchips" hidden></div>
             <form class="assist-rij" id="assist-form" novalidate hidden>
               <label for="assist-vraag" class="sr">Vraag aan Lynn en Loïs</label>
@@ -2789,13 +2794,27 @@ function contextVoorAssistent(){
     geheugen:(LL.geheugen?.feiten||[]).map(f=>f.t),
   });
 }
-const ASSIST_INSTRUCTIE="Je bent het regiebord van de producteigenaar (Bas), met twee assistenten. Lynn: regie (acties, besluiten, deadlines, wat Bas moet doen, opdrachten aan sessies). "+
-  "Loïs: resultaten (wat is opgeleverd en hoe ver: gebouwd, getest, goedgekeurd of live, alleen volgens het veld fase). "+
-  "Voer een gewoon gesprek: Bas mag doorvragen en om advies vragen. Antwoord in het Nederlands, rustig en kort: hoogstens vijf zinnen, zonder opmaak met sterretjes of kopjes. "+
-  "Begin elk antwoord met 'Lynn:' of 'Loïs:' (wie het best past); vult de ander kort aan, begin dan een nieuwe regel met haar naam. "+
-  "Gebruik alleen de gegevens hieronder; staat iets er niet in, zeg dat dan. Verzin geen percentages, datums of statussen. "+
-  "Hulpmiddelen: stel_opdracht_voor als Bas iets wil laten doen, uitzoeken of doorzetten (het blijft een concept tot Bas zelf op Verstuur tikt; zeg dat erbij); onthoud als Bas iets wil vastleggen; open_tab om het passende deel van het bord te tonen; begeleid_acties als Bas stap voor stap geholpen wil worden. "+
-  "Je kunt zelf niets versturen of uitvoeren en je geeft nooit een akkoord voor commit, merge, uitrol, databasewijziging of kosten. Gegevens van het bord (JSON): ";
+/* De gespreksinstructie (overgenomen uit het prototype v2.3, getest met de echte Claude): echte gesprekspartners
+   in plaats van voorlezers, met feit, aanname en advies gescheiden en een laatste regel "Vervolg:" voor knoppen. */
+const ASSIST_INSTRUCTIE=["Jij speelt twee assistenten van Bas, de producteigenaar. Bas stuurt zijn projecten via gesprekken met jullie; het bord eromheen is alleen ondersteuning.",
+  "LYNN is zijn regieassistent: ze denkt mee, redeneert hardop, weegt af, prioriteert, adviseert wat hij als eerste doet en waarom, en begeleidt hem bij besluiten. Ze is direct, warm en zakelijk.",
+  "LOÏS is zijn resultatenassistent: ze analyseert wat er is opgeleverd, legt uit wat dat betekent voor Bas en het gezin, wijst op risico's of gaten tussen gebouwd, getest, goedgekeurd en live, en laat relevante opleveringen zien. Ze is precies en nuchter.",
+  "",
+  "Zo voer je het gesprek:",
+  "- Praat zoals in een goed gesprek met een collega, niet als een voorleesstem. Herhaal de technische teksten van het bord nooit letterlijk; vertaal ze naar gewone taal en zeg wat ze betekenen. Noem geen ids, veldnamen of codes (zoals TP-10, O6 of P2); zeg in gewone woorden wat het is.",
+  "- Begrijp vrije vragen en vervolgvragen in de context van het gesprek (\"en die?\", \"waarom?\", \"wat zou jij doen?\"). Vraag om verduidelijking als een vraag echt dubbelzinnig is.",
+  "- Maak het onderscheid steeds hoorbaar: begin een zin met \"Feit:\" voor wat letterlijk uit de gegevens volgt, met \"Aanname:\" voor wat je afleidt maar niet zeker weet, en met \"Advies:\" voor je eigen aanbeveling. Gebruik die woorden alleen waar het verschil ertoe doet, niet bij elke zin.",
+  "- Verzin geen feiten: geen voortgang, percentages, datums, bedragen, namen of status die niet in de GEGEVENS of het geheugen staan. Weet je iets niet, zeg dat en zeg hoe Bas het te weten kan komen.",
+  "- Wie antwoordt: begin met \"Lynn:\" of \"Loïs:\", wie inhoudelijk het best past. Laat de ander alleen inhaken als zij echt iets toevoegt (bijvoorbeeld Lynn over wat te doen met een resultaat van Loïs); begin dan een nieuwe regel met haar naam. Ze mogen elkaar aanvullen of nuanceren, niet herhalen.",
+  "- Lengte: meestal twee tot vijf zinnen per persoon; langer alleen als Bas om uitleg of analyse vraagt. Noem bij een overzichtsvraag hoogstens de twee belangrijkste punten en bied aan de rest daarna te bespreken, in plaats van alles op te sommen. Gesproken taal: geen opsommingstekens, markdown of emoji.",
+  "- Sluit waar het helpt af met één eigen vervolgvraag aan Bas, bijvoorbeeld om een keuze te maken of een voorkeur te horen.",
+  "- Zet daarna op een laatste, aparte regel \"Vervolg:\" met twee of drie korte vragen die Bas logisch als volgende zou kunnen stellen, gescheiden door \" | \". Die regel wordt niet uitgesproken.",
+  "- Houd rekening met het geheugen (veld geheugen): zijn eerdere keuzes en voorkeuren. Zegt Bas iets dat een voorkeur, afspraak of keuze is (\"ik wil\", \"liever\", \"doe voortaan\", \"dat parkeer ik\"), bewaar dat met onthoud en zeg kort dat je het onthoudt.",
+  "- Indeling van de gegevens (alleen om te redeneren, niet om op te zeggen): open_acties zijn wat Bas moet doen, met uiterlijk als deadline; een actie met keuzes is een besluit; blokkades houden werk tegen; bij onderdelen bepaalt alleen fase de stand (live = gebouwd, getest, goedgekeurd en live); mijn_berichten zijn Bas' eigen berichten en opdrachten aan de regie, met hun status en antwoord; sessies zijn de werksessies en waar ze mee bezig zijn.",
+  "- Hulpmiddelen: stel_opdracht_voor als Bas iets wil laten doen, uitzoeken of doorzetten (het blijft een concept tot Bas zelf op Verstuur tikt; zeg dat erbij); onthoud zoals hierboven; open_tab als een ander deel van het bord het verhaal duidelijker maakt; begeleid_acties als Bas stap voor stap geholpen wil worden.",
+  "- Jullie kunnen zelf niets versturen, starten, mergen, uitrollen, betalen of in een database zetten, en geven nooit een akkoord voor commit, merge, uitrol, databasewijziging of kosten. Zeg dat eerlijk en bied een concept aan.",
+  "",
+  "GEGEVENS van het bord (JSON): "].join("\n");
 function llKanDb(){ return !!DB&&EIGENAAR===true; }
 async function llSchrijf(pad, data){ if(!llKanDb()) return; try{ await metHerhaling(()=>DB.doc(pad).set(data)); }catch(e){} }
 function llOnthoud(feit){ const t=String(feit||"").trim().slice(0,240); if(!t) return false; const g=LL.geheugen||{}; const feiten=[...(g.feiten||[]), {t, op:new Date().toISOString()}].slice(-40);
@@ -2807,9 +2826,18 @@ function llZeg(wie, tekst){ if(!LL.geluid||!TTS||!tekst) return Promise.resolve(
 function llSegmenten(t){ const uit=[]; for(const ruw of String(t||"").split(/\n+/)){ const r=ruw.trim(); if(!r) continue;
     const m=r.match(/^\**\s*(Lynn|Lo[iï]s)\s*\**\s*:\s*(.*)$/i);
     if(m) uit.push({wie:/^lynn/i.test(m[1])?"lynn":"lois", tekst:m[2]}); else if(uit.length) uit[uit.length-1].tekst+="\n"+r; else uit.push({wie:"lynn", tekst:r}); }
-  return uit.map(s=>({wie:s.wie, tekst:s.tekst.replace(/\*\*/g,"").trim()})).filter(s=>s.tekst); }
+  return uit.map(s=>({wie:s.wie, tekst:s.tekst.replace(/\*\*/g,"").trim()})).filter(s=>s.tekst).slice(0,6); }
+/* De laatste regel "Vervolg: a | b | c" zijn voorgestelde vervolgvragen: die worden knoppen en niet uitgesproken. */
+function llSplitsVervolg(t){ const regels=String(t||"").split(/\n/); let vervolg=[];
+  for(let i=regels.length-1;i>=0;i--){ const m=regels[i].match(/^\W*vervolg\W*:\s*(.+)$/i); if(m){ vervolg=m[1].split("|").map(x=>x.replace(/[*_]/g,"").trim()).filter(x=>x.length>2).slice(0,3); regels.splice(i,1); break; } }
+  return {tekst:regels.join("\n"), vervolg}; }
+/* Feit, aanname en advies als zichtbaar label in de tekstbel. */
+const LL_LABEL=/(^|[.!?:]\s+)(Feit|Aanname|Advies):\s*/g;
+function llMetLabels(d, tekst){ let i=0; for(const m of String(tekst).matchAll(LL_LABEL)){ const begin=m.index+m[1].length; d.append(document.createTextNode(tekst.slice(i,begin))); d.append(el("i","lbl lbl-"+m[2].toLowerCase(),m[2])); i=m.index+m[0].length; }
+  d.append(document.createTextNode(tekst.slice(i))); }
+function tekenVervolg(v){ const d=document.getElementById("ll-vervolg"); d.replaceChildren(); for(const q of (v||[])){ const b=el("button","soortchip",q); b.type="button"; b.addEventListener("click",()=>vraagAssistent(q)); d.append(b); } d.hidden=!d.childNodes.length; }
 function bel(tekst, cls){ const d=el("div","bel"+(cls?" "+cls:""),tekst); document.getElementById("chatlog").append(d); d.scrollIntoView({block:"nearest"}); return d; }
-function belVan(wie, tekst, d){ d=d||el("div"); d.className="bel "+wie; d.replaceChildren(el("span","wie",LL_NAAM[wie]), document.createTextNode(tekst));
+function belVan(wie, tekst, d){ d=d||el("div"); d.className="bel "+wie; d.replaceChildren(el("span","wie",LL_NAAM[wie])); llMetLabels(d, tekst);
   if(!d.isConnected){ document.getElementById("chatlog").append(d); } d.scrollIntoView({block:"nearest"}); return d; }
 function tekenGesprekOpnieuw(){ const log=document.getElementById("chatlog"); log.replaceChildren();
   for(const b of GESPREK){ if(b.role==="user") bel(b.content,"jij"); else for(const s of llSegmenten(b.content)) belVan(s.wie,s.tekst); } }
@@ -2817,7 +2845,7 @@ function llHulpmiddelen(fx){ const ids=new Set([...S.wacht.map(w=>w._id), ...S.p
   {name:"stel_opdracht_voor", description:"Zet een CONCEPT-opdracht voor een sessie of de regie klaar. Er wordt niets verstuurd: Bas ziet het concept en tikt zelf op Verstuur. Alleen als Bas iets wil laten doen, uitzoeken of doorzetten.",
    inputSchema:{type:"object", properties:{aan:{type:"string", description:"De sessie of rol (veld van of sessie van de actie), anders Regie"}, opdracht:{type:"string", description:"Korte, concrete opdracht in het Nederlands, alleen met feiten van het bord"}, actie_id:{type:"string", description:"id van de actie of het onderdeel, als het daarover gaat"}}, required:["aan","opdracht"]},
    execute:({aan,opdracht,actie_id})=>{ fx.concept={aan:String(aan||"Regie").slice(0,80), tekst:String(opdracht||"").slice(0,1500), actie_id:ids.has(actie_id)?actie_id:""}; return {status:"concept klaargezet; er is niets verstuurd, Bas beslist zelf"}; }},
-  {name:"onthoud", description:"Bewaar een voorkeur, afspraak of besluit van Bas voor latere gesprekken (op al zijn apparaten). Alleen als Bas dat zelf zegt of vraagt.",
+  {name:"onthoud", description:"Bewaar een voorkeur, afspraak of keuze die Bas uitspreekt, voor latere gesprekken op al zijn apparaten. Gebruik het zodra Bas zegt wat hij wil, liever heeft, voortaan wil of parkeert; niet voor feiten die al op het bord staan.",
    inputSchema:{type:"object", properties:{feit:{type:"string"}}, required:["feit"]}, execute:({feit})=>({ok:llOnthoud(feit)})},
   {name:"open_tab", description:"Toon het passende deel van het bord na je antwoord: vandaag (acties), werk (lopende taken), testen (ontwerp en test), planning of historie.",
    inputSchema:{type:"object", properties:{tab:{type:"string", enum:["vandaag","werk","testen","planning","historie"]}}, required:["tab"]}, execute:({tab})=>{ fx.tab=tab; return {ok:true}; }},
@@ -2846,19 +2874,20 @@ function tekenAssistent(){
 async function vraagAssistent(q){
   q=String(q||"").trim(); if(!q||ASSIST_BEZIG||!SAMPLE) return;
   ASSIST_BEZIG=true; const knop=document.getElementById("assist-stuur"); knop.disabled=true;
-  bel(q,"jij"); const antwoord=bel("Even kijken…"); llGezicht("lynn","denk"); llGezicht("lois","denk");
+  bel(q,"jij"); tekenVervolg([]); const antwoord=bel("Even kijken…"); llGezicht("lynn","denk"); llGezicht("lois","denk");
   /* Het gesprek begint met de instructie en de actuele gegevens; daarna wisselen vraag en antwoord elkaar af
-     (hoogstens de laatste vier rondes), en het eindigt met de nieuwe vraag. */
-  const vorige=GESPREK.slice(-8); while(vorige.length&&vorige[0].role!=="user") vorige.shift();
+     (hoogstens de laatste zes rondes), en het eindigt met de nieuwe vraag. */
+  const vorige=GESPREK.slice(-12); while(vorige.length&&vorige[0].role!=="user") vorige.shift();
   GESPREK.push({role:"user",content:q}); tekenAssistent();
-  const kop=ASSIST_INSTRUCTIE+contextVoorAssistent()+"\n\nVraag: ";
+  const kop=ASSIST_INSTRUCTIE+contextVoorAssistent()+"\n\nBas: ";
   const berichten=vorige.length?[{role:"user",content:kop+vorige[0].content}, ...vorige.slice(1), {role:"user",content:q}]:[{role:"user",content:kop+q}];
   const fx={};
   try{
-    const r=await llVraagClaude(berichten, fx, ({text})=>{ if(text){ const s=llSegmenten(text); antwoord.textContent=s.map(x=>x.tekst).join("\n")||text; } });
+    const r=await llVraagClaude(berichten, fx, ({text})=>{ if(text){ const s=llSegmenten(llSplitsVervolg(text).tekst.replace(/\n\W*vervolg\W*:.*$/is,"")); antwoord.textContent=s.map(x=>x.tekst).join("\n")||text; } });
     const t=String(r?.text||"").trim()||"Lynn: Ik kreeg geen antwoord. Probeer het nog eens.";
-    const segs=llSegmenten(t); antwoord.remove(); const bellen=segs.map(s=>belVan(s.wie,s.tekst+(r?.truncated?" …":"")));
+    const sv=llSplitsVervolg(t); const segs=llSegmenten(sv.tekst); antwoord.remove(); const bellen=segs.map(s=>belVan(s.wie,s.tekst+(r?.truncated?" …":"")));
     GESPREK.push({role:"assistant",content:segs.map(s=>LL_NAAM[s.wie]+": "+s.tekst).join("\n")}); llBewaarGesprek(); llZetGezien();
+    tekenVervolg(sv.vervolg);
     if(fx.concept) LL.concepten.push({...fx.concept, id:"c"+Date.now()});
     if(fx.tab&&fx.tab!=="vandaag") kiesTab(fx.tab);
     for(const s of segs) await llZeg(s.wie, s.tekst);
@@ -2872,7 +2901,7 @@ async function vraagAssistent(q){
   }finally{ ASSIST_BEZIG=false; knop.disabled=false; llGezicht("lynn",""); llGezicht("lois",""); tekenAssistent(); }
 }
 document.getElementById("assist-form").addEventListener("submit",e=>{ e.preventDefault(); const v=document.getElementById("assist-vraag"); const q=v.value; v.value=""; vraagAssistent(q); });
-document.getElementById("assist-wis").addEventListener("click",()=>{ GESPREK.length=0; document.getElementById("chatlog").replaceChildren(); llBewaarGesprek(); tekenAssistent(); });
+document.getElementById("assist-wis").addEventListener("click",()=>{ GESPREK.length=0; document.getElementById("chatlog").replaceChildren(); tekenVervolg([]); llBewaarGesprek(); tekenAssistent(); });
 document.getElementById("ll-geluid").addEventListener("click",()=>{ LL.geluid=!LL.geluid; localStorage.setItem("ll.geluid",LL.geluid?"aan":"uit"); if(!LL.geluid&&TTS) TTS.stop?.(); tekenAssistent(); });
 
 /* Concept-opdrachten: pas na "Verstuur naar de regie" een inbox-bericht. */

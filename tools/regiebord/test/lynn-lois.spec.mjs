@@ -29,6 +29,28 @@ test.describe("Lynn en Loïs", () => {
     expect(fouten).toEqual([]);
   });
 
+  test("gesprek: feit, aanname en advies als label en de vervolgregel als knoppen", async ({ page }) => {
+    const antwoord = "Lynn: Feit: er wacht één besluit op je. Advies: neem dat eerst.\nLoïs: Aanname: het formulier is nog niet getest.\nVervolg: Waarom eerst het besluit? | Wat kan wachten?";
+    await openBord(page, { opties: { sampleAntwoord: antwoord } });
+    await vraag(page, "Wat doe ik eerst?");
+    const lynn = page.locator("#chatlog .bel.lynn");
+    await expect(lynn.locator(".lbl-feit")).toHaveText("Feit");
+    await expect(lynn.locator(".lbl-advies")).toHaveText("Advies");
+    await expect(page.locator("#chatlog .bel.lois .lbl-aanname")).toHaveText("Aanname");
+    await expect(page.locator("#chatlog")).not.toContainText("Vervolg");
+    const v = page.locator("#ll-vervolg button");
+    await expect(v).toHaveText(["Waarom eerst het besluit?", "Wat kan wachten?"]);
+    const s0 = await page.evaluate(() => window.__samples[0][0].content);
+    expect(s0).toContain("Feit:");
+    expect(s0).toContain("Vervolg:");
+    expect(s0).toContain("Noem geen ids");
+    // de vervolgknop stelt de vraag; het opgeslagen gesprek bevat geen vervolgregel
+    await v.first().click();
+    await expect(page.locator("#chatlog .bel.jij").last()).toHaveText("Waarom eerst het besluit?");
+    const g = (await writes(page)).filter((x) => x.pad === "assistent/gesprek").pop();
+    expect(g.data.beurten.some((b) => /Vervolg:/.test(b.content))).toBe(false);
+  });
+
   test("zonder hulpmiddelen valt de vraag terug op een gewoon gesprek", async ({ page }) => {
     await openBord(page, { opties: { sampleZonderHulpmiddelen: true } });
     await vraag(page, "Wat is er opgeleverd?");
@@ -119,7 +141,7 @@ test.describe("Lynn en Loïs", () => {
     await mic.click();
     await expect(page.locator("#chatlog .bel.jij")).toHaveText("Hoe ver zijn we");
     const s = await page.evaluate(() => window.__samples);
-    expect(s[0][0].content.endsWith("Vraag: Hoe ver zijn we")).toBe(true);
+    expect(s[0][0].content.endsWith("Bas: Hoe ver zijn we")).toBe(true);
   });
 
   test("inspreken geweigerd: een rustige verwijzing naar de microfoon van het toetsenbord", async ({ page }) => {
