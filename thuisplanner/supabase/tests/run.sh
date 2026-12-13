@@ -8,8 +8,9 @@
 #   thuisplanner/supabase/tests/run.sh                          # matrix op de nabootsing (verwacht: 101 van 101)
 #   thuisplanner/supabase/tests/run.sh --tegenproef             # daarna: elke sabotage moet het juiste scenario laten falen
 #   thuisplanner/supabase/tests/run.sh --db postgresql://postgres:postgres@127.0.0.1:55322/postgres [--tegenproef]
-#   ... --gelijktijdig   daarna ook de gelijktijdigheidstests (tests/integratie/gelijktijdig.test.mjs, met
-#                        aparte verbindingen) en hun tegenproef; vraagt node en npm ci in tests/integratie.
+#   ... --gelijktijdig   daarna ook de gelijktijdigheidstests (tests/integratie/gelijktijdig.test.mjs en
+#                        meldingen.test.mjs, met aparte verbindingen) en hun tegenproef; vraagt node en npm ci in
+#                        tests/integratie.
 #
 # Matrix en tegenproeven lopen elk in één transactie die wordt teruggedraaid: er blijft niets achter.
 # Omgeving: PGBIN (map met initdb/pg_ctl/psql), standaard /usr/lib/postgresql/16/bin.
@@ -102,10 +103,50 @@ uit="$(psqlq -t -A -f "$HERE/herstel_bezorgmeldingen.sql" 2>&1 | grep -E "herste
 echo "$uit"
 echo "$uit" | grep -qF "$BEZORG_VERWACHT" || { echo "BEZORGMELDINGEN MISLUKT"; exit 1; }
 
+# Pushmeldingen (gate 9 "meldingen" en de plannertests met een vaste klok): meldingen_tests.sql, één transactie die wordt
+# teruggedraaid. Met --tegenproef ook tegenproeven_meldingen.txt: elke sabotage moet het juiste KG-M-scenario laten falen.
+# pg_temp.vervang(functie, oud, nieuw) maakt een sabotage in de tekst van een functie; staat de oude tekst er niet in, dan
+# faalt de tegenproef (een sabotage die niets doet, telt nooit als gevangen).
+MELDINGEN_VERWACHT="KG-meldingen geslaagd: 47 van 47"
+VERVANG="create function pg_temp.vervang(f regprocedure, oud text, nieuw text) returns void language plpgsql as \$v\$
+declare d text := pg_get_functiondef(f);
+begin
+  if strpos(d, oud) = 0 then raise exception 'sabotage: tekst niet gevonden in %', f; end if;
+  execute replace(d, oud, nieuw);
+end \$v\$;"
+meldingen() {
+  if [ -n "${1:-}" ]; then
+    psqlq -t -A -c "begin" -c "$VERVANG" -c "$1" -f "$HERE/meldingen_tests.sql" 2>&1
+  else
+    psqlq -t -A -f "$HERE/meldingen_tests.sql" 2>&1
+  fi | grep -E "KG-meldingen|ERROR|KG-M[0-9]{2}" || true
+}
+uit="$(meldingen)"
+echo "$uit"
+echo "$uit" | grep -qF "$MELDINGEN_VERWACHT" || { echo "MELDINGEN MISLUKT"; exit 1; }
+if [ "$TEGENPROEF" = "1" ]; then
+  fouten=0; n=0
+  while IFS='|' read -r verwacht sabotage; do
+    [ -z "$verwacht" ] && continue
+    n=$((n+1))
+    res="$(meldingen "$sabotage")"
+    if echo "$res" | grep -q "KG-meldingen geslaagd"; then
+      echo "TEGENPROEF MELDINGEN $n NIET GEVANGEN ($verwacht): $sabotage"; fouten=$((fouten+1))
+    elif echo "$res" | grep -qE "${verwacht}([^0-9]|$)"; then
+      echo "tegenproef meldingen $n gevangen door $verwacht"
+    else
+      echo "TEGENPROEF MELDINGEN $n gevangen door een ander scenario dan $verwacht: $(echo "$res" | grep -m1 -oE 'KG-M[0-9]{2}[^"]*|sabotage:[^"]*' || echo "$res" | head -1)"; fouten=$((fouten+1))
+    fi
+  done < "$HERE/tegenproeven_meldingen.txt"
+  uit="$(meldingen)"; echo "$uit" | grep -qF "$MELDINGEN_VERWACHT" || { echo "MELDINGEN NA TEGENPROEVEN MISLUKT"; exit 1; }
+  echo "Tegenproeven meldingen gevangen: $((n-fouten)) van $n"
+  [ "$fouten" -eq 0 ] || exit 1
+fi
+
 if [ "$GELIJKTIJDIG" = "1" ]; then
   INT="$HERE/integratie"
   [ -d "$INT/node_modules" ] || (cd "$INT" && npm ci --no-audit --no-fund)
   if [ -n "$DB_URL" ]; then doel=(env DB_URL="$DB_URL"); else doel=(env -u DB_URL PGHOST="$WORK" PGPORT="$PORT" PGUSER=postgres PGDATABASE=kg_basis); fi
-  (cd "$INT" && "${doel[@]}" node --test --test-concurrency=1 --test-force-exit gelijktijdig.test.mjs)
-  (cd "$INT" && "${doel[@]}" KG_TEGENPROEF=1 node --test --test-concurrency=1 --test-force-exit gelijktijdig.test.mjs)
+  (cd "$INT" && "${doel[@]}" node --test --test-concurrency=1 --test-force-exit gelijktijdig.test.mjs meldingen.test.mjs)
+  (cd "$INT" && "${doel[@]}" KG_TEGENPROEF=1 node --test --test-concurrency=1 --test-force-exit gelijktijdig.test.mjs meldingen.test.mjs)
 fi
