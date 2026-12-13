@@ -1,7 +1,7 @@
 # Thuisplanner vanuit andere iPhone-apps: architectuuradvies (TP-06, onderzoeksdeel TP-05)
 
-- **Status:** 📝 onderzoek en advies, 13 december 2026. Ter beslissing door de producteigenaar (één besluit op het
-  regiebord). **Er is niets gebouwd, geïnstalleerd of aangevraagd.** Er zijn geen accounts aangemaakt en geen kosten
+- **Status:** ✅ advies overgenomen door de producteigenaar op 13 december 2026 (B-x1 t/m B-x8, met PoC-I1 in de eerste
+  TestFlight-build in januari 2027; zie §13). **Er is niets gebouwd, geïnstalleerd of aangevraagd.** Er zijn geen accounts aangemaakt en geen kosten
   gemaakt. De architectuur is niet gewijzigd.
 - **Centrale vraag:** hoe wordt Thuisplanner net zo makkelijk vanuit andere iPhone-apps te gebruiken als Apple Agenda,
   zonder dat je eerst Thuisplanner opent?
@@ -556,6 +556,20 @@ Geen van deze gates geldt voor de PoC (geen migratie, geen opslag, geen AI, geen
 | **B-x6** | De inbox als zesde spoor naast de agenda, of na S5? | Na de PoC beslissen. Alleen parallel als de review-capaciteit (B-l6) het toelaat, anders vanaf april 2027 |
 | **B-x7** | Notitie als eigen soort (I3)? | Eigen productbesluit. Tot dan: notitie bij een item of "Nog uitzoeken" |
 | **B-x8** | Foundation Models (op het toestel) meenemen in de AI-kwaliteitsproef van besluit 13? | Ja, als kandidaat. Privacyvriendelijk, maar niet op alle iPhones |
+
+### Besluit (13 december 2026)
+
+Antwoord van de producteigenaar via het regiebord, letterlijk (2026-12-13T11:07:48Z):
+
+> "iPhone-instroom: ik neem het advies B-x1 t/m B-x8 over, met PoC-I1 in de eerste TestFlight-build in januari."
+
+Wat dit besluit wel en niet dekt:
+
+- **Wel:** de productkeuzes en kleine keuzes van B-x1 t/m B-x8 zoals in de kolom "Advies" hierboven. Bij B-x6 is het
+  besluit dus: na de PoC beslissen. Bij B-x7 is het besluit: een eigen productbesluit, tot dan geen nieuwe soort.
+- **Niet:** het geldt niet als akkoord voor commit, push, merge, uitrol of database. Die vragen elk een eigen akkoord.
+- **Apart akkoord nodig:** de DNS voor het inboxadres (`inbox.mijnthuisplanner.nl`) en de kosten van het Apple Developer
+  Program.
 
 ---
 
