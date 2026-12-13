@@ -28,6 +28,8 @@ wordt hier niet gewijzigd of aangevuld.
   wordt erdoor verruimd; de beslissingen 1–15 en 17–19 zijn niet herschreven.
 - Op 3 december 2026 is besluit 20 aangevuld (pushmeldingen: soorten, vergrendelscherm en planning). De oorspronkelijke
   tekst blijft staan; de aanvulling staat erbij.
+- Op 13 december 2026 is besluit 21 toegevoegd (Masterplan 2027: uitvoeringsplan, B1–B8). Er komt geen nieuwe gate bij;
+  de beslissingen 1–20 zijn niet herschreven.
 - De roadmap staat in `docs/roadmap.md`. De beslissingen hieronder gelden voor iedere versie ervan.
 
 ## Harde randvoorwaarden (gates)
@@ -525,3 +527,28 @@ Deze punten moeten aantoonbaar zijn opgelost of geborgd vóór het genoemde mome
   - De voorwaarden blijven gelden: de gate van besluit 16 (pushproef, gate 9 "meldingen") en de gate "Persoonlijke
     instellingen", elk vóór de migratie op staging. Elke migratie, functie, geheim, Pages-variabele en uitrol vraagt
     een afzonderlijk akkoord.
+
+### 21. Masterplan 2027: uitvoeringsplan (13 december 2026)
+
+- **Besluit van de producteigenaar:** het "Thuisplanner Masterplan 2027" (versie 1.0) is de centrale productstrategie.
+  Het beschrijft de volledige ambitie, maar is geen opdracht om alles direct te starten: toekomstig werk heeft een
+  startvoorwaarde. Op 13 december nam de producteigenaar alle adviezen B1–B8 van het uitvoeringsplan over
+  ("Uitvoeringsplan: ik neem alle adviezen B1–B8 over.", via het regiebord). Uitwerking:
+  `docs/thuisplanner-masterplan-2027-uitvoeringsplan.md`.
+- **Productkompas:** principes 2, 5, 6, 8 en 9; beslissingen 1, 2, 13, 14, 17, 19 en 20; de besluiten van 25 november
+  over de agendakoppelingen en de lanceringsplanning (roadmap).
+- **Keuzes:**
+
+  | # | Besluit |
+  | --- | --- |
+  | B1 | `PRODUCT_PRINCIPLES.md` blijft leidend. De productprincipes in het masterplan (§3) gelden als werkregels daarbinnen. "Geen ongevraagde beslissingen" betekent "niet zonder eerder gegeven toestemming": beslissing 1 en principe 5 blijven staan. Thuisplanner mag signaleren dat iets geen verantwoordelijke heeft, maar vergelijkt of herverdeelt niet tussen personen (principe 9). |
+  | B2 | (a) Navigatie en de volgorde van onderdelen pas na de toets aan werkelijk gebruik (beslissing 2). (b) De slimme invoer (TP-05) wordt geen nieuwe hoofdmodule; de ingang is de + en het deelmenu, en AI pas na de gate van besluit 13. (c) Offline blijft "bewust later". (d) Het iPhone-onderzoek (TP-06) blijft binnen het besluit van 25 november (PWA met een hybride schil); een andere architectuur alleen als advies, met een nieuw besluit. |
+  | B3 | Tweerichting met Apple, Google en Outlook blijft een eis voor de publieke lancering. De volgorde uit het masterplan (eerst uitnodigingen en .ics) geldt voor de bètafase. Fase A van de agendakoppelingen begint op 4 januari 2027 in plaats van 16 december 2026. |
+  | B4 | De streefdatum "begin juni 2027" voor de publieke lancering vervalt, omdat de KvK geparkeerd is (B-l5). De lancering volgt na de productvalidatie, met een herbeoordeling rond 1 februari 2027. |
+  | B5 | Volgorde tot 11 januari 2027: TP-10/11, dan TP-01, dan het onderzoek (TP-02, 03, 05, 06 en 13), dan TP-12. Hoogstens vijf actieve sessies naast de regie, en geen nieuwe starts van 24 december tot en met 3 januari. |
+  | B6 | Voor de besloten, gratis bèta volstaan de voorlopige juridische toets (beslispakket #104 §9b) en het KvK-onderzoek van TP-13. Een deskundige toets, met een eigen kostenakkoord, volgt vóór de publieke lancering. |
+  | B7 | Claude voert het onderzoek uit. ChatGPT leest alleen mee als de producteigenaar een stuk zelf aanbiedt. |
+  | B8 | De zichtbaarheid van het regiebord wordt beperkt. De producteigenaar wijzigt de deelinstelling zelf. |
+
+- **Wat niet verandert:** het Productkompas, de beslissingen 1–20, alle gates, en de regel dat elke commit, merge,
+  migratie, uitrol, kostenpost en elk gezin een afzonderlijk akkoord vraagt.
