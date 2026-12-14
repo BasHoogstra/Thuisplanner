@@ -82,6 +82,11 @@ gegevens van het bord, inclusief open acties met id, onderdelen, sessies en je e
   Loïs analyseert en duidt. Ze herhalen geen bordtekst of codes, markeren zinnen met Feit, Aanname of Advies (als label
   in de bel) en stellen zelf een vervolgvraag. Een laatste regel `Vervolg: a | b | c` wordt knoppen onder het gesprek;
   die regel wordt niet getoond, uitgesproken of bewaard. Het gesprek stuurt de laatste zes rondes mee.
+- **Grote figuren** (ontwerp uit ChatGPT, beweging uit prototype v2.3): Lynn en Loïs links en rechts, met begroeting,
+  dagoverzicht en "Start mijn dag". Ze ademen, knipperen, denken (bolletjes), luisteren en veren op bij een antwoord.
+  Ze praten nooit ongevraagd. "Animaties uit" (onthouden per toestel) en "minder beweging" van het toestel zetten alles
+  stil. De figuren (640 × 950, webp) staan als bijlage op het bord; vul bij publiceren `LL_FIGUUR` met hun `/_blob/…`.
+  Zonder figuur toont het bord het huidige portret groot en rond.
 - **Te doen en Opgeleverd**: Lynn toont de open vragen van agents (besluiten en inboxvragen) en Bas beantwoordt ze daar,
   via de bestaande antwoordpaden. Loïs toont echte opleveringen (`meta/opgeleverd`, anders recente onderdelen) met de
   details ingeklapt. De keten, het herstelplan en het beslispakket staan in [LIVEGANG-LYNN-LOIS.md](LIVEGANG-LYNN-LOIS.md).

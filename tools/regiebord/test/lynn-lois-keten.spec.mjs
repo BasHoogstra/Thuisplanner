@@ -127,3 +127,75 @@ test.describe("Lynn en Loïs: keten vanaf het bord", () => {
     await expect(page.locator("#ll-panelen")).toBeHidden();
   });
 });
+
+test.describe("Lynn en Loïs: grote figuren", () => {
+  test("begroeting, dagoverzicht, Start mijn dag, denken en Animaties uit", async ({ page }) => {
+    await openBord(page, { opties: { sampleAntwoord: "Lynn: Feit: er wacht één besluit op je.\nLoïs: Er is één onderdeel live." } });
+    const held = page.locator("#ll-held");
+    await expect(held).toBeVisible();
+    await expect(page.locator("#ll-groet")).toHaveText(/^Goede(morgen|middag|avond|nacht), Bas$/);
+    await expect(page.locator("#ll-ballon")).toContainText("Zal ik je kort");
+    await expect(page.locator("#ll-som button")).toHaveCount(3);
+    await expect(page.locator("#ll-som")).toContainText("1 vraag of besluit nodig");
+    // zonder figuur-bijlage: het portret groot en rond; de kleine gezichtjes zijn weg
+    await expect(page.locator("#ll-fig-lynn .ll-fig.rond .portret")).toHaveCSS("background-image", /8b349171115b199659ec96a8734e3321/);
+    await expect(page.locator("#sec-assistent .ll-gezichten")).toBeHidden();
+    // ze praten niet ongevraagd: nog geen vraag aan Claude
+    expect(await page.evaluate(() => window.__samples.length)).toBe(0);
+    await page.evaluate(() => llGezicht("lynn", "denk"));
+    await expect(page.locator("#ll-fig-lynn .ll-fig")).toHaveAttribute("data-state", "think");
+    await page.evaluate(() => llGezicht("lynn", ""));
+    await page.locator("#ll-start").click();
+    await expect(page.locator("#chatlog .bel.lynn")).toContainText("er wacht één besluit op je.");
+    const s = await page.evaluate(() => window.__samples[0]);
+    expect(s[s.length - 1].content).toContain("Geef me mijn dagstart");
+    await page.locator("#ll-anim").click();
+    await expect(page.locator("#sec-assistent")).toHaveClass(/ll-stil/);
+    await expect(page.locator("#ll-anim")).toHaveText("Animaties aan");
+    expect(await page.evaluate(() => localStorage.getItem("ll.anim"))).toBe("uit");
+  });
+
+  test("met figuur-bijlage: de beweegbare figuur met ooglidden", async ({ page }) => {
+    await openBord(page);
+    await page.evaluate(() => { LL_FIGUUR.lynn = "/_blob/figuur-lynn-test"; tekenHeld(); });
+    await expect(page.locator("#ll-fig-lynn .ll-fig.rig img.basis")).toHaveAttribute("src", "/_blob/figuur-lynn-test");
+    await expect(page.locator("#ll-fig-lynn .ooglid")).toHaveCount(2);
+  });
+
+  test("de hele vraag van de regie staat bij Lynn, het bericht is uitklapbaar", async ({ page }) => {
+    const f = maakFixture();
+    const lang = "Het onderzoek naar het API-tegoed is doorgezet. Een API-sleutel aanmaken en koppelen valt onder geheimen en kosten: dat doe je zelf. Geef dat akkoord in de regiechat als je het wilt.";
+    f.inbox.q3 = { tekst: "Mijn lange oorspronkelijke bericht over het tegoed", vraag: lang, status: "vraag", sleutel: "kx-q3", verstuurd_op: nu(-1), vraag_op: nu(-1), bijgewerkt: nu(-1), bijlagen: [] };
+    await openBord(page, { fixture: f });
+    const k = page.locator('#ll-tedoen [data-ll="i:q3"]');
+    await expect(k.locator(".vraagvol")).toHaveText(lang);
+    await k.locator("summary").click();
+    await expect(k.locator("details .kort")).toHaveText("Mijn lange oorspronkelijke bericht over het tegoed");
+  });
+
+  test("niet-eigenaar ziet geen figuren", async ({ page }) => {
+    await openBord(page, { opties: { eigenaar: false } });
+    await expect(page.locator("#ll-held")).toBeHidden();
+  });
+});
+
+test.describe("Loïs: gezien", () => {
+  test("Gezien haalt een oplevering uit de lijst, Eerder gezien zet hem terug; een volgende fase is weer nieuw", async ({ page }) => {
+    await openBord(page);
+    const ol = page.locator("#ll-opgeleverd");
+    const kaart = ol.locator('[data-ll="o:app-2"]');
+    await expect(kaart).toContainText("Agenda (test)");
+    await kaart.getByRole("button", { name: "Gezien ✓" }).click();
+    await expect(ol.locator('[data-ll="o:app-2"]')).toHaveCount(0);
+    const g = (await writes(page)).filter((x) => x.pad === "assistent/geheugen").pop();
+    expect(Object.keys(g.data.gezien_op)).toEqual(["app-2@review"]);
+    await ol.getByText("Eerder gezien (1)").click();
+    await ol.locator('[data-ll="g:app-2"]').getByRole("button", { name: "Terugzetten" }).click();
+    await expect(ol.locator('[data-ll="o:app-2"]')).toBeVisible();
+    // opnieuw gezien, daarna gaat het onderdeel naar de volgende fase: dan staat het er weer
+    await ol.locator('[data-ll="o:app-2"]').getByRole("button", { name: "Gezien ✓" }).click();
+    await expect(ol.locator('[data-ll="o:app-2"]')).toHaveCount(0);
+    await page.evaluate(() => window.__zetDoc("pakketten/app-2", { fase: "uitrol", bijgewerkt: new Date().toISOString() }));
+    await expect(ol.locator('[data-ll="o:app-2"]')).toBeVisible();
+  });
+});
