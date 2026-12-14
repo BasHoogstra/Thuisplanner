@@ -120,6 +120,12 @@ async function uitnodigen(c, h, email) {
   return (await db.query('select id from public.household_invites where household_id = $1 and invited_email = $2', [h, email])).rows[0].id;
 }
 const eersteMail = async invite => (await db.query('select status from private.uitnodigingsmails where invite_id = $1 order by nummer desc limit 1', [invite])).rows[0]?.status;
+/** Wacht (hoogstens 15 s) tot de mail van deze uitnodiging niet meer in de wachtrij staat of wordt verstuurd. */
+async function rustigeMail(invite) {
+  let s;
+  for (let i = 0; i < 75; i++) { s = await eersteMail(invite); if (s !== 'wacht' && s !== 'bezig') return s; await wacht(200); }
+  return s;
+}
 const codesVan = async email => Number((await db.query(`select count(*) n from private.k1_codes k join auth.users u on u.id = k.user_id where u.email = $1`, [email])).rows[0].n);
 const bevestigd = async email => (await db.query('select email_confirmed_at from auth.users where email = $1', [email])).rows[0]?.email_confirmed_at ?? null;
 
@@ -466,7 +472,12 @@ test('R4 na verwijderen: een nieuw huishouden begint niet opnieuw bij nul', { ti
   await db.query('update private.uitnodigingsmail_grenzen set per_adres = 1, per_account = 2');
   try {
     const h1 = await huishouden(a.c, `R4 weg ${run}`);
-    assert.notEqual(await eersteMail(await uitnodigen(a.c, h1, gast)), 'daglimiet');
+    const eerste = await uitnodigen(a.c, h1, gast);
+    assert.notEqual(await eersteMail(eerste), 'daglimiet');
+    // Eerst de mailwachtrij van dit huishouden laten uitwerken (stuur-uitnodiging, via pg_net): deze test gaat over de
+    // telling na het verwijderen, niet over verwijderen tijdens het versturen. In de volle CI-reeks botste dat af en toe
+    // ('deadlock detected', #119 en de pushmeldingen-1a-branch); lokaal niet na te bootsen.
+    await rustigeMail(eerste);
     assert.ifError((await a.c.rpc('delete_household', { p_household: h1 })).error);
     const h2 = await huishouden(a.c, `R4 opnieuw ${run}`);
     // Dezelfde ontvanger: de grens per adres (1) is al bereikt, ook al is het eerste huishouden weg.
