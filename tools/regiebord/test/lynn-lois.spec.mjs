@@ -73,7 +73,8 @@ test.describe("Lynn en Loïs", () => {
     const w = (await writes(page)).find((x) => x.pad.startsWith("inbox/"));
     expect(w.data).toMatchObject({ soort: "opdracht", bron: "lynn-lois", aan: "Bouwsessie B", actie_id: "app-1", status: "nieuw" });
     expect(w.data.tekst).toBe("Opdracht via Lynn voor Bouwsessie B: Zoek uit waarom Formulier (test) vastzit en meld het op het bord.");
-    expect((await writes(page)).filter((x) => x.pad === "assistent/geheugen").pop().data.opdrachten[0].inbox_id).toBe(w.pad.split("/")[1]);
+    // het geheugen wordt na het versturen apart geschreven: wacht tot die schrijfactie er is
+    await expect.poll(async () => (await writes(page)).filter((x) => x.pad === "assistent/geheugen").pop()?.data?.opdrachten?.[0]?.inbox_id).toBe(w.pad.split("/")[1]);
     // de regie verwerkt de opdracht: de status verschijnt vanzelf bij het concept
     await page.evaluate((pad) => window.__zetDoc(pad, { status: "klaar", terugkoppeling: "Sleutel ontbrak; aangevraagd." }), w.pad);
     await expect(c.locator(".ll-status")).toHaveText("Status bij de regie: afgerond · Sleutel ontbrak; aangevraagd.");
