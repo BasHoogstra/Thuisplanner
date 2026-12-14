@@ -67,6 +67,9 @@ De pagina werkt zonder deze velden en toont dan "niet beschikbaar" of de oude we
 | `inbox.vraag_op`, `wacht.vraag_op` | tijdstip waarop de regie een (nieuwe) vraag op dit document stelde; alleen een antwoord daarna telt | regie |
 | `wacht.status: "geparkeerd"` (+ `startvoorwaarde`, `werkpakket`) | nog niet aan de orde; alleen in de ingeklapte lijst "Later (met startvoorwaarde)"; de regie zet `status: open` zodra de voorwaarde is gehaald | regie |
 | `meta/stand.fase_masterplan`, `fase_masterplan_naam` | huidige fase van het masterplan (1–6); staat als chip naast de dagstart | regie |
+| `wacht.beelden` | `[{id, naam}]` schermafdrukken in de bijlagenopslag; de eerste staat op de besliskaart bij Lynn | regie |
+| `meta/opgeleverd` | `lijst: [{id, titel, samenvatting, fase, project, beelden, voor, na, demo_url, demo_naam, demos: [{naam, url}], pr, details, voorkeur_vragen, keuzes}]` voor Loïs · Opgeleverd (alleen https-links) | regie |
+| `assistent/geheugen.gebruik` | `{dag, vragen}`: vragen aan Lynn en Loïs vandaag (daglimiet 80) | pagina |
 | `inbox` met `soort: "hulpvraag"` | `actie_id` (of `test:<id>`), `stap_id`, `stap_titel`, `sessie`, `sessie_id`; de regie stuurt door en zet `antwoord` (+ `beantwoord_door`) en `status: klaar` | pagina; regie antwoordt |
 
 ## Lynn en Loïs (v6)
@@ -79,6 +82,9 @@ gegevens van het bord, inclusief open acties met id, onderdelen, sessies en je e
   Loïs analyseert en duidt. Ze herhalen geen bordtekst of codes, markeren zinnen met Feit, Aanname of Advies (als label
   in de bel) en stellen zelf een vervolgvraag. Een laatste regel `Vervolg: a | b | c` wordt knoppen onder het gesprek;
   die regel wordt niet getoond, uitgesproken of bewaard. Het gesprek stuurt de laatste zes rondes mee.
+- **Te doen en Opgeleverd**: Lynn toont de open vragen van agents (besluiten en inboxvragen) en Bas beantwoordt ze daar,
+  via de bestaande antwoordpaden. Loïs toont echte opleveringen (`meta/opgeleverd`, anders recente onderdelen) met de
+  details ingeklapt. De keten, het herstelplan en het beslispakket staan in [LIVEGANG-LYNN-LOIS.md](LIVEGANG-LYNN-LOIS.md).
 - **Alleen de eigenaar**: anders geen gesprek, geen terugkoppeling en geen illustraties (dan alleen initialen). De
   gezichten komen uit de bijlagen van het bord (`/_blob/…`); er komt geen beeld in deze repository.
 - **Opdrachten**: Claude zet met `stel_opdracht_voor` hoogstens een concept klaar. Pas na "Verstuur naar de regie"
