@@ -3,8 +3,9 @@
 **Status:** alleen onderzoek. Er is niets in de app gebouwd, niets uitgerold en niets aan de database veranderd.
 Dit is de audit van TP-04 (UX 2.0), die volgens besluit 21 uiterlijk vrijdag 8 januari klaar moet zijn.
 
-**Vraag aan Bas:** zes keuzes (U1–U6, §6). Bij elke keuze staat een aanbeveling. "Akkoord met alle aanbevelingen"
-is één antwoord.
+**Besluit (14 december 2026, via de regiechat):** Bas: "akkoord met alle aanbevelingen U1–U6". Daarmee gelden de
+aanbevelingen bij U1–U6 in §6 als besloten productkeuzes. Dit besluit is geen akkoord voor merge, uitrol of
+databasewijzigingen: die vragen elk een afzonderlijk akkoord. Er wordt niet gebouwd vóór 4 januari (besluit 21).
 
 **Bijlagen:** `docs/afbeeldingen/ux-audit-2026-12/`, met `390-alle-schermen.jpg`, `360-alle-schermen.jpg` en
 `desktop-alle-schermen.jpg`.
@@ -201,7 +202,7 @@ Overzicht.
 | Gates | De kleine punten hebben geen migratie en raken geen gate. G-2 en G-5 kunnen een gate raken: dat staat bij U3 en U5. |
 | Regel "Niets verdwijnt" (TP-04) | Geen enkel punt haalt een functie of gegevens weg. Wat wordt verborgen, blijft bereikbaar. |
 
-## 6. Keuzes voor Bas (de wacht-kaart)
+## 6. Keuzes voor Bas (besloten op 14 december 2026: alle aanbevelingen)
 
 | # | Keuze | Opties | Aanbeveling |
 | --- | --- | --- | --- |
@@ -212,7 +213,7 @@ Overzicht.
 | U5 | Gebruik meten voor beslissing 2 (T4) | (a) een simpele, anonieme telling per scherm, alleen in de bèta en alleen na een eigen privacybesluit · (b) alleen vragen aan Bas, Sanne en de gezinnen · (c) niet | **(b)** nu, (a) pas na een privacybesluit |
 | U6 | De schermen die alleen ingelogd zichtbaar zijn | (a) Bas en Sanne lopen met een checklist van 10 minuten Meer, Account, Uitnodigen en Meldingen na op staging · (b) Bas regelt een testaccount op staging dat Claude mag gebruiken · (c) overslaan | **(a)** |
 
-Bij "akkoord met alle aanbevelingen" komen K-1 tot en met K-11 in een eigen PR naar `thuisplanner-staging`, na
+**Besloten op 14 december 2026:** alle aanbevelingen U1–U6. Daarom komen K-1 tot en met K-11 in een eigen PR naar `thuisplanner-staging`, na
 stap 3.1 van #109 (vanaf ±5 januari). G-1, G-3 en G-4 komen in de voor-en-na-ontwerpen van 22 januari. Elke commit,
 merge en uitrol vraagt een afzonderlijk akkoord.
 
