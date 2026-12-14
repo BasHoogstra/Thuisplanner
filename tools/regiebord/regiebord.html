@@ -704,6 +704,8 @@ body.rust .vandaag-grid{grid-template-columns:minmax(0,1fr)}
 .ll-stappen span{font:700 .62rem var(--mono);text-transform:uppercase;letter-spacing:.03em;border:1px solid var(--lijn);border-radius:6px;padding:1px 5px;color:var(--flauw)}
 .ll-stappen span.aan{color:var(--ll-lois);border-color:var(--ll-lois)}
 .ll-leeg{font-size:.85rem;color:var(--flauw)}
+.ll-eerder>summary{cursor:pointer;color:var(--flauw);font-size:.85rem;margin:2px 0 6px}
+.ll-eerder[open]>summary{margin-bottom:8px}
 .ll-gezienrij{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.85rem}
 .bel .ll-beeld{display:block;width:100%;max-width:420px;margin-top:6px;border-radius:8px;border:1px solid var(--lijn)}
 .ll-mic[aria-pressed=true]{color:var(--stop);border-color:var(--stop)}
@@ -917,9 +919,6 @@ body.rust .vandaag-grid{grid-template-columns:minmax(0,1fr)}
               <div class="ll-paneel lynn" id="ll-tedoen"><div class="ll-conceptkop">Lynn · Te doen</div><ul class="ll-lijst" id="ll-tedoen-lijst"></ul></div>
               <div class="ll-paneel lois" id="ll-opgeleverd"><div class="ll-conceptkop">Loïs · Opgeleverd</div><div class="ll-lijst" id="ll-opgeleverd-lijst"></div></div>
             </div>
-            <div class="chatlog" id="chatlog" aria-live="polite"></div>
-            <div id="ll-concepten"></div>
-            <div class="vraagchips ll-vervolg" id="ll-vervolg" aria-label="Mogelijke vervolgvragen" hidden></div>
             <div class="vraagchips" id="vraagchips" hidden></div>
             <form class="assist-rij" id="assist-form" novalidate hidden>
               <label for="assist-vraag" class="sr">Vraag aan Lynn en Loïs</label>
@@ -927,6 +926,9 @@ body.rust .vandaag-grid{grid-template-columns:minmax(0,1fr)}
               <button type="button" class="bijlage ll-mic" id="ll-mic" hidden aria-pressed="false" aria-label="Vraag inspreken" title="Vraag inspreken"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
               <button type="submit" class="ga" id="assist-stuur">Vraag</button>
             </form>
+            <div class="chatlog" id="chatlog" aria-live="polite"></div>
+            <div class="vraagchips ll-vervolg" id="ll-vervolg" aria-label="Mogelijke vervolgvragen" hidden></div>
+            <div id="ll-concepten"></div>
             <div class="zijnoot"><span id="ll-gebruik"></span>Ze lezen dit bord live. Een opdracht gaat pas naar de regie als jij op Verstuur tikt; niets hier is een akkoord.</div>
           </section>
           <section class="zij" id="sec-projecten" aria-labelledby="h-projecten">
@@ -2894,6 +2896,7 @@ function contextVoorAssistent(){
     tests:{totaal:S.acceptatie.length, gedaan:S.acceptatie.filter(t=>t.uitslag_bas).length, mislukt:S.acceptatie.filter(t=>t.uitslag_bas==="mislukt"||t.uitslag_sanne==="mislukt").map(t=>t.titel)},
     sessies:sessies.map(s=>({titel:s.titel, status:s.status, bezig:kort(s.bezig)})),
     mijn_berichten:mijnBerichten.map(b=>({soort:b.soort, status:b.status, tekst:kort(b.tekst), antwoord:kort(b.terugkoppeling||b.antwoord||b.laatste_antwoord), verstuurd:b.verstuurd_op})),
+    opgeleverd_al_gezien:llAlleOpleveringen().filter(llOpGezien).map(x=>x.titel),
     opgeleverd:llOpleveringen().map(x=>({id:x.id, titel:x.titel, fase:FASELABEL[x.fase], samenvatting:kort(x.samenvatting), heeft_beeld:!!(llBlob(x.na)||llBlob((x.beelden||[])[0])), demo:!!veiligeLink(x.demo_url)||Array.isArray(x.demos)})),
     open_vragen_van_agents:llVragen().length,
     geheugen:(LL.geheugen?.feiten||[]).filter(f=>!f.project||project==="alle"||f.project===project).map(f=>f.t),
@@ -2904,6 +2907,7 @@ function contextVoorAssistent(){
 const ASSIST_INSTRUCTIE=["Jij speelt twee assistenten van Bas, de producteigenaar. Bas stuurt zijn projecten via gesprekken met jullie; het bord eromheen is alleen ondersteuning.",
   "LYNN is zijn regieassistent: ze denkt mee, redeneert hardop, weegt af, prioriteert, adviseert wat hij als eerste doet en waarom, en begeleidt hem bij besluiten. Ze is direct, warm en zakelijk.",
   "LOÏS is zijn resultatenassistent: ze analyseert wat er is opgeleverd, legt uit wat dat betekent voor Bas en het gezin, wijst op risico's of gaten tussen gebouwd, getest, goedgekeurd en live, en laat relevante opleveringen zien. Ze is precies en nuchter.",
+  "In de gegevens staat 'opgeleverd' voor wat nieuw is en 'opgeleverd_al_gezien' voor opleveringen die Bas met Gezien heeft weggeklikt. Is 'opgeleverd' leeg maar 'opgeleverd_al_gezien' niet, zeg dan dat hij alles al heeft gezien (met het aantal) en dat het terug te vinden is onder Eerder gezien; zeg niet dat er niets is opgeleverd.",
   "",
   "Zo voer je het gesprek:",
   "- Praat zoals in een goed gesprek met een collega, niet als een voorleesstem. Herhaal de technische teksten van het bord nooit letterlijk; vertaal ze naar gewone taal en zeg wat ze betekenen. Noem geen ids, veldnamen of codes (zoals TP-10, O6 of P2); zeg in gewone woorden wat het is.",
@@ -2952,8 +2956,14 @@ function tekenVervolg(v){ const d=document.getElementById("ll-vervolg"); d.repla
 function bel(tekst, cls){ const d=el("div","bel"+(cls?" "+cls:""),tekst); document.getElementById("chatlog").append(d); d.scrollIntoView({block:"nearest"}); return d; }
 function belVan(wie, tekst, d){ d=d||el("div"); d.className="bel "+wie; d.replaceChildren(el("span","wie",LL_NAAM[wie])); llMetLabels(d, tekst);
   if(!d.isConnected){ document.getElementById("chatlog").append(d); } d.scrollIntoView({block:"nearest"}); return d; }
+/* Bovenaan staat alleen de laatste vraag met het antwoord; eerdere beurten klappen in onder "Eerder in dit gesprek". */
+function llInklappen(){ const log=document.getElementById("chatlog"); let d=log.querySelector(":scope > details.ll-eerder");
+  const kids=[...log.children].filter(x=>x!==d); const jij=kids.filter(x=>x.classList.contains("jij")); const laatste=jij[jij.length-1]; if(!laatste) return;
+  const oud=kids.slice(0,kids.indexOf(laatste)); if(!oud.length) return;
+  if(!d){ d=el("details","ll-eerder"); d.append(el("summary")); log.prepend(d); } d.append(...oud);
+  d.querySelector("summary").textContent="Eerder in dit gesprek ("+d.querySelectorAll(".bel.jij").length+")"; }
 function tekenGesprekOpnieuw(){ const log=document.getElementById("chatlog"); log.replaceChildren();
-  for(const b of GESPREK){ if(b.role==="user") bel(b.content,"jij"); else for(const s of llSegmenten(llSplitsVervolg(b.content).tekst)) belVan(s.wie,s.tekst); } }
+  for(const b of GESPREK){ if(b.role==="user") bel(b.content,"jij"); else for(const s of llSegmenten(llSplitsVervolg(b.content).tekst)) belVan(s.wie,s.tekst); } llInklappen(); }
 function llHulpmiddelen(fx){ const ids=new Set([...S.wacht.map(w=>w._id), ...S.pakketten.map(p=>p._id)]); return [
   {name:"stel_opdracht_voor", description:"Zet een CONCEPT-opdracht voor een sessie of de regie klaar. Er wordt niets verstuurd: Bas ziet het concept en tikt zelf op Verstuur. Alleen als Bas iets wil laten doen, uitzoeken of doorzetten.",
    inputSchema:{type:"object", properties:{aan:{type:"string", description:"De sessie of rol (veld van of sessie van de actie), anders Regie"}, opdracht:{type:"string", description:"Korte, concrete opdracht in het Nederlands, alleen met feiten van het bord"}, actie_id:{type:"string", description:"id van de actie of het onderdeel, als het daarover gaat"}}, required:["aan","opdracht"]},
@@ -3048,7 +3058,7 @@ async function vraagAssistent(q){
   if(llGebruikVandaag()>=LL_DAGLIMIET){ bel(q,"jij"); bel("Je daglimiet van "+LL_DAGLIMIET+" vragen aan Lynn en Loïs is bereikt; morgen kan het weer. Het bord zelf werkt gewoon.","fout"); return; }
   llNieuweDag();
   ASSIST_BEZIG=true; const knop=document.getElementById("assist-stuur"); knop.disabled=true;
-  bel(q,"jij"); tekenVervolg([]); const antwoord=bel("Even kijken…"); llGezicht("lynn","denk"); llGezicht("lois","denk");
+  bel(q,"jij"); llInklappen(); tekenVervolg([]); const antwoord=bel("Even kijken…"); llGezicht("lynn","denk"); llGezicht("lois","denk");
   /* Het gesprek begint met de instructie en de actuele gegevens; daarna wisselen vraag en antwoord elkaar af
      (hoogstens de laatste zes rondes), en het eindigt met de nieuwe vraag. */
   const vorige=GESPREK.slice(-12); while(vorige.length&&vorige[0].role!=="user") vorige.shift();

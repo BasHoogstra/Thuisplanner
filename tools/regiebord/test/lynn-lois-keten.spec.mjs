@@ -234,3 +234,33 @@ test.describe("Lynn en Loïs: gesprek per dag en vervolgregel", () => {
     expect(await page.evaluate(() => GESPREK.length)).toBe(0);
   });
 });
+
+test("Loïs krijgt de al geziene opleveringen mee", async ({ page }) => {
+  await openBord(page, { opties: { sampleAntwoord: "Loïs: Je hebt alles al gezien." } });
+  await page.locator('#ll-opgeleverd [data-ll="o:app-2"]').getByRole("button", { name: "Gezien ✓" }).click();
+  await page.locator("#assist-vraag").fill("Wat is er opgeleverd?");
+  await page.locator("#assist-stuur").click();
+  await expect(page.locator("#chatlog .bel.lois")).toBeVisible();
+  const s = await page.evaluate(() => window.__samples[0]);
+  expect(s[0].content).toContain('"opgeleverd_al_gezien":["Agenda (test)"]');
+  expect(s[0].content).toContain("zeg niet dat er niets is opgeleverd");
+});
+
+test("vraagbalk direct onder de panelen; alleen de laatste beurt open, eerdere ingeklapt", async ({ page }, info) => {
+  const f = maakFixture();
+  f.assistent = { ...(f.assistent || {}), gesprek: { beurten: [{ role: "user", content: "Eerste vraag" }, { role: "assistant", content: "Lynn: Eerste antwoord." }], bijgewerkt: nu(0) } };
+  await openBord(page, { fixture: f, opties: { sampleAntwoord: "Loïs: Tweede antwoord." } });
+  const y = async (sel) => (await page.locator(sel).boundingBox()).y;
+  expect(await y("#assist-form")).toBeGreaterThan(await y("#ll-panelen"));
+  expect(await y("#chatlog")).toBeGreaterThan(await y("#assist-form"));
+  await expect(page.locator("#chatlog .bel.lynn")).toBeVisible(); // één beurt: niets ingeklapt
+  await page.locator("#assist-vraag").fill("Tweede vraag");
+  await page.locator("#assist-stuur").click();
+  await expect(page.locator("#chatlog .bel.lois")).toHaveText(/Tweede antwoord\./);
+  const eerder = page.locator("#chatlog details.ll-eerder");
+  await expect(eerder.locator("summary")).toHaveText("Eerder in dit gesprek (1)");
+  await expect(page.locator("#chatlog .bel.lynn")).toBeHidden();
+  await eerder.locator("summary").click();
+  await expect(page.locator("#chatlog .bel.lynn")).toHaveText(/Eerste antwoord\./);
+  await page.locator("#sec-assistent").screenshot({ path: "C:/Users/Bas/AppData/Local/Temp/claude/s/931791094761/scratchpad/shots/vraagbalk-" + info.project.name + ".png" });
+});
