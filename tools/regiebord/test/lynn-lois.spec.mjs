@@ -22,7 +22,7 @@ test.describe("Lynn en Loïs", () => {
     await expect(page.locator("#chatlog .bel.lois")).toContainText("Inloggen (test) is live.");
     const o = await page.evaluate(() => window.__sampleOpties[0]);
     expect(o.cache).toBe(false);
-    expect(o.tools).toEqual(["stel_opdracht_voor", "onthoud", "open_tab", "begeleid_acties"]);
+    expect(o.tools).toEqual(["stel_opdracht_voor", "onthoud", "open_tab", "toon_beeld", "begeleid_acties"]);
     const w = await writes(page);
     expect(w.map((x) => x.pad)).toContain("assistent/gesprek");
     expect(w.every((x) => x.pad.startsWith("assistent/"))).toBe(true);

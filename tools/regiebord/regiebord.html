@@ -621,6 +621,25 @@ body.rust .vandaag-grid{grid-template-columns:minmax(0,1fr)}
 .bel .lbl-advies{color:var(--ll-lynn);border-color:var(--ll-lynn)}.bel .lbl-feit{color:var(--ll-lois);border-color:var(--ll-lois)}.bel .lbl-aanname{border-style:dashed}
 .ll-vervolg .soortchip{border-style:dashed}
 #ll-vervolg[hidden]{display:none}
+.ll-panelen{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:4px 0 8px}
+.ll-panelen[hidden]{display:none}
+@media (max-width:760px){.ll-panelen{grid-template-columns:1fr}}
+.ll-paneel{border:1px solid var(--lijn);border-radius:14px;padding:10px 12px;display:grid;gap:8px;align-content:start;min-width:0}
+.ll-paneel.lynn{border-color:var(--ll-lynn)}.ll-paneel.lois{border-color:var(--ll-lois)}
+.ll-paneel.lynn .ll-conceptkop{color:var(--ll-lynn)}.ll-paneel.lois .ll-conceptkop{color:var(--ll-lois)}
+.ll-lijst{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.ll-kaart{border:1px solid var(--lijn);border-radius:12px;padding:9px 10px;display:grid;gap:6px;background:var(--vlak2);min-width:0}
+.ll-kaart .titel{font-weight:700;overflow-wrap:anywhere}
+.ll-kaart .meta{font-size:.78rem;color:var(--flauw)}
+.ll-kaart .aanbeveling{font-size:.85rem}
+.ll-kaart img.ll-beeld{width:100%;max-height:180px;object-fit:cover;object-position:top;border-radius:8px;border:1px solid var(--lijn)}
+.ll-kaart .antwoordblok{margin:0}
+.ll-kaart textarea{width:100%;min-height:44px;font:15px var(--tekst);background:var(--vlak);color:var(--fg);border:1px solid var(--lijn);border-radius:10px;padding:8px 10px}
+.ll-stappen{display:flex;gap:4px;flex-wrap:wrap}
+.ll-stappen span{font:700 .62rem var(--mono);text-transform:uppercase;letter-spacing:.03em;border:1px solid var(--lijn);border-radius:6px;padding:1px 5px;color:var(--flauw)}
+.ll-stappen span.aan{color:var(--ll-lois);border-color:var(--ll-lois)}
+.ll-leeg{font-size:.85rem;color:var(--flauw)}
+.bel .ll-beeld{display:block;width:100%;max-width:420px;margin-top:6px;border-radius:8px;border:1px solid var(--lijn)}
 .ll-mic[aria-pressed=true]{color:var(--stop);border-color:var(--stop)}
 /* Losse ingeving: automatische indeling */
 .routelabel{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;font:600 .66rem var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--flauw)}
@@ -815,6 +834,10 @@ body.rust .vandaag-grid{grid-template-columns:minmax(0,1fr)}
             </div>
             <div class="kort" id="assist-uitleg">Lynn en Loïs worden geladen…</div>
             <div class="ll-terug" id="ll-terug" role="status" hidden></div>
+            <div class="ll-panelen" id="ll-panelen" hidden>
+              <div class="ll-paneel lynn" id="ll-tedoen"><div class="ll-conceptkop">Lynn · Te doen</div><ul class="ll-lijst" id="ll-tedoen-lijst"></ul></div>
+              <div class="ll-paneel lois" id="ll-opgeleverd"><div class="ll-conceptkop">Loïs · Opgeleverd</div><div class="ll-lijst" id="ll-opgeleverd-lijst"></div></div>
+            </div>
             <div class="chatlog" id="chatlog" aria-live="polite"></div>
             <div id="ll-concepten"></div>
             <div class="vraagchips ll-vervolg" id="ll-vervolg" aria-label="Mogelijke vervolgvragen" hidden></div>
@@ -825,7 +848,7 @@ body.rust .vandaag-grid{grid-template-columns:minmax(0,1fr)}
               <button type="button" class="bijlage ll-mic" id="ll-mic" hidden aria-pressed="false" aria-label="Vraag inspreken" title="Vraag inspreken"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
               <button type="submit" class="ga" id="assist-stuur">Vraag</button>
             </form>
-            <div class="zijnoot">Ze lezen dit bord live. Een opdracht gaat pas naar de regie als jij op Verstuur tikt; niets hier is een akkoord.</div>
+            <div class="zijnoot"><span id="ll-gebruik"></span>Ze lezen dit bord live. Een opdracht gaat pas naar de regie als jij op Verstuur tikt; niets hier is een akkoord.</div>
           </section>
           <section class="zij" id="sec-projecten" aria-labelledby="h-projecten">
             <h2 id="h-projecten">Projecten</h2>
@@ -2791,7 +2814,9 @@ function contextVoorAssistent(){
     tests:{totaal:S.acceptatie.length, gedaan:S.acceptatie.filter(t=>t.uitslag_bas).length, mislukt:S.acceptatie.filter(t=>t.uitslag_bas==="mislukt"||t.uitslag_sanne==="mislukt").map(t=>t.titel)},
     sessies:sessies.map(s=>({titel:s.titel, status:s.status, bezig:kort(s.bezig)})),
     mijn_berichten:mijnBerichten.map(b=>({soort:b.soort, status:b.status, tekst:kort(b.tekst), antwoord:kort(b.terugkoppeling||b.antwoord||b.laatste_antwoord), verstuurd:b.verstuurd_op})),
-    geheugen:(LL.geheugen?.feiten||[]).map(f=>f.t),
+    opgeleverd:llOpleveringen().map(x=>({id:x.id, titel:x.titel, fase:FASELABEL[x.fase], samenvatting:kort(x.samenvatting), heeft_beeld:!!(llBlob(x.na)||llBlob((x.beelden||[])[0])), demo:!!veiligeLink(x.demo_url)||Array.isArray(x.demos)})),
+    open_vragen_van_agents:llVragen().length,
+    geheugen:(LL.geheugen?.feiten||[]).filter(f=>!f.project||project==="alle"||f.project===project).map(f=>f.t),
   });
 }
 /* De gespreksinstructie (overgenomen uit het prototype v2.3, getest met de echte Claude): echte gesprekspartners
@@ -2811,13 +2836,13 @@ const ASSIST_INSTRUCTIE=["Jij speelt twee assistenten van Bas, de producteigenaa
   "- Zet daarna op een laatste, aparte regel \"Vervolg:\" met twee of drie korte vragen die Bas logisch als volgende zou kunnen stellen, gescheiden door \" | \". Die regel wordt niet uitgesproken.",
   "- Houd rekening met het geheugen (veld geheugen): zijn eerdere keuzes en voorkeuren. Zegt Bas iets dat een voorkeur, afspraak of keuze is (\"ik wil\", \"liever\", \"doe voortaan\", \"dat parkeer ik\"), bewaar dat met onthoud en zeg kort dat je het onthoudt.",
   "- Indeling van de gegevens (alleen om te redeneren, niet om op te zeggen): open_acties zijn wat Bas moet doen, met uiterlijk als deadline; een actie met keuzes is een besluit; blokkades houden werk tegen; bij onderdelen bepaalt alleen fase de stand (live = gebouwd, getest, goedgekeurd en live); mijn_berichten zijn Bas' eigen berichten en opdrachten aan de regie, met hun status en antwoord; sessies zijn de werksessies en waar ze mee bezig zijn.",
-  "- Hulpmiddelen: stel_opdracht_voor als Bas iets wil laten doen, uitzoeken of doorzetten (het blijft een concept tot Bas zelf op Verstuur tikt; zeg dat erbij); onthoud zoals hierboven; open_tab als een ander deel van het bord het verhaal duidelijker maakt; begeleid_acties als Bas stap voor stap geholpen wil worden.",
+  "- Hulpmiddelen: stel_opdracht_voor als Bas iets wil laten doen, uitzoeken of doorzetten (het blijft een concept tot Bas zelf op Verstuur tikt; zeg dat erbij); onthoud zoals hierboven; open_tab als een ander deel van het bord het verhaal duidelijker maakt; toon_beeld als je over een actie of oplevering praat waar een beeld bij hoort (veld heeft_beeld of beelden); begeleid_acties als Bas stap voor stap geholpen wil worden.",
   "- Jullie kunnen zelf niets versturen, starten, mergen, uitrollen, betalen of in een database zetten, en geven nooit een akkoord voor commit, merge, uitrol, databasewijziging of kosten. Zeg dat eerlijk en bied een concept aan.",
   "",
   "GEGEVENS van het bord (JSON): "].join("\n");
 function llKanDb(){ return !!DB&&EIGENAAR===true; }
 async function llSchrijf(pad, data){ if(!llKanDb()) return; try{ await metHerhaling(()=>DB.doc(pad).set(data)); }catch(e){} }
-function llOnthoud(feit){ const t=String(feit||"").trim().slice(0,240); if(!t) return false; const g=LL.geheugen||{}; const feiten=[...(g.feiten||[]), {t, op:new Date().toISOString()}].slice(-40);
+function llOnthoud(feit){ const t=String(feit||"").trim().slice(0,240); if(!t) return false; const g=LL.geheugen||{}; const feiten=[...(g.feiten||[]), {t, op:new Date().toISOString(), ...(project!=="alle"?{project}:{})}].slice(-40);
   LL.geheugen={...g, feiten}; llSchrijf("assistent/geheugen", LL.geheugen); return true; }
 function llBewaarGesprek(){ llSchrijf("assistent/gesprek", {beurten:GESPREK.slice(-20), bijgewerkt:new Date().toISOString()}); }
 function llGezicht(wie, st){ const g=document.getElementById("ll-"+wie); if(g) g.dataset.st=st||""; }
@@ -2849,9 +2874,19 @@ function llHulpmiddelen(fx){ const ids=new Set([...S.wacht.map(w=>w._id), ...S.p
    inputSchema:{type:"object", properties:{feit:{type:"string"}}, required:["feit"]}, execute:({feit})=>({ok:llOnthoud(feit)})},
   {name:"open_tab", description:"Toon het passende deel van het bord na je antwoord: vandaag (acties), werk (lopende taken), testen (ontwerp en test), planning of historie.",
    inputSchema:{type:"object", properties:{tab:{type:"string", enum:["vandaag","werk","testen","planning","historie"]}}, required:["tab"]}, execute:({tab})=>{ fx.tab=tab; return {ok:true}; }},
+  {name:"toon_beeld", description:"Toon na je antwoord het beeld (schermafdruk, voor/na of prototype) dat bij een actie of oplevering hoort, als je daarover praat. Alleen ids uit de gegevens; er is niet altijd een beeld.",
+   inputSchema:{type:"object", properties:{id:{type:"string", description:"id van de actie, het onderdeel of de oplevering"}}, required:["id"]},
+   execute:({id})=>{ const b=llBeeldVan(String(id||"")); if(!b) return {ok:false, reden:"geen beeld bij dit id"}; fx.beeld=b; return {ok:true}; }},
   {name:"begeleid_acties", description:"Start na je antwoord de stap-voor-stap-begeleiding door de acties die Bas aandacht nodig hebben.",
    inputSchema:{type:"object", properties:{}}, execute:()=>{ fx.begeleid=true; return {ok:true}; }},
 ]; }
+function llBeeldVan(id){
+  const w=S.wacht.find(x=>x._id===id); if(w&&llBlob((w.beelden||[])[0])) return {url:llBlob(w.beelden[0]), naam:titelVan(w)};
+  const o=(Array.isArray(S.opgeleverd?.lijst)?S.opgeleverd.lijst:[]).find(x=>x&&x.id===id);
+  if(o){ const u=llBlob(o.na)||llBlob((o.beelden||[])[0]); if(u) return {url:u, naam:o.titel}; }
+  return null; }
+function llToonBeeldInGesprek(b){ const d=el("div","bel lois"); d.append(el("span","wie","Loïs"), document.createTextNode(b.naam)); const i=el("img","ll-beeld"); i.src=b.url; i.alt=b.naam; d.append(i);
+  document.getElementById("chatlog").append(d); d.scrollIntoView({block:"nearest"}); }
 async function llVraagClaude(berichten, fx, onText){
   try{ return await SAMPLE(berichten,{cache:false, tools:llHulpmiddelen(fx), onText}); }
   catch(e){ if(e&&(e.code==="not_granted"||e.code==="rate_limited")) throw e; console.warn("[Lynn en Loïs] met hulpmiddelen mislukt:", e&&e.code, e&&e.message);
@@ -2869,10 +2904,11 @@ function tekenAssistent(){
     g.style.backgroundImage=toon?"url("+b.url+")":""; g.style.backgroundSize=toon?b.maat+" auto":""; g.style.backgroundPosition=toon?b.pos:""; g.textContent=toon?"":LL_NAAM[wie].slice(0,2); }
   const gb=document.getElementById("ll-geluid"); gb.hidden=!TTS||!kan; gb.setAttribute("aria-pressed",String(LL.geluid)); gb.textContent=LL.geluid?"Geluid uit":"Geluid aan";
   document.getElementById("ll-mic").hidden=!kan||!llMicKan();
-  tekenTerugkoppeling(); tekenConcepten();
+  tekenTerugkoppeling(); tekenConcepten(); tekenPanelen(); tekenGebruik();
 }
 async function vraagAssistent(q){
   q=String(q||"").trim(); if(!q||ASSIST_BEZIG||!SAMPLE) return;
+  if(llGebruikVandaag()>=LL_DAGLIMIET){ bel(q,"jij"); bel("Je daglimiet van "+LL_DAGLIMIET+" vragen aan Lynn en Loïs is bereikt; morgen kan het weer. Het bord zelf werkt gewoon.","fout"); return; }
   ASSIST_BEZIG=true; const knop=document.getElementById("assist-stuur"); knop.disabled=true;
   bel(q,"jij"); tekenVervolg([]); const antwoord=bel("Even kijken…"); llGezicht("lynn","denk"); llGezicht("lois","denk");
   /* Het gesprek begint met de instructie en de actuele gegevens; daarna wisselen vraag en antwoord elkaar af
@@ -2886,7 +2922,8 @@ async function vraagAssistent(q){
     const r=await llVraagClaude(berichten, fx, ({text})=>{ if(text){ const s=llSegmenten(llSplitsVervolg(text).tekst.replace(/\n\W*vervolg\W*:.*$/is,"")); antwoord.textContent=s.map(x=>x.tekst).join("\n")||text; } });
     const t=String(r?.text||"").trim()||"Lynn: Ik kreeg geen antwoord. Probeer het nog eens.";
     const sv=llSplitsVervolg(t); const segs=llSegmenten(sv.tekst); antwoord.remove(); const bellen=segs.map(s=>belVan(s.wie,s.tekst+(r?.truncated?" …":"")));
-    GESPREK.push({role:"assistant",content:segs.map(s=>LL_NAAM[s.wie]+": "+s.tekst).join("\n")}); llBewaarGesprek(); llZetGezien();
+    GESPREK.push({role:"assistant",content:segs.map(s=>LL_NAAM[s.wie]+": "+s.tekst).join("\n")}); llBewaarGesprek(); llZetGezien(); llTelVraag();
+    if(fx.beeld) llToonBeeldInGesprek(fx.beeld);
     tekenVervolg(sv.vervolg);
     if(fx.concept) LL.concepten.push({...fx.concept, id:"c"+Date.now()});
     if(fx.tab&&fx.tab!=="vandaag") kiesTab(fx.tab);
@@ -2948,6 +2985,93 @@ function tekenTerugkoppeling(){ const d=document.getElementById("ll-terug"); con
   d.append(el("div","ll-conceptkop","Terugkoppeling sinds je vorige keer"));
   for(const x of v.slice(0,6)) d.append(el("div","kort","Loïs: "+x.tekst));
   const ok=el("button","soortchip","Gezien"); ok.type="button"; ok.addEventListener("click",()=>{ llZetGezien(); tekenTerugkoppeling(); }); d.append(ok); }
+
+/* ---------- Lynn · Te doen en Loïs · Opgeleverd (eerste liveversie) ----------
+   Te doen: open vragen van de agents (besluitkaarten met keuzes en inboxberichten met status vraag), direct te
+   beantwoorden. Er is geen eigen antwoordlogica: een besluit gaat via stuurAntwoord (wacht.antwoord, de regie zet het
+   letterlijk door naar de sessie), een inboxvraag via het bestaande inboxformulier (antwoord_op_bericht, beantwoord_op).
+   Wat beantwoord of afgehandeld is, verdwijnt hier vanzelf; een beantwoorde vraag komt niet terug.
+   Opgeleverd: alleen echte resultaten, uit meta/opgeleverd (gezet door de regie) en anders de onderdelen die recent
+   gebouwd, getest, goedgekeurd of live zijn. Technische details staan ingeklapt. */
+const LL_STAPPEN=[["test","Gebouwd"],["review","Getest"],["uitrol","Goedgekeurd"],["live","Live"]];
+const llBlob=x=>x&&x.id?"/_blob/"+encodeURIComponent(x.id):null;
+function llVragen(){
+  const besluiten=openActies().filter(w=>kanAntwoorden(w)&&!beantwoord(w)).map(w=>({soort:"besluit", w, op:w.vraag_op||w.sinds||""}));
+  const inbox=S.inbox.filter(b=>vraagOpen(b)&&inProject(b)).map(b=>({soort:"inbox", b, op:b.vraag_op||b.bijgewerkt||b.verstuurd_op||""}));
+  return [...besluiten, ...inbox];
+}
+function llBeantwoordInbox(b, tekst){
+  tekst=String(tekst||"").trim(); if(!tekst) return;
+  const vv=antwoordVoorvoegsel(b); ANTWOORD_OP={id:b._id, voorvoegsel:vv};
+  const ta=document.getElementById("inbox-tekst"); ta.value=vv+tekst; document.getElementById("inbox-form").requestSubmit();
+}
+function llVraagKaart(v){
+  const li=el("li","ll-kaart");
+  if(v.soort==="besluit"){ const w=v.w; li.dataset.ll="w:"+w._id;
+    li.append(el("div","titel",titelVan(w)));
+    li.append(el("div","meta",[w.van||w.sessie, "± "+minutenVoor(w)+" min", w.uiterlijk?("uiterlijk "+w.uiterlijk):null].filter(Boolean).join(" · ")));
+    const beeld=llBlob((w.beelden||[])[0]); if(beeld){ const i=el("img","ll-beeld"); i.src=beeld; i.alt=(w.beelden[0].naam||"Schermafdruk"); i.loading="lazy"; li.append(i); }
+    if(w.kort||w.waarom) li.append(el("div","kort",kortTekst(w.kort||w.waarom,160)));
+    if(w.advies) li.append(el("div","aanbeveling","Aanbeveling van de regie: "+kortTekst(w.advies,200)));
+    li.append(antwoordBlok(w,true));
+    const links=(Array.isArray(w.links)?w.links:[]).map(l=>({naam:l.naam,url:veiligeLink(l.url)})).filter(l=>l.url).slice(0,2);
+    if(links.length){ const r=el("div","ll-rij"); for(const l of links){ const a=el("a","soortchip",(l.naam||"Open")+" ↗"); a.href=l.url; a.target="_blank"; a.rel="noopener noreferrer"; r.append(a); } li.append(r); }
+  } else { const b=v.b; li.dataset.ll="i:"+b._id;
+    li.append(el("div","titel",kortTekst(b.tekst,140)));
+    li.append(el("div","meta",["Vraag van de regie"+(b.aan?" namens "+b.aan:""), relatief(b.vraag_op||b.verstuurd_op)].filter(Boolean).join(" · ")));
+    const ta=el("textarea"); ta.rows=1; ta.placeholder="Jouw antwoord…"; ta.setAttribute("aria-label","Antwoord aan de regie");
+    const k=el("button","ga","Antwoord"); k.type="button"; k.addEventListener("click",()=>{ llBeantwoordInbox(b, ta.value); });
+    const r=el("div","ll-rij"); r.append(k); li.append(ta, r);
+  }
+  return li;
+}
+function llOpleveringen(){
+  const lijst=Array.isArray(S.opgeleverd?.lijst)?S.opgeleverd.lijst.filter(x=>x&&x.titel&&inProject(x)):[];
+  if(lijst.length) return lijst.slice(0,3).map(x=>({...x, bron:"regie"}));
+  const grens=Date.now()-14*864e5;
+  return S.pakketten.filter(p=>inProject(p)&&["test","review","uitrol","live"].includes(faseVan(p))&&msVan(p.bijgewerkt)>=grens)
+    .sort((a,b)=>msVan(b.bijgewerkt)-msVan(a.bijgewerkt)).slice(0,3)
+    .map(p=>({id:p._id, titel:p.naam, samenvatting:p.kort||p.stand_tekst, fase:faseVan(p), details:p.wacht_op?("Wacht op: "+p.wacht_op):"", bron:"onderdeel"}));
+}
+function llOpleverKaart(x){
+  const k=el("div","ll-kaart"); k.dataset.ll="o:"+(x.id||x.titel);
+  k.append(el("div","titel",x.titel));
+  const st=el("div","ll-stappen"); st.setAttribute("aria-label","Stand: "+(FASELABEL[x.fase]||"onbekend")); const fi=LL_STAPPEN.findIndex(s=>s[0]===x.fase);
+  LL_STAPPEN.forEach(([,l],n)=>st.append(el("span",fi>=0&&n<=fi?"aan":"",l))); k.append(st);
+  if(llBlob(x.voor)&&llBlob(x.na)) k.append(vergelijker(llBlob(x.voor),llBlob(x.na)));
+  else { const beeld=llBlob((x.beelden||[])[0]); if(beeld){ const i=el("img","ll-beeld"); i.src=beeld; i.alt=x.beelden[0].naam||x.titel; i.loading="lazy"; k.append(i); } }
+  if(x.samenvatting) k.append(el("div","kort",kortTekst(x.samenvatting,220)));
+  const r=el("div","ll-rij");
+  const demo=veiligeLink(x.demo_url); if(demo){ const a=el("a","ga","Open "+(x.demo_naam||"demo")+" ↗"); a.href=demo; a.target="_blank"; a.rel="noopener noreferrer"; r.append(a); }
+  for(const d of (Array.isArray(x.demos)?x.demos:[]).slice(0,4)){ const u=veiligeLink(d.url); if(!u) continue; const a=el("a","soortchip",(d.naam||"Prototype")+" ↗"); a.href=u; a.target="_blank"; a.rel="noopener noreferrer"; r.append(a); }
+  if(x.bron==="regie"&&x.voorkeur_vragen){ for(const keuze of (Array.isArray(x.keuzes)?x.keuzes:[]).slice(0,4)){ const b=el("button","soortchip","Voorkeur: "+keuze); b.type="button";
+      b.addEventListener("click",async()=>{ if(!DB) return; b.disabled=true; const tekst="Voorkeur bij \""+x.titel+"\": "+keuze+". (Productoordeel, geen akkoord voor bouw, merge of uitrol.)";
+        try{ await naarInbox({tekst, sleutel:sleutelVan(tekst), soort:"besluit", project:projectVan(x), bron:"lynn-lois", oplevering_id:x.id||null}, [], sleutelVan(tekst)); toon("Voorkeur naar de regie gestuurd."); }catch(e){ toon("Niet verstuurd. "+foutUitleg(e),null,true); } finally{ b.disabled=false; } });
+      r.append(b); } }
+  const fb=el("button","soortchip","Feedback"); fb.type="button"; fb.addEventListener("click",()=>{ const ta=document.getElementById("inbox-tekst"); ta.value="Feedback op \""+x.titel+"\": "; tekenRoute(); ta.focus(); ta.setSelectionRange(ta.value.length,ta.value.length); ta.scrollIntoView({behavior:"smooth",block:"center"}); });
+  r.append(fb); k.append(r);
+  const tech=[x.details, x.pr?("Pull request #"+String(x.pr).replace(/^#/,"")):null, x.bron==="onderdeel"?"Bron: onderdeel op het bord":"Bron: opgeleverd door de regie"].filter(Boolean);
+  if(tech.length){ const d=el("details","tech"); d.dataset.vast="oplevering"; d.append(el("summary",null,"Technische details"), el("div","kort",tech.join("\n"))); k.append(d); }
+  return k;
+}
+function tekenPanelen(){
+  const p=document.getElementById("ll-panelen"); p.hidden=EIGENAAR!==true; if(p.hidden) return;
+  if(p.contains(document.activeElement)&&/TEXTAREA|INPUT/.test(document.activeElement.tagName)) return; /* niet hertekenen tijdens typen */
+  const ul=document.getElementById("ll-tedoen-lijst"); ul.replaceChildren(); const vragen=llVragen();
+  for(const v of vragen.slice(0,3)) ul.append(llVraagKaart(v));
+  if(!vragen.length) ul.append(el("li","ll-leeg","Er wacht geen vraag van de agents op je."));
+  const rest=openActies().length; const ga_=el("button","meerlezen","Al je acties ("+rest+") ↓"); ga_.type="button";
+  ga_.addEventListener("click",()=>document.getElementById("sec-aandacht").scrollIntoView({behavior:"smooth",block:"start"})); if(rest) ul.append(ga_);
+  const ol=document.getElementById("ll-opgeleverd-lijst"); ol.replaceChildren(); const op=llOpleveringen();
+  for(const x of op) ol.append(llOpleverKaart(x));
+  if(!op.length) ol.append(el("div","ll-leeg","Nog geen nieuwe opleveringen in de afgelopen twee weken."));
+}
+/* Gebruik: elke vraag aan Claude telt mee op je claude.ai-abonnement (geen API, geen kosten in euro's). Het bord telt
+   de vragen per dag in assistent/geheugen en stopt bij LL_DAGLIMIET, zodat je limieten niet ongemerkt opraken. */
+const LL_DAGLIMIET=80;
+function llGebruikVandaag(){ const g=LL.geheugen?.gebruik; return g&&g.dag===dagSleutel(new Date())?(g.vragen||0):0; }
+function llTelVraag(){ const dag=dagSleutel(new Date()); LL.geheugen={...(LL.geheugen||{}), gebruik:{dag, vragen:llGebruikVandaag()+1}}; llSchrijf("assistent/geheugen", LL.geheugen); }
+function tekenGebruik(){ const n=llGebruikVandaag(); const s=document.getElementById("ll-gebruik"); s.textContent=EIGENAAR===true&&n?("Vandaag "+n+" van "+LL_DAGLIMIET+" vragen, via je Claude-abonnement (geen API-kosten). "):""; }
 
 /* Inspreken: de claude.ai-functie dictation waar die er is (desktop, Chrome); anders de spraakherkenning van de
    browser (Safari op iPhone); lukt ook dat niet, dan de microfoon van het iPhone-toetsenbord. */
@@ -3091,7 +3215,7 @@ tekenLegenda(); tekenSoortchips(); plaatsAssistent(); tabUitHash(); tekenAlles()
   const klaar=()=>{ clearTimeout(t); opgehaald(true); S.geladen=true; };
   const fout=()=>{ clearTimeout(t); opgehaald(false); };
   db.doc("meta/stand").onSnapshot(s=>{ klaar(); S.meta=s.exists?s.data():null; plan(); }, fout);
-  for(const [pad,sleutel] of [["meta/regie","regie"],["meta/sessies","sessies"],["meta/autonoom","autonoom"],["meta/kosten","kosten"],["meta/snelkoppelingen","links"],["meta/ontwerp","ontwerp"]])
+  for(const [pad,sleutel] of [["meta/regie","regie"],["meta/sessies","sessies"],["meta/autonoom","autonoom"],["meta/kosten","kosten"],["meta/snelkoppelingen","links"],["meta/ontwerp","ontwerp"],["meta/opgeleverd","opgeleverd"]])
     db.doc(pad).onSnapshot(s=>{ S[sleutel]=s.exists?s.data():null; plan(); }, ()=>{});
   for(const c of ["pakketten","speerpunten","wacht","migraties","historie","mijlpalen","inbox","acceptatie"])
     db.collection(c).onSnapshot(q=>{ klaar(); S[c]=q.docs.map(d=>({...d.data(), _id:d.id}));
