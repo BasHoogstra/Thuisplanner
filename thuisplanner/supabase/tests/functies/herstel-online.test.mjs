@@ -146,10 +146,12 @@ test('in de transactie: weigert de controle, dan geen enkel delete of insert, en
     if (/string_agg/.test(sql)) return { rows: [] };
     return { rows: [] };
   } };
-  const weigerend = async () => ['public.households: 1 rij(en) in het doel; het doel moet leeg zijn'];
+  const weigerend = async () => { gezien.push('controle'); return ['public.households: 1 rij(en) in het doel; het doel moet leeg zijn']; };
   await assert.rejects(herstelExport(client, map, [], { controle: weigerend, waar: 'online' }), /geweigerd in de transactie, er is niets geschreven/);
   assert.ok(!gezien.some(s => /^(delete|insert)/i.test(s)), gezien.join(' | '));
-  assert.deepEqual(gezien.filter(s => /^(begin|set|rollback|commit)/.test(s)), ['begin', 'set local', 'rollback']);
+  // Volgorde: replica en de wachttijd voor een slot, dan de doeltabellen vergrendelen, en pas dan de controle op een leeg doel
+  // (review Codex #120: anders kan er tussen controle en delete een rij bijkomen).
+  assert.deepEqual(gezien.filter(s => /^(begin|set|lock|controle|rollback|commit)/.test(s)), ['begin', 'set local', 'set local', 'lock table', 'controle', 'rollback']);
   // Een ander migratieverschil stopt nog vóór de transactie.
   gezien.length = 0;
   client.query = async sql => { gezien.push(sql); return { rows: /schema_migrations/.test(sql) ? [{ version: '20261010120000' }] : [] }; };

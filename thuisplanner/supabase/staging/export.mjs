@@ -464,6 +464,11 @@ export async function herstelExport(client, map, meldingen = [], { controle = nu
   try {
     await client.query('set local session_replication_role = replica');
     if (controle) {
+      // Eerst de doeltabellen vergrendelen (lezen mag nog, schrijven niet), dan pas de controle op een leeg doel: zo kan
+      // er tussen de controle en het delete geen rij bijkomen die dan zou worden gewist (review Codex #120). Wacht niet
+      // eindeloos op een slot: dan stopt het, zonder iets te schrijven.
+      await client.query("set local lock_timeout = '10s'");
+      await client.query(`lock table ${manifest.tabellen.map(t => { const [s, n] = t.naam.split('.'); return `only ${tabelNaam(s, n)}`; }).join(', ')} in exclusive mode`);
       const cf = await controle(client, manifest);
       if (cf.length) throw new Error('geweigerd in de transactie, er is niets geschreven: ' + cf.join('; '));
     }

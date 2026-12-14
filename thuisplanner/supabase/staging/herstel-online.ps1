@@ -34,7 +34,9 @@ try {
   node $export controleer $ExportMap
   if ($LASTEXITCODE -ne 0) { Stop-Hier 'de export is niet in orde. Er is niets uitgevoerd.' }
   # Een export met bestanden gaat alleen in zijn geheel: zonder -MetBestanden stopt het hier, vóór het wachtwoord.
-  $aantalBestanden = @((Get-Content -Raw -Encoding UTF8 (Join-Path $ExportMap 'manifest.json') | ConvertFrom-Json).bestanden).Count
+  # Zonder lijst 'bestanden' in het manifest: 0 (@($null).Count is in PowerShell 1, review Codex #120).
+  $manifest = Get-Content -Raw -Encoding UTF8 (Join-Path $ExportMap 'manifest.json') | ConvertFrom-Json
+  $aantalBestanden = if ($null -eq $manifest.bestanden) { 0 } else { @($manifest.bestanden).Count }
   if ($aantalBestanden -gt 0 -and -not $MetBestanden -and -not $Vergelijk) { Stop-Hier "de export bevat $aantalBestanden bestand(en): gebruik -MetBestanden. Er is niets uitgevoerd." }
 
   $uri = Read-Host 'Plak de Session pooler-URI van het betaproject (met [YOUR-PASSWORD] of [YOUR-DATABASE-PASSWORD] erin)'
