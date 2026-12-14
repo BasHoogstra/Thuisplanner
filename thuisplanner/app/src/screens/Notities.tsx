@@ -8,8 +8,7 @@ import { Venster } from '../components/Venster';
 import { SyncLabel } from '../components/Lokaal';
 import {
   aantalOpen, gekoppeldAan, HINT, MAX_REGEL, MAX_REGELS, MAX_TEKST, MAX_TITEL, notitiesAan, regelsVan, samenvatting,
-  sleutel, sorteerNotities, splitRegels, zelfdeDoel,
-} from '../lib/notitie';
+  sleutel, sorteerNotities, splitRegels, zelfdeDoel, overnemen } from '../lib/notitie';
 import type { Notitie, NotitieDoel, NotitieRegel } from '../lib/types';
 
 /** Vanaf zoveel notities komt er een zoekveld. */
@@ -169,6 +168,7 @@ function useAutoBewaren(n: Notitie) {
   const app = useApp();
   const [concept, zetConcept] = useState({ titel: n.titel, tekst: n.tekst, zichtbaarheid: n.zichtbaarheid });
   const [status, zetStatus] = useState<'bewaard' | 'wacht' | 'conflict' | 'fout'>('bewaard');
+  const [bewaard, zetBewaard] = useState(0);   // telt geslaagde opslagacties
   const s = useRef({ concept, versie: n.versie, n, app, vuil: false, bezig: false, geblokkeerd: false });
   s.current.n = n;
   s.current.app = app;
@@ -183,6 +183,7 @@ function useAutoBewaren(n: Notitie) {
     r.bezig = false;
     if (uit.uitkomst === 'ok') {
       r.versie = uit.versie ?? r.versie;
+      zetBewaard(x => x + 1);
       if (r.vuil) void bewaar.current();
       else zetStatus('bewaard');
     } else {
@@ -207,14 +208,15 @@ function useAutoBewaren(n: Notitie) {
   }, [concept]);
   useEffect(() => () => { void bewaar.current(); }, []);
 
-  // Iemand anders wijzigde de notitie terwijl hier niets openstaat: overnemen.
+  // Iemand anders wijzigde de notitie terwijl hier niets openstaat: overnemen. Ook na een eigen opslagactie, want de
+  // wijziging van een ander kan al binnen zijn gekomen terwijl het eigen antwoord nog onderweg was.
   useEffect(() => {
     const r = s.current;
-    if (r.vuil || r.bezig || (n.versie ?? 0) <= (r.versie ?? 0)) return;
+    if (r.vuil || r.bezig || !overnemen(r.concept, r.versie, n)) return;
     r.versie = n.versie;
     r.concept = { titel: n.titel, tekst: n.tekst, zichtbaarheid: n.zichtbaarheid };
     zetConcept(r.concept);
-  }, [n.versie, n.titel, n.tekst, n.zichtbaarheid]);
+  }, [n.versie, n.titel, n.tekst, n.zichtbaarheid, bewaard]);
 
   return {
     concept, status, wijzig,

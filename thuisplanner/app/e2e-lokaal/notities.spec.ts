@@ -23,6 +23,20 @@ test('twee telefoons: gedeelde notitie met afvinklijst, en privé blijft privé'
   await plus.getByRole('button', { name: 'Toevoegen', exact: true }).click();
   await expect(eva.p.getByRole('button', { name: new RegExp(`^${prive},`) })).toBeVisible(SYNC);
 
+  // Vallen de regels weg nadat de notitie zelf is opgeslagen, dan blijft de invoer staan; opnieuw proberen vult aan.
+  const half = `Tuin ${stempel}`;
+  await eva.p.route('**/rest/v1/note_items*', r => (r.request().method() === 'POST' ? r.abort() : r.continue()));
+  await eva.p.getByRole('button', { name: 'Toevoegen', exact: true }).first().click();
+  await plus.getByLabel('Wat wil je regelen?').fill(`${half}: aarde, zaad`);
+  await plus.getByRole('button', { name: 'Toevoegen', exact: true }).click();
+  await expect(eva.p.getByText(/nog niet helemaal opgeslagen/)).toBeVisible(SYNC);
+  await expect(plus.getByLabel('Wat wil je regelen?')).toHaveValue(`${half}: aarde, zaad`);
+  await eva.p.unroute('**/rest/v1/note_items*');
+  await plus.getByRole('button', { name: 'Toevoegen', exact: true }).click();
+  await expect(plus).toHaveCount(0, SYNC);
+  await expect(eva.p.getByRole('button', { name: new RegExp(`^${half},`) })).toHaveCount(1, SYNC);
+  await expect(eva.p.getByRole('button', { name: new RegExp(`^${half},.*0 van 2`) })).toBeVisible(SYNC);
+
   // Gedeeld, met regels en een aantekening.
   await eva.p.getByRole('button', { name: /^(Nieuwe notitie|Notitie maken)$/ }).click();
   await eva.p.getByRole('dialog').getByLabel('Titel').fill(gedeeld);

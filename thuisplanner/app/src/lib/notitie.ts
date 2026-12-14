@@ -66,3 +66,11 @@ export function begrijpNotitie(tekst: string, gekozen: boolean): NotitieZin | nu
   if (!voor.trim()) return { titel: titelVan(na), regels: [] };
   return { titel: titelVan(voor), regels: splitRegels(na).slice(0, MAX_REGELS) };
 }
+
+/** Moet de editor de stand van de server overnemen? Een nieuwere versie, of dezelfde versie met andere inhoud. */
+export function overnemen(concept: Pick<Notitie, 'titel' | 'tekst' | 'zichtbaarheid'>, versie: number | undefined,
+  n: Pick<Notitie, 'titel' | 'tekst' | 'zichtbaarheid' | 'versie'>): boolean {
+  const nieuw = n.versie ?? 0, eigen = versie ?? 0;
+  if (nieuw !== eigen) return nieuw > eigen;
+  return n.titel.trim() !== concept.titel.trim() || n.tekst.trim() !== concept.tekst.trim() || n.zichtbaarheid !== concept.zichtbaarheid;
+}

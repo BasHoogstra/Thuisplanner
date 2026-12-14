@@ -45,6 +45,8 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
   // Wat "Ongedaan maken" bij de huidige melding terugdraait (alleen vakantiehandelingen).
   const terug = useRef<(() => void) | null>(null);
   const hhRef = useRef(huishouden);
+  // Een nieuwe notitie die niet helemaal is opgeslagen: dezelfde invoer opnieuw gebruikt dezelfde UUID's (niets dubbel).
+  const onafNotitie = useRef(new Map<string, { id: string; regels: string[]; koppeling: string }>());
   hhRef.current = huishouden;
   const [weggeklikt, zetWeggeklikt] = useState<Set<string>>(new Set());
   const [melding, zetMelding] = useState<Melding | null>(null);
@@ -96,12 +98,14 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
     const regelRij = (id: string) => rij<NotitieRegelRij>(t()?.notitieRegels, id);
     const notitieDoelVelden = (doel: NotitieDoel) => (doel.soort === 'vakantie' ? { target: 'trip' as const, trip_id: doel.id }
       : doel.soort === 'plan' ? { target: 'plan' as const, plan_id: doel.id } : { target: 'shopping' as const });
-    const regelsErbij = async (notitieId: string, namen: string[]): Promise<boolean> => {
+    const regelsErbij = async (notitieId: string, namen: string[], ids?: string[]): Promise<boolean> => {
       const eigen = (t()?.notitieRegels ?? []).filter(r => r.note_id === notitieId);
       const basis = Math.max(0, ...eigen.map(r => r.position));
-      const plek = MAX_REGELS - eigen.length;
-      if (namen.length > plek) { meld(`Een notitie heeft hoogstens ${MAX_REGELS} regels.`); return false; }
-      const r = await a()?.regelsToevoegen(notitieId, namen.map((name, i) => ({ id: uuidV4(), name, position: basis + i + 1 })));
+      const nieuw = namen.map((name, i) => ({ id: ids?.[i] ?? uuidV4(), name, position: basis + i + 1 }))
+        .filter(x => !eigen.some(r => r.id === x.id));
+      if (!nieuw.length) return true;
+      if (nieuw.length > MAX_REGELS - eigen.length) { meld(`Een notitie heeft hoogstens ${MAX_REGELS} regels.`); return false; }
+      const r = await a()?.regelsToevoegen(notitieId, nieuw);
       return !!r?.ok;
     };
 
@@ -474,14 +478,23 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
       },
       // ---- Notities (besluit 22): de acties van de sync-module (optie notities). ----
       notitieToevoegen: async (n: NieuweNotitie): Promise<string | null> => {
-        const id = uuidV4();
+        const sleutel = JSON.stringify(n);
+        let poging = onafNotitie.current.get(sleutel);
+        if (!poging || notitieRij(poging.id)?.deleted_at) {
+          poging = { id: uuidV4(), regels: (n.regels ?? []).slice(0, MAX_REGELS).map(() => uuidV4()), koppeling: uuidV4() };
+          onafNotitie.current.set(sleutel, poging);
+        }
+        const id = poging.id;
         const r = await a()?.notitieToevoegen(id, { title: n.titel, body: n.tekst?.trim() ? n.tekst : null,
           visibility: n.zichtbaarheid === 'prive' ? 'private' : 'household', owner_member_id: hhRef.current?.ik });
         if (!r?.ok) return null;
         // Eerst ophalen: dan kent de app de versie en de regels tellen op de goede plek.
         await sessie.syncObject?.vernieuw();
-        if (n.regels?.length) await regelsErbij(id, n.regels.slice(0, MAX_REGELS));
-        if (n.doel) await a()?.notitieKoppelen(id, notitieDoelVelden(n.doel), uuidV4());
+        const regelsOk = !n.regels?.length || await regelsErbij(id, n.regels.slice(0, MAX_REGELS), poging.regels);
+        const koppelingOk = !n.doel || !!(await a()?.notitieKoppelen(id, notitieDoelVelden(n.doel), poging.koppeling))?.ok;
+        // Niet alles opgeslagen: het venster houdt de invoer vast, opnieuw proberen vult alleen aan.
+        if (!regelsOk || !koppelingOk) { meld(`${n.titel} is nog niet helemaal opgeslagen. Probeer het nog eens.`); return null; }
+        onafNotitie.current.delete(sleutel);
         meld(`${n.titel} toegevoegd`);
         return id;
       },

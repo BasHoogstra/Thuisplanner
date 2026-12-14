@@ -2,7 +2,7 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App } from '../src/App';
-import { begrijpNotitie, gekoppeldAan, notitiesAan, samenvatting, sorteerNotities, splitRegels } from '../src/lib/notitie';
+import { begrijpNotitie, gekoppeldAan, notitiesAan, samenvatting, sorteerNotities, splitRegels, overnemen } from '../src/lib/notitie';
 import { naarNotities } from '../src/lib/lokaal/omzetten';
 import type { Notitie } from '../src/lib/types';
 
@@ -121,5 +121,17 @@ describe('schermen (demo)', () => {
     await u.click(within(venster).getByRole('button', { name: 'Toevoegen' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByRole('button', { name: /^Tuin, 0 van 2 afgevinkt, alleen voor jou/ })).toBeInTheDocument();
+  });
+});
+
+describe('overnemen van de serverstand', () => {
+  const concept = { titel: 'Lijst', tekst: 'mijn tekst', zichtbaarheid: 'huishouden' as const };
+  it('neemt een nieuwere versie over, en dezelfde versie met andere inhoud', () => {
+    expect(overnemen(concept, 2, { ...concept, tekst: 'van de ander', versie: 3 })).toBe(true);
+    expect(overnemen(concept, 3, { ...concept, tekst: 'van de ander', versie: 3 })).toBe(true);
+  });
+  it('negeert een oudere versie en een gelijke stand', () => {
+    expect(overnemen(concept, 3, { ...concept, tekst: 'oud', versie: 2 })).toBe(false);
+    expect(overnemen(concept, 3, { ...concept, tekst: 'mijn tekst ', versie: 3 })).toBe(false);
   });
 });
