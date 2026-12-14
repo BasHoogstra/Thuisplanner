@@ -353,3 +353,13 @@ test("inbox: afgehandeld en twee dagen stil gaat naar Eerder", async ({ page }) 
   await expect(page.locator("#inbox-lijst")).not.toContainText("Oud verzoek dat al is afgehandeld");
   await expect(page.locator("#inbox-ouder")).toContainText("Oud verzoek dat al is afgehandeld");
 });
+
+test("Loïs: een oplevering van de regie staat bovenaan, de onderdelen blijven eronder zichtbaar", async ({ page }) => {
+  const f = maakFixture();
+  f.meta.opgeleverd = { lijst: [{ id: "ag-1", titel: "Agenda-ontwerpen (test)", fase: "review", samenvatting: "Drie ontwerpen." }] };
+  await openBord(page, { fixture: f });
+  const kaarten = page.locator("#ll-opgeleverd-lijst > [data-ll^='o:']");
+  await expect(kaarten.first()).toHaveAttribute("data-ll", "o:ag-1");
+  await expect(kaarten).toHaveCount(3);
+  expect(await page.evaluate(() => llAlleOpleveringen().length)).toBeGreaterThan(1);
+});

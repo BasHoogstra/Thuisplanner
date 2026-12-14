@@ -3252,12 +3252,13 @@ function llZetOpGezien(x, aan){ const g=LL.geheugen||{}; const m={...(g.gezien_o
   const sleutels=Object.keys(m).sort((a,b)=>String(m[b]).localeCompare(String(m[a]))).slice(0,60); LL.geheugen={...g, gezien_op:Object.fromEntries(sleutels.map(k=>[k,m[k]]))};
   llSchrijf("assistent/geheugen", LL.geheugen); tekenPanelen(); tekenHeld(); }
 function llAlleOpleveringen(){
-  const lijst=Array.isArray(S.opgeleverd?.lijst)?S.opgeleverd.lijst.filter(x=>x&&x.titel&&inProject(x)):[];
-  if(lijst.length) return lijst.map(x=>({...x, bron:"regie"}));
-  const grens=Date.now()-14*864e5;
-  return S.pakketten.filter(p=>inProject(p)&&["test","review","uitrol","live"].includes(faseVan(p))&&msVan(p.bijgewerkt)>=grens)
+  /* Wat de regie in meta/opgeleverd zet (bijvoorbeeld ontwerpen) komt eerst; daarnaast blijven de onderdelen die de
+     afgelopen twee weken naar test, review, uitrol of live gingen gewoon zichtbaar. */
+  const lijst=Array.isArray(S.opgeleverd?.lijst)?S.opgeleverd.lijst.filter(x=>x&&x.titel&&inProject(x)).map(x=>({...x, bron:"regie"})):[];
+  const grens=Date.now()-14*864e5; const alIds=new Set(lijst.map(x=>String(x.id||"")));
+  return [...lijst, ...S.pakketten.filter(p=>!alIds.has(String(p._id))).filter(p=>inProject(p)&&["test","review","uitrol","live"].includes(faseVan(p))&&msVan(p.bijgewerkt)>=grens)
     .sort((a,b)=>msVan(b.bijgewerkt)-msVan(a.bijgewerkt))
-    .map(p=>({id:p._id, titel:p.naam, samenvatting:p.kort||p.stand_tekst, fase:faseVan(p), details:p.wacht_op?("Wacht op: "+p.wacht_op):"", bron:"onderdeel"}));
+    .map(p=>({id:p._id, titel:p.naam, samenvatting:p.kort||p.stand_tekst, fase:faseVan(p), details:p.wacht_op?("Wacht op: "+p.wacht_op):"", bron:"onderdeel"}))];
 }
 function llOpleveringen(){ return llAlleOpleveringen().filter(x=>!llOpGezien(x)).slice(0,3); }
 function llOpleverKaart(x){
