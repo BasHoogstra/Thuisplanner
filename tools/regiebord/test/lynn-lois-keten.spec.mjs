@@ -199,3 +199,38 @@ test.describe("Loïs: gezien", () => {
     await expect(ol.locator('[data-ll="o:app-2"]')).toBeVisible();
   });
 });
+
+test.describe("Lynn en Loïs: gesprek per dag en vervolgregel", () => {
+  test("een Vervolg-regel halverwege (na een hulpmiddel) wordt knoppen, niet tekst", async ({ page }) => {
+    await openBord(page, { opties: { sampleAntwoord: "Lynn: Advies: geef het mee. Zal ik dat doen?\nVervolg: Zet het klaar | Wat is er opgeleverd?\nLynn: Het concept staat klaar." } });
+    await page.locator("#assist-vraag").fill("Kan ik opleveringen wegklikken?");
+    await page.locator("#assist-stuur").click();
+    await expect(page.locator("#chatlog .bel.lynn").last()).toContainText("Het concept staat klaar.");
+    await expect(page.locator("#chatlog")).not.toContainText("Vervolg:");
+    await expect(page.locator("#ll-vervolg button")).toHaveText(["Zet het klaar", "Wat is er opgeleverd?"]);
+  });
+
+  test("een bewaard gesprek van vandaag komt terug, met oude Vervolg-regels eruit gefilterd", async ({ page }) => {
+    const f = maakFixture();
+    f.assistent = { ...(f.assistent || {}), gesprek: { beurten: [{ role: "user", content: "Hoi" }, { role: "assistant", content: "Lynn: Hallo Bas.\nVervolg: a1 | b2b" }], bijgewerkt: nu(0) } };
+    await openBord(page, { fixture: f });
+    await expect(page.locator("#chatlog .bel.lynn")).toHaveText(/Hallo Bas\./);
+    await expect(page.locator("#chatlog")).not.toContainText("Vervolg:");
+  });
+
+  test("een gesprek van gisteren komt niet terug; een open gesprek begint na middernacht leeg", async ({ page }) => {
+    const f = maakFixture();
+    f.assistent = { ...(f.assistent || {}), gesprek: { beurten: [{ role: "user", content: "Oude vraag" }, { role: "assistant", content: "Lynn: Oud antwoord." }], dag: "2000-01-01", bijgewerkt: "2000-01-01T10:00:00Z" } };
+    await openBord(page, { fixture: f, opties: { sampleAntwoord: "Lynn: Nieuw antwoord." } });
+    await expect(page.locator("#chatlog")).not.toContainText("Oud antwoord.");
+    await page.locator("#assist-vraag").fill("Eerste vraag");
+    await page.locator("#assist-stuur").click();
+    await expect(page.locator("#chatlog .bel.lynn")).toHaveText(/Nieuw antwoord\./);
+    const g = (await writes(page)).filter((x) => x.pad === "assistent/gesprek").pop();
+    expect(g.data.dag).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    // de pagina blijft open tot na middernacht
+    await page.evaluate(() => { LL.gesprekDag = "2000-01-01"; tekenHeld(); });
+    await expect(page.locator("#chatlog .bel")).toHaveCount(0);
+    expect(await page.evaluate(() => GESPREK.length)).toBe(0);
+  });
+});

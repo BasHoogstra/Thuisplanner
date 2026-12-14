@@ -2924,7 +2924,12 @@ function llKanDb(){ return !!DB&&EIGENAAR===true; }
 async function llSchrijf(pad, data){ if(!llKanDb()) return; try{ await metHerhaling(()=>DB.doc(pad).set(data)); }catch(e){} }
 function llOnthoud(feit){ const t=String(feit||"").trim().slice(0,240); if(!t) return false; const g=LL.geheugen||{}; const feiten=[...(g.feiten||[]), {t, op:new Date().toISOString(), ...(project!=="alle"?{project}:{})}].slice(-40);
   LL.geheugen={...g, feiten}; llSchrijf("assistent/geheugen", LL.geheugen); return true; }
-function llBewaarGesprek(){ llSchrijf("assistent/gesprek", {beurten:GESPREK.slice(-20), bijgewerkt:new Date().toISOString()}); }
+/* Het gesprek begint elke dag leeg (Europe/Amsterdam), zodat het bord rustig blijft; binnen een dag loopt het door op
+   desktop en iPhone. */
+function llVandaag(){ return dagSleutel(new Date()); }
+function llBewaarGesprek(){ LL.gesprekDag=llVandaag(); llSchrijf("assistent/gesprek", {beurten:GESPREK.slice(-20), dag:LL.gesprekDag, bijgewerkt:new Date().toISOString()}); }
+function llNieuweDag(){ if(!GESPREK.length||!LL.gesprekDag||LL.gesprekDag===llVandaag()) return false;
+  GESPREK.length=0; document.getElementById("chatlog").replaceChildren(); tekenVervolg([]); LL.gesprekDag=llVandaag(); return true; }
 function llGezicht(wie, st){ const g=document.getElementById("ll-"+wie); if(g) g.dataset.st=st||""; if(typeof llZetStaat==="function") llZetStaat(wie, st); }
 function llZeg(wie, tekst){ if(!LL.geluid||!TTS||!tekst) return Promise.resolve(); llGezicht(wie,"praat");
   return TTS.speak(tekst,{voice:wie==="lynn"?"glassy":"airy", language:"nl"}).catch(()=>{}).finally(()=>llGezicht(wie,"")); }
@@ -2933,8 +2938,11 @@ function llSegmenten(t){ const uit=[]; for(const ruw of String(t||"").split(/\n+
     if(m) uit.push({wie:/^lynn/i.test(m[1])?"lynn":"lois", tekst:m[2]}); else if(uit.length) uit[uit.length-1].tekst+="\n"+r; else uit.push({wie:"lynn", tekst:r}); }
   return uit.map(s=>({wie:s.wie, tekst:s.tekst.replace(/\*\*/g,"").trim()})).filter(s=>s.tekst).slice(0,6); }
 /* De laatste regel "Vervolg: a | b | c" zijn voorgestelde vervolgvragen: die worden knoppen en niet uitgesproken. */
-function llSplitsVervolg(t){ const regels=String(t||"").split(/\n/); let vervolg=[];
-  for(let i=regels.length-1;i>=0;i--){ const m=regels[i].match(/^\W*vervolg\W*:\s*(.+)$/i); if(m){ vervolg=m[1].split("|").map(x=>x.replace(/[*_]/g,"").trim()).filter(x=>x.length>2).slice(0,3); regels.splice(i,1); break; } }
+/* Elke Vervolg-regel gaat uit de tekst, ook halverwege (na een hulpmiddel praat ze soms verder) of met "Lynn:" ervoor;
+   de laatste geeft de knoppen. */
+function llSplitsVervolg(t){ let vervolg=[]; const regels=[];
+  for(const r of String(t||"").split(/\n/)){ const m=r.match(/^\W*(?:(?:lynn|lo[iï]s)\W*:\s*)?vervolg\W*:\s*(.+)$/i);
+    if(m){ const v=m[1].split("|").map(x=>x.replace(/[*_]/g,"").trim()).filter(x=>x.length>2).slice(0,3); if(v.length) vervolg=v; } else regels.push(r); }
   return {tekst:regels.join("\n"), vervolg}; }
 /* Feit, aanname en advies als zichtbaar label in de tekstbel. */
 const LL_LABEL=/(^|[.!?:]\s+)(Feit|Aanname|Advies):\s*/g;
@@ -2945,7 +2953,7 @@ function bel(tekst, cls){ const d=el("div","bel"+(cls?" "+cls:""),tekst); docume
 function belVan(wie, tekst, d){ d=d||el("div"); d.className="bel "+wie; d.replaceChildren(el("span","wie",LL_NAAM[wie])); llMetLabels(d, tekst);
   if(!d.isConnected){ document.getElementById("chatlog").append(d); } d.scrollIntoView({block:"nearest"}); return d; }
 function tekenGesprekOpnieuw(){ const log=document.getElementById("chatlog"); log.replaceChildren();
-  for(const b of GESPREK){ if(b.role==="user") bel(b.content,"jij"); else for(const s of llSegmenten(b.content)) belVan(s.wie,s.tekst); } }
+  for(const b of GESPREK){ if(b.role==="user") bel(b.content,"jij"); else for(const s of llSegmenten(llSplitsVervolg(b.content).tekst)) belVan(s.wie,s.tekst); } }
 function llHulpmiddelen(fx){ const ids=new Set([...S.wacht.map(w=>w._id), ...S.pakketten.map(p=>p._id)]); return [
   {name:"stel_opdracht_voor", description:"Zet een CONCEPT-opdracht voor een sessie of de regie klaar. Er wordt niets verstuurd: Bas ziet het concept en tikt zelf op Verstuur. Alleen als Bas iets wil laten doen, uitzoeken of doorzetten.",
    inputSchema:{type:"object", properties:{aan:{type:"string", description:"De sessie of rol (veld van of sessie van de actie), anders Regie"}, opdracht:{type:"string", description:"Korte, concrete opdracht in het Nederlands, alleen met feiten van het bord"}, actie_id:{type:"string", description:"id van de actie of het onderdeel, als het daarover gaat"}}, required:["aan","opdracht"]},
@@ -3001,6 +3009,7 @@ function llKnipper(wie){ setTimeout(()=>{ const f=document.querySelector("#ll-fi
 llKnipper("lynn"); llKnipper("lois");
 function llGroet(){ const u=Number(new Intl.DateTimeFormat("nl-NL",{timeZone:TZ,hour:"numeric",hourCycle:"h23"}).format(new Date())); return (u<6?"Goedenacht":u<12?"Goedemorgen":u<18?"Goedemiddag":"Goedenavond")+", Bas"; }
 function tekenHeld(){
+  if(!ASSIST_BEZIG) llNieuweDag();
   const h=document.getElementById("ll-held"); const toon=EIGENAAR===true&&!!SAMPLE_GELADEN; h.hidden=!toon;
   document.querySelector("#sec-assistent .ll-gezichten").hidden=toon;
   document.getElementById("sec-assistent").classList.toggle("ll-stil", LL.stil);
@@ -3037,6 +3046,7 @@ function tekenAssistent(){
 async function vraagAssistent(q){
   q=String(q||"").trim(); if(!q||ASSIST_BEZIG||!SAMPLE) return;
   if(llGebruikVandaag()>=LL_DAGLIMIET){ bel(q,"jij"); bel("Je daglimiet van "+LL_DAGLIMIET+" vragen aan Lynn en Loïs is bereikt; morgen kan het weer. Het bord zelf werkt gewoon.","fout"); return; }
+  llNieuweDag();
   ASSIST_BEZIG=true; const knop=document.getElementById("assist-stuur"); knop.disabled=true;
   bel(q,"jij"); tekenVervolg([]); const antwoord=bel("Even kijken…"); llGezicht("lynn","denk"); llGezicht("lois","denk");
   /* Het gesprek begint met de instructie en de actuele gegevens; daarna wisselen vraag en antwoord elkaar af
@@ -3403,7 +3413,8 @@ tekenLegenda(); tekenSoortchips(); plaatsAssistent(); tabUitHash(); tekenAlles()
   /* Lynn en Loïs: geheugen en gesprek (collectie assistent; alleen de eigenaar leest en schrijft). */
   db.doc("assistent/geheugen").onSnapshot(s=>{ LL.geheugen=s.exists?s.data():null; plan(); }, ()=>{});
   db.doc("assistent/gesprek").onSnapshot(s=>{ if(LL.gesprekGeladen||ASSIST_BEZIG) return; LL.gesprekGeladen=true; const b=s.exists&&Array.isArray(s.data().beurten)?s.data().beurten:[];
-    if(!GESPREK.length&&b.length){ GESPREK.push(...b.filter(x=>x&&(x.role==="user"||x.role==="assistant")&&typeof x.content==="string")); tekenGesprekOpnieuw(); } plan(); }, ()=>{});
+    const dag=s.exists?(s.data().dag||(s.data().bijgewerkt?dagSleutel(new Date(s.data().bijgewerkt)):llVandaag())):"";
+    if(!GESPREK.length&&b.length&&dag===llVandaag()){ LL.gesprekDag=dag; GESPREK.push(...b.filter(x=>x&&(x.role==="user"||x.role==="assistant")&&typeof x.content==="string")); tekenGesprekOpnieuw(); } plan(); }, ()=>{});
   window.claude.use("assets").then(a=>{ ASSETS=a; if(!a) document.getElementById("bijlage-label").hidden=true; }).catch(()=>{ document.getElementById("bijlage-label").hidden=true; });
   window.claude.use("dictation").then(d=>{ if(!d) return; DICT=d; document.getElementById("mic").hidden=false; tekenAssistent();
     const ta=document.getElementById("inbox-tekst"); let vast="";
