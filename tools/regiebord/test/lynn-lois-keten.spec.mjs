@@ -36,11 +36,14 @@ test.describe("Lynn en Loïs: keten vanaf het bord", () => {
 
   test("inboxvraag van de regie: antwoord via Lynn komt als gekoppeld antwoord in de inbox, één keer", async ({ page }) => {
     const f = maakFixture();
-    f.inbox.q1 = { tekst: "Welke dag past voor de gezinstest?", status: "vraag", aan: "Bouwsessie B", sleutel: "kx-q1", verstuurd_op: nu(-2), vraag_op: nu(-2), bijgewerkt: nu(-2), bijlagen: [] };
+    f.inbox.q1 = { tekst: "Plan de gezinstest in", vraag: "Welke dag past voor de gezinstest?", status: "vraag", aan: "Bouwsessie B", sleutel: "kx-q1", verstuurd_op: nu(-2), vraag_op: nu(-2), bijgewerkt: nu(-2), bijlagen: [] };
     await openBord(page, { fixture: f });
     const kaart = page.locator('#ll-tedoen [data-ll="i:q1"]');
     await expect(kaart).toContainText("Welke dag past voor de gezinstest?");
     await expect(kaart).toContainText("namens Bouwsessie B");
+    await expect(kaart).toContainText("Over je bericht: “Plan de gezinstest in”");
+    // een concept met soort in het gewone inboxformulier blijft staan en gaat niet mee (Codex #114)
+    await page.locator("#inbox-tekst").fill("Mijn eigen concept voor de regie");
     await kaart.locator("textarea").fill("Zaterdagochtend");
     await kaart.getByRole("button", { name: "Antwoord" }).click();
     await expect(page.locator('#ll-tedoen [data-ll="i:q1"]')).toHaveCount(0);
@@ -48,11 +51,38 @@ test.describe("Lynn en Loïs: keten vanaf het bord", () => {
     const antw = w.filter((x) => x.pad.startsWith("inbox/") && x.data.antwoord_op_bericht === "q1");
     expect(antw).toHaveLength(1);
     expect(antw[0].data).toMatchObject({ soort: "antwoord" });
+    await expect(page.locator("#inbox-tekst")).toHaveValue("Mijn eigen concept voor de regie");
+    expect(w.filter((x) => x.pad.startsWith("inbox/") && x.data.tekst === "Mijn eigen concept voor de regie")).toHaveLength(0);
     expect(antw[0].data.tekst).toMatch(/Zaterdagochtend$/);
     expect(w.find((x) => x.pad === "inbox/q1").data).toMatchObject({ laatste_antwoord: "Zaterdagochtend" });
     // een vervolgvraag op hetzelfde bericht (vraag_op later) staat weer bij Lynn; de oude komt niet terug
-    await page.evaluate((t) => window.__zetDoc("inbox/q1", { vraag_op: t, tekst: "En welke tijd?" }), nu(1));
+    await page.evaluate((t) => window.__zetDoc("inbox/q1", { vraag_op: t, vraag: "En welke tijd?" }), nu(1));
     await expect(page.locator('#ll-tedoen [data-ll="i:q1"]')).toContainText("En welke tijd?");
+  });
+
+  test("eigen antwoord op een besluit bij Lynn: veld leeg na verzenden, het bord ververst weer (Codex #114)", async ({ page }) => {
+    await openBord(page);
+    const kaart = page.locator('#ll-tedoen [data-ll="w:besluit-kleur"]');
+    await kaart.getByText("Ander antwoord typen").click();
+    await kaart.locator("textarea.antwoordtekst").fill("Paars graag");
+    await kaart.getByRole("button", { name: "Verstuur" }).click();
+    await expect(page.locator('#ll-tedoen [data-ll="w:besluit-kleur"]')).toHaveCount(0);
+    expect(await page.evaluate(() => typtIets())).toBe(false);
+    expect((await writes(page)).find((x) => x.pad === "wacht/besluit-kleur").data.antwoord).toBe("Paars graag");
+    // een latere update van de database komt gewoon op het bord
+    await page.evaluate(() => window.__zetDoc("wacht/kosten-open", { titel_kort: "Opslag nu bijgewerkt" }));
+    await expect(page.locator("#sec-aandacht")).toContainText("Opslag nu bijgewerkt");
+  });
+
+  test("onverzonden antwoord bij Lynn blijft staan bij een verversing, ook zonder focus (Codex #114)", async ({ page }) => {
+    const f = maakFixture();
+    f.inbox.q2 = { tekst: "Bericht", vraag: "Welke kleur?", status: "vraag", sleutel: "kx-q2", verstuurd_op: nu(-1), vraag_op: nu(-1), bijgewerkt: nu(-1), bijlagen: [] };
+    await openBord(page, { fixture: f });
+    const ta = page.locator('#ll-tedoen [data-ll="i:q2"] textarea');
+    await ta.fill("Half getypt");
+    await page.locator("body").click({ position: { x: 2, y: 2 } });
+    await page.evaluate(() => { window.__zetDoc("wacht/kosten-open", { titel_kort: "Iets anders" }); tekenAlles(); tekenPanelen(); });
+    await expect(page.locator('#ll-tedoen [data-ll="i:q2"] textarea')).toHaveValue("Half getypt");
   });
 
   test("Loïs: echte opleveringen met stand, beeld, demo, voorkeur en ingeklapte details", async ({ page }) => {

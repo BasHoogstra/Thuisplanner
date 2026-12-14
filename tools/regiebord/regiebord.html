@@ -3000,10 +3000,24 @@ function llVragen(){
   const inbox=S.inbox.filter(b=>vraagOpen(b)&&inProject(b)).map(b=>({soort:"inbox", b, op:b.vraag_op||b.bijgewerkt||b.verstuurd_op||""}));
   return [...besluiten, ...inbox];
 }
-function llBeantwoordInbox(b, tekst){
-  tekst=String(tekst||"").trim(); if(!tekst) return;
-  const vv=antwoordVoorvoegsel(b); ANTWOORD_OP={id:b._id, voorvoegsel:vv};
-  const ta=document.getElementById("inbox-tekst"); ta.value=vv+tekst; document.getElementById("inbox-form").requestSubmit();
+/* Codex #114: een antwoord vanuit Lynn gaat buiten het gewone inboxformulier om, zodat een concept, bijlagen of soort
+   die Bas daar klaarzet niet worden overschreven of meegestuurd. Dezelfde velden en dezelfde sleutel als het formulier
+   (antwoord_op_bericht, soort antwoord, beantwoord_op en laatste_antwoord op de vraag), dus dezelfde ontdubbeling. */
+const LL_INBOX_BEZIG=new Set();
+async function llBeantwoordInbox(b, tekst){
+  tekst=String(tekst||"").trim(); if(!tekst||!DB||LL_INBOX_BEZIG.has(b._id)) return false;
+  if(bevatGeheim(tekst)){ toon(GEHEIM_MELDING, null, true); return false; }
+  const volledig=antwoordVoorvoegsel(b)+tekst; const sleutel=sleutelVan(volledig+"\n#"+b._id+"@"+(b.vraag_op||""));
+  if(alInInbox(sleutel)){ toon("Dit antwoord staat al in de inbox."); return true; }
+  LL_INBOX_BEZIG.add(b._id);
+  try{
+    const velden={tekst:volledig, sleutel, soort:"antwoord", antwoord_op_bericht:b._id, project:projectVan(b)};
+    await naarInbox(velden, [], sleutel); VERZONDEN.add(sleutel);
+    const op=new Date().toISOString(); LOKAAL_INBOX_ANTWOORD.set(b._id,{op, tekst}); plan();
+    try{ await metHerhaling(()=>DB.collection("inbox").doc(b._id).update({beantwoord_op:op, laatste_antwoord:tekst})); }catch(e){}
+    toon("Antwoord naar de regie gestuurd."); return true;
+  }catch(e){ toon("Niet verstuurd; je antwoord staat er nog. "+foutUitleg(e), null, true); return false; }
+  finally{ LL_INBOX_BEZIG.delete(b._id); }
 }
 function llVraagKaart(v){
   const li=el("li","ll-kaart");
@@ -3014,13 +3028,21 @@ function llVraagKaart(v){
     if(w.kort||w.waarom) li.append(el("div","kort",kortTekst(w.kort||w.waarom,160)));
     if(w.advies) li.append(el("div","aanbeveling","Aanbeveling van de regie: "+kortTekst(w.advies,200)));
     li.append(antwoordBlok(w,true));
+    /* Codex #114: stuurAntwoord maakt alleen velden binnen [data-id="w:…"] leeg; deze kaart heeft data-ll. Na een
+       geaccepteerd antwoord (LOKAAL_ANTWOORD gezet) het eigen veld hier legen, anders blokkeert typtIets() elke verversing. */
+    const leeg=()=>setTimeout(()=>{ if(!LOKAAL_ANTWOORD.has(w._id)&&!beantwoord(actueel(w))) return; for(const t of li.querySelectorAll("textarea.antwoordtekst")){ t.value=""; t.blur(); } plan(); },0);
+    li.addEventListener("click",e=>{ if(e.target.closest("button")) leeg(); });
+    li.addEventListener("keydown",e=>{ if(e.key==="Enter"&&!e.shiftKey&&e.target.matches("textarea.antwoordtekst")) leeg(); });
     const links=(Array.isArray(w.links)?w.links:[]).map(l=>({naam:l.naam,url:veiligeLink(l.url)})).filter(l=>l.url).slice(0,2);
     if(links.length){ const r=el("div","ll-rij"); for(const l of links){ const a=el("a","soortchip",(l.naam||"Open")+" ↗"); a.href=l.url; a.target="_blank"; a.rel="noopener noreferrer"; r.append(a); } li.append(r); }
   } else { const b=v.b; li.dataset.ll="i:"+b._id;
-    li.append(el("div","titel",kortTekst(b.tekst,140)));
+    /* Codex #114: de vraag zelf staat in vraag (of terugkoppeling), net als bij berichtKaart; tekst is Bas' oorspronkelijke bericht. */
+    li.append(el("div","titel",kortTekst(b.vraag||b.terugkoppeling||"De regie wacht op je antwoord.",160)));
     li.append(el("div","meta",["Vraag van de regie"+(b.aan?" namens "+b.aan:""), relatief(b.vraag_op||b.verstuurd_op)].filter(Boolean).join(" · ")));
-    const ta=el("textarea"); ta.rows=1; ta.placeholder="Jouw antwoord…"; ta.setAttribute("aria-label","Antwoord aan de regie");
-    const k=el("button","ga","Antwoord"); k.type="button"; k.addEventListener("click",()=>{ llBeantwoordInbox(b, ta.value); });
+    if(b.tekst) li.append(el("div","kort","Over je bericht: “"+kortTekst(b.tekst,100)+"”"));
+    /* Klasse antwoordtekst: typtIets() beschermt dan ook dit veld tegen een verversing (Codex #114). */
+    const ta=el("textarea","antwoordtekst"); ta.rows=1; ta.placeholder="Jouw antwoord…"; ta.setAttribute("aria-label","Antwoord aan de regie");
+    const k=el("button","ga","Antwoord"); k.type="button"; k.addEventListener("click",async()=>{ k.disabled=true; if(await llBeantwoordInbox(b, ta.value)){ ta.value=""; plan(); } k.disabled=false; });
     const r=el("div","ll-rij"); r.append(k); li.append(ta, r);
   }
   return li;
@@ -3057,8 +3079,11 @@ function llOpleverKaart(x){
 function tekenPanelen(){
   const p=document.getElementById("ll-panelen"); p.hidden=EIGENAAR!==true; if(p.hidden) return;
   if(p.contains(document.activeElement)&&/TEXTAREA|INPUT/.test(document.activeElement.tagName)) return; /* niet hertekenen tijdens typen */
+  /* Codex #114: onverzonden antwoorden (ook zonder focus) per kaart bewaren en na het opnieuw opbouwen terugzetten. */
+  const concept=new Map(); for(const t of p.querySelectorAll("textarea")){ const k=t.closest("[data-ll]"); if(k&&t.value) concept.set(k.dataset.ll+"|"+t.className, t.value); }
   const ul=document.getElementById("ll-tedoen-lijst"); ul.replaceChildren(); const vragen=llVragen();
   for(const v of vragen.slice(0,3)) ul.append(llVraagKaart(v));
+  for(const t of ul.querySelectorAll("textarea")){ const k=t.closest("[data-ll]"); const w=k&&concept.get(k.dataset.ll+"|"+t.className); if(w){ t.value=w; const d=t.closest("details"); if(d) d.open=true; } }
   if(!vragen.length) ul.append(el("li","ll-leeg","Er wacht geen vraag van de agents op je."));
   const rest=openActies().length; const ga_=el("button","meerlezen","Al je acties ("+rest+") ↓"); ga_.type="button";
   ga_.addEventListener("click",()=>document.getElementById("sec-aandacht").scrollIntoView({behavior:"smooth",block:"start"})); if(rest) ul.append(ga_);
