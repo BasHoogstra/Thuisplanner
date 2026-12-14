@@ -136,7 +136,7 @@ test.describe("Lynn en Loïs: grote figuren", () => {
     await expect(page.locator("#ll-groet")).toHaveText(/^Goede(morgen|middag|avond|nacht), Bas$/);
     await expect(page.locator("#ll-ballon")).toContainText("Zal ik je kort");
     await expect(page.locator("#ll-som button")).toHaveCount(3);
-    await expect(page.locator("#ll-som")).toContainText("1 vraag of besluit nodig");
+    await expect(page.locator("#ll-som")).toContainText(/\d+ dingen voor jou/);
     // zonder figuur-bijlage: het portret groot en rond; de kleine gezichtjes zijn weg
     await expect(page.locator("#ll-fig-lynn .ll-fig.rond .portret")).toHaveCSS("background-image", /8b349171115b199659ec96a8734e3321/);
     await expect(page.locator("#sec-assistent .ll-gezichten")).toBeHidden();
@@ -263,4 +263,93 @@ test("vraagbalk direct onder de panelen; alleen de laatste beurt open, eerdere i
   await eerder.locator("summary").click();
   await expect(page.locator("#chatlog .bel.lynn")).toHaveText(/Eerste antwoord\./);
   await page.locator("#sec-assistent").screenshot({ path: "C:/Users/Bas/AppData/Local/Temp/claude/s/931791094761/scratchpad/shots/vraagbalk-" + info.project.name + ".png" });
+});
+
+test.describe("Lynn: snel taken oppakken", () => {
+  test("Lynn · Te doen toont ook je andere acties, met Openen en Later met een moment", async ({ page }) => {
+    await openBord(page);
+    const td = page.locator("#ll-tedoen");
+    await expect(td.locator('[data-ll="w:besluit-kleur"]')).toBeVisible();
+    const merge = td.locator('[data-ll="a:akkoord-merge"]');
+    await expect(merge).toContainText("Merge van #1");
+    await expect(merge).toContainText("± 3 min");
+    await expect(page.locator("#ll-som")).toContainText("dingen voor jou");
+    await merge.getByText("Later…").click();
+    await merge.getByRole("button", { name: "Morgenochtend" }).click();
+    await expect.poll(async () => (await page.evaluate(() => window.__writes)).some((w) => w.pad === "wacht/akkoord-merge" && w.data.geparkeerd_tot)).toBe(true);
+    await td.locator('[data-ll="w:besluit-kleur"]').waitFor();
+    await page.locator('#ll-tedoen [data-ll^="a:"]').first().getByRole("button", { name: "Openen" }).click();
+    await expect(page.locator("#focus")).toBeVisible();
+    await expect(page.locator("#focus-teller")).toHaveText("1 van 1");
+  });
+
+  test("Heb je 5 minuten: de kortste acties, samen hoogstens 5 minuten", async ({ page }) => {
+    await openBord(page);
+    const k = page.locator("#ll-tedoen .ll-snel");
+    await expect(k).toContainText("Heb je 5 minuten?");
+    const n = await page.evaluate(() => llSnelLijst().reduce((m, w) => m + minutenVoor(w), 0));
+    expect(n).toBeLessThanOrEqual(5);
+    await k.click();
+    await expect(page.locator("#focus")).toBeVisible();
+  });
+
+  test("na Start mijn dag: Begin met de eerste opent je acties", async ({ page }) => {
+    await openBord(page, { opties: { sampleAntwoord: "Lynn: Er wacht een besluit.\nLoïs: Eén ding is live." } });
+    await page.locator("#ll-start").click();
+    const b = page.locator("#chatlog .ll-begin");
+    await expect(b).toContainText("Begin met de eerste");
+    await b.click();
+    await expect(page.locator("#focus")).toBeVisible();
+  });
+
+  test("sneltoetsen: V naar de vraagbalk, J naar de eerste kaart bij Lynn, A start je acties", async ({ page, isMobile }) => {
+    test.skip(!!isMobile, "alleen met toetsenbord");
+    await openBord(page);
+    await page.locator("body").click({ position: { x: 2, y: 2 } });
+    await page.keyboard.press("v");
+    await expect(page.locator("#assist-vraag")).toBeFocused();
+    await page.locator("#assist-vraag").blur();
+    await page.keyboard.press("j");
+    await expect(page.locator("#ll-tedoen-lijst > li[data-ll]").first()).toBeFocused();
+    await page.keyboard.press("a");
+    await expect(page.locator("#focus")).toBeVisible();
+  });
+
+  test("meidenstemmen: Lynn en Loïs elk een eigen lichte stem", async ({ page }) => {
+    await openBord(page);
+    const st = await page.evaluate(() => LL_STEM);
+    expect(st.lynn.voice).not.toBe(st.lois.voice);
+    expect(st.lynn.rate).toBeGreaterThan(1);
+  });
+});
+
+test.describe("Loïs: feestje en weekoverzicht", () => {
+  test("iets nieuw live sinds je vorige bezoek: Live!-kaartje", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("ll.live", "[]"));
+    await openBord(page);
+    await expect(page.locator("#ll-feest")).toContainText("Live!");
+    await expect(page.locator("#ll-feest")).toContainText("Regiebord 1");
+  });
+
+  test("eerste bezoek: geen feestje, wel onthouden", async ({ page }) => {
+    await openBord(page);
+    await expect(page.locator("#ll-feest")).toBeHidden();
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem("ll.live")).length)).toBeGreaterThan(0);
+  });
+
+  test("op vrijdag: Deze week opgeleverd", async ({ page }) => {
+    await page.clock.setFixedTime(new Date("2026-12-18T10:00:00+01:00"));
+    const f = maakFixture();
+    for (const p of Object.values(f.pakketten)) if (p && typeof p === "object") p.bijgewerkt = "2026-12-16T10:00:00+01:00";
+    await openBord(page, { fixture: f });
+    await expect(page.locator('#ll-opgeleverd [data-ll="week"]')).toContainText("Deze week opgeleverd");
+  });
+});
+
+test("inbox: afgehandeld en twee dagen stil gaat naar Eerder", async ({ page }) => {
+  const f = maakFixture();
+  f.inbox.oudstil = { tekst: "Oud verzoek dat al is afgehandeld", status: "doorgezet", terugkoppeling: "Gedaan.", sleutel: "kx-oud", verstuurd_op: nu(-100), bijgewerkt: nu(-80), bijlagen: [] };
+  await openBord(page, { fixture: f });
+  await expect(page.locator("#inbox-lijst")).not.toContainText("Oud verzoek dat al is afgehandeld");
+  await expect(page.locator("#inbox-ouder")).toContainText("Oud verzoek dat al is afgehandeld");
 });

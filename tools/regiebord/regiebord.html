@@ -706,6 +706,17 @@ body.rust .vandaag-grid{grid-template-columns:minmax(0,1fr)}
 .ll-leeg{font-size:.85rem;color:var(--flauw)}
 .ll-eerder>summary{cursor:pointer;color:var(--flauw);font-size:.85rem;margin:2px 0 6px}
 .ll-eerder[open]>summary{margin-bottom:8px}
+.ll-knoppen{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
+.ll-later{position:relative}.ll-later>summary{list-style:none}.ll-later>summary::-webkit-details-marker{display:none}
+.ll-snel{margin-top:6px}
+.ll-begin{margin:8px 0}
+.ll-kaart[data-ll]:focus{outline:2px solid var(--ll-lynn);outline-offset:2px}
+.ll-week{border:1px solid var(--ll-lois);border-radius:12px;padding:10px 12px;margin-bottom:8px;background:var(--vlak2)}
+.ll-week ul{margin:6px 0 0;padding-left:18px;font-size:.88rem}
+.ll-feest{position:sticky;top:8px;z-index:20;margin:0 auto 8px;max-width:460px;display:grid;gap:2px;text-align:center;padding:10px 14px;border-radius:16px;border:1px solid var(--ll-lois);background:var(--vlak);box-shadow:0 0 26px rgba(47,191,140,.35)}
+.ll-feest[hidden]{display:none}
+.ll-feest.toon{animation:ll-feest 6s ease-out forwards}
+@keyframes ll-feest{0%{transform:scale(.6);opacity:0}8%{transform:scale(1.08);opacity:1}14%{transform:scale(1)}85%{opacity:1}100%{opacity:0}}
 .ll-gezienrij{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.85rem}
 .bel .ll-beeld{display:block;width:100%;max-width:420px;margin-top:6px;border-radius:8px;border:1px solid var(--lijn)}
 .ll-mic[aria-pressed=true]{color:var(--stop);border-color:var(--stop)}
@@ -901,6 +912,7 @@ body.rust .vandaag-grid{grid-template-columns:minmax(0,1fr)}
               <button type="button" class="soortchip" id="ll-anim" aria-pressed="false" hidden>Animaties uit</button>
               <button type="button" class="soortchip" id="assist-wis" hidden>Nieuw gesprek</button>
             </div>
+            <div class="ll-feest" id="ll-feest" role="status" hidden></div>
             <div class="ll-held" id="ll-held" hidden>
               <div class="ll-kant lynn"><div class="ll-figuurplek" id="ll-fig-lynn"></div>
                 <button type="button" class="ll-label lynn" id="ll-label-lynn"><b>Lynn</b><span>Regieassistent</span><em>Wat moet er gebeuren?</em></button></div>
@@ -1387,7 +1399,9 @@ function berichtKaart(b, compact){
 }
 function tekenInbox(){
   const lijst=[...S.inbox].filter(inProject).sort((a,b)=>String(b.verstuurd_op||"").localeCompare(String(a.verstuurd_op||"")));
-  const actief=lijst.filter(b=>b.status!=="klaar"&&b.status!=="afgewezen"); const ouder=lijst.filter(b=>b.status==="klaar"||b.status==="afgewezen");
+  /* Afgehandeld door de regie (met terugkoppeling, geen open vraag) en twee dagen stil: naar Eerder, zodat de lopende lijst kort blijft. */
+  const stil=b=>!vraagOpen(b)&&!!b.terugkoppeling&&["ontvangen","doorgezet"].includes(b.status)&&msVan(b.bijgewerkt||b.verstuurd_op)<Date.now()-2*864e5;
+  const actief=lijst.filter(b=>b.status!=="klaar"&&b.status!=="afgewezen"&&!stil(b)); const ouder=lijst.filter(b=>b.status==="klaar"||b.status==="afgewezen"||stil(b));
   /* Rust: hoogstens drie lopende berichten zichtbaar (vragen aan jou eerst); de rest achter een uitklapper. */
   actief.sort((a,b)=>vraagOpen(b)-vraagOpen(a));
   const vragen=actief.filter(vraagOpen).length; document.getElementById("n-inbox").textContent=vragen?"("+vragen+(vragen===1?" vraag aan jou)":" vragen aan jou)"):actief.length?"("+actief.length+" lopend)":"";
@@ -2646,6 +2660,12 @@ document.addEventListener("keydown",e=>{
   if(e.key==="Escape"&&open){ sluitVenster(open.id); e.preventDefault(); return; }
   const a=document.activeElement; const typt=a&&(a.tagName==="INPUT"||a.tagName==="TEXTAREA"||a.tagName==="SELECT"||a.isContentEditable);
   if(!open&&((e.key==="/"&&!typt)||((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"))){ e.preventDefault(); openZoek(); return; }
+  /* Lynn: V = vraag stellen, A = start je acties, J/K = volgende/vorige kaart bij Lynn · Te doen. */
+  if(!open&&!typt&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&EIGENAAR===true){ const k=e.key.toLowerCase();
+    if(k==="v"){ const v=document.getElementById("assist-vraag"); if(!v.closest("form").hidden){ e.preventDefault(); v.scrollIntoView({block:"center"}); v.focus(); return; } }
+    if(k==="a"&&openActies().length){ e.preventDefault(); startFocus(); return; }
+    if(k==="j"||k==="k"){ const kaarten=[...document.querySelectorAll("#ll-tedoen-lijst > li[data-ll]")]; if(kaarten.length){ e.preventDefault();
+      const i=kaarten.indexOf(document.activeElement); const n=k==="j"?Math.min(kaarten.length-1,i+1):Math.max(0,i<0?0:i-1); kaarten.forEach(x=>x.tabIndex=-1); kaarten[n].tabIndex=0; kaarten[n].focus(); kaarten[n].scrollIntoView({block:"nearest"}); return; } } }
   /* Sneltoetsen 1–5: tabbladen (niet tijdens typen of met een venster open). */
   if(!open&&!typt&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&/^[1-5]$/.test(e.key)){ kiesTab(TABS[Number(e.key)-1][0]); return; }
   /* In Start mijn acties: Enter kiest het geadviseerde antwoord, alleen bij een één-klik-besluit (nooit bij een akkoord);
@@ -2664,7 +2684,7 @@ function adviesKeuze(w){ if(niveauVan(w)!=="een_klik"||!kanAntwoorden(w)) return
 
 /* Start mijn acties: alle open acties één voor één. Een actie die je afhandelt (antwoord, Gedaan) verdwijnt vanzelf. */
 let FOCUS=null;
-function startFocus(){ const l=openActies(); if(!l.length) return; FOCUS={ids:l.map(w=>w._id||w.vraag), i:0, begin:l.length, gezien:new Set()}; openVenster("focus"); tekenFocus(); document.getElementById("focus-later").focus(); }
+function startFocus(eigen){ const l=Array.isArray(eigen)?eigen:openActies(); if(!l.length) return; FOCUS={ids:l.map(w=>w._id||w.vraag), i:0, begin:l.length, gezien:new Set()}; openVenster("focus"); tekenFocus(); document.getElementById("focus-later").focus(); }
 function focusLijst(){ const open=new Map(openActies().map(w=>[w._id||w.vraag,w])); return FOCUS.ids.filter(id=>open.has(id)).map(id=>open.get(id)); }
 function tekenFocus(){
   if(!FOCUS) return; const lijf=document.getElementById("focus-lijf"); if(typtIets()&&lijf.contains(document.activeElement)) return;
@@ -2681,8 +2701,8 @@ function tekenFocus(){
   document.getElementById("focus-later").textContent=l.length>1?"Later, volgende →":"Later";
   if(!OP_TELEFOON){ const adv=adviesKeuze(l[FOCUS.i]); lijf.append(el("div","meta",(adv?"Enter = geadviseerd antwoord · ":"")+"S = morgenochtend · L = later · P = parkeren · Esc = sluiten")); }
 }
-document.getElementById("startknop").addEventListener("click",startFocus);
-document.getElementById("startknop-mobiel").addEventListener("click",startFocus);
+document.getElementById("startknop").addEventListener("click",()=>startFocus());
+document.getElementById("startknop-mobiel").addEventListener("click",()=>startFocus());
 document.getElementById("focus-later").addEventListener("click",()=>{ const l=focusLijst(); if(l.length<=1){ sluitVenster("focus"); return; } FOCUS.i=(FOCUS.i+1)%l.length; tekenFocus(); });
 document.getElementById("focus-vorige").addEventListener("click",()=>{ if(FOCUS.i>0){ FOCUS.i--; tekenFocus(); } });
 
@@ -2936,7 +2956,9 @@ function llNieuweDag(){ if(!GESPREK.length||!LL.gesprekDag||LL.gesprekDag===llVa
   GESPREK.length=0; document.getElementById("chatlog").replaceChildren(); tekenVervolg([]); LL.gesprekDag=llVandaag(); return true; }
 function llGezicht(wie, st){ const g=document.getElementById("ll-"+wie); if(g) g.dataset.st=st||""; if(typeof llZetStaat==="function") llZetStaat(wie, st); }
 function llZeg(wie, tekst){ if(!LL.geluid||!TTS||!tekst) return Promise.resolve(); llGezicht(wie,"praat");
-  return TTS.speak(tekst,{voice:wie==="lynn"?"glassy":"airy", language:"nl"}).catch(()=>{}).finally(()=>llGezicht(wie,"")); }
+  return TTS.speak(tekst,{...LL_STEM[wie], language:"nl"}).catch(()=>{}).finally(()=>llGezicht(wie,"")); }
+/* Meidenstemmen: de lichtste stemmen die claude.ai biedt, iets vlotter dan normaal. Lynn helder, Loïs zacht. */
+const LL_STEM={lynn:{voice:"glassy", rate:1.1}, lois:{voice:"airy", rate:1.06}};
 function llSegmenten(t){ const uit=[]; for(const ruw of String(t||"").split(/\n+/)){ const r=ruw.trim(); if(!r) continue;
     const m=r.match(/^\**\s*(Lynn|Lo[iï]s)\s*\**\s*:\s*(.*)$/i);
     if(m) uit.push({wie:/^lynn/i.test(m[1])?"lynn":"lois", tekst:m[2]}); else if(uit.length) uit[uit.length-1].tekst+="\n"+r; else uit.push({wie:"lynn", tekst:r}); }
@@ -3026,16 +3048,16 @@ function tekenHeld(){
   const ak=document.getElementById("ll-anim"); ak.hidden=!toon; ak.setAttribute("aria-pressed",String(LL.stil)); ak.textContent=LL.stil?"Animaties aan":"Animaties uit";
   if(!toon) return;
   llFiguur("lynn"); llFiguur("lois");
-  const vragen=llVragen().length, vandaag=openActies().filter(w=>groepVan(w)==="vandaag").length, op=llOpleveringen().length;
+  const vragen=llTeDoenAantal(), vandaag=openActies().filter(w=>groepVan(w)==="vandaag").length, op=llOpleveringen().length;
   document.getElementById("ll-groet").textContent=llGroet();
-  document.getElementById("ll-ballon").textContent=vragen?("Er "+(vragen===1?"wacht één vraag":"wachten "+vragen+" vragen")+" op je. Zal ik je kort de dagstart geven?"):"Er wacht geen vraag op je. Zal ik je kort vertellen wat er vandaag speelt?";
+  document.getElementById("ll-ballon").textContent=vragen?("Er "+(vragen===1?"wacht één ding":"wachten "+vragen+" dingen")+" op je. Zal ik je kort de dagstart geven?"):"Er wacht niets op je. Zal ik je kort vertellen wat er vandaag speelt?";
   const som=document.getElementById("ll-som"); som.replaceChildren();
-  for(const [n,lbl,doel] of [[vragen,vragen===1?"vraag of besluit nodig":"vragen of besluiten nodig","ll-tedoen"],[vandaag,vandaag===1?"actie voor vandaag":"acties voor vandaag","sec-aandacht"],[op,op===1?"resultaat opgeleverd":"resultaten opgeleverd","ll-opgeleverd"]]){
+  for(const [n,lbl,doel] of [[vragen,vragen===1?"ding voor jou":"dingen voor jou","ll-tedoen"],[vandaag,vandaag===1?"actie voor vandaag":"acties voor vandaag","sec-aandacht"],[op,op===1?"resultaat opgeleverd":"resultaten opgeleverd","ll-opgeleverd"]]){
     const li=el("li"); const b=el("button"); b.type="button"; const t=el("span"); t.append(el("span","n",String(n))," "+lbl); b.append(t, el("span",null,"›"));
     b.addEventListener("click",()=>document.getElementById(doel).scrollIntoView({behavior:"smooth",block:"start"})); li.append(b); som.append(li); }
   document.getElementById("ll-start").disabled=!SAMPLE||ASSIST_BEZIG;
 }
-document.getElementById("ll-start").addEventListener("click",()=>vraagAssistent("Geef me mijn dagstart: eerst Lynn met wat er vandaag van mij nodig is, daarna Loïs met wat er is opgeleverd. Kort en in gewone taal."));
+document.getElementById("ll-start").addEventListener("click",()=>{ LL.naDagstart=true; vraagAssistent("Geef me mijn dagstart: eerst Lynn met wat er vandaag van mij nodig is, daarna Loïs met wat er is opgeleverd. Kort en in gewone taal."); });
 document.getElementById("ll-label-lynn").addEventListener("click",()=>vraagAssistent("Lynn, wat moet er gebeuren?"));
 document.getElementById("ll-label-lois").addEventListener("click",()=>vraagAssistent("Loïs, wat hebben we bereikt?"));
 document.getElementById("ll-anim").addEventListener("click",()=>{ LL.stil=!LL.stil; localStorage.setItem("ll.anim",LL.stil?"uit":"aan"); tekenHeld(); });
@@ -3051,7 +3073,7 @@ function tekenAssistent(){
     g.style.backgroundImage=toon?"url("+b.url+")":""; g.style.backgroundSize=toon?b.maat+" auto":""; g.style.backgroundPosition=toon?b.pos:""; g.textContent=toon?"":LL_NAAM[wie].slice(0,2); }
   const gb=document.getElementById("ll-geluid"); gb.hidden=!TTS||!kan; gb.setAttribute("aria-pressed",String(LL.geluid)); gb.textContent=LL.geluid?"Geluid uit":"Geluid aan";
   document.getElementById("ll-mic").hidden=!kan||!llMicKan();
-  tekenTerugkoppeling(); tekenConcepten(); tekenPanelen(); tekenGebruik(); tekenHeld();
+  tekenTerugkoppeling(); tekenConcepten(); tekenPanelen(); tekenGebruik(); tekenHeld(); if(EIGENAAR===true) llVierLive();
 }
 async function vraagAssistent(q){
   q=String(q||"").trim(); if(!q||ASSIST_BEZIG||!SAMPLE) return;
@@ -3073,6 +3095,7 @@ async function vraagAssistent(q){
     GESPREK.push({role:"assistant",content:segs.map(s=>LL_NAAM[s.wie]+": "+s.tekst).join("\n")}); llBewaarGesprek(); llZetGezien(); llTelVraag();
     if(fx.beeld) llToonBeeldInGesprek(fx.beeld);
     for(const w of new Set(segs.map(s=>s.wie))) llBlij(w);
+    if(LL.naDagstart){ LL.naDagstart=false; const n=openActies().length; if(n){ const b=el("button","ll-start ll-begin","▶ Begin met de eerste ("+n+(n===1?" actie)":" acties)")); b.type="button"; b.addEventListener("click",()=>{ b.remove(); startFocus(); }); document.getElementById("chatlog").append(b); } }
     tekenVervolg(sv.vervolg);
     if(fx.concept) LL.concepten.push({...fx.concept, id:"c"+Date.now()});
     if(fx.tab&&fx.tab!=="vandaag") kiesTab(fx.tab);
@@ -3144,6 +3167,22 @@ function tekenTerugkoppeling(){ const d=document.getElementById("ll-terug"); con
    gebouwd, getest, goedgekeurd of live zijn. Technische details staan ingeklapt. */
 const LL_STAPPEN=[["test","Gebouwd"],["review","Getest"],["uitrol","Goedgekeurd"],["live","Live"]];
 const llBlob=x=>x&&x.id?"/_blob/"+encodeURIComponent(x.id):null;
+/* Heb je 5 minuten: de kortste acties eerst, zolang ze samen in 5 minuten passen. */
+function llSnelLijst(){ const l=[...openActies()].sort((a,b)=>minutenVoor(a)-minutenVoor(b)); const uit=[]; let m=0;
+  for(const w of l){ if(m+minutenVoor(w)>5) break; m+=minutenVoor(w); uit.push(w); } return uit; }
+/* Lynn · Te doen: eerst vragen en besluiten (antwoord hier), daarna je andere acties (open, Gedaan, Later). */
+function llAndereActies(){ return openActies().filter(w=>!kanAntwoorden(w)); }
+function llTeDoenAantal(){ return llVragen().length+llAndereActies().length; }
+function vanavond(){ const d=new Date(dagSleutel(new Date())+"T19:00:00"); return (d.getTime()>Date.now()+30*6e4?d:new Date(ochtendOver(1))).toISOString(); }
+function llLaterKnoppen(w){ const d=el("details","meer ll-later"); d.dataset.vast="meer"; d.append(el("summary","soortchip","Later…"));
+  const m=el("div","meermenu"); for(const [t,f] of [["Vanavond",vanavond],["Morgenochtend",()=>ochtendOver(1)],["Volgende week",volgendeMaandag]]){ const b=menuKnop(t,"klok",()=>{ d.open=false; parkeer(w,f()); }); m.append(b); }
+  d.append(m); return d; }
+function llActieKaart(w){ const li=el("li","ll-kaart ll-actie"); li.dataset.ll="a:"+(w._id||w.vraag);
+  li.append(el("div","titel",titelVan(w)));
+  li.append(el("div","meta",[w.van, "± "+minutenVoor(w)+" min", wanneerTekst(w)].filter(Boolean).join(" · ")));
+  if(uitlegVan(w)) li.append(el("div","kort",kortTekst(uitlegVan(w),140)));
+  const r=el("div","ll-knoppen"); const o=el("button","ga","Openen"); o.type="button"; o.addEventListener("click",()=>startFocus([w]));
+  r.append(o, llLaterKnoppen(w)); li.append(r); return li; }
 function llVragen(){
   const besluiten=openActies().filter(w=>kanAntwoorden(w)&&!beantwoord(w)).map(w=>({soort:"besluit", w, op:w.vraag_op||w.sinds||""}));
   const inbox=S.inbox.filter(b=>vraagOpen(b)&&inProject(b)).map(b=>({soort:"inbox", b, op:b.vraag_op||b.bijgewerkt||b.verstuurd_op||""}));
@@ -3235,6 +3274,17 @@ function llOpleverKaart(x){
   if(tech.length){ const d=el("details","tech"); d.dataset.vast="oplevering"; d.append(el("summary",null,"Technische details"), el("div","kort",tech.join("\n"))); k.append(d); }
   return k;
 }
+/* Feestje: gaat iets naar live sinds je vorige bezoek, dan springt Loïs op met een Live!-kaartje (uit met Animaties uit). */
+function llVierLive(){ const live=llAlleOpleveringen().filter(x=>x.fase==="live").map(x=>({k:String(x.id||x.titel), t:x.titel}));
+  let gezien; try{ gezien=JSON.parse(localStorage.getItem("ll.live")||"null"); }catch(e){ gezien=null; }
+  localStorage.setItem("ll.live", JSON.stringify(live.map(x=>x.k).slice(-80)));
+  if(!Array.isArray(gezien)) return; const nieuw=live.filter(x=>!gezien.includes(x.k)); if(!nieuw.length) return;
+  const k=document.getElementById("ll-feest"); k.replaceChildren(el("b",null,"Live! 🎉"), el("span",null,nieuw.map(x=>x.t).join(", ")));
+  k.hidden=false; k.classList.remove("toon"); void k.offsetWidth; k.classList.add("toon"); llBlij("lois"); setTimeout(()=>{ k.hidden=true; },6000); }
+/* Weekoverzicht van Loïs: op vrijdag en in het weekend wat deze week naar uitrol of live ging (ook wat je al zag). */
+function llDezeWeek(){ const nu=new Date(); const wd=nu.getDay(); const maandag=new Date(dagSleutel(new Date(nu.getTime()-((wd+6)%7)*864e5))+"T00:00:00").getTime();
+  return S.pakketten.filter(p=>inProject(p)&&["uitrol","live"].includes(faseVan(p))&&msVan(p.bijgewerkt)>=maandag).map(p=>({titel:p.naam, fase:faseVan(p)})); }
+function llIsWeekeinde(){ const wd=new Date().getDay(); return wd===5||wd===6||wd===0; }
 function tekenPanelen(){
   const p=document.getElementById("ll-panelen"); p.hidden=EIGENAAR!==true; if(p.hidden) return;
   if(p.contains(document.activeElement)&&/TEXTAREA|INPUT/.test(document.activeElement.tagName)) return; /* niet hertekenen tijdens typen */
@@ -3243,10 +3293,14 @@ function tekenPanelen(){
   const ul=document.getElementById("ll-tedoen-lijst"); ul.replaceChildren(); const vragen=llVragen();
   for(const v of vragen.slice(0,3)) ul.append(llVraagKaart(v));
   for(const t of ul.querySelectorAll("textarea")){ const k=t.closest("[data-ll]"); const w=k&&concept.get(k.dataset.ll+"|"+t.className); if(w){ t.value=w; const d=t.closest("details"); if(d) d.open=true; } }
-  if(!vragen.length) ul.append(el("li","ll-leeg","Er wacht geen vraag van de agents op je."));
+  const andere=llAndereActies(); for(const w of andere.slice(0,Math.max(0,3-vragen.length))) ul.append(llActieKaart(w));
+  if(!vragen.length&&!andere.length) ul.append(el("li","ll-leeg","Er wacht niets op je. Lekker!"));
+  const snel=llSnelLijst(); if(snel.length){ const k=el("button","soortchip ll-snel","⏱ Heb je 5 minuten? ("+snel.length+")"); k.type="button"; k.title="De snelste klusjes eerst, samen hoogstens 5 minuten"; k.addEventListener("click",()=>startFocus(snel)); ul.append(k); }
   const rest=openActies().length; const ga_=el("button","meerlezen","Al je acties ("+rest+") ↓"); ga_.type="button";
   ga_.addEventListener("click",()=>document.getElementById("sec-aandacht").scrollIntoView({behavior:"smooth",block:"start"})); if(rest) ul.append(ga_);
   const ol=document.getElementById("ll-opgeleverd-lijst"); ol.replaceChildren(); const op=llOpleveringen();
+  const week=llDezeWeek(); if(llIsWeekeinde()&&week.length){ const d=el("div","ll-week"); d.dataset.ll="week"; d.append(el("b",null,"Deze week opgeleverd ("+week.length+")"));
+    const u=el("ul"); for(const x of week.slice(0,6)) u.append(el("li",null,x.titel+" · "+(FASELABEL[x.fase]||""))); d.append(u); ol.append(d); }
   for(const x of op) ol.append(llOpleverKaart(x));
   if(!op.length) ol.append(el("div","ll-leeg","Geen nieuwe opleveringen; wat je al zag staat onder Eerder gezien."));
   const gezien=llAlleOpleveringen().filter(llOpGezien);
