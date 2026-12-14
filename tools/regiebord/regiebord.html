@@ -717,6 +717,7 @@ body.rust .vandaag-grid{grid-template-columns:minmax(0,1fr)}
 .ll-feest[hidden]{display:none}
 .ll-feest.toon{animation:ll-feest 6s ease-out forwards}
 @keyframes ll-feest{0%{transform:scale(.6);opacity:0}8%{transform:scale(1.08);opacity:1}14%{transform:scale(1)}85%{opacity:1}100%{opacity:0}}
+.chathint{flex-basis:100%;font-size:.82rem;color:var(--flauw);margin-top:4px}
 .ll-gezienrij{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.85rem}
 .bel .ll-beeld{display:block;width:100%;max-width:420px;margin-top:6px;border-radius:8px;border:1px solid var(--lijn)}
 .ll-mic[aria-pressed=true]{color:var(--stop);border-color:var(--stop)}
@@ -1264,6 +1265,13 @@ function chatKnop(w){
   if(d.href&&!GEEN_DESKTOPAPP){
     const a=el("a","ga chat","Open chat ↗"); a.href=d.href; a.dataset.chat=d.id;
     a.title="Opent de chat"+(d.naam?" ‘"+d.naam+"’":"")+" in de Claude-app op deze computer"; box.append(a);
+    /* Het bord draait in een afgeschermd venster van claude.ai; een claude://-link opent daar niet altijd de app.
+       Daarom: als nieuw venster openen (dat mag), de link ook op het klembord zetten, en als de app na 1,5 s niet naar
+       voren is gekomen (het bord heeft nog de focus) uitleggen hoe het wel lukt. */
+    a.target="_blank"; a.rel="noopener";
+    a.addEventListener("click",()=>{ try{ navigator.clipboard?.writeText(d.href).catch(()=>{}); }catch(e){}
+      setTimeout(()=>{ if(!document.hasFocus()) return; box.querySelector(".chathint")?.remove();
+        box.append(el("div","chathint","Gaat de Claude-app niet open? De chatlink staat op je klembord: plak hem in de adresbalk van je browser en druk op Enter"+(d.naam?", of open ‘"+d.naam+"’ in de zijbalk van de Claude-app.":"."))); },1500); });
   } else {
     const b=el("button","ga chat"+(d.href?"":" geen"),"Open chat ↗"); b.type="button";
     b.addEventListener("click",()=>openChat(w)); box.append(b);

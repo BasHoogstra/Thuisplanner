@@ -90,3 +90,16 @@ test.describe("Open chat", () => {
     await expect(page.locator('#p-vandaag [data-id="bundel:Gemengd"] .ga.chat')).toHaveCount(0);
   });
 });
+
+test("Open chat op de laptop: nieuw venster, link op het klembord, uitleg als de app niet opent", async ({ page, isMobile, context }) => {
+  test.skip(!!isMobile, "alleen op de laptop");
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await openBord(page);
+  const a = page.locator("#sec-aandacht a.chat").first();
+  await expect(a).toHaveAttribute("target", "_blank");
+  const href = await a.getAttribute("href");
+  await a.evaluate((x) => { x.addEventListener("click", (e) => e.preventDefault()); });
+  await a.click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(href);
+  await expect(page.locator("#sec-aandacht .chathint").first()).toContainText("plak hem in de adresbalk");
+});
