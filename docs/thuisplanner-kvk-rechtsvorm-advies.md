@@ -1,6 +1,6 @@
 # Thuisplanner: KvK, rechtsvorm, naam, merk en belastingen (advies)
 
-**Status:** 📝 advies (13 december 2026). Alleen onderzoek: er is niets ingeschreven, aangevraagd of gewijzigd.
+**Status:** 📝 advies (13 december 2026, gecorrigeerd op 15 december 2026: §7 en de punten die daarop steunden). Alleen onderzoek: er is niets ingeschreven, aangevraagd of gewijzigd.
 
 **Geen juridisch of fiscaal advies op maat.** Dit document zet officiële bronnen naast de situatie van Thuisplanner.
 Waar staat **"👤 deskundige"** hoort een jurist, fiscalist of boekhouder mee te kijken voordat er iets wordt besloten.
@@ -23,8 +23,8 @@ reden voor is. Dit advies zoekt precies naar zulke redenen.
      D-U-N-S;
    - Apple: een eenmanszaak **moet** zich als persoon inschrijven. Een KvK-inschrijving als eenmanszaak levert bij Apple
      dus niets op. "Apple als organisatie" vraagt een rechtspersoon (bv) met D-U-N-S.
-3. **Er is wel één eigen blokkade:** de publicatiebouw van de website en het concept van de privacyverklaring eisen nu
-   een KvK-nummer (§7). Die eis komt uit ons eigen ontwerp, niet uit de wet.
+3. **De website is hier al op ingericht.** Ze is sinds 28 oktober 2026 live als privéproject zonder KvK-nummer (§7). Alleen
+   het concept van de privacyverklaring van de app noemt nog een bedrijfsnaam en KvK.
 4. **Inschrijven wordt nodig** zodra Thuisplanner geld gaat vragen, of in de aanloop daarnaartoe: een betaalde versie,
    een abonnement, een prijs in de App Store of Play, advertenties of een zakelijke klant (§6).
 5. **De naam "Thuisplanner"** is op het web niet als product of bedrijf gevonden. De registers moet Bas zelf nakijken
@@ -40,7 +40,7 @@ reden voor is. Dit advies zoekt precies naar zulke redenen.
 | **B-l5** (notitie `lanceringsscenarios-agenda.md`) | "KvK/D-U-N-S en de Google-merkverificatie vóór half december" | **Loskoppelen.** De Google-merkverificatie heeft geen KvK of D-U-N-S nodig ✅. Wat wel nodig is: de openbare homepage, de privacyverklaring en het geverifieerde domein |
 | Notitie `app-architectuur-en-agendakoppelingen.md` S4 | De Microsoft-uitgeververificatie vraagt een geverifieerd account in het Microsoft AI Cloud Partner Program | ⚠️ Niet opnieuw nagelopen. Dit is de enige koppeling waarvoor een bedrijfsvorm écht eerder nodig kan zijn. Eerst nagaan of een eenmanszaak daar volstaat (was al open) |
 | `docs/thuisplanner-beta-voorbereiding.md` §5.1 | "Verantwoordelijke: de bedrijfsnaam, KvK en het contactadres" | **Aanpassen** (§7): de wet vraagt de identiteit en contactgegevens, geen KvK-nummer |
-| `thuisplanner/website/bouw.mjs`, `gegevens.json` | De publicatiebouw weigert zonder KvK-nummer | **Aanpassen** (§7), met een eigen akkoord |
+| `thuisplanner/website/bouw.mjs`, `gegevens.json` | Op de branch `thuisplanner-website` (de live versie) is een KvK-nummer alleen verplicht als `bedrijf.ingeschreven` op `true` staat | Geen actie. Op `thuisplanner-staging` en `thuisplanner-beta` staat nog de oudere versie, die wel een KvK-nummer eist |
 | Werkafspraak | "Nooit verzonnen bedrijfsgegevens" | Blijft. Dit advies vraagt geen gegevens, het stelt voor de echte gegevens van Bas als persoon te gebruiken |
 
 ## 2. Ondernemer of niet?
@@ -170,26 +170,20 @@ moment is **de eerste activiteit**, niet de eerste euro:
 **Geen signaal** (zolang het gratis en besloten blijft): 3–5 externe testgezinnen, een openbare website zonder prijzen,
 een privacyverklaring, de Google-merkverificatie, een Apple-account als persoon voor TestFlight.
 
-## 7. De eigen blokkade: de website en de privacyverklaring
+## 7. De website en de privacyverklaring
 
-De AVG vraagt de verwerkingsverantwoordelijke "identiteit en contactgegevens" te geven (art. 13 lid 1 sub a AVG),
-geen KvK-nummer. ⚠️ (de AVG-tekst zelf; de pagina van de AP was niet bereikbaar). Een KvK-nummer op de website is pas
-verplicht als er een inschrijving is ⚠️ (Handelsregisterbesluit; 👤 deskundige).
+De AVG vraagt de "identiteit en contactgegevens" van de verwerkingsverantwoordelijke (art. 13 lid 1 sub a AVG), geen
+KvK-nummer.
 
-Toch eisen twee plekken in de repo nu een KvK-nummer:
+**Correctie (15 december 2026).** De eerste versie van dit advies noemde de publicatiebouw van de website een blokkade. Dat
+klopte niet: ik las een oudere stand van de code. De werkelijke stand:
 
-- `thuisplanner/website/bouw.mjs`: de publicatiebouw weigert zonder `bedrijf.kvk`;
-- `docs/thuisplanner-beta-voorbereiding.md` §5.1: "Verantwoordelijke: de bedrijfsnaam, KvK en het contactadres".
+- De website is sinds 28 oktober 2026 live als privéproject, met een naam als verantwoordelijke en een contactadres, en met
+  de vermelding dat er geen KvK-inschrijving is. De publicatiebouw kent daarvoor `bedrijf.ingeschreven: false`.
+- Open is alleen `docs/thuisplanner-beta-voorbereiding.md` §5.1. Dat concept voor de privacyverklaring van de **app** noemt
+  nog "de bedrijfsnaam, KvK en het contactadres". Neem daar dezelfde gegevens over als op de website.
 
-**Voorstel (niet uitgevoerd; eigen akkoord):**
-
-- in `gegevens.json` een keuze "natuurlijk persoon" of "onderneming";
-- als natuurlijk persoon: naam en contact-e-mail verplicht, KvK leeg toegestaan; het adres optioneel ⚠️ (👤 deskundige:
-  of een e-mailadres als contactgegeven volstaat zonder postadres);
-- de pagina "bedrijfsgegevens" wordt dan "contact en verantwoordelijke".
-
-Zonder die aanpassing hangt de publicatie van de privacyverklaring (gate vóór de eerste externe familie) alsnog aan
-een KvK-nummer.
+👤 deskundige: of een e-mailadres als contactgegeven volstaat zonder postadres.
 
 ## 8. Antwoorden op de drie vragen
 
@@ -267,7 +261,7 @@ store, of een dienst die een bedrijfsvorm eist.
 | b4 | Administratie bijhouden en 7 jaar bewaren ⚠️ | AWR art. 52 |
 | b5 | Aangifte inkomstenbelasting (winst of resultaat) of vennootschapsbelasting | Belastingdienst ✅ |
 | b6 | Bedrijfsgegevens op de website: naam, adres, e-mail, KvK-nummer, btw-id als die er is ⚠️ | BW art. 3:15d; Handelsregisterbesluit |
-| b7 | Consumentenrecht bij abonnementen: informatie vooraf, herroepingsrecht (14 dagen; bij digitale inhoud met uitdrukkelijke afstand), opzeggen online en maandelijks na de eerste periode, een opzegknop ⚠️ | BW boek 6 afd. 2B; Wet Opzegknop |
+| b7 | Consumentenrecht bij abonnementen: informatie vooraf, 14 dagen bedenktijd, een herroepingsknop (sinds juni 2026), en na een stilzwijgende verlenging opzeggen met hoogstens 1 maand opzegtermijn, op dezelfde manier als het afsluiten. Uitwerking: `docs/thuisplanner-commerciele-voorbereiding.md` §8 | ACM ✅ |
 | b8 | Algemene voorwaarden die ter hand worden gesteld vóór het sluiten | BW art. 6:233–234 |
 | b9 | Prijzen inclusief btw tonen | BW art. 6:230m ⚠️ |
 | b10 | DSA: als handelaar in App Store en Play contactgegevens tonen; voor de eigen dienst een contactpunt en heldere voorwaarden ⚠️ | Digital Services Act |
@@ -284,8 +278,8 @@ en de overdracht van de gegevens als de verwerkingsverantwoordelijke wisselt (Ba
    blokkeert. Het besluit van 13 december blijft dus overeind.
 2. **B-p2 en B-l5 bijstellen**: de Google-merkverificatie los van KvK; Apple als persoon (B-p4). Wie "Apple als
    organisatie" wil, kiest voor een bv bij TP-13.
-3. **De eigen KvK-eis in de website en de privacyverklaring vervangen** door "natuurlijk persoon" (§7), met een eigen
-   akkoord. Dit is het enige punt dat nu werk vraagt.
+3. **In het concept van de privacyverklaring van de app** de bedrijfsnaam en KvK vervangen door dezelfde gegevens als op de
+   live website (§7). Aan de website zelf is niets nodig.
 4. **Nu de naamcontrole doen** (§4.1, alleen zoeken, niets inschrijven).
 5. **Facturen bewaren** vanaf nu (§5).
 6. **Bij TP-13**: 👤 deskundige voor de rechtsvorm (bv vanwege aansprakelijkheid en kindergegevens tegenover een
