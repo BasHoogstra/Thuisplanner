@@ -1090,3 +1090,17 @@ body.geen-scroll .melding-plek { opacity: 0; clip-path: inset(50%); }
 .melding-toestel { display: flex; align-items: center; gap: 8px; padding-right: 12px; }
 .melding-keuzes { margin-top: 16px; }
 .instelling-groep.blok { margin-top: 20px; }
+
+/* Evenementen V1 (screens/Evenementen.tsx): dezelfde kaarten, blokken en rijen als Plannen en Vakanties; alleen tokens. */
+.veld textarea { width: 100%; min-height: 72px; padding: 12px 14px; border-radius: var(--radius-klein); border: 1.5px solid var(--lijn-sterk);
+  background: var(--bg); font: inherit; font-size: 17px; resize: vertical; }
+.veld textarea:focus { outline: none; border-color: var(--accent); }
+.ev-lijst { margin: 0 0 14px; }
+.ev-lijst-kop { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 18px 2px 6px; }
+.ev-lijst-kop h2 { margin: 0; font-size: 18px; font-weight: 700; overflow-wrap: anywhere; }
+.ev-lijst-tel { flex: 0 0 auto; font-size: 14px; color: var(--inkt-2); font-variant-numeric: tabular-nums; }
+.ev-deadline { margin: 0 2px 8px; font-size: 14px; color: var(--inkt-2); }
+.ev-deadline.te-laat { color: var(--fout); }
+.ev-lijst .voortgang { margin: 0 2px 8px; }
+.ev-archief { margin: 0 0 12px; padding: 12px 14px; border-radius: var(--radius); background: var(--accent-zacht); }
+.week-vakantie.week-evenement { border-left-color: var(--inkt-2); }

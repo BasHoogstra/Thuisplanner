@@ -51,6 +51,9 @@ export interface AppContext extends Acties {
   /** Besluit 18: het geopende plan op het scherm Plannen (null: het overzicht). Alleen in de demo. */
   plan: string | null;
   openPlan: (id: string | null) => void;
+  /** Evenementen V1: het geopende evenement (of null = het overzicht). */
+  evenement: string | null;
+  openEvenement: (id: string | null) => void;
   agenda: AgendaStand;
   zetAgenda: (stand: Partial<AgendaStand>) => void;
   /** Besluit 20: de persoonlijke voorkeuren van dit account. null: online zonder de migratie (VITE_VOORKEUREN uit). */
@@ -72,6 +75,8 @@ export interface LokaalContext {
   omgeving: 'lokaal' | OnlineOmgeving;
   /** Plannen aan (VITE_PLANNEN=aan, met migratie 20261111120000). Anders is Plannen online niet zichtbaar. */
   plannen?: boolean;
+  /** Evenementen aan (VITE_EVENEMENTEN=aan, met migratie 20261211120000). Anders is Evenementen online niet zichtbaar. */
+  evenementen?: boolean;
   /** Sessiediagnose (VITE_SESSIEDIAGNOSE=aan; P1): Meer → Over deze app → Diagnose. */
   sessiediagnose?: boolean;
   /** Huishoudbeheer (KG-5H): het huidige huishouden met je rol, je andere huishoudens en de leden. */
@@ -123,7 +128,7 @@ export interface LokaalContext {
   uitloggen: (opties?: { wissen?: boolean }) => void;
 }
 
-export type Scherm = 'vandaag' | 'agenda' | 'boodschappen' | 'meer' | 'vakanties' | 'spullen' | 'plannen' | 'instellingen';
+export type Scherm = 'vandaag' | 'agenda' | 'boodschappen' | 'meer' | 'vakanties' | 'spullen' | 'plannen' | 'evenementen' | 'instellingen';
 
 export const Ctx = createContext<AppContext | null>(null);
 

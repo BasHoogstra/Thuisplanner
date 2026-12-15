@@ -5,8 +5,8 @@
 // Wat het aantoont: met twee testhuishoudens (gezin A en gezin B, elk een eigenaar en een partner, verzonnen accounts op
 // @test.invalid) ziet of wijzigt gezin A via directe API-verzoeken met een eigen sessie niets van gezin B: afspraken (en
 // een privé-afspraak blijft "Bezet" voor de partner), taken, boodschappen, vakanties en paklijsten, leden,
-// uitnodigingen, Mijn spullen en documenten (ook via een bekend pad, id of verlopen link), Plannen en de persoonlijke
-// instellingen (account_preferences: alleen de eigen, ook binnen het gezin). Realtime-seintjes
+// uitnodigingen, Mijn spullen en documenten (ook via een bekend pad, id of verlopen link), Plannen, Evenementen met
+// hun afvinklijsten, en de persoonlijke instellingen (account_preferences: alleen de eigen, ook binnen het gezin). Realtime-seintjes
 // bevatten geen inhoud, en het kanaal van B gaat voor A niet open.
 //
 // Hoe: het script maakt zijn eigen accounts en huishoudens aan en ruimt ze aan het eind altijd weer op (ook na een fout),
@@ -210,6 +210,7 @@ const TABELLEN = [
   ['trips', 'id', 'name'], ['trip_packing_lists', 'id', 'name'], ['trip_packing_items', 'id', 'name'], ['trip_shopping_links', 'id', 'deleted_at'],
   ['possessions', 'id', 'name'], ['documents', 'id', 'title'], ['document_links', 'id', 'deleted_at'],
   ['plans', 'id', 'title'], ['plan_sections', 'id', 'name'],
+  ['occasions', 'id', 'name'], ['occasion_lists', 'id', 'name'], ['occasion_items', 'id', 'name'],
 ];
 const huishoudKolom = t => (t === 'households' ? 'id' : 'household_id');
 
@@ -352,6 +353,11 @@ async function hoofd() {
       ok(await par.from('plans').insert({ id: x.plan, household_id: x.h, title: `Plan ${merk}` }), 'plan');
       ok(await par.from('plan_sections').insert({ id: x.onderdeel, household_id: x.h, plan_id: x.plan, name: `Onderdeel ${merk}` }), 'onderdeel');
       ok(await par.from('tasks').insert({ id: x.plantaak, household_id: x.h, title: `Plantaak ${merk}`, plan_id: x.plan, plan_section_id: x.onderdeel }), 'plantaak');
+      // Evenementen (migratie 20261211120000): een evenement met een lijst en een item.
+      x.evenement = randomUUID(); x.evlijst = randomUUID(); x.evitem = randomUUID();
+      ok(await par.from('occasions').insert({ id: x.evenement, household_id: x.h, name: `Evenement ${merk}`, occasion_date: '2026-12-20' }), 'evenement');
+      ok(await par.from('occasion_lists').insert({ id: x.evlijst, household_id: x.h, occasion_id: x.evenement, name: `Evlijst ${merk}` }), 'evenementlijst');
+      ok(await par.from('occasion_items').insert({ id: x.evitem, household_id: x.h, occasion_id: x.evenement, list_id: x.evlijst, name: `Evitem ${merk}` }), 'evenementitem');
       return x;
     }
     const A = await gezin('a');
@@ -434,7 +440,8 @@ async function hoofd() {
       await probeer(`${wie} zoeken op de tekst van B`, async () => {
         const gevonden = [];
         for (const [t, kol] of [['event_details', 'title'], ['tasks', 'title'], ['shopping_items', 'name'], ['trips', 'name'],
-          ['trip_packing_items', 'name'], ['possessions', 'name'], ['documents', 'title'], ['plans', 'title'], ['plan_sections', 'name']]) {
+          ['trip_packing_items', 'name'], ['possessions', 'name'], ['documents', 'title'], ['plans', 'title'], ['plan_sections', 'name'],
+          ['occasions', 'name'], ['occasion_lists', 'name'], ['occasion_items', 'name']]) {
           const r = await c.from(t).select(kol).ilike(kol, `%${B.merk}%`);
           if (r.error) return `${t}: ${r.error.message}`;
           if (r.data.length) gevonden.push(t);
@@ -572,6 +579,8 @@ async function hoofd() {
         await rpc(accounts.b2.c, 'add_shopping_items', { p_household: B.h, p_ids: [bNieuw[1]], p_names: [`Realtime ${B.merk}`] });
         ok(await accounts.b1.c.from('possessions').insert({ id: bNieuw[2], household_id: B.h, name: `Realtime ${B.merk}`, owner_member_id: B.lidEig }), 'B spul');
         ok(await accounts.b1.c.from('plans').update({ title: `Realtime ${B.merk}` }).eq('id', B.plan), 'B plan');
+        ok(await accounts.b1.c.from('occasions').update({ name: `Realtime ${B.merk}` }).eq('id', B.evenement), 'B evenement');
+        ok(await accounts.b2.c.from('occasion_items').update({ done_at: new Date().toISOString() }).eq('id', B.evitem), 'B evenementitem');
         const aNieuw = randomUUID();
         ok(await accounts.a1.c.from('tasks').insert({ id: aNieuw, household_id: A.h, title: `Realtime ${A.merk}` }), 'A taak');
         for (let j = 0; j < 100 && !ontvangen.some(p => p?.id === aNieuw); j++) await wacht(100);
@@ -623,6 +632,9 @@ async function hoofd() {
         documents: { household_id: B.h, title: 'Van A', kind: 'factuur', owner_member_id: B.lidEig, mime: 'application/pdf', size_bytes: 10, visibility: 'household' },
         document_links: { household_id: B.h, document_id: B.docs[0].id, possession_id: B.spul },
         plans: { household_id: B.h, title: 'Van A' }, plan_sections: { household_id: B.h, plan_id: B.plan, name: 'Van A' },
+        occasions: { household_id: B.h, name: 'Van A', occasion_date: '2026-12-20' },
+        occasion_lists: { household_id: B.h, occasion_id: B.evenement, name: 'Van A' },
+        occasion_items: { household_id: B.h, occasion_id: B.evenement, list_id: B.evlijst, name: 'Van A' },
       };
       // In het eigen huishouden, maar met een verwijzing naar iets van B.
       const kruis = {
@@ -633,6 +645,8 @@ async function hoofd() {
         'koppeling met een document van B': ['document_links', { household_id: A.h, document_id: B.docs[0].id, possession_id: A.spul }],
         'koppeling met een spul van B': ['document_links', { household_id: A.h, document_id: A.docs[0].id, possession_id: B.spul }],
         'onderdeel in een plan van B': ['plan_sections', { household_id: A.h, plan_id: B.plan, name: 'Kruis' }],
+        'lijst bij een evenement van B': ['occasion_lists', { household_id: A.h, occasion_id: B.evenement, name: 'Kruis' }],
+        'item op een lijst van B': ['occasion_items', { household_id: A.h, occasion_id: A.evenement, list_id: B.evlijst, name: 'Kruis' }],
         'paklijst bij een vakantie van B': ['trip_packing_lists', { household_id: A.h, trip_id: B.reis, name: 'Kruis' }],
         'boodschap van B aan een eigen vakantie': ['trip_shopping_links', { household_id: A.h, trip_id: A.reis, shopping_item_id: B.boodschap }],
         'eigen document met de eigenaar van B': ['documents', { household_id: A.h, title: 'Kruis', kind: 'factuur', owner_member_id: B.lidEig, mime: 'application/pdf', size_bytes: 10, visibility: 'household' }],

@@ -275,6 +275,14 @@ export const SCHEMA_PER_STAND = Object.freeze({
     Object.freeze({ schema: 'private', relaties: 19, functies: 185, policies: 0 }),
     Object.freeze({ schema: 'public', relaties: 22, functies: 68, policies: 47 }),
   ]),
+  // Plus Evenementen V1 (migratie 20261211120000; nog niet online), ná push 1a (20261203120000): +3 relaties in public
+  // (occasions, occasion_lists, occasion_items), +9 policies (drie per tabel) en +2 functies in private (de triggers
+  // guard_occasion_list en guard_occasion_item). Geen functie in public. Berekend op de stand ervoor; de nacontrole op de
+  // lokale stack (CI) toetst het.
+  '20261211120000': Object.freeze([
+    Object.freeze({ schema: 'private', relaties: 19, functies: 187, policies: 0 }),
+    Object.freeze({ schema: 'public', relaties: 25, functies: 68, policies: 56 }),
+  ]),
 });
 
 // De opslag (Storage) per stand: tot en met migratie 27 niets; vanaf migratie 29 precies de privé-bucket "documenten" en

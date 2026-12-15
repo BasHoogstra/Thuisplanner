@@ -73,6 +73,10 @@ async function inhoud(h, m, naam) {
   await db.query(`insert into public.trip_packing_items (household_id, trip_id, member_id, name) values ($1, $2, $3, $4)`, [h, trip, m, `Inpak-${naam}-${run}`]);
   await db.query(`insert into public.plans (id, household_id, title) values ($1, $2, $3)`, [plan, h, `Plan-${naam}-${run}`]);
   await db.query(`insert into public.plan_sections (household_id, plan_id, name) values ($1, $2, $3)`, [h, plan, `Onderdeel-${naam}`]);
+  const evenement = randomUUID(), lijst = randomUUID();
+  await db.query(`insert into public.occasions (id, household_id, name, occasion_date) values ($1, $2, $3, current_date)`, [evenement, h, `Evenement-${naam}-${run}`]);
+  await db.query(`insert into public.occasion_lists (id, household_id, occasion_id, name) values ($1, $2, $3, $4)`, [lijst, h, evenement, `Lijst-${naam}`]);
+  await db.query(`insert into public.occasion_items (household_id, occasion_id, list_id, name) values ($1, $2, $3, $4)`, [h, evenement, lijst, `Item-${naam}-${run}`]);
 }
 
 /** De query zoals de producteigenaar hem uitvoert, in een alleen-lezende transactie. */
@@ -91,7 +95,7 @@ let anna, bram, gijs, h, g;
 function privacyFouten(tekst) {
   const f = [];
   for (const s of [`Afspraak-private-Bram-${run}`, `Spul-private-Bram-${run}`, `Document-private-Bram-${run}`]) if (tekst.includes(s)) f.push('privé van een ander: ' + s);
-  for (const s of [`Afspraak-household-Gijs-${run}`, `Taak-Gijs-${run}`, `Plan-Gijs-${run}`, g]) if (tekst.includes(s)) f.push('ander huishouden: ' + s);
+  for (const s of [`Afspraak-household-Gijs-${run}`, `Taak-Gijs-${run}`, `Plan-Gijs-${run}`, `Evenement-Gijs-${run}`, g]) if (tekst.includes(s)) f.push('ander huishouden: ' + s);
   for (const s of [bram.email, bram.id, gijs.email, gijs.id, anna.id]) if (tekst.includes(s)) f.push('account-id of adres: ' + s);
   if (/[0-9a-f]{64}/.test(tekst)) f.push('een hash of token');
   return f;
@@ -131,6 +135,8 @@ test('de kopie bevat alle domeinen van het account, en niets wat het account in 
   assert.ok(x.vakanties.every(v => v.paklijsten.length === 1 && v.inpakken.length === 1));
   assert.equal(x.plannen.length, 2);
   assert.ok(x.plannen.every(p => p.onderdelen.length === 1));
+  assert.equal(x.evenementen.length, 2);
+  assert.ok(x.evenementen.every(e => e.lijsten.length === 1 && e.lijsten[0].items.length === 1));
   assert.equal(x.uitnodigingen_die_ik_maakte.filter(u => u.met_adres).length, 1);
   assert.equal(json.open_uitnodigingen_aan_dit_adres.length, 1);
   assert.equal(json.open_uitnodigingen_aan_dit_adres[0].huishouden, `Gijs ${run}`);
