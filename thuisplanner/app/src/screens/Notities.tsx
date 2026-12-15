@@ -8,7 +8,8 @@ import { Venster } from '../components/Venster';
 import { SyncLabel } from '../components/Lokaal';
 import {
   aantalOpen, gekoppeldAan, HINT, MAX_REGEL, MAX_REGELS, MAX_TEKST, MAX_TITEL, notitiesAan, regelsVan, samenvatting,
-  sleutel, sorteerNotities, splitRegels, zelfdeDoel, overnemen } from '../lib/notitie';
+  sleutel, sorteerNotities, splitRegels, zelfdeDoel } from '../lib/notitie';
+import { NotitieEditor, type Concept } from '../lib/notitie-editor';
 import type { Notitie, NotitieDoel, NotitieRegel } from '../lib/types';
 
 /** Vanaf zoveel notities komt er een zoekveld. */
@@ -166,86 +167,31 @@ export function NieuweNotitieVenster({ sluit, doel }: { sluit: () => void; doel?
  */
 function useAutoBewaren(n: Notitie) {
   const app = useApp();
-  // Een concept dat niet kon worden bewaard toen je wegging, komt terug met zijn herstelknoppen.
-  const bewaarde = app.notitieGeheugen.concepten.get(n.id);
-  const [concept, zetConcept] = useState(bewaarde?.concept ?? { titel: n.titel, tekst: n.tekst, zichtbaarheid: n.zichtbaarheid });
-  const [status, zetStatus] = useState<'bewaard' | 'wacht' | 'conflict' | 'fout'>(bewaarde?.status ?? 'bewaard');
-  const [bewaard, zetBewaard] = useState(0);   // telt geslaagde opslagacties
-  const s = useRef({ concept, versie: bewaarde ? bewaarde.versie : n.versie, n, app, vuil: !!bewaarde, bezig: false, geblokkeerd: !!bewaarde });
-  s.current.n = n;
-  s.current.app = app;
-
-  const bewaar = useRef(async () => {
-    const r = s.current;
-    if (!r.vuil || r.bezig || r.geblokkeerd) return;
-    const nu = { ...r.concept, titel: r.concept.titel.trim().replace(/\s+/g, ' ') || r.n.titel };
-    r.bezig = true;
-    r.vuil = false;
-    const uit = await r.app.notitieBijwerken({ ...r.n, ...nu, versie: r.versie });
-    r.bezig = false;
-    if (uit.uitkomst === 'ok') {
-      r.versie = uit.versie ?? r.versie;
-      zetBewaard(x => x + 1);
-      if (!r.vuil) r.app.notitieGeheugen.concepten.delete(r.n.id);
-      if (r.vuil) void bewaar.current();
-      else zetStatus('bewaard');
-    } else {
-      r.vuil = true;
-      r.geblokkeerd = true;
-      const st = uit.uitkomst === 'conflict' ? 'conflict' : 'fout';
-      // Ook als het scherm intussen is verlaten: het concept blijft bewaard buiten de editor.
-      r.app.notitieGeheugen.concepten.set(r.n.id, { concept: r.concept, versie: r.versie, status: st });
-      zetStatus(st);
-    }
-  });
-
-  function wijzig(deel: Partial<typeof concept>) {
-    const r = s.current;
-    r.concept = { ...r.concept, ...deel };
-    r.vuil = true;
-    zetConcept(r.concept);
-    if (!r.geblokkeerd) zetStatus('wacht');
-  }
+  const nu = useRef({ n, app });
+  nu.current = { n, app };
+  const [, tik] = useState(0);
+  // Eén editor per geopende notitie; de toestandsmachine staat in lib/notitie-editor.ts.
+  const [ed] = useState(() => NotitieEditor.voor(app.notitieGeheugen, n.id, n, async (c, versie) => {
+    const { n: huidig, app: a } = nu.current;
+    return a.notitieBijwerken({ ...huidig, ...c, titel: c.titel.trim().replace(/\s+/g, ' ') || huidig.titel, versie });
+  }, () => tik(x => x + 1)));
 
   // Na even niets typen vanzelf bewaren; bij weggaan ook.
   useEffect(() => {
-    const t = window.setTimeout(() => void bewaar.current(), 1000);
+    const t = window.setTimeout(() => void ed.bewaar(), 1000);
     return () => window.clearTimeout(t);
-  }, [concept]);
-  useEffect(() => () => { void bewaar.current(); }, []);
+  }, [ed, ed.concept]);
+  useEffect(() => () => { void ed.weg(); }, [ed]);
 
-  // Iemand anders wijzigde de notitie terwijl hier niets openstaat: overnemen. Ook na een eigen opslagactie, want de
-  // wijziging van een ander kan al binnen zijn gekomen terwijl het eigen antwoord nog onderweg was.
-  useEffect(() => {
-    const r = s.current;
-    if (r.vuil || r.bezig || !overnemen(r.concept, r.versie, n)) return;
-    r.versie = n.versie;
-    r.concept = { titel: n.titel, tekst: n.tekst, zichtbaarheid: n.zichtbaarheid };
-    zetConcept(r.concept);
-  }, [n.versie, n.titel, n.tekst, n.zichtbaarheid, bewaard]);
+  // Iemand anders wijzigde de notitie terwijl hier niets openstaat: overnemen (ook na een eigen opslagactie).
+  useEffect(() => { ed.neemOver(n); });
 
   return {
-    concept, status, wijzig,
-    bewaarNu: () => void bewaar.current(),
-    mijnBewaren: () => {
-      const r = s.current;
-      // Alleen na een conflict bouwt je tekst voort op de nieuwste versie; na een fout blijft de oude versie, zodat een
-      // wijziging van een ander niet stil wordt overschreven.
-      if (status === 'conflict') r.versie = r.n.versie;
-      r.geblokkeerd = false;
-      zetStatus('wacht');
-      void bewaar.current();
-    },
-    andereTonen: () => {
-      const r = s.current;
-      r.versie = r.n.versie;
-      r.concept = { titel: r.n.titel, tekst: r.n.tekst, zichtbaarheid: r.n.zichtbaarheid };
-      r.app.notitieGeheugen.concepten.delete(r.n.id);
-      r.vuil = false;
-      r.geblokkeerd = false;
-      zetConcept(r.concept);
-      zetStatus('bewaard');
-    },
+    concept: ed.concept, status: ed.status,
+    wijzig: (deel: Partial<Concept>) => ed.wijzig(deel),
+    bewaarNu: () => void ed.bewaar(),
+    mijnBewaren: () => void ed.mijnBewaren(nu.current.n),
+    andereTonen: () => ed.andereTonen(nu.current.n),
   };
 }
 

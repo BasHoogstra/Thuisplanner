@@ -84,7 +84,9 @@ export interface NotitieGeheugen {
   van: string;
   concepten: Map<string, { concept: { titel: string; tekst: string; zichtbaarheid: Notitie['zichtbaarheid'] }; versie: number | undefined; status: 'conflict' | 'fout' }>;
   regels: Map<string, string>;
+  /** Editors met een opslagactie onderweg: een nieuwe pagina voor dezelfde notitie sluit daarop aan (lib/notitie-editor.ts). */
+  editors: Map<string, unknown>;
 }
 export function geheugenVoor(huidig: NotitieGeheugen | null, van: string): NotitieGeheugen {
-  return huidig && huidig.van === van ? huidig : { van, concepten: new Map(), regels: new Map() };
+  return huidig && huidig.van === van ? huidig : { van, concepten: new Map(), regels: new Map(), editors: new Map() };
 }
