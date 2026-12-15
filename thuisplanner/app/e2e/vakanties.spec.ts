@@ -219,22 +219,14 @@ test('koppelingen: de kaart op Vandaag, de vakantie in de Agenda, en het label b
   await kiesWeergave(page, 'Week');
   await page.getByRole('button', { name: 'Volgende week' }).click();
   const regels = page.getByRole('button', { name: 'Vakantie Frankrijk. Openen' });
-  if (isDesktop(page)) {
-    await expect(regels.first()).toBeVisible();
-    expect(await regels.count()).toBe(3);   // vrijdag 30 oktober t/m zondag 1 november
-    await geenHorizontaleScroll(page, 'agenda met vakantie');
-  } else {
-    // iPhone en tablet (Agenda A2/A3): de gekozen dag (woensdag 28) heeft geen vakantie; de weekstrip en "Rest van de
-    // week" noemen hem bij vrijdag t/m zondag, en een tik op vrijdag toont de regel, die de vakantie opent.
-    await expect(regels).toHaveCount(0);
-    const rest = page.locator('.rest-week').getByRole('button', { name: /Vakantie Frankrijk/ });
-    await expect(rest).toHaveCount(3);
+  await expect(regels.first()).toBeVisible();
+  expect(await regels.count()).toBe(3);   // vrijdag 30 oktober t/m zondag 1 november, op elke breedte
+  await geenHorizontaleScroll(page, 'agenda met vakantie');
+  if (!isDesktop(page)) {
+    // iPhone en tablet: ook de weekstrip noemt de vakantie, en een vakantiedag is niet "niets gepland".
     await expect(page.getByRole('group', { name: 'Kies een dag' }).getByRole('button', { name: /Vakantie Frankrijk/ })).toHaveCount(3);
-    await rest.first().click();
-    await expect(regels).toHaveCount(1);
-    await expect(page.locator('.week-dag .week-leeg')).toHaveCount(0);   // een vakantiedag is niet "Niets gepland"
-    await geenHorizontaleScroll(page, 'agenda met vakantie');
-    await regels.click();
+    await expect(page.getByRole('region', { name: 'vrijdag 30 oktober' }).locator('.week-leeg')).toHaveCount(0);
+    await regels.first().click();
     await expect(page.getByRole('heading', { level: 1, name: 'Frankrijk' })).toBeVisible();
   }
   // Boodschappen: bij Later nodig (ingeklapt), met het label.

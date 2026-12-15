@@ -6,7 +6,7 @@ import type { AgendaWeergave } from './context';
 import { langeDatumHoofdletter, maandagVan, plusDagen, vanDatum, verschilInDagen, weekBereik, weekNummer } from './datum';
 import { taakPast, type GezinsFilter } from './filter';
 import { dagInhoud, maandBegin, plusMaanden } from './kalender';
-import type { Afspraak, Datum, Taak, Tijd, Vakantie } from './types';
+import type { Afspraak, Datum, LidId, Taak, Tijd, Vakantie } from './types';
 import { TAAKWEERGAVE_STANDAARD, taakSoort, toonInLijst, vakantiesOp } from './vakantie';
 import { isTaak, isVoorbij, takenZonderDatum } from './vandaag';
 
@@ -41,6 +41,24 @@ export function periode(weergave: AgendaWeergave, datum: Datum, vandaag: Datum):
 /** Eén periode verder (1) of terug (-1). */
 export function stapDatum(weergave: AgendaWeergave, datum: Datum, n: number): Datum {
   return weergave === 'dag' ? plusDagen(datum, n) : weergave === 'week' ? plusDagen(datum, 7 * n) : plusMaanden(datum, n);
+}
+
+/**
+ * Een week verder of terug in de doorlopende weeklijst (variant B, K2): je begint bovenaan, op maandag. In de week van
+ * vandaag begin je bij vandaag.
+ */
+export function stapWeek(datum: Datum, n: number, vandaag: Datum): Datum {
+  const maandag = plusDagen(maandagVan(datum), 7 * n);
+  return maandag === maandagVan(vandaag) ? vandaag : maandag;
+}
+
+/**
+ * De stippen onder een dag in de weekstrip: één per persoon met een afspraak, hoogstens vier (daarna "+"). null staat voor
+ * een afspraak van het hele gezin.
+ */
+export function dagStippen(afspraken: Afspraak[]): { wie: (LidId | null)[]; meer: boolean } {
+  const wie = [...new Set(afspraken.flatMap<LidId | null>(a => (a.wie.length ? a.wie : [null])))];
+  return { wie: wie.slice(0, 4), meer: wie.length > 4 };
 }
 
 function dagTitel(d: Datum, vandaag: Datum): string {

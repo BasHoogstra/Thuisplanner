@@ -1,5 +1,5 @@
 // Agenda 2.0, stap 1: de agendalogica die elke weergave deelt (lib/agenda.ts), los van het scherm.
-import { dagBeeld, periode, stapDatum, takenBeeld, weekDagen } from '../src/lib/agenda';
+import { dagStippen, stapWeek, dagBeeld, periode, stapDatum, takenBeeld, weekDagen } from '../src/lib/agenda';
 import type { Afspraak, Item, Taak, Vakantie } from '../src/lib/types';
 
 const VANDAAG = '2026-10-10';   // zaterdag, week 41
@@ -81,5 +81,20 @@ describe('takenBeeld', () => {
   it('leeg: ook een open taak zonder datum telt', () => {
     expect(takenBeeld(staat([taak('k', VANDAAG, { klaar: true })]), null, VANDAAG).leeg).toBe(true);
     expect(takenBeeld(staat([taak('z', null)]), null, VANDAAG).leeg).toBe(false);
+  });
+});
+
+describe('weeklijst (Agenda 2.0, variant B)', () => {
+  it('bladeren begint op maandag, en bij vandaag in de week van vandaag', () => {
+    expect(stapWeek('2026-10-10', 1, '2026-10-10')).toBe('2026-10-12');
+    expect(stapWeek('2026-10-14', -1, '2026-10-10')).toBe('2026-10-10');
+    expect(stapWeek('2026-10-10', -1, '2026-10-10')).toBe('2026-09-28');
+    expect(stapWeek('2026-12-31', 1, '2026-10-10')).toBe('2027-01-04');
+  });
+  it('één stip per persoon, het gezin apart, hoogstens vier', () => {
+    const met = (...wie: string[][]) => dagStippen(wie.map(w => ({ wie: w })) as never);
+    expect(met()).toEqual({ wie: [], meer: false });
+    expect(met(['a'], ['a', 'b'], [])).toEqual({ wie: ['a', 'b', null], meer: false });
+    expect(met(['a', 'b', 'c', 'd', 'e'])).toEqual({ wie: ['a', 'b', 'c', 'd'], meer: true });
   });
 });
