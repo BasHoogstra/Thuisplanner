@@ -14,7 +14,7 @@ Bas" heet, is niet zelf gemeten.
 | --- | --- | --- |
 | Organisatie, abonnement, regio, rekengrootte | Thuisplanner Beta, Pro, eu-central-1, Micro (1 GB) | In orde, zoals gepland |
 | Spend cap | Aan | In orde. Factuur nu $25 (met btw $30,25) |
-| **Project-ID** | `rnywcmacksutazdklmw` | **Klopt niet:** 19 letters, een kenmerk heeft er 20. Het adres bestaat ook niet in DNS (staging wel). Opnieuw kopiëren met de kopieerknop; niet raden. Tot dan blijft `beta.supabaseRef` op `null` en weigeren alle scripts |
+| **Project-ID** | `rnywcmackcsutazdklmw` | In orde. De eerste melding miste een letter (19 van de 20); Bas bevestigde het juiste kenmerk op 15 december. Het project antwoordt (DNS en `auth/v1/health`, 401 zonder sleutel: normaal). Vastgelegd in `omgevingen.json` via PR #122; tot de merge weigeren alle scripts de bèta |
 | Oude API-sleutels | Aanwezig en ingeschakeld | De functies werken dus ook zonder F-1, maar R-1 (§3) blijft: eind 2026 |
 | Data API | Aan | Nodig voor de app |
 | Automatically expose new tables | Uit | In orde, past bij de migraties (§2) |
@@ -52,6 +52,10 @@ als er geen rechtstreeks beheer meer nodig is.
 -Proef`: alles schrijven, vergelijken en terugdraaien in één transactie. Er hoeft in de bèta dus niets te worden gewist.
 Niet gedekt door de proef: inloggen met een overgezet account en het overzetten van bestanden (staging had er op
 14 december geen).
+
+**Pages (bundel IV), volgens de sessie van PR #122:** het project `thuisplanner-app` bestaat, met `app.mijnthuisplanner.nl`
+gekoppeld en achter Access. Automatische deployments staan op pauze. De *build watch paths* moeten `thuisplanner/*` zijn:
+anders start een wijziging van `omgevingen.json` of de migraties geen build.
 
 ## 1. Stand op 14 december
 
