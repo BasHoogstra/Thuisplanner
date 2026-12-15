@@ -11,8 +11,8 @@ import { leesOnlineVersie, migratieOordeel, migratieVersies } from '../../supaba
 
 const REPO = ['20261124120000', '20261125120000', '20261127120000', '20261201120000'];
 const SCRIPT = path.resolve(__dirname, '../../supabase/staging/migraties-online.mjs');
-// De laatste migratie in de repository (pushmeldingen fase 1, spoor 1a). Gaat mee met elke nieuwe migratie.
-const LAATSTE = '20261203120000';
+// De laatste migratie in de repository (de indeling van de agenda). Gaat mee met elke nieuwe migratie.
+const LAATSTE = '20261215120000';
 
 describe('het oordeel', () => {
   it('repository gelijk aan online: in orde', () => {

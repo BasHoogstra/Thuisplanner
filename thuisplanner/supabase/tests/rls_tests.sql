@@ -3259,6 +3259,10 @@ do $$ declare us uuid := current_setting('test.sara')::uuid; ut uuid := current_
   perform pg_temp.als('sara');
   if pg_temp.aantal('select 1 from public.account_preferences') <> 1
      or (select prefs from public.account_preferences) ? 'agenda.weergave' then raise exception 'KG-T99: de eigenaar leest de voorkeuren van een lid'; end if;
+  -- Agenda 2.0 (migratie 20261215120000): de indeling van de agenda is "a" of "b" en hoort bij de weergave.
+  if pg_temp.fout($q$select public.set_preference('agenda.stijl', '"c"')$q$) is distinct from '22023' then raise exception 'KG-T99: onbekende indeling van de agenda'; end if;
+  select * into r from public.set_preference('agenda.stijl', '"a"');
+  if r.prefs ->> 'agenda.stijl' is distinct from 'a' then raise exception 'KG-T99: indeling van de agenda niet bewaard (%)', r.prefs; end if;
   select * into r from public.reset_preferences('weergave');
   if r.prefs <> '{}'::jsonb then raise exception 'KG-T99: herstellen laat weergavesleutels staan (%)', r.prefs; end if;
   if pg_temp.fout($q$select public.reset_preferences('alles')$q$) is distinct from '22023' then raise exception 'KG-T99: onbekende herstelkeuze'; end if;
