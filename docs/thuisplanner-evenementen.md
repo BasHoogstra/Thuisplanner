@@ -127,6 +127,8 @@ er al staat.
   erbinnen.
 - Het controleert de grenzen en maakt één SQL-transactie: eerst de controle op het huishouden, dan het evenement,
   de lijsten en de items in volgorde. Het verbindt met niets.
+- `tests/integratie/evenement-import.test.mjs` voert die SQL in de CI echt uit op een lokale database, met verzonnen
+  gegevens, ook voor een onbekend huishouden (dan wordt er niets geschreven).
 - Het doel is expliciet: `--project` (de project-ref van staging of `thuisplanner-beta`) en `--huishouden` (het id van
   Bas' huishouden in dat project). Beide staan bovenaan de SQL. De laatste regel toont de naam van het huishouden, zodat
   je ziet dat het het juiste is.

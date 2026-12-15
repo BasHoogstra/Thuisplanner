@@ -8,12 +8,13 @@
 //
 //   node evenement-import.mjs --bestand <pad buiten de repo>.json --project <project-ref> --huishouden <uuid> > import.sql
 //   node evenement-import.mjs zelftest
+// De zelftest kijkt naar de tekst; tests/integratie/evenement-import.test.mjs voert de SQL echt uit op een lokale database.
 //
 // Het JSON-bestand:
 //   { "naam": "…", "datum": "2026-12-20", "omschrijving": "… (optioneel)",
 //     "lijsten": [ { "naam": "…", "deadline": "2026-12-18 (optioneel)", "items": ["…", "…"] } ] }
 //
-// De SQL is één transactie: eerst de controle dat het huishouden bestaat en niet verwijderd is, dan het evenement, de
+// De SQL is één transactie: eerst de controle dat het huishouden bestaat, dan het evenement, de
 // lijsten (op volgorde) en de items. Zelfde grenzen als de database (naam 1–100, lijst 1–60, item 1–200 tekens). Nieuwe
 // UUID's per run: tweemaal uitvoeren maakt het evenement tweemaal (dan één verwijderen in de app).
 import { readFileSync, realpathSync } from 'node:fs';
@@ -60,8 +61,8 @@ export function maakSql(evenement, huishouden, id = randomUUID, project = '(onbe
     `-- Doel: project ${project}, huishouden ${huishouden}. Alleen in de SQL-editor van precies dit project.`,
     'begin;',
     'do $$ begin',
-    `  if not exists (select 1 from public.households where id = ${sql(huishouden)} and deleted_at is null) then`,
-    "    raise exception 'Huishouden niet gevonden (of verwijderd): niets geïmporteerd';",
+    `  if not exists (select 1 from public.households where id = ${sql(huishouden)}) then`,
+    "    raise exception 'Huishouden niet gevonden: niets geïmporteerd';",
     '  end if;',
     'end $$;',
     `insert into public.occasions (id, household_id, name, occasion_date, description) values (${sql(e)}, ${sql(huishouden)}, ${sql(evenement.naam)}, ${sql(evenement.datum)}, ${evenement.omschrijving ? sql(evenement.omschrijving) : 'null'});`,
