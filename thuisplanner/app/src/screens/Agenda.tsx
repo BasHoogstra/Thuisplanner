@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { IcLinks, IcPijl, IcVink } from '../components/Iconen';
 import { Venster } from '../components/Venster';
+import { Weekstrip } from '../components/Weekstrip';
 import { ZonderDatum } from '../components/ZonderDatum';
-import { periode, stapDatum } from '../lib/agenda';
+import { periode, stapDatum, stapWeek } from '../lib/agenda';
 import { useBreed } from '../lib/breedte';
 import { useApp, type AgendaWeergave } from '../lib/context';
 import { langeDatum, vanDatum, weekdagKort } from '../lib/datum';
@@ -28,14 +29,15 @@ export function Agenda() {
   // het gezinsfilter met één tik. Op de laptop is er ruimte voor de vier weergaven naast elkaar.
   const breed = useBreed();
   const [kiest, zetKiest] = useState(false);
-  const stap = (n: number) => zetAgenda({ datum: stapDatum(weergave, datum, n) });
+  const weekLijst = weergave === 'week' && !breed;
+  const stap = (n: number) => zetAgenda({ datum: weekLijst ? stapWeek(datum, n, vandaag) : stapDatum(weergave, datum, n) });
   const { titel, sub, isNu, eenheid } = periode(weergave, datum, vandaag);
   const naarVandaag = weergave !== 'taken' && !isNu;
   const huidig = WEERGAVEN.find(w => w.id === weergave)!;
 
   return (
     <div className="scherm scherm-breed agenda">
-      <header className="kop agenda-kop">
+      <header className={'kop agenda-kop' + (weekLijst ? ' met-strip' : '')}>
         <h1 className="sr-only">Agenda</h1>
         <div className="agenda-titelrij">
           {weergave !== 'taken' ? (
@@ -72,6 +74,7 @@ export function Agenda() {
           )}
           <WiensAgenda />
         </div>
+        {weekLijst && <Weekstrip />}
       </header>
 
       {weergave === 'dag' && <div className="dag-raster"><DagWeergave /><ZonderDatum zij /></div>}

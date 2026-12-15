@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { kiesDag, kiesWeergave, weergaveIs } from './hulp-agenda';
 
-// W2 in de demo: op iPhone en tablet de weekstrip met de gekozen dag (Agenda stap 4, vervangt D5), op desktop zeven
+// W2 in de demo: op iPhone en tablet één doorlopende weeklijst met de weekstrip erboven (Agenda 2.0, K2), op desktop zeven
 // compacte kolommen (D6, tot stap 5). Per rij alleen tijd, titel (hoogstens twee regels, zonder afbreekstreepjes) en één
 // persoonsmarkering; de rest staat in het detailvenster (W1). Vaste demo-klok: zaterdag 10 oktober 2026, 11:20; week 41
 // heeft vier lege dagen achter elkaar.
@@ -58,13 +58,12 @@ test('een rij toont tijd, titel en één persoonsmarkering; plek en eindtijd sta
   await expect(venster(page).getByRole('textbox', { name: 'Wat?' })).toHaveValue('Ouderavond groep 4');
 });
 
-test('desktop: elke dag een eigen kolom; iPhone en tablet: alleen de gekozen dag, de andere via de weekstrip', async ({ page }) => {
+test('desktop: elke dag een eigen kolom; iPhone en tablet: alle dagen in één lijst', async ({ page }) => {
   if (isDesktop(page)) {
     await expect(page.locator('section.week-dag')).toHaveCount(7);
     await expect(page.getByRole('group', { name: 'Kies een dag' })).toHaveCount(0);
   } else {
-    // Agenda stap 4 (vervangt D5): geen samengevoegde lege dagen meer, maar één dag tegelijk.
-    await expect(page.locator('section.week-dag')).toHaveCount(1);
+    await expect(page.locator('section.week-dag')).toHaveCount(7);
     await expect(page.getByRole('group', { name: 'Kies een dag' }).getByRole('button')).toHaveCount(7);
   }
   // In beide gevallen: elke dag is te openen en heeft een + (precies één zichtbare).
