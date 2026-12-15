@@ -103,7 +103,9 @@ test('een taak afvinken in de week, en terug', async ({ page }) => {
   await expect(page.getByRole('button', { name: /^1 afgerond op zaterdag 10 oktober/ })).toBeVisible();
 });
 
-test('een lange naam of een lang label wordt afgekort en schuift niet over de titel', async ({ page }) => {
+test('een lange naam of een lang label wordt afgekort en schuift niet over de titel; gewone namen staan er helemaal', async ({ page }) => {
+  const afgekort = await page.locator('.week-wie-naam').evaluateAll(els => els.filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent));
+  expect(afgekort).toEqual([]);
   await page.evaluate(() => {
     for (const e of document.querySelectorAll('.week-wie-naam')) e.textContent = 'Anna-Wilhelmina Geertruida';
     for (const e of document.querySelectorAll('.week .vakantie-label')) e.lastChild!.textContent = ' Schuur en zolder helemaal opruimen voor de verbouwing';

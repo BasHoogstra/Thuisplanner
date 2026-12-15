@@ -1051,7 +1051,7 @@ body:has(.melding) .vandaag-zwevend { visibility: hidden; }
   .week-rij.taak .week-inhoud:has(.vakantie-label) { flex-wrap: wrap; }
   .week-rij.taak .week-inhoud:has(.vakantie-label) .week-rij-titel { flex-basis: 100%; }
   .week-rij.taak .week-inhoud:has(.vakantie-label) .week-sub { flex: 1 1 100%; min-width: 0; max-width: 100%; flex-wrap: nowrap; justify-content: flex-start; padding-top: 0; }
-  .week-rij.taak .week-sub .week-wie { flex: 0 1 auto; max-width: 50%; }
+  .week-rij.taak .week-sub:has(.vakantie-label) .week-wie { flex: 0 1 auto; max-width: 50%; }
   .week-rij.taak .vakantie-label { display: block; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .week-rij.taak .vakantie-label svg { display: inline-block; vertical-align: -2px; }
 }
