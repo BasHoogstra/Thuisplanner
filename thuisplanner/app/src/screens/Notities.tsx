@@ -166,10 +166,12 @@ export function NieuweNotitieVenster({ sluit, doel }: { sluit: () => void; doel?
  */
 function useAutoBewaren(n: Notitie) {
   const app = useApp();
-  const [concept, zetConcept] = useState({ titel: n.titel, tekst: n.tekst, zichtbaarheid: n.zichtbaarheid });
-  const [status, zetStatus] = useState<'bewaard' | 'wacht' | 'conflict' | 'fout'>('bewaard');
+  // Een concept dat niet kon worden bewaard toen je wegging, komt terug met zijn herstelknoppen.
+  const bewaarde = app.notitieGeheugen.concepten.get(n.id);
+  const [concept, zetConcept] = useState(bewaarde?.concept ?? { titel: n.titel, tekst: n.tekst, zichtbaarheid: n.zichtbaarheid });
+  const [status, zetStatus] = useState<'bewaard' | 'wacht' | 'conflict' | 'fout'>(bewaarde?.status ?? 'bewaard');
   const [bewaard, zetBewaard] = useState(0);   // telt geslaagde opslagacties
-  const s = useRef({ concept, versie: n.versie, n, app, vuil: false, bezig: false, geblokkeerd: false });
+  const s = useRef({ concept, versie: bewaarde ? bewaarde.versie : n.versie, n, app, vuil: !!bewaarde, bezig: false, geblokkeerd: !!bewaarde });
   s.current.n = n;
   s.current.app = app;
 
@@ -184,12 +186,16 @@ function useAutoBewaren(n: Notitie) {
     if (uit.uitkomst === 'ok') {
       r.versie = uit.versie ?? r.versie;
       zetBewaard(x => x + 1);
+      if (!r.vuil) r.app.notitieGeheugen.concepten.delete(r.n.id);
       if (r.vuil) void bewaar.current();
       else zetStatus('bewaard');
     } else {
       r.vuil = true;
       r.geblokkeerd = true;
-      zetStatus(uit.uitkomst === 'conflict' ? 'conflict' : 'fout');
+      const st = uit.uitkomst === 'conflict' ? 'conflict' : 'fout';
+      // Ook als het scherm intussen is verlaten: het concept blijft bewaard buiten de editor.
+      r.app.notitieGeheugen.concepten.set(r.n.id, { concept: r.concept, versie: r.versie, status: st });
+      zetStatus(st);
     }
   });
 
@@ -223,7 +229,9 @@ function useAutoBewaren(n: Notitie) {
     bewaarNu: () => void bewaar.current(),
     mijnBewaren: () => {
       const r = s.current;
-      r.versie = r.n.versie;
+      // Alleen na een conflict bouwt je tekst voort op de nieuwste versie; na een fout blijft de oude versie, zodat een
+      // wijziging van een ander niet stil wordt overschreven.
+      if (status === 'conflict') r.versie = r.n.versie;
       r.geblokkeerd = false;
       zetStatus('wacht');
       void bewaar.current();
@@ -232,6 +240,7 @@ function useAutoBewaren(n: Notitie) {
       const r = s.current;
       r.versie = r.n.versie;
       r.concept = { titel: r.n.titel, tekst: r.n.tekst, zichtbaarheid: r.n.zichtbaarheid };
+      r.app.notitieGeheugen.concepten.delete(r.n.id);
       r.vuil = false;
       r.geblokkeerd = false;
       zetConcept(r.concept);
@@ -275,7 +284,13 @@ function Regels({ n }: { n: Notitie }) {
   const regels = regelsVan(app.staat.notitieRegels, n.id);
   const open = regels.filter(r => !r.afgevinkt);
   const klaar = regels.filter(r => r.afgevinkt);
-  const [tekst, zetTekst] = useState('');
+  // Regels die niet zijn toegevoegd terwijl je wegging, komen terug in het invoerveld.
+  const [tekst, zetTekst] = useState(() => app.notitieGeheugen.regels.get(n.id) ?? '');
+  const aan = useRef(true);
+  useEffect(() => {
+    app.notitieGeheugen.regels.delete(n.id);
+    return () => { aan.current = false; };
+  }, [app.notitieGeheugen, n.id]);
   const [dubbel, zetDubbel] = useState<string[] | null>(null);
   const [toonKlaar, zetToonKlaar] = useState(false);
   const veld = useRef<HTMLInputElement>(null);
@@ -285,7 +300,10 @@ function Regels({ n }: { n: Notitie }) {
     zetDubbel(null);
     zetTekst('');
     veld.current?.focus();
-    if (!(await app.notitieRegelsToevoegen(n.id, namen))) zetTekst(stond);
+    if (await app.notitieRegelsToevoegen(n.id, namen)) return;
+    // Mislukt: de invoer komt terug, vóór wat je intussen typte (dat blijft staan). Je bent al weg? Dan bewaart het geheugen haar.
+    if (aan.current) zetTekst(nu => (nu.trim() ? `${stond}, ${nu}` : stond));
+    else app.notitieGeheugen.regels.set(n.id, stond);
   }
   function indienen(e: FormEvent | { preventDefault(): void }) {
     e.preventDefault();

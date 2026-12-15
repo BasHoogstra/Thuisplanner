@@ -2,7 +2,7 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App } from '../src/App';
-import { begrijpNotitie, gekoppeldAan, notitiesAan, samenvatting, sorteerNotities, splitRegels, overnemen } from '../src/lib/notitie';
+import { begrijpNotitie, gekoppeldAan, notitiesAan, samenvatting, sorteerNotities, splitRegels, overnemen, geheugenVoor } from '../src/lib/notitie';
 import { naarNotities } from '../src/lib/lokaal/omzetten';
 import type { Notitie } from '../src/lib/types';
 
@@ -133,5 +133,18 @@ describe('overnemen van de serverstand', () => {
   it('negeert een oudere versie en een gelijke stand', () => {
     expect(overnemen(concept, 3, { ...concept, tekst: 'oud', versie: 2 })).toBe(false);
     expect(overnemen(concept, 3, { ...concept, tekst: 'mijn tekst ', versie: 3 })).toBe(false);
+  });
+});
+
+describe('geheugen voor niet-opgeslagen invoer', () => {
+  it('blijft bij hetzelfde lid en is leeg bij een ander lid of huishouden (geen privénotitie voor een volgend account)', () => {
+    const a = geheugenVoor(null, 'lid-eva');
+    a.concepten.set('n1', { concept: { titel: 'Cadeau', tekst: 'geheim', zichtbaarheid: 'prive' }, versie: 2, status: 'fout' });
+    a.regels.set('n1', 'zaad');
+    expect(geheugenVoor(a, 'lid-eva')).toBe(a);
+    const ander = geheugenVoor(a, 'lid-thomas');
+    expect(ander).not.toBe(a);
+    expect(ander.concepten.size).toBe(0);
+    expect(ander.regels.size).toBe(0);
   });
 });

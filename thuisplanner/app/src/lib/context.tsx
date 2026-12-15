@@ -5,6 +5,7 @@ import type { Lidmaatschap, UitnodigingVoorMij, Uitkomst } from './lokaal/sessie
 import type { Acties, DemoExtra, Staat } from './acties';
 import type { GezinsFilter } from './filter';
 import type { OnlineOmgeving } from './omgeving';
+import type { NotitieGeheugen } from './notitie';
 import type { Datum, Huishouden, Item, Lid, LidId, Tijd } from './types';
 import type { VoorkeurenToegang } from './voorkeuren-opslag';
 import type { MeldingenToegang } from './meldingen/opslag';
@@ -56,6 +57,8 @@ export interface AppContext extends Acties {
   openEvenement: (id: string | null) => void;
   /** Besluit 22: de geopende notitie op het scherm Notities (null: het overzicht). */
   notitie: string | null;
+  /** Besluit 22: nog niet opgeslagen invoer van Notities (werkgeheugen van de sessie, zie lib/notitie.ts). */
+  notitieGeheugen: NotitieGeheugen;
   openNotitie: (id: string | null) => void;
   agenda: AgendaStand;
   zetAgenda: (stand: Partial<AgendaStand>) => void;
