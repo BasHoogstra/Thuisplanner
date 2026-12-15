@@ -5,6 +5,54 @@ Opdracht van Bas via de regie (14 december, 14:08): de voorbereiding van de bèt
 gewijzigd, er is geen migratie, uitrol of gegevensoverdracht gedaan, en staging is niet aangeraakt (alleen gelezen).
 Leesvolgorde volgens CLAUDE.md gevolgd; geen botsing met het productkompas (dit is infrastructuur, geen functie).
 
+## 0. Bijgewerkt op 15 december: het bètaproject beoordeeld
+
+Bas heeft de instellingen afgelezen. De bèta-integrator heeft geen toegang tot het project (B-6), dus wat hieronder "volgens
+Bas" heet, is niet zelf gemeten.
+
+| Instelling | Stand volgens Bas | Beoordeling |
+| --- | --- | --- |
+| Organisatie, abonnement, regio, rekengrootte | Thuisplanner Beta, Pro, eu-central-1, Micro (1 GB) | In orde, zoals gepland |
+| Spend cap | Aan | In orde. Factuur nu $25 (met btw $30,25) |
+| **Project-ID** | `rnywcmacksutazdklmw` | **Klopt niet:** 19 letters, een kenmerk heeft er 20. Het adres bestaat ook niet in DNS (staging wel). Opnieuw kopiëren met de kopieerknop; niet raden. Tot dan blijft `beta.supabaseRef` op `null` en weigeren alle scripts |
+| Oude API-sleutels | Aanwezig en ingeschakeld | De functies werken dus ook zonder F-1, maar R-1 (§3) blijft: eind 2026 |
+| Data API | Aan | Nodig voor de app |
+| Automatically expose new tables | Uit | In orde, past bij de migraties (§2) |
+| **Automatische RLS** | Onbekend | **Moet uit zijn** (zie hieronder) |
+| **Enforce SSL** | Uit | **Advies: aan**, nu het project leeg is |
+| **Network restrictions** | Alle adressen | **Advies: voorlopig zo laten** |
+| Public schema | Nog geen tabellen | In orde; de dry-run (B2) bevestigt het |
+
+**Automatische RLS: correctie.** Op 14 december stond hier "aan, geen nadeel". Dat was onjuist. De optie maakt, volgens de
+documentatie van Supabase, een functie `rls_auto_enable` (`security definer`) in `public`, met de event trigger
+`ensure_rls`. Voor de gegevens is dat onschuldig, maar onze nacontrole keurt elke onbekende `security definer`-functie in
+`public` af, en `herstel-online` weigert een andere schemavorm dan die van staging. Staging heeft de trigger niet (gemeten
+op 15 december). Zonder die optie missen we niets: de migraties zetten RLS zelf aan op alle tabellen in `public`, en de
+nacontrole toetst dat. De eerste controle van `verbinding.ps1` (PR #120) meldt het voortaan vóór de eerste migratie.
+Zelf nakijken kan in de SQL-editor van het bètaproject (alleen lezend):
+
+```sql
+select evtname, evtfoid::regproc from pg_event_trigger where evtname = 'ensure_rls'
+union all
+select proname, oid::regproc from pg_proc where pronamespace = 'public'::regnamespace;
+```
+
+Geen rijen: in orde. Wel `ensure_rls` of `rls_auto_enable`: melden; weghalen is een online wijziging met eigen akkoord.
+
+**Enforce SSL.** Zonder deze instelling accepteert de database ook onversleutelde verbindingen. De API's (en dus de app)
+dwingen SSL altijd al af. Onze scripts verbinden al met volledige certificaatcontrole, dus er breekt niets. Het aanzetten
+herstart de database kort; op een leeg project merkt niemand dat. Plek: Database Settings, SSL Configuration.
+
+**Network restrictions.** Die gelden alleen voor rechtstreekse databaseverbindingen, niet voor de API's, dus ze zouden de
+app niet beschermen. Een thuisadres kan wisselen, en dan sluiten we onszelf buiten tijdens de verhuizing. De database blijft
+beschermd door het wachtwoord en, met Enforce SSL, door versleuteling. Opnieuw bekijken na de verhuizing (na 4 januari),
+als er geen rechtstreeks beheer meer nodig is.
+
+**Bundel V is kleiner geworden.** PR #120 heeft nu een proefexport met alleen verzonnen gegevens en `herstel-online.ps1
+-Proef`: alles schrijven, vergelijken en terugdraaien in één transactie. Er hoeft in de bèta dus niets te worden gewist.
+Niet gedekt door de proef: inloggen met een overgezet account en het overzetten van bestanden (staging had er op
+14 december geen).
+
 ## 1. Stand op 14 december
 
 | Onderdeel | Stand | Bron |
@@ -33,11 +81,11 @@ vanzelf** rechten voor `anon`, `authenticated` en `service_role` (opt-in), en er
 | Standaardrechten | **Past.** De migraties trekken zelf al de standaardrechten in (`alter default privileges for role postgres in schema public revoke …` voor `anon` en `authenticated`). Het nieuwe opt-in-model is dus wat Thuisplanner al deed. |
 | `service_role` | **Past.** De Edge Functions gebruiken de service-rol alleen voor RPC's, en elke RPC heeft een expliciete `grant execute … to service_role`. Geen functie leest of schrijft rechtstreeks een tabel met de service-rol. `bevestig-upload` leest `documents` met het token van de gebruiker (RLS). |
 | Schema `private` | **Past.** Niet via de API open (`revoke all on schema private from public, anon`); alleen `usage` voor `authenticated` en `service_role`, en toegang via `security definer`-functies. |
-| Automatische RLS | **Past.** Alle tabellen in `public` hebben al RLS met beleid. Een deel van de tabellen in `private` (o.a. de k1-tabellen, `instellingen`, `testers`) heeft bewust geen RLS; krijgen ze die vanzelf, dan verandert er niets, want de `security definer`-functies (eigenaar `postgres`) en `service_role` omzeilen RLS. De nacontrole (`verbinding-controle.mjs`) en `rls_tests.sql` toetsen alleen `public`. |
+| Automatische RLS | **Past niet bij onze controles** (gecorrigeerd op 15 december, §0); voor de gegevens zelf onschuldig. Alle tabellen in `public` hebben al RLS met beleid. Een deel van de tabellen in `private` (o.a. de k1-tabellen, `instellingen`, `testers`) heeft bewust geen RLS; krijgen ze die vanzelf, dan verandert er niets, want de `security definer`-functies (eigenaar `postgres`) en `service_role` omzeilen RLS. De nacontrole (`verbinding-controle.mjs`) en `rls_tests.sql` toetsen alleen `public`. |
 | pg_cron en pg_net | De migraties maken `pg_cron` aan als die beschikbaar is (op Pro wel). De wachtrij roept `stuur-uitnodiging` aan met het eigen `WACHTRIJ_GEHEIM` (Vault), niet met een Supabase-sleutel. |
 
 **Advies voor de instellingen van het nieuwe project:** "Automatically expose new tables" **uit** (sluit aan op de
-migraties), automatische RLS **aan** (geen nadeel), Data API alleen `public` en `graphql_public` (draaiboek §4, deel 1).
+migraties), automatische RLS **uit** (gecorrigeerd op 15 december, zie §0), Data API alleen `public` en `graphql_public` (draaiboek §4, deel 1).
 Nog te bevestigen bij de dry-run (B2): dat de migraties op het lege project zonder fout doorlopen. Lokaal en in de CI
 (`migraties-online`) zijn ze groen.
 
@@ -86,7 +134,7 @@ localhost). Voor bundel VI (de staginggegevens naar de bèta, K4) is dus nog een
 - een getypte bevestiging, en het databasewachtwoord typt Bas zelf bij een verborgen vraag.
 
 Generale repetitie: eerst op de lokale stack (bestaande `hersteltoets.sh`), daarna in bundel V op de bèta met een
-**testexport** (verzonnen gegevens), en die weer wissen. Pas in bundel VI de echte export.
+**testexport** (verzonnen gegevens), in een transactie die wordt teruggedraaid (§0). Pas in bundel VI de echte export.
 
 Wat de verhuizing niet meeneemt (bewust): sessies en verversingstokens. Bas en Sanne loggen op de bèta dus één keer
 opnieuw in; daarna begint de korte reeks V11. Staging heeft 0 bestanden; de bestandenstap blijft wel getest.
@@ -125,6 +173,10 @@ bèta groen is (29 december). Lukt de bundel V-ronde niet vóór vrijdag, dan wo
 
 ## 7. Goedkeuringen en acties voor Bas (voor het regiebord)
 
+> **Besloten op 15 december 2026, door Bas in de chat van de bèta-integrator: K6 A.** Voorwaarden: een positieve
+> Codex-review en geslaagde tests, en Bas en Sanne kunnen Thuisplanner ongestoord blijven gebruiken. Voor de uitrol zelf
+> vraagt de integrator apart akkoord. Het draaiboek staat in §9.
+
 **Kaart K6 (keuze, via het bord):** "Wanneer gaan de functies over op de nieuwe API-sleutels?"
 - A: "K6 A: F-1 vóór de verhuizing; op staging samen met S1, op de bèta in bundel II." *(advies)*
 - B: "K6 B: F-1 na de verhuizing, maar vóór 31 december, op staging en de bèta samen."
@@ -146,3 +198,34 @@ met F-2. Nieuw in bundel VI: de echte overdracht met F-2.
 
 Geen enkele online wijziging: geen migratie, uitrol, instelling, geheim of gegevensoverdracht. Geen toegang gevraagd
 of gebruikt tot Thuisplanner Beta. Staging alleen gelezen (functielijst).
+
+## 9. Draaiboek: F-1 samen met S1 op staging (K6 A)
+
+**Voorwaarden, gemeten op 15 december:**
+- Codex: PR #118, commit `9685bc5`, twee keer beoordeeld (14 en 15 december), geen bevindingen.
+- CI: alle vier de checks groen op diezelfde commit. Lokaal 74/74 functietests.
+- Het uitrolscript, zonder `-Deploy`: in orde op `9685bc5`.
+
+**Wat er online verandert:** alleen de code van de zes functies. Geen database, geen instelling, geen geheim, geen app.
+De uitrol gaat vanaf precies de beoordeelde commit, dus vóór de merge van #118. Een merge naar `thuisplanner-staging`
+bouwt ook de app opnieuw; die volgt apart, op een rustig moment.
+
+**Wat Bas en Sanne merken:** als ze ingelogd zijn, niets. Een bestaande sessie gebruikt deze functies niet. Ze zijn alleen
+nodig bij inloggen met een code, het wijzigen van een e-mailadres, uitnodigen en het uploaden van een document. In de
+laatste 24 uur is er één functieaanroep geweest (de nachtelijke opruiming). Gaat er iets mis, dan raakt dat dus hoogstens
+die vier handelingen, tot de terugval klaar is. **Niet uitloggen tijdens de uitrol.**
+
+| Stap | Wat | Wie |
+| --- | --- | --- |
+| 1 | In het dashboard van staging: bestaat er bij API Keys een secret key met de naam `default`, en staan bij Edge Functions, Secrets de namen `SUPABASE_SECRET_KEYS` en `SUPABASE_PUBLISHABLE_KEYS`? Alleen de namen, nooit de waarden. Zijn de namen er niet, dan gebruikt F-1 de oude sleutels, en dat werkt nu ook. Zijn ze er wel, maar ontbreekt `default`, dan **niet uitrollen**: de functies weigeren dan | Bas |
+| 2 | Uitrollen vanuit `Thuisplanner-f1` met `functies.ps1 -Ref <staging> -Deploy`; token bij de verborgen vraag, dan `deploy staging <kenmerk>` | Bas |
+| 3 | Alleen lezend: zes functies actief, nieuwe versie, geen fouten in de logboeken | integrator |
+| 4 | Proef: één keer inloggen met een code in een privévenster. De gewone sessies blijven open | Bas |
+| 5 | Token intrekken | Bas |
+| 6 | De volgende ochtend: is de nachtelijke opruiming goed gegaan (opslag met de nieuwe sleutel)? | integrator |
+
+**Terugval:** de onlinecode van `stuur-code` en de gedeelde bestanden is gelijk aan commit `f4a7ee2` (vergeleken op
+15 december). Die staat klaar in `Thuisplanner-terugval`; het script keurt hem goed. Mislukt stap 3 of 4, dan rolt Bas
+die versie uit met hetzelfde commando vanuit die map. De oude sleutels werken nog, dus de oude code ook.
+
+**Op de bèta:** dezelfde code gaat mee in bundel II, na de migraties (bundel I), met een eigen akkoord.
