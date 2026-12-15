@@ -10,7 +10,7 @@ import type { Afspraak, Datum, LidId, Taak, Tijd, Vakantie } from './types';
 import { TAAKWEERGAVE_STANDAARD, taakSoort, toonInLijst, vakantiesOp } from './vakantie';
 import { isTaak, isVoorbij, takenZonderDatum } from './vandaag';
 
-const MAANDEN = ['Januari', 'Februari', 'Maart', 'April', 'Mei', 'Juni', 'Juli', 'Augustus', 'September', 'Oktober', 'November', 'December'];
+export const MAANDEN = ['Januari', 'Februari', 'Maart', 'April', 'Mei', 'Juni', 'Juli', 'Augustus', 'September', 'Oktober', 'November', 'December'];
 
 /** Nu: de dag en de tijd waarmee de app rekent. */
 export interface Klok { vandaag: Datum; nu: Tijd }

@@ -8,6 +8,7 @@ import { useBreed } from '../lib/breedte';
 import { useApp, type AgendaWeergave } from '../lib/context';
 import { langeDatum, vanDatum, weekdagKort } from '../lib/datum';
 import { filterKeuzes, zelfdeFilter } from '../lib/filter';
+import { AgendaA } from './agenda/AgendaA';
 import { DagWeergave } from './agenda/DagWeergave';
 import { MaandWeergave } from './agenda/MaandWeergave';
 import { TakenWeergave } from './agenda/TakenWeergave';
@@ -23,8 +24,13 @@ const WEERGAVEN: { id: AgendaWeergave; label: string; sub: string }[] = [
 ];
 
 export function Agenda() {
+  return useApp().agendaStijl === 'a' ? <AgendaA /> : <AgendaB />;
+}
+
+function AgendaB() {
   const { agenda, zetAgenda, vandaag } = useApp();
-  const { weergave, datum } = agenda;
+  const { datum } = agenda;
+  const weergave: AgendaWeergave = agenda.weergave === 'meerdaags' || agenda.weergave === 'lijst' ? 'dag' : agenda.weergave;   // alleen in A
   // Variant B (besluit van 13 december 2026, K1): op iPhone en tablet één regel met de periode en één weergaveknop, daaronder
   // het gezinsfilter met één tik. Op de laptop is er ruimte voor de vier weergaven naast elkaar.
   const breed = useBreed();

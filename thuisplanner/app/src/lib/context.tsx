@@ -13,9 +13,12 @@ import type { InstellingenPad } from '../screens/Instellingen';
 /** taken: de takenweergave binnen de Agenda (besluit Bas, 10 november 2026), geen eigen hoofdknop. */
 export type AgendaWeergave = 'dag' | 'week' | 'maand' | 'taken';
 
+/** Wat de Agenda toont. Meerdaags en Lijst horen alleen bij variant A (Agenda 2.0) en zijn geen standaardweergave. */
+export type AgendaBeeld = AgendaWeergave | 'meerdaags' | 'lijst';
+
 /** Waar je in de agenda bent; blijft staan als je even naar een ander scherm gaat. */
 export interface AgendaStand {
-  weergave: AgendaWeergave;
+  weergave: AgendaBeeld;
   datum: Datum;
   filter: GezinsFilter;
   /** Taken zonder datum uitgeklapt (A8); leeg of false is dicht. Blijft staan tijdens het navigeren, niet na herladen. */
@@ -53,6 +56,8 @@ export interface AppContext extends Acties {
   openPlan: (id: string | null) => void;
   agenda: AgendaStand;
   zetAgenda: (stand: Partial<AgendaStand>) => void;
+  /** Agenda 2.0: de opbouw van de Agenda. Standaard B; A is nog alleen in de demo te openen (?agenda=a). */
+  agendaStijl?: 'a' | 'b';
   /** Besluit 20: de persoonlijke voorkeuren van dit account. null: online zonder de migratie (VITE_VOORKEUREN uit). */
   voorkeuren: VoorkeurenToegang | null;
   /** Waar je bent in Persoonlijke instellingen ("" is het overzicht). */
