@@ -55,8 +55,8 @@ it('in de Agenda: vegen over de dag is één dag, vegen over de strip is een wee
   window.history.replaceState(null, '', '/?nu=2026-10-10T11:20&agenda=a#/agenda');
   const user = userEvent.setup();
   render(<App />);
-  await user.click(screen.getByRole('button', { name: /^Weergave: / }));
-  await user.click(within(screen.getByRole('dialog', { name: 'Weergave' })).getByRole('button', { name: /^Dag/ }));
+  // Via de dag in de maand, niet via "Weergave": zonder schermindeling (jsdom) is niet te zeggen welke maand bovenin staat.
+  await user.click(within(screen.getByRole('region', { name: 'Oktober 2026' })).getByRole('button', { name: /^zaterdag 10 oktober/ }));
   const gekozen = () => within(screen.getByRole('group', { name: 'Kies een dag' })).getByRole('button', { pressed: true });
   expect(gekozen()).toHaveAccessibleName(/^zaterdag 10 oktober/);
   veeg(document.querySelector('.raster')!, [200, 100], [100, 100]);

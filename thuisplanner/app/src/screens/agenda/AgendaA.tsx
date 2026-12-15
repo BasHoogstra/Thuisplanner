@@ -1,4 +1,4 @@
-import { Fragment, useState, type CSSProperties } from 'react';
+import { Fragment, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { IcLinks, IcMensen, IcPijl, IcPlus, IcVink } from '../../components/Iconen';
 import { Venster } from '../../components/Venster';
 import { Weekstrip } from '../../components/Weekstrip';
@@ -51,7 +51,13 @@ export function AgendaA() {
   const maandNu = doorlopend ? zicht : maandBegin(datum);
   const maandTitel = periode('maand', maandNu, vandaag).titel;
   const naarMaand = (m: string) => { if (doorlopend) zetDoel({ maand: m }); else zetAgenda({ datum: m }); };
-  const openMaand = (m: MaandModus) => { zetDoel({ maand: weergave === 'maand' ? maandNu : maandBegin(datum) }); zetAgenda({ weergave: 'maand', maandModus: m }); };
+  // De datum die hoort bij de bekeken maand: de gekozen dag als die erin valt, anders vandaag of de eerste van de maand. De
+  // datum volgt pas bij het verlaten van de doorlopende maand; bij elke maand tijdens het scrollen zou alles opnieuw tekenen.
+  const bekeken = !doorlopend || zicht === maandBegin(datum) ? datum : zicht === maandBegin(vandaag) ? vandaag : zicht;
+  const laatste = useRef(bekeken);
+  useEffect(() => { laatste.current = bekeken; }, [bekeken]);
+  useEffect(() => () => zetAgenda({ datum: laatste.current }), [zetAgenda]);   // naar een ander hoofdscherm
+  const openMaand = (m: MaandModus) => { zetDoel({ maand: maandBegin(bekeken) }); zetAgenda({ weergave: 'maand', maandModus: m, datum: bekeken }); };
   const maand = vanDatum(datum), maandNaam = MAANDEN[maand.getMonth()] + (maand.getFullYear() === vanDatum(vandaag).getFullYear() ? '' : ` ${maand.getFullYear()}`);
   const naarVandaag = weergave !== 'taken' && (doorlopend ? zicht !== maandBegin(vandaag) : datum !== vandaag);
   const dagen = Array.from({ length: weergave === 'meerdaags' ? (breed ? 4 : 2) : 1 }, (_, n) => plusDagen(datum, n));
@@ -123,7 +129,7 @@ export function AgendaA() {
         <KeuzeVenster titel="Weergave" sluit={() => zetVenster(null)}
           groepen={[
             { kop: 'Maand', keuzes: MAAND.filter(m => !breed || m.id !== 'dag').map(m => ({ ...m, aan: weergave === 'maand' && m.id === modus, kies: () => openMaand(m.id) })) },
-            { kop: 'Dagen en taken', keuzes: WEERGAVEN.map(w => ({ ...w, aan: w.id === weergave, kies: () => { window.scrollTo({ top: 0 }); zetAgenda({ weergave: w.id }); } })) },
+            { kop: 'Dagen en taken', keuzes: WEERGAVEN.map(w => ({ ...w, aan: w.id === weergave, kies: () => { window.scrollTo({ top: 0 }); zetAgenda({ weergave: w.id, datum: bekeken }); } })) },
           ]} />
       )}
       {venster === 'filter' && <FilterVenster sluit={() => zetVenster(null)} />}
