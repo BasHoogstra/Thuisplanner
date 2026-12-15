@@ -597,8 +597,10 @@ async function hoofd() {
         return !!r.error || r.data.length === 0 || `${r.data.length} rij(en) gewijzigd`;
       });
       await probeer(`${wie} persoonlijke instellingen: rij voor een ander account aanmaken geweigerd`, async () => {
+        // Alleen een weigering op rechten telt (42501): b1 heeft al een rij, dus zonder die eis zou een dubbele sleutel (23505)
+        // een open deur verbergen (review Codex #119).
         const r = await c.from('account_preferences').insert({ user_id: accounts.b1.id, prefs: {} });
-        return !!r.error || 'aangenomen';
+        return r.error?.code === '42501' || (r.error ? `andere fout dan geen recht: ${r.error.code}` : 'aangenomen');
       });
       await probeer(`${wie} persoonlijke instellingen: verwijderen geweigerd`, async () => {
         const r = await c.from('account_preferences').delete().neq('version', -1).select('version');
