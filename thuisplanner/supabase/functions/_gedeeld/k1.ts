@@ -98,15 +98,58 @@ export async function webhookGeldig(geheim: string, kop: Headers, body: string):
   return handtekeningen.split(' ').some(h => geheimGelijk(h.replace(/^v1,/, ''), verwacht));
 }
 
+/**
+ * De sleutel van de service-rol, met de juiste headers (F-1, 14 december 2026). Supabase vervangt de oude sleutels
+ * (anon en service_role, JWT's) door publishable en secret keys; de oude werken tot het einde van 2026. Voorrang heeft
+ * de nieuwe secret key uit SUPABASE_SECRET_KEYS (JSON per naam, de sleutel "default"), anders de oude
+ * SUPABASE_SERVICE_ROLE_KEY. Een secret key gaat alleen in de apikey-header: in "Authorization: Bearer" weigert het
+ * platform hem (geen JWT). Staat SUPABASE_SECRET_KEYS er, maar zonder geldige "default", dan weigert de functie
+ * (fail-closed) in plaats van stil terug te vallen.
+ */
+export function serviceHeaders(): Record<string, string> {
+  const nieuw = Deno.env.get('SUPABASE_SECRET_KEYS');
+  if (nieuw) {
+    const sleutel = uitSleutelset(nieuw, 'SUPABASE_SECRET_KEYS');
+    if (!/^sb_secret_\S+$/.test(sleutel)) throw new Error('ongeldige instelling SUPABASE_SECRET_KEYS');
+    return { apikey: sleutel };
+  }
+  const oud = instelling('SUPABASE_SERVICE_ROLE_KEY');
+  return /^sb_secret_/.test(oud) ? { apikey: oud } : { apikey: oud, Authorization: `Bearer ${oud}` };
+}
+
+/**
+ * De publieke sleutel (voor een verzoek met het token van de gebruiker): de nieuwe publishable key uit
+ * SUPABASE_PUBLISHABLE_KEYS ("default"), anders de oude SUPABASE_ANON_KEY. Het token van de gebruiker blijft in
+ * Authorization; dat mag met beide soorten sleutels.
+ */
+export function publiekeSleutel(): string {
+  const nieuw = Deno.env.get('SUPABASE_PUBLISHABLE_KEYS');
+  if (nieuw) {
+    const sleutel = uitSleutelset(nieuw, 'SUPABASE_PUBLISHABLE_KEYS');
+    if (!/^sb_publishable_\S+$/.test(sleutel)) throw new Error('ongeldige instelling SUPABASE_PUBLISHABLE_KEYS');
+    return sleutel;
+  }
+  return instelling('SUPABASE_ANON_KEY');
+}
+
+/** De sleutel "default" uit een sleutelset van Supabase (JSON-object per naam); weigert alles anders. */
+function uitSleutelset(waarde: string, naam: string): string {
+  let set: unknown;
+  try { set = JSON.parse(waarde); } catch { throw new Error(`ongeldige instelling ${naam}`); }
+  const sleutel = set && typeof set === 'object' ? (set as Record<string, unknown>).default : undefined;
+  if (typeof sleutel !== 'string' || !sleutel) throw new Error(`ongeldige instelling ${naam}`);
+  return sleutel;
+}
+
 /** Een RPC met de service-rol (alleen in de Edge Functions). */
 export async function rpc<T>(naam: string, args: Record<string, unknown>, opties: { tijdslimietMs?: number } = {}): Promise<T> {
-  const sleutel = instelling('SUPABASE_SERVICE_ROLE_KEY');
+  const sleutel = serviceHeaders();
   // Met een tijdslimiet (ook voor het lezen van de body): daarna is de uitkomst onbekend, net als zonder antwoord.
   const signal = opties.tijdslimietMs ? AbortSignal.timeout(opties.tijdslimietMs) : undefined;
   try {
     const r = await fetch(`${instelling('SUPABASE_URL')}/rest/v1/rpc/${naam}`, {
       method: 'POST',
-      headers: { apikey: sleutel, Authorization: `Bearer ${sleutel}`, 'Content-Type': 'application/json' },
+      headers: { ...sleutel, 'Content-Type': 'application/json' },
       body: JSON.stringify(args),
       signal,
     });
@@ -143,19 +186,19 @@ export function log(functie: string, gegevens: Record<string, string | number | 
  * opruimen-documenten). Alleen hier, zoals rpc: de service-rolsleutel staat nergens anders.
  */
 export async function opslagObject(bucket: string, pad: string, methode: 'GET' | 'DELETE'): Promise<Response> {
-  const sleutel = instelling('SUPABASE_SERVICE_ROLE_KEY');
+  const sleutel = serviceHeaders();
   const veilig = pad.split('/').map(encodeURIComponent).join('/');
   return fetch(`${instelling('SUPABASE_URL')}/storage/v1/object/${bucket}/${veilig}`, {
-    method: methode, headers: { apikey: sleutel, Authorization: `Bearer ${sleutel}` },
+    method: methode, headers: sleutel,
   });
 }
 
 /** Objecten in één keer wissen (opruimen); geeft het aantal gewiste objecten. */
 export async function opslagWissen(bucket: string, paden: string[]): Promise<number> {
   if (!paden.length) return 0;
-  const sleutel = instelling('SUPABASE_SERVICE_ROLE_KEY');
+  const sleutel = serviceHeaders();
   const antwoord = await fetch(`${instelling('SUPABASE_URL')}/storage/v1/object/${bucket}`, {
-    method: 'DELETE', headers: { apikey: sleutel, Authorization: `Bearer ${sleutel}`, 'Content-Type': 'application/json' },
+    method: 'DELETE', headers: { ...sleutel, 'Content-Type': 'application/json' },
     body: JSON.stringify({ prefixes: paden }),
   });
   if (!antwoord.ok) throw new Error(`opslag wissen: ${antwoord.status}`);

@@ -11,7 +11,7 @@ import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import {
-  controleerExport, exportMapFouten, haalBestanden, herstelExport, leesExport, lokaalFouten, schrijfExport, vergelijkExport,
+  controleerExport, exportMapFouten, haalBestanden, herstelExport, leesExport, leesProefExport, lokaalFouten, schrijfExport, vergelijkExport,
 } from '../../staging/export.mjs';
 
 const DB_URL = process.env.DB_URL || '';
@@ -115,4 +115,23 @@ test('tegenproef: terugzetten weigert bij andere migraties, en verandert dan nie
   await assert.rejects(herstelExport(client, map), /vorm van het lokale schema wijkt af/);
   writeFileSync(p, origineel);
   assert.deepEqual(await vergelijkExport(client, map, m), []);
+});
+
+test('proefexport: alleen verzonnen gegevens, lokaal ongewijzigd; en de proef met terugdraaien laat niets achter', async () => {
+  const proefmap = path.join(tmp, 'proef');
+  const stand = async () => JSON.stringify((await leesExport(client)).tabellen);
+  const voor = await stand();
+  const { manifest } = schrijfExport(proefmap, await leesProefExport(client), { omgeving: 'proef' });
+  assert.equal(await stand(), voor, 'de proefexport wijzigt de lokale database niet');
+  const rijen = naam => JSON.parse(readFileSync(path.join(proefmap, manifest.tabellen.find(t => t.naam === naam).bestand), 'utf8')).rijen;
+  assert.deepEqual(rijen('auth.users').map(r => r.email).sort(), ['proef1@example.invalid', 'proef2@example.invalid']);
+  assert.deepEqual(rijen('public.households').map(r => r.name), ['Proefgezin "één" ☀']);
+  assert.equal(rijen('private.instellingen')[0].wachtwoordsessies_toegestaan, false);
+  const uitslag = [];
+  const metGelijk = async c => { uitslag.push((await c.query('select count(*)::int as n from public.households')).rows[0].n); return []; };
+  assert.deepEqual(await herstelExport(client, proefmap, [], { controle: metGelijk, terugdraaien: true }), []);
+  assert.equal(uitslag.length, 1);
+  assert.equal(await stand(), voor, 'na de proef staat alles er nog precies zo');
+  // Tegenproef: de vergelijking kijkt echt naar de geschreven rijen; buiten de transactie is de proefexport niet gelijk.
+  assert.ok((await vergelijkExport(client, proefmap, manifest)).length);
 });
