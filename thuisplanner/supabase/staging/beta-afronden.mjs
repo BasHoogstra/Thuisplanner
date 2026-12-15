@@ -12,7 +12,7 @@
 // dat ouder is dan het bètaproject: dan is het verhuisde, echte data.
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { alleenLezend, maakExport, mapFouten, openProject, startProgramma, TECHNISCH, voerStappenUit } from './beta-gedeeld.mjs';
+import { alleenLezend, maakExport, mapFouten, openProject, startProgramma, TECHNISCH, verberg, voerStappenUit } from './beta-gedeeld.mjs';
 import { proefverhuizing, Stop } from './beta-inrichten.mjs';
 import { BUCKET, herstelExport, leegFoutenVanProject, onlineDoelControle } from './export.mjs';
 import { controleer, leesVerzoek, schoonAdres, voerUit } from './verwijderen.mjs';
@@ -30,7 +30,8 @@ export function invoerFouten(i) {
   return f;
 }
 
-const verberg = a => String(a ?? '(geen adres)').replace(/^(.).*@/, '$1…@');
+/** Een testadres op het scherm: het nummer in de ingevoerde lijst, nooit het hele adres (de uitvoer gaat soms naar de chat). */
+const noem = (adressen, a) => `testadres ${adressen.indexOf(a) + 1} (${verberg(a)})`;
 
 /** Alles wat niet aantoonbaar bij de genoemde testadressen hoort. Leeg = in orde. */
 export async function vreemd(db, adressen, aangemaakt) {
@@ -57,12 +58,12 @@ export async function maakPlan(ctx, invoer) {
     const f = await vreemd(p.db, invoer.adressen, p.aangemaakt);
     if (f.length) throw new Stop('er staat iets in de bèta dat niet bij de genoemde testadressen hoort. Er is niets verwijderd:\n- ' + f.join('\n- '));
     const { rows: accounts } = await p.db.query('select lower(email) as email, created_at from auth.users order by 1');
-    const { rows: huishoudens } = await p.db.query(`select h.id, h.name, (select count(*)::int from public.household_members m where m.household_id = h.id) as leden,
+    const { rows: huishoudens } = await p.db.query(`select h.id, (select count(*)::int from public.household_members m where m.household_id = h.id) as leden,
       (select count(*)::int from storage.objects o where o.bucket_id = $1 and split_part(o.name, '/', 1) = h.id::text) as bestanden from public.households h order by h.created_at`, [BUCKET]);
     const leeg = !(await leegFoutenVanProject(p.db)).length;
-    ctx.uit(['\nTe verwijderen:', ...accounts.map(a => `  account ${a.email}, gemaakt ${a.created_at.toISOString().slice(0, 10)}`),
-      ...huishoudens.map(h => `  huishouden "${h.name}": ${h.leden} lid/leden, ${h.bestanden} bestand(en), met alles erin`),
-      ...invoer.adressen.filter(a => !accounts.some(x => x.email === a)).map(a => `  ${a}: geen account, alleen eventuele resten`),
+    ctx.uit(['\nTe verwijderen:', ...accounts.map(a => `  account van ${noem(invoer.adressen, a.email)}, gemaakt ${a.created_at.toISOString().slice(0, 10)}`),
+      ...huishoudens.map((h, n) => `  huishouden ${n + 1}: ${h.leden} lid/leden, ${h.bestanden} bestand(en), met alles erin`),
+      ...invoer.adressen.filter(a => !accounts.some(x => x.email === a)).map(a => `  ${noem(invoer.adressen, a)}: geen account, alleen eventuele resten`),
       ...(leeg ? ['  niets: de bèta is al leeg. Back-up en verwijderen worden overgeslagen.'] : [])].join('\n'));
     return { p, leeg };
   });
@@ -99,11 +100,11 @@ export async function verwijderTest(ctx, p, { adressen, pepper }) {
   // De accounts en alle resten bij het adres: de bestaande verwijderprocedure, met haar eigen controle.
   for (const adres of adressen) {
     const plan = await leesVerzoek(db, { soort: 'account', adres }, pepper);
-    if (plan.weigeringen.length) throw new Stop(`${verberg(adres)}: ${plan.weigeringen.join('; ')}`);
+    if (plan.weigeringen.length) throw new Stop(`${noem(adressen, adres)}: ${plan.weigeringen.join('; ').replace(/"[^"]*"/g, '(naam)')}`);
     await voerUit(db, plan, pepper);
     const c = await controleer(db, plan);
-    if (c.fouten.length) throw new Stop(`${verberg(adres)}: niet alles is weg: ${c.fouten.join('; ')}`);
-    ctx.uit(`   ${adres}: niets meer aanwezig (${c.tabellen} tabellen doorzocht)`);
+    if (c.fouten.length) throw new Stop(`${noem(adressen, adres)}: niet alles is weg: ${c.fouten.join('; ')}`);
+    ctx.uit(`   ${noem(adressen, adres)}: niets meer aanwezig (${c.tabellen} tabellen doorzocht)`);
   }
   // Alleen nog tellers en hashes zonder account: pas weg als er echt geen account of huishouden meer is.
   await db.query('begin');

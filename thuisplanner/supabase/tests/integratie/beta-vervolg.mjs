@@ -80,6 +80,8 @@ async function draai(werk, invoer, o) {
   try { await werk(ctx, invoer); } catch (e) { if (!(e instanceof Stop)) { if (!o?.elkeFout) throw e; } fout = e.message; }
   for (const p of ctx.projecten) await p.db.end();
   for (const g of [TOKEN, WW, WWS, PEPPER, SERVICE_ROLE_KEY]) assert.ok(!(regels.join('\n') + fout).includes(g), 'een geheim in de uitvoer');
+  assert.doesNotMatch(regels.join('\n') + fout, /[^\s@…(]{2,}@[a-z0-9-]+\.[a-z]+/i, 'een volledig e-mailadres in de uitvoer');
+  assert.doesNotMatch(regels.join('\n') + fout, /Testgezin|Tweede gezin/, 'een huishoudnaam in de uitvoer');
   return fout;
 }
 const af = (o = {}) => ({ ref: BETA, token: TOKEN, wachtwoord: WW, pepper: PEPPER, adressen: ADRESSEN, map: map('backup-' + randomUUID().slice(0, 6)), bevestiging: `verwijder testaccounts beta ${BETA}`, ...o });
@@ -146,7 +148,7 @@ test('afronden: de proefstand leest alleen', async () => {
   assert.equal(await draai(afronden.maakPlan, i), null);
   assert.equal(await somVan(db), voor);
   assert.ok(!existsSync(i.map));
-  assert.match(regels.join('\n'), /Testgezin.*2 lid.*2 bestand/);
+  assert.match(regels.join('\n'), /huishouden \d+: 2 lid.*2 bestand/);
 });
 
 test('afronden: halverwege gestopt (opruimen van bestanden lukt niet), daarna opnieuw: alles weg en leeg', async () => {

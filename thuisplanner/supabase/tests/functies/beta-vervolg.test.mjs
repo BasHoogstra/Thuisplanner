@@ -8,7 +8,7 @@ import path from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import * as afronden from '../../staging/beta-afronden.mjs';
-import { mapFouten, voerStappenUit } from '../../staging/beta-gedeeld.mjs';
+import { mapFouten, voerStappenUit, zonderAdressen } from '../../staging/beta-gedeeld.mjs';
 import { maakUit, Stop } from '../../staging/beta-inrichten.mjs';
 import * as verhuizen from '../../staging/beta-verhuizen.mjs';
 import { schrijfExport } from '../../staging/export.mjs';
@@ -97,4 +97,12 @@ test('de scripts: proefstand als standaard, geheimen verborgen, niets in argumen
     for (const m of s.matchAll(/\$env:(\w+) =/g)) assert.match(s.split('\n').find(r => r.startsWith('$namen')), new RegExp(`'${m[1]}'`), m[1]);
     assert.ok(/^[\x00-\x7F]*$/.test(s), 'alleen ASCII (Windows PowerShell 5.1 zonder BOM)');
   }
+});
+
+test('e-mailadressen komen nooit volledig in de uitvoer, ook niet uit een foutmelding van een dienst', () => {
+  const t = zonderAdressen('Key (email)=(Jan.Jansen+test@voorbeeld.nl) already exists; "piet@voorbeeld.nl", a@b.nl; zonder adres @ niets');
+  assert.ok(!/Jansen|piet@/.test(t), t);
+  assert.match(t, /J…@voorbeeld\.nl.*p…@voorbeeld\.nl.*zonder adres @ niets/);
+  const url = 'https://rnyw.supabase.co/functions/v1/stuur-code: 29 migraties';
+  assert.equal(zonderAdressen(url), url);
 });

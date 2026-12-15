@@ -92,9 +92,13 @@ export async function voerStappenUit(ctx, stappen, extra = () => []) {
 /** De nacontrole van verbinding-controle.mjs op de bèta (alleen lezend). */
 export const nacontrole = (ctx, p) => draai('verbinding-controle.mjs', ['na'], { KG_OMGEVING: 'beta', KG_REF: p.ref, KG_DB_URL: p.dbUrl, PGPASSWORD: p.wachtwoord, KG_ANON_KEY: p.publiek ?? '' }, ctx.uit);
 
+export const verberg = a => String(a ?? '(geen adres)').replace(/^(.).*@/, '$1…@');
+/** Vangnet voor alle uitvoer, ook foutmeldingen van een dienst: van elk e-mailadres blijft alleen de eerste letter en het domein. */
+export const zonderAdressen = tekst => String(tekst).replace(/[^\s@"'`<>()=,;:]+@[^\s@"'`<>()=,;:]+\.[^\s@"'`<>()=,;:]+/g, verberg);
+
 /** Het hoofdprogramma om een opdracht heen: invoer verbergen, verbindingen sluiten, uitkomst 0 of 1. */
 export async function startProgramma(geheimen, werk) {
-  const { uit, schoon, geheim } = maakUit(t => console.log(t));
+  const { uit, schoon, geheim } = maakUit(t => console.log(zonderAdressen(t)));
   geheim(...geheimen);
   const ctx = {
     uit, schoon, geheim, haal: fetch, omgevingen: leesOmgevingen(), projecten: [], nacontrole: p => nacontrole(ctx, p),
