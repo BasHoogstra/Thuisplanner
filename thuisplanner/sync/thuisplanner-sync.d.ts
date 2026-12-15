@@ -190,6 +190,8 @@ export interface Resultaat {
   mogelijkDubbel?: string;
   inhoudOntbreekt?: boolean;
   vervallen?: boolean;
+  /** Toevoegen met een vaste UUID: die rij bestond al en is intussen verwijderd. */
+  verwijderd?: boolean;
 }
 
 export interface NieuweAfspraak {

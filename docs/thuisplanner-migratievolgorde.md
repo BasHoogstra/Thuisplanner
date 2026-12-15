@@ -44,7 +44,7 @@ gecontroleerde ronde op staging en de bèta mogelijk is. Er is nog niets toegepa
 `$VerwachtAantal` is 32. Deze reeks is oplopend, dus de waarschuwing bij `20261203120000` over "buiten de volgorde" speelt
 niet zolang de vier samen gaan. De Edge Function `stuur-meldingen` (#96) is geen migratie en heeft een eigen uitrolstap.
 
-**Samengevoegd in de volgorde** staging `caf63d0` (met #124 en #125), #99 `a9b3469`, #96 `a4338fe`, #103 `c5fa10e`, #112 `ec6b728`, #131 `6b5e0da`. De vier
+**Samengevoegd in de volgorde** staging `caf63d0` (met #124 en #125), #99 `a9b3469`, #96 `a4338fe`, #103 `c5fa10e`, #112 `ec6b728`, #131 `d44b471`. De vier
 branches zelf zijn niet gewijzigd. Krijgt een ervan nog een commit, dan moet die ook in deze branch.
 
 **Opgeloste conflicten** (overal bleven beide kanten behouden, behalve bij tellingen):

@@ -180,6 +180,26 @@ test('archiveren, verwijderen en terugzetten: lijsten en items komen mee terug',
   assert.equal(item(sSara, a), undefined);
 });
 
+test('opnieuw toevoegen met dezelfde UUID: staat het er nog, dan geslaagd; verwijderde de partner het, dan niet (Codex-review #131)', async () => {
+  const { e, l, ids: [a] } = await maak('Barbecue', ['Houtskool']);
+  const nogEens = {
+    item: () => sSara.acties.evenementItemToevoegen(a, { occasion_id: e, list_id: l, name: 'Houtskool' }),
+    lijst: () => sSara.acties.evenementLijstToevoegen(l, { occasion_id: e, name: 'Boodschappen', position: 1 }),
+    evenement: () => sSara.acties.evenementToevoegen(e, { name: 'Barbecue ' + run, occasion_date: '2026-12-20' }),
+  };
+  for (const f of Object.values(nogEens)) assert.ok((await f()).ok);
+  const weg = () => ({ deleted_at: new Date().toISOString() });
+  await sTim.vernieuw();
+  assert.ok((await sTim.acties.evenementItemBijwerken(item(sTim, a), weg())).ok);
+  assert.deepEqual(await nogEens.item(), { ok: false, verwijderd: true });
+  await sTim.vernieuw();
+  assert.ok((await sTim.acties.evenementLijstBijwerken(lijst(sTim, l), weg())).ok);
+  assert.deepEqual(await nogEens.lijst(), { ok: false, verwijderd: true });
+  await sTim.vernieuw();
+  assert.ok((await sTim.acties.evenementBijwerken(evenement(sTim, e), weg())).ok);
+  assert.deepEqual(await nogEens.evenement(), { ok: false, verwijderd: true });
+});
+
 test('realtime: een afvinking bereikt de partner via een seintje (zonder ophaalronde van de partner zelf)', async () => {
   const { ids: [a] } = await maak('Seintje', ['Ballonnen']);
   assert.ok((await sSara.acties.evenementItemAfvinken(item(sSara, a), true)).ok);
