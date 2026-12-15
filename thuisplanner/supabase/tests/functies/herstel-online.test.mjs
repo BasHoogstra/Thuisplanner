@@ -23,6 +23,8 @@ const HUISPLAN = [...readFileSync(path.join(HIER, '../../../../supabase/README.m
 // Verzonnen kenmerken (bij geen enkele omgeving), en een omgevingen-variant waarin de bèta er een heeft.
 const BETA = 'b'.repeat(20), ANDER = 'q'.repeat(20);
 const MET_BETA = { ...O, beta: { ...O.beta, supabaseRef: BETA } };
+// Een verzonnen bètakenmerk wordt altijd geweigerd: zolang er geen kenmerk vastligt, en daarna omdat het afwijkt.
+const NIET_BETA = O.beta.supabaseRef ? /wijkt af van het kenmerk van beta/ : /Voor beta staat nog geen projectkenmerk/;
 const WW = ['test', 'wachtwoord'].join('-');
 const pooler = ref => `postgresql://postgres.${ref}@aws-1-eu-central-1.pooler.supabase.com:5432/postgres`;
 const direct = ref => `postgresql://postgres@db.${ref}.supabase.co:5432/postgres`;
@@ -40,9 +42,8 @@ test('kenmerk uit DB_URL: directe host of pooler-gebruiker; een andere vorm geef
   }
 });
 
-test('nu (beta.supabaseRef is null): elk kenmerk geweigerd, ook een verzonnen bètakenmerk', () => {
-  assert.equal(O.beta.supabaseRef, null);
-  for (const u of [pooler(BETA), direct(BETA)]) assert.match(onlineDoelFouten(u, WW).fouten.join(), /Voor beta staat nog geen projectkenmerk/);
+test('met de echte omgevingen.json (met of zonder bètakenmerk): een verzonnen bètakenmerk geweigerd', () => {
+  for (const u of [pooler(BETA), direct(BETA)]) assert.match(onlineDoelFouten(u, WW).fouten.join(), NIET_BETA);
 });
 
 test('straks (met een bètakenmerk): alleen dat project, beide vormen', () => {
@@ -75,7 +76,7 @@ test('weigering: een ander kenmerk, een onbekende vorm, een wachtwoord in de URL
 
 test('OPSLAG_URL online: precies https://<bèta-kenmerk>.supabase.co; lokaal ongewijzigd', () => {
   assert.deepEqual(opslagUrlFouten(`https://${BETA}.supabase.co`, { online: true, omgevingen: MET_BETA }), []);
-  assert.match(opslagUrlFouten(`https://${BETA}.supabase.co`, { online: true }).join(), /nog geen projectkenmerk/);
+  assert.match(opslagUrlFouten(`https://${BETA}.supabase.co`, { online: true }).join(), NIET_BETA);
   assert.match(opslagUrlFouten(`https://${STAGING}.supabase.co`, { online: true, omgevingen: MET_BETA }).join(), /hoort bij de omgeving staging/);
   for (const r of HUISPLAN) assert.match(opslagUrlFouten(`https://${r}.supabase.co`, { online: true, omgevingen: MET_BETA }).join(), /Huisplan/);
   for (const u of [`http://${BETA}.supabase.co`, `https://${BETA}.supabase.co/storage/v1`, `https://${BETA}.supabase.co.voorbeeld.nl`, 'http://127.0.0.1:54321', '', undefined]) {
@@ -165,10 +166,10 @@ test('de opdracht zelf: geweigerd vóór er verbinding is (staging, Huisplan, b�
   const draai = (opdracht, env) => spawnSync(process.execPath, [EXPORT, opdracht, map], { encoding: 'utf8', input: '', env: { ...process.env, DB_URL: '', PGPASSWORD: '', OPSLAG_URL: '', OPSLAG_SLEUTEL: '', KG_REF: '', ...env } });
   const gevallen = [
     ['herstel-online', { DB_URL: pooler(STAGING), PGPASSWORD: WW }, /hoort bij de omgeving staging/],
-    ['herstel-online', { DB_URL: direct(BETA), PGPASSWORD: WW }, /Voor beta staat nog geen projectkenmerk/],
+    ['herstel-online', { DB_URL: direct(BETA), PGPASSWORD: WW }, NIET_BETA],
     ['herstel-online', { DB_URL: 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' }, /onbekende vorm/],
     ['vergelijk-online', { DB_URL: pooler(STAGING), PGPASSWORD: WW }, /hoort bij de omgeving staging/],
-    ['vergelijk-bestanden-online', { DB_URL: pooler(BETA), PGPASSWORD: WW }, /Voor beta staat nog geen projectkenmerk/],
+    ['vergelijk-bestanden-online', { DB_URL: pooler(BETA), PGPASSWORD: WW }, NIET_BETA],
     ['herstel-bestanden-online', { OPSLAG_URL: `https://${STAGING}.supabase.co`, OPSLAG_SLEUTEL: 'x' }, /hoort bij de omgeving staging/],
     ['herstel-bestanden-online', { OPSLAG_URL: 'http://127.0.0.1:54321', OPSLAG_SLEUTEL: 'x' }, /precies https/],
     ...HUISPLAN.map(r => ['herstel-online', { DB_URL: pooler(r), PGPASSWORD: WW }, /Huisplan/]),
