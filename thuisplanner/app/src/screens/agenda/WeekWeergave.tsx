@@ -51,7 +51,7 @@ export function WeekDag({ datum, breed, klaarOpen, wisselKlaar }: { datum: Datum
     <section id={`week-${datum}`} className={klasse} aria-label={naam}>
       <div className="week-dag-kop">
         <h2>
-          <button type="button" className="dag-knop" onClick={() => zetAgenda({ weergave: 'dag', datum })}
+          <button type="button" className="dag-knop" onClick={() => { window.scrollTo({ top: 0 }); zetAgenda({ weergave: 'dag', datum }); }}
             aria-label={`Dagoverzicht ${langeDatum(datum)}`}>
             <span className="week-dag-naam">{breed ? weekdagKort(datum) : dagNaam}</span>
             <span className="week-dag-nr">{vanDatum(datum).getDate()}</span>
