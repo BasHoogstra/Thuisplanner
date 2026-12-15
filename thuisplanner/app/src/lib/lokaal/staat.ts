@@ -15,7 +15,7 @@ import type { Acties, Opgeslagen, Staat } from '../acties';
 import type { Groep, Melding } from '../store';
 import type { Afspraak, Boodschap, Datum, Huishouden, Item, PakDoel, Pakitem, Paklijst, Plan, PlanOnderdeel, Taak, TaakMoment, Vakantie, VakantieKoppeling } from '../types';
 import { doelVan, doelVelden, groepNaam, paklijstNaamFout, zelfdeDoel } from '../vakantie';
-import { uuidV4 } from '../../../../sync/thuisplanner-sync.js';
+import { maakVasteIds } from '../vaste-id';
 import { naarItems, naarNieuweAfspraak, naarOnderdeel, naarPaklijst, naarPlan, naarPlanVelden, naarTaakVelden, naarVakantieGegevens, VAN_MOMENT } from './omzetten';
 import type { Momentopname, Sessie } from './sessie';
 
@@ -44,9 +44,8 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
   // Wat "Ongedaan maken" bij de huidige melding terugdraait (alleen vakantiehandelingen).
   const terug = useRef<(() => void) | null>(null);
   const hhRef = useRef(huishouden);
-  // Toevoegingen waarvan niet zeker is of ze zijn opgeslagen. Dezelfde invoer opnieuw gebruikt dezelfde UUID, tot de opslag
-  // bevestigd is (de server kent die UUID dan al: niets dubbel).
-  const onafToevoeging = useRef(new Map<string, string>());
+  // Een plan of onderdeel waarvan niet zeker is of het is opgeslagen, houdt bij opnieuw proberen zijn UUID (lib/vaste-id.ts).
+  const [vasteIds] = useState(maakVasteIds);
   hhRef.current = huishouden;
   const [weggeklikt, zetWeggeklikt] = useState<Set<string>>(new Set());
   const [melding, zetMelding] = useState<Melding | null>(null);
@@ -93,18 +92,6 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
         void na(a()?.boodschapToevoegen(item.naam, { bewustNieuw }), melding, b => voegToe(item, melding, b));
       }
     };
-
-    // Zolang de poging loopt staat de UUID niet klaar: tweemaal snel hetzelfde toevoegen blijft twee.
-    const metVasteId = async (soort: string, velden: object, doe: (id: string) => Promise<Resultaat> | undefined): Promise<{ id: string; r: Resultaat | undefined }> => {
-      const poging = `${hh().ik}\n${soort}\n${JSON.stringify(velden)}`;
-      const id = onafToevoeging.current.get(poging) ?? uuidV4();
-      onafToevoeging.current.delete(poging);
-      const r = await doe(id);
-      if (!r?.ok) onafToevoeging.current.set(poging, id);
-      return { id, r };
-    };
-    /** Verwijderd: was de toevoeging nog onzeker, dan is dezelfde invoer daarna echt nieuw. */
-    const vergeetPoging = (id: string) => { for (const [k, v] of onafToevoeging.current) if (v === id) onafToevoeging.current.delete(k); };
 
     return {
       toevoegen: (nieuw: Item[], melding?: string) => { for (const i of nieuw) voegToe(i, melding); },
@@ -413,7 +400,7 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
       // (toevoegen, bijwerken, wissel); alleen het plan en zijn onderdelen hebben eigen handelingen. ----
       planToevoegen: async (p: Omit<Plan, 'id'>): Promise<string | null> => {
         const velden = naarPlanVelden(p);
-        const { id, r } = await metVasteId('plan', velden, vast => a()?.planToevoegen(vast, velden));
+        const { id, r } = await vasteIds.met([hh().ik, 'plan', velden], vast => a()?.planToevoegen(vast, velden));
         if (!r?.ok) return null;
         meld(`${p.titel} toegevoegd`);
         return id;
@@ -430,7 +417,7 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
         const los = metTaken ? [] : (t()?.taken ?? []).filter(x => x.plan_id === p.id).map(x => ({ id: x.id, sectie: x.plan_section_id ?? null }));
         void (async () => {
           const u = await a()?.planVerwijderen(r, metTaken);
-          if (u?.ok) vergeetPoging(p.id);
+          if (u?.ok) vasteIds.vergeet(p.id);
           const versie = (u?.data as { version: number }[] | undefined)?.[0]?.version;
           if (u?.ok && versie != null) meldMetTerug(`${p.titel} verwijderd`, () => {
             void (async () => {
@@ -449,7 +436,7 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
       onderdeelToevoegen: async (planId: string, naam: string): Promise<string | null> => {
         const position = Math.max(0, ...(t()?.planOnderdelen ?? []).filter(o => o.plan_id === planId).map(o => o.position)) + 1;
         const velden = { plan_id: planId, name: naam };   // zonder de plek: die kan intussen schuiven
-        const { id, r } = await metVasteId('onderdeel', velden, vast => a()?.onderdeelToevoegen(vast, { ...velden, position }));
+        const { id, r } = await vasteIds.met([hh().ik, 'onderdeel', velden], vast => a()?.onderdeelToevoegen(vast, { ...velden, position }));
         if (!r?.ok) return null;
         meld(`${naam} toegevoegd`);
         return id;
@@ -471,10 +458,10 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
       },
       onderdeelVerwijderen: (o: PlanOnderdeel) => {
         const r = rij<PlanOnderdeelRij>(t()?.planOnderdelen, o.id);
-        if (r) void na(a()?.onderdeelVerwijderen(r), `${o.naam} verwijderd`).then(u => { if (u === 'ok') vergeetPoging(o.id); });
+        if (r) void na(a()?.onderdeelVerwijderen(r), `${o.naam} verwijderd`).then(u => { if (u === 'ok') vasteIds.vergeet(o.id); });
       },
     };
-  }, [sessie, na, meld, meldMetTerug, rij]);
+  }, [sessie, na, meld, meldMetTerug, rij, vasteIds]);
 
   // Plannen alleen met de optie (anders leeg; de schermen tonen Plannen dan niet). Bijlagen zijn er in v1 niet.
   const plannen = useMemo(() => (toestand?.plannen ?? []).map(naarPlan), [toestand]);
