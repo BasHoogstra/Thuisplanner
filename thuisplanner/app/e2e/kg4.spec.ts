@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { kiesDag, kiesFilter, kiesWeergave, weergaveIs, filterIs } from './hulp-agenda';
+import { openMaandDag, kiesDag, kiesFilter, kiesWeergave, weergaveIs, filterIs } from './hulp-agenda';
 
 // KG-4: maand- en dagweergave, herhalende afspraken, gezinsfilter.
 // Vaste demo-klok: zaterdag 10 oktober 2026, 11:20.
@@ -56,9 +56,9 @@ test.describe('Maandweergave', () => {
     await expect(page.getByRole('button', { name: 'Naar vandaag' })).toHaveCount(0);
   });
 
-  test('een dag aantikken opent het dagoverzicht van die dag', async ({ page }) => {
+  test('van een dag in de maand naar het dagoverzicht', async ({ page }) => {
     await weergave(page, 'Maand');
-    await maandDag(page, 'zaterdag 17 oktober').click();
+    await openMaandDag(page, 'zaterdag 17 oktober');
     await weergaveIs(page, 'Dag');
     await expect(titel(page)).toContainText('Zaterdag 17 oktober');
     await expect(dagLijst(page)).toContainText('Zwemles');
@@ -85,7 +85,7 @@ test.describe('Dagoverzicht', () => {
 
   test('direct iets toevoegen op de gekozen datum', async ({ page }) => {
     await weergave(page, 'Maand');
-    await maandDag(page, 'donderdag 22 oktober').click();
+    await openMaandDag(page, 'donderdag 22 oktober');
     await page.getByRole('button', { name: 'Afspraak toevoegen op donderdag 22 oktober' }).click();
     await venster(page).getByRole('button', { name: 'Formulier' }).click();   // B2: de + opent de zin; dit test het formulier
     await venster(page).getByLabel('Wat?').fill('Kinderfeestje');
@@ -206,7 +206,7 @@ test.describe('Herhalende afspraken', () => {
     await venster(page).getByRole('button', { name: 'Hele reeks opslaan' }).click();
     await expect(page.getByRole('status')).toContainText('Hele reeks Zwemles diploma B aangepast');
     await weergave(page, 'Maand');
-    await maandDag(page, 'zaterdag 31 oktober').click();
+    await openMaandDag(page, 'zaterdag 31 oktober');
     await expect(dagLijst(page)).toContainText('Zwemles diploma B');
     await page.getByRole('button', { name: 'Naar vandaag' }).click();
     await expect(page.locator('main')).toContainText('Zwemles diploma B');
@@ -230,7 +230,7 @@ test.describe('Herhalende afspraken', () => {
     await weergave(page, 'Maand');
     // Alleen de privé-reeks van Thomas blijft over op zaterdag.
     await expect(maandDag(page, 'zaterdag 24 oktober: 1 afspraak')).toBeVisible();
-    await maandDag(page, 'zaterdag 24 oktober').click();
+    await openMaandDag(page, 'zaterdag 24 oktober');
     await expect(dagLijst(page)).not.toContainText('Zwemles');
     await nav(page, 'Overzicht');
     await expect(page.getByText('Vandaag: 3 afspraken en 4 taken.')).toBeVisible();
@@ -259,7 +259,7 @@ test.describe('Gezinsfilter en privacy', () => {
     await expect(weekDag(page, /vandaag$/)).toContainText('Bezet');
     await weergave(page, 'Maand');
     await expect(maandDag(page, 'zaterdag 10 oktober \\(vandaag\\): 2 afspraken')).toBeVisible();
-    await maandDag(page, 'zaterdag 10 oktober').click();
+    await openMaandDag(page, 'zaterdag 10 oktober');
     await dagLijst(page).getByRole('button', { name: /^Bezet, 15:00 – 16:00/ }).click();
     await expect(venster(page).getByRole('heading', { name: 'Bezet' })).toBeVisible();
     await expect(venster(page).getByRole('radio')).toHaveCount(0);

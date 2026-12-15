@@ -512,7 +512,7 @@ a.rij-knop { text-decoration: none; }   /* Meer → Feedback of hulp: een link d
 .maand-koppen span { text-align: center; font-size: 12px; font-weight: 700; color: var(--inkt-2); text-transform: uppercase; letter-spacing: .04em; padding-bottom: 6px; }
 .maand-raster { display: flex; flex-direction: column; gap: 4px; }
 .maand-dag { min-width: 0; }
-/* Agenda (stap 1, A5): mobiel geen vakjes, alleen het getal en één neutraal streepje; desktop houdt de vakjes. */
+/* Agenda (stap 1, A5): mobiel geen vakjes, alleen het getal en een balkje per afspraak; desktop houdt de vakjes. */
 .maand-knop {
   width: 100%; min-height: 50px; display: flex; flex-direction: column; align-items: center; gap: 7px;
   padding: 8px 2px 6px; border: 1px solid transparent; border-radius: 12px; background: transparent; color: inherit; font: inherit;
@@ -523,11 +523,23 @@ a.rij-knop { text-decoration: none; }   /* Meer → Feedback of hulp: een link d
 .maand-dag.vandaag .maand-nr { color: var(--accent); font-weight: 800; }
 @media (hover: hover) { .maand-knop:hover { border-color: var(--lijn-sterk); } }
 .maand-nr { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1; }
-.maand-drukte { display: block; height: 3px; width: 0; border-radius: 3px; background: var(--inkt-2); }
-.maand-drukte.n1 { width: 8px; }
-.maand-drukte.n2 { width: 16px; }
-.maand-drukte.n3 { width: 26px; }
 .maand-titels { display: none; }
+@media (max-width: 959px) {
+  .maand { margin-top: 6px; }
+  .maand-koppen, .maand-week { gap: 0; }
+  .maand-raster { gap: 0; }
+  .maand-koppen span { padding-bottom: 2px; text-transform: none; letter-spacing: 0; font-weight: 600; }
+  .maand-knop { position: relative; min-height: 50px; gap: 2px; padding: 2px 4px 4px; }
+  .maand-nr { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; font-size: 16px; }
+  .maand-dag.vandaag .maand-knop { border-color: transparent; box-shadow: none; }
+  .maand-dag.vandaag .maand-nr { box-shadow: inset 0 0 0 1.5px var(--accent); }
+  .maand-dag.gekozen .maand-nr, .maand-dag.verleden.gekozen:not(.vandaag) .maand-nr { background: var(--accent); color: var(--accent-inkt); font-weight: 700; box-shadow: none; }
+  .maand-balkjes { display: flex; flex-direction: column; gap: 2px; width: 100%; max-width: 40px; }
+  .maand-balkjes i { height: 3px; border-radius: 2px; }
+  .maand-dag.buiten .maand-balkjes, .maand-dag.verleden .maand-balkjes { opacity: .55; }
+  .maand-vakantie { position: absolute; left: -1px; right: -1px; bottom: 0; height: 2px; background: color-mix(in srgb, var(--accent) 55%, transparent); }
+  .week.maand-gekozen { margin-top: 8px; border-top: 1px solid var(--lijn); padding-top: 6px; }
+}
 
 /* ---------- Melding ---------- */
 /* Een open venster gaat voor: de melding bedekt geen knoppen. Hij wordt nog wel voorgelezen en komt terug als het venster sluit. */
@@ -585,10 +597,9 @@ body.geen-scroll .melding-plek { opacity: 0; clip-path: inset(50%); }
   .agenda-balk { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 12px 20px; }
   .filter-rij { margin: 0; padding: 2px 0; overflow: visible; flex-wrap: wrap; gap: 6px; }
   .filter-rij .keuze.klein { min-height: 34px; }
-  .dag-weergave { max-width: 680px; }
+  .dag-weergave, .taken-weergave { max-width: 680px; }
   .maand-knop { min-height: 104px; align-items: stretch; padding: 8px; gap: 6px; border-color: var(--lijn); background: var(--vlak); }
   .maand-nr { align-self: flex-start; }
-  .maand-drukte { display: none; }
   .maand-titels { display: flex; flex-direction: column; gap: 2px; min-width: 0; text-align: left; font-size: 12px; line-height: 1.3; }
   .maand-titels span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-left: 6px; border-left: 2px solid var(--kleur); }
   .maand-titels .nog { color: var(--inkt-2); }

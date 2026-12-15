@@ -33,8 +33,8 @@ export function WeekWeergave() {
   );
 }
 
-/** Eén dag in de week: de dagkop (opent het dagoverzicht), de + van die dag, en compacte rijen met afgerond ingeklapt. */
-function WeekDag({ datum, breed, klaarOpen, wisselKlaar }: { datum: Datum; breed: boolean; klaarOpen: boolean; wisselKlaar: (d: Datum) => void }) {
+/** Eén dag in de week, en de gekozen dag onder de maand: de dagkop (opent het dagoverzicht), de + van die dag, en compacte rijen met afgerond ingeklapt. */
+export function WeekDag({ datum, breed, klaarOpen, wisselKlaar }: { datum: Datum; breed: boolean; klaarOpen: boolean; wisselKlaar: (d: Datum) => void }) {
   const { agenda, zetAgenda, staat, vandaag, nu, openToevoegen } = useApp();
   const { afspraken, taken, klaar, leeg, isVandaag, verleden, voorbij } = dagBeeld(staat, datum, agenda.filter, { vandaag, nu });
   const klasse = 'week-dag' + (isVandaag ? ' vandaag' : '') + (verleden ? ' verleden' : '') + (leeg ? ' leeg' : '');
