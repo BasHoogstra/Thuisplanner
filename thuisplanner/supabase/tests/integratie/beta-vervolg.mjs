@@ -189,6 +189,8 @@ test('verhuizen: verkeerd doel, wachtende mail, een bèta die niet leeg is of ge
   assert.match(await draai(verhuizen.uitvoeren, i), /niet leeg[\s\S]*private\.testers/);
   assert.ok(!existsSync(i.map));
   await db.query('delete from private.testers');
+  // Een bezorgmelding van staging op de webhook van de bèta (één Lettermint-project) houdt de verhuizing niet tegen.
+  await db.query(`insert into private.uitnodigingsmail_vroege_meldingen (bericht_id, uitkomst) values ('melding-van-staging', 'bezorgd')`);
   assert.equal(await draai(verhuizen.maakPlan, i), null, 'de proefstand');
   assert.ok(!existsSync(i.map));
   assert.deepEqual(await leegFoutenVanProject(db), []);
@@ -221,6 +223,7 @@ test('verhuizen: halverwege gestopt, hervat met dezelfde export, gelijk; dan pas
 
   assert.equal(await draai(verhuizen.uitvoeren, i), null);
   assert.match(regels.join('\n'), /bestaande export hergebruikt[\s\S]*VERHUISD en gelijk/);
+  assert.equal(await n(db, `select count(*)::int as n from private.uitnodigingsmail_vroege_meldingen where bericht_id = 'melding-van-staging'`), 0);
   assert.equal(await n(db, `select count(*)::int as n from storage.objects where bucket_id = 'documenten'`), 2);
   assert.equal(await somVan(kopie), stagingVoor, 'staging is gewijzigd');
 
