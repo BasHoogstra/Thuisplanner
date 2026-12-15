@@ -136,6 +136,39 @@ export interface PlanOnderdeel extends SyncVelden {
   volgorde: number;
 }
 
+/**
+ * Evenementen V1 (migratie 20261211120000): een tijdelijke, gedeelde omgeving binnen het huishouden (een verjaardag,
+ * Sinterklaas, een verhuizing) met eigen afvinklijsten. Het evenement zelf staat in de Agenda; de items bewust niet.
+ */
+export interface Evenement extends SyncVelden {
+  id: string;
+  naam: string;
+  datum: Datum;
+  omschrijving?: string;
+  /** Gearchiveerd op deze dag; leeg = actief. */
+  gearchiveerdOp?: Datum | null;
+}
+
+/** Een afvinklijst binnen een evenement, met een eigen, optionele deadline. */
+export interface EvenementLijst extends SyncVelden {
+  id: string;
+  evenementId: string;
+  naam: string;
+  deadline: Datum | null;
+  volgorde: number;
+}
+
+/** Een item op een afvinklijst. Geen taak: het staat niet in het Overzicht of de Agenda. */
+export interface EvenementItem extends SyncVelden {
+  id: string;
+  evenementId: string;
+  lijstId: string;
+  naam: string;
+  klaar: boolean;
+  /** Wie het afvinkte (de server legt dat vast). */
+  klaarDoor?: LidId | null;
+}
+
 /** Waar een bijlage bij hoort: het plan of één taak, nooit allebei. */
 export type BijlageDoel = { planId: string; taakId?: undefined } | { taakId: string; planId?: undefined };
 

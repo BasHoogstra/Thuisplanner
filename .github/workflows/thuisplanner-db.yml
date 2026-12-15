@@ -129,14 +129,15 @@ jobs:
         run: |
           eval "$(cd .. && $SUPABASE status -o env | grep -E '^(API_URL|ANON_KEY|SERVICE_ROLE_KEY)=')"
           KG_CONTRACT=1 KG_CONTRACT_API_URL="$API_URL" KG_CONTRACT_ANON_KEY="$ANON_KEY" KG_CONTRACT_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" npx vitest run tests/acties-contract.test.tsx
-      - name: React-app e2e tegen de lokale stack, met Plannen aan (VITE_PLANNEN=aan, migratie 20261111120000)
-        # Hierboven draaide dezelfde reeks met Plannen uit (zoals staging nu); hier met de schakelaar aan, inclusief
-        # e2e-lokaal/plannen.spec.ts (twee telefoons) en de regressietest P1 (review PR #54).
+      - name: React-app e2e tegen de lokale stack, met Plannen en Evenementen aan (VITE_PLANNEN=aan, VITE_EVENEMENTEN=aan)
+        # Hierboven draaide dezelfde reeks met beide schakelaars uit (zoals staging nu); hier met de schakelaars aan, inclusief
+        # e2e-lokaal/plannen.spec.ts en e2e-lokaal/evenementen.spec.ts (twee telefoons) en de regressietest P1 (review PR #54).
         working-directory: thuisplanner/app
         run: npm run e2e:lokaal
         env:
           CI: '1'
           VITE_PLANNEN: aan
+          VITE_EVENEMENTEN: aan
       - name: LAN-proef (browsers op een aparte netwerkhost, zonder secure context)
         working-directory: thuisplanner/app
         run: bash scripts/lan-proef.sh

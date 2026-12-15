@@ -50,6 +50,21 @@ export interface PlanOnderdeelRij {
   id: string; household_id?: string; plan_id: string; name: string; position: number; version: number;
   created_at?: string; updated_at?: string; wachtend?: boolean;
 }
+/** Evenementen V1 (migratie 20261211120000): gedeeld binnen het huishouden. De items zijn geen taken. */
+export interface EvenementRij {
+  id: string; household_id?: string; name: string; occasion_date: string; description: string | null; archived_on: string | null;
+  version: number; created_at?: string; updated_at?: string; wachtend?: boolean;
+}
+export interface EvenementLijstRij {
+  id: string; household_id?: string; occasion_id: string; name: string; due_date: string | null; position: number; version: number;
+  created_at?: string; updated_at?: string; wachtend?: boolean;
+}
+export interface EvenementItemRij {
+  id: string; household_id?: string; occasion_id: string; list_id: string; name: string;
+  /** Afgevinkt: het moment (de server zet het), en wie (een lid van dit huishouden). */
+  done_at: string | null; done_by_member_id: string | null;
+  version: number; created_at?: string; updated_at?: string; wachtend?: boolean;
+}
 export interface AfspraakRij extends VoorlopigeVelden {
   id: string; household_id?: string; owner_member_id?: string; visibility: 'household' | 'private';
   start_date: string | null; start_time: string | null; end_date: string | null; end_time: string | null;
@@ -139,6 +154,10 @@ export interface Toestand {
   /** Alleen met de optie plannen: niet verwijderde plannen en onderdelen. */
   plannen: PlanRij[];
   planOnderdelen: PlanOnderdeelRij[];
+  /** Alleen met de optie evenementen: niet verwijderde evenementen, en hun niet verwijderde lijsten en items. */
+  evenementen: EvenementRij[];
+  evenementLijsten: EvenementLijstRij[];
+  evenementItems: EvenementItemRij[];
 }
 
 export interface Resultaat {
@@ -250,6 +269,16 @@ export interface Acties {
   onderdeelToevoegen(id: string, velden: Record<string, unknown>): Promise<Resultaat>;
   onderdeelBijwerken(o: PlanOnderdeelRij, velden: Record<string, unknown>, versie?: number): Promise<Resultaat>;
   onderdeelVerwijderen(o: PlanOnderdeelRij): Promise<Resultaat>;
+  // Evenementen (alleen met de optie evenementen). Toevoegen met een vaste UUID van de app; wijzigen met versiecontrole.
+  evenementToevoegen(id: string, velden: Record<string, unknown>): Promise<Resultaat>;
+  /** Ook archiveren ({ archived_on }), verwijderen ({ deleted_at }) en terugzetten ({ deleted_at: null }). */
+  evenementBijwerken(e: EvenementRij, velden: Record<string, unknown>, versie?: number): Promise<Resultaat>;
+  evenementLijstToevoegen(id: string, velden: Record<string, unknown>): Promise<Resultaat>;
+  evenementLijstBijwerken(l: EvenementLijstRij, velden: Record<string, unknown>, versie?: number): Promise<Resultaat>;
+  evenementItemToevoegen(id: string, velden: Record<string, unknown>): Promise<Resultaat>;
+  evenementItemBijwerken(i: EvenementItemRij, velden: Record<string, unknown>, versie?: number): Promise<Resultaat>;
+  /** Afvinken (true) of heropenen (false): een gewenste stand; stond het er al zo, dan is dat ook gelukt. */
+  evenementItemAfvinken(i: EvenementItemRij, klaar: boolean): Promise<Resultaat>;
   opnieuwProberen(id: string): Promise<Resultaat>;
   vergeten(id: string): boolean;
   meldingWeg(): void;
@@ -286,6 +315,8 @@ export declare function maakSync(o: {
   spullen?: boolean;
   /** Ook Plannen (migratie 20261111120000). Standaard uit: dan precies de zoekopdrachten van daarvoor. */
   plannen?: boolean;
+  /** Ook Evenementen (migratie 20261211120000). Standaard uit: dan precies de zoekopdrachten van daarvoor. */
+  evenementen?: boolean;
 }): Sync;
 
 /** De laatste dag van een vakantie: einddatum, of vertrek + 13 dagen; zonder datum null. */

@@ -23,6 +23,8 @@ const ACTIES: (keyof Acties)[] = [
   'paklijstHernoemen', 'paklijstVerwijderen', 'vinkjesOpnieuw', 'boodschapOntkoppelen', 'vakantieOpenen', 'vakantieSluiten',
   'vakantieStandaardZetten', 'takenOpStandaardZetten',
   'planToevoegen', 'planBijwerken', 'planVerwijderen', 'onderdeelToevoegen', 'onderdeelHernoemen', 'onderdeelVerplaatsen', 'onderdeelVerwijderen',
+  'evenementToevoegen', 'evenementBijwerken', 'evenementArchiveren', 'evenementVerwijderen', 'evenementLijstToevoegen', 'evenementLijstBijwerken',
+  'evenementLijstVerwijderen', 'evenementItemToevoegen', 'evenementItemHernoemen', 'evenementItemAfvinken', 'evenementItemVerwijderen',
 ];
 const DEMO_EXTRA = ['kiesScenario', 'vervangAlles'];
 const LOKAAL_EXTRA = ['opnieuwProberen', 'herinvoeren', 'vergeten', 'syncMeldingWeg', 'keuze', 'sluitKeuze'];
@@ -44,7 +46,7 @@ describe('contract: beide kanten leveren dezelfde handelingen', () => {
     const { result } = renderHook(() => useLokaleStaat(sessie, { toestand: leegToestand } as unknown as Momentopname, VANDAAG, HH_DEMO));
     const { staat, ...rest } = result.current;
     expect(Object.keys(rest).sort()).toEqual([...ACTIES, ...LOKAAL_EXTRA].sort());
-    expect(Object.keys(staat).sort()).toEqual(['items', 'koppelingen', 'melding', 'onderdelen', 'pakitems', 'paklijsten', 'planKoppelingen', 'plannen', 'vakanties', 'weggeklikt']);
+    expect(Object.keys(staat).sort()).toEqual(['evenementItems', 'evenementLijsten', 'evenementen', 'items', 'koppelingen', 'melding', 'onderdelen', 'pakitems', 'paklijsten', 'planKoppelingen', 'plannen', 'vakanties', 'weggeklikt']);
     for (const k of DEMO_EXTRA) expect(rest).not.toHaveProperty(k);
   });
 });
@@ -156,6 +158,41 @@ async function contract(k: Kant, run: string) {
   await k.wachtOp('plan weg, taak los', s => !s.plannen.some(p => p.id === pid) && !!taakMet(s, ptaak) && !taakMet(s, ptaak)!.planId && s.melding?.ongedaan === true);
   await doe(a => a.ongedaan!());
   await k.wachtOp('plan en koppeling terug', s => s.plannen.some(p => p.id === pid) && taakMet(s, ptaak)?.planId === pid && taakMet(s, ptaak)?.onderdeelId === oid);
+
+  // Evenementen V1: een evenement met een lijst (met deadline) en twee items; afvinken direct, wie het deed, heropenen;
+  // de items zijn geen taken; hernoemen; archiveren met ongedaan; verwijderen met ongedaan (lijst en items komen mee terug).
+  const enaam = `Contractevenement ${run}`, item1 = `Bekers ${run}`, item2 = `Rietjes ${run}`;
+  let eid: string | null = null, lid: string | null = null;
+  const ev = () => k.staat().evenementen.find(e => e.id === eid)!;
+  const evItem = (s: Staat, n: string) => s.evenementItems.find(i => i.lijstId === lid && i.naam === n);
+  await doe(async a => { eid = await a.evenementToevoegen({ naam: enaam, datum: '2026-12-20', gearchiveerdOp: null }); });
+  expect(eid).toBeTruthy();
+  await k.wachtOp('evenement toegevoegd', s => s.evenementen.some(e => e.id === eid && e.naam === enaam && e.datum === '2026-12-20' && !e.gearchiveerdOp));
+  await doe(async a => { lid = await a.evenementLijstToevoegen(eid!, 'Traktatie', '2026-12-18'); });
+  expect(lid).toBeTruthy();
+  await k.wachtOp('lijst toegevoegd', s => s.evenementLijsten.some(l => l.id === lid && l.evenementId === eid && l.deadline === '2026-12-18'));
+  const lijst = () => k.staat().evenementLijsten.find(l => l.id === lid)!;
+  await doe(a => a.evenementItemToevoegen(lijst(), item1));
+  await doe(a => a.evenementItemToevoegen(lijst(), item2));
+  await k.wachtOp('items toegevoegd', s => !!evItem(s, item1) && !!evItem(s, item2) && !evItem(s, item1)!.klaar);
+  await k.wachtOp('items zijn geen taken', s => !taakMet(s, item1) && !s.items.some(i => i.soort !== 'afspraak' && 'naam' in i && i.naam === item1));
+  await doe(a => a.evenementItemAfvinken(evItem(k.staat(), item1)!));
+  await k.wachtOp('item afgevinkt, door mij', s => evItem(s, item1)?.klaar === true && evItem(s, item1)?.klaarDoor === k.ik && evItem(s, item2)?.klaar === false);
+  await doe(a => a.evenementItemAfvinken(evItem(k.staat(), item1)!));
+  await k.wachtOp('item heropend', s => evItem(s, item1)?.klaar === false && !evItem(s, item1)?.klaarDoor);
+  await doe(a => a.evenementItemHernoemen(evItem(k.staat(), item2)!, `${item2} (roze)`));
+  await k.wachtOp('item hernoemd', s => !!evItem(s, `${item2} (roze)`) && !evItem(s, item2));
+  await doe(a => a.evenementLijstBijwerken({ ...lijst(), deadline: null }));
+  await k.wachtOp('deadline weg', s => s.evenementLijsten.find(l => l.id === lid)?.deadline === null);
+  await doe(a => a.evenementArchiveren(ev(), true));
+  await k.wachtOp('gearchiveerd', s => !!s.evenementen.find(e => e.id === eid)?.gearchiveerdOp && s.melding?.ongedaan === true);
+  await doe(a => a.ongedaan!());
+  await k.wachtOp('weer actief', s => !s.evenementen.find(e => e.id === eid)?.gearchiveerdOp);
+  await doe(a => a.evenementVerwijderen(ev()));
+  await k.wachtOp('evenement weg, met lijst en items', s => !s.evenementen.some(e => e.id === eid) && !s.evenementLijsten.some(l => l.id === lid)
+    && !evItem(s, item1) && s.melding?.ongedaan === true);
+  await doe(a => a.ongedaan!());
+  await k.wachtOp('evenement terug, met lijst en items', s => s.evenementen.some(e => e.id === eid) && s.evenementLijsten.some(l => l.id === lid) && !!evItem(s, item1));
 }
 
 describe('contract: hetzelfde gedrag', () => {
@@ -191,7 +228,7 @@ describe('contract: hetzelfde gedrag', () => {
       const h = await client.rpc('create_household', { p_name: 'Contract ' + run, p_display_name: 'Eva' });
       if (h.error) throw h.error;
       huishouden = h.data as string;
-      sync = maakSync({ supabase: client, huishoudenId: huishouden, vangnetMs: 60000, plannen: true });
+      sync = maakSync({ supabase: client, huishoudenId: huishouden, vangnetMs: 60000, plannen: true, evenementen: true });
       await sync.start();
     }, 30_000);
     afterAll(async () => {
