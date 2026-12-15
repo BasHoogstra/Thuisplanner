@@ -188,6 +188,8 @@ KG-T98|create or replace function private.delete_plan_section(p_household uuid, 
 KG-T98|drop trigger plans_ping on public.plans;
 KG-T99|drop policy account_preferences_select on public.account_preferences; create policy account_preferences_select on public.account_preferences for select to authenticated using ((select private.uid()) is not null);
 KG-T99|alter table public.account_preferences drop constraint account_preferences_prefs_check;
+KG-T99|do $s$ declare d text := pg_get_functiondef('private.reset_preferences(text)'::regprocedure); begin if strpos(d, $o$, 'agenda.stijl'$o$) = 0 then raise exception 'sabotage: tekst niet gevonden'; end if; execute replace(d, $o$, 'agenda.stijl'$o$, $n$$n$); end $s$;
+KG-T99|do $s$ declare d text := pg_get_functiondef('private.voorkeur_geldig(text,jsonb)'::regprocedure); begin if strpos(d, $o$p_value in ('"a"', '"b"')$o$) = 0 then raise exception 'sabotage: tekst niet gevonden'; end if; execute replace(d, $o$p_value in ('"a"', '"b"')$o$, $n$jsonb_typeof(p_value) = 'string'$n$); end $s$;
 KG-T99|grant update (prefs) on public.account_preferences to authenticated; grant execute on function private.voorkeur_geldig(text, jsonb), private.voorkeuren_geldig(jsonb) to authenticated; create policy account_preferences_update on public.account_preferences for update to authenticated using (user_id = (select private.uid()));
 KG-T100|revoke update (trip_visibility) on public.tasks from authenticated;
 KG-T100|revoke update (task_visibility) on public.trips from authenticated;

@@ -11,8 +11,8 @@ import { leesOnlineVersie, migratieOordeel, migratieVersies } from '../../supaba
 
 const REPO = ['20261124120000', '20261125120000', '20261127120000', '20261201120000'];
 const SCRIPT = path.resolve(__dirname, '../../supabase/staging/migraties-online.mjs');
-// De laatste migratie in de repository (pushmeldingen fase 1, spoor 1a). Gaat mee met elke nieuwe migratie.
-const LAATSTE = '20261203120000';
+// De laatste migratie in de repository (de indeling van de agenda). Gaat mee met elke nieuwe migratie.
+const LAATSTE = '20261215120000';
 
 describe('het oordeel', () => {
   it('repository gelijk aan online: in orde', () => {
@@ -47,11 +47,11 @@ describe('het oordeel', () => {
     expect(migratieOordeel({ repo: REPO, online: { versie: null as unknown as string } }).fouten).toHaveLength(1);
     expect(migratieOordeel({ repo: REPO, online: { versie: 'x' } }).fouten).toHaveLength(1);
   });
-  it('de versies van de repository zelf: oplopend, alleen geldige namen, met de pushmeldingen als laatste (P2 ervoor)', () => {
+  it('de versies van de repository zelf: oplopend, alleen geldige namen, met de indeling van de agenda als laatste (de pushmeldingen ervoor)', () => {
     const v = migratieVersies();
     expect(v).toEqual([...v].sort());
     expect(v.at(-1)).toBe(LAATSTE);
-    expect(v.at(-2)).toBe('20261202120000');
+    expect(v.at(-2)).toBe('20261203120000');
     expect(v.every(x => /^\d{14}$/.test(x))).toBe(true);
   });
 });

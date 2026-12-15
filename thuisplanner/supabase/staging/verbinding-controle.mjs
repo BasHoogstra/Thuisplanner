@@ -268,6 +268,13 @@ export const SCHEMA_PER_STAND = Object.freeze({
     Object.freeze({ schema: 'private', relaties: 19, functies: 185, policies: 0 }),
     Object.freeze({ schema: 'public', relaties: 22, functies: 68, policies: 47 }),
   ]),
+  // Plus de indeling van de agenda (Agenda 2.0, 20261215120000; nog niet online): voorkeur_geldig en reset_preferences
+  // zijn vervangen, verder niets. Gemeten op een lege lokale database met de Supabase-nabootsing en alle 31 migraties
+  // (15 december 2026).
+  '20261215120000': Object.freeze([
+    Object.freeze({ schema: 'private', relaties: 19, functies: 185, policies: 0 }),
+    Object.freeze({ schema: 'public', relaties: 22, functies: 68, policies: 47 }),
+  ]),
 });
 
 // De opslag (Storage) per stand: tot en met migratie 27 niets; vanaf migratie 29 precies de privé-bucket "documenten" en
