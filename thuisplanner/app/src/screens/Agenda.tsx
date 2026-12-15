@@ -1,34 +1,38 @@
 import { useState } from 'react';
-import { IcLinks, IcPijl } from '../components/Iconen';
+import { IcLinks, IcPijl, IcVink } from '../components/Iconen';
+import { Venster } from '../components/Venster';
 import { ZonderDatum } from '../components/ZonderDatum';
 import { periode, stapDatum } from '../lib/agenda';
 import { useBreed } from '../lib/breedte';
 import { useApp, type AgendaWeergave } from '../lib/context';
+import { langeDatum, vanDatum, weekdagKort } from '../lib/datum';
+import { filterKeuzes, zelfdeFilter } from '../lib/filter';
 import { DagWeergave } from './agenda/DagWeergave';
 import { MaandWeergave } from './agenda/MaandWeergave';
 import { TakenWeergave } from './agenda/TakenWeergave';
 import { WeekWeergave } from './agenda/WeekWeergave';
 
-// Agenda 2.0, stap 1: wat er in de agenda staat (periode, dag, taken) komt uit lib/agenda.ts. Dit scherm en de bestanden in
+// Agenda 2.0: wat er in de agenda staat (periode, dag, taken) komt uit lib/agenda.ts. Dit scherm en de bestanden in
 // screens/agenda/ tonen het alleen, zodat een tweede weergave dezelfde regels gebruikt.
-const WEERGAVEN: { id: AgendaWeergave; label: string }[] = [
-  { id: 'dag', label: 'Dag' }, { id: 'week', label: 'Week' }, { id: 'maand', label: 'Maand' }, { id: 'taken', label: 'Taken' },
+const WEERGAVEN: { id: AgendaWeergave; label: string; sub: string }[] = [
+  { id: 'dag', label: 'Dag', sub: 'Eén dag, met alles erop' },
+  { id: 'week', label: 'Week', sub: 'Maandag tot en met zondag' },
+  { id: 'maand', label: 'Maand', sub: 'De hele maand in één overzicht' },
+  { id: 'taken', label: 'Taken', sub: 'Te laat, vandaag, later en zonder datum' },
 ];
 
 export function Agenda() {
-  const { agenda, zetAgenda, vandaag, huishouden, lokaal } = useApp();
-  const { weergave, datum, filter } = agenda;
-  // A6 (stap 4b): op iPhone en tablet staat het gezinsfilter achter één knop; op de laptop blijven de keuzes zichtbaar.
+  const { agenda, zetAgenda, vandaag } = useApp();
+  const { weergave, datum } = agenda;
+  // Variant B (besluit van 13 december 2026, K1): op iPhone en tablet één regel met de periode en één weergaveknop, daaronder
+  // het gezinsfilter met één tik. Op de laptop is er ruimte voor de vier weergaven naast elkaar.
   const breed = useBreed();
-  const [filterOpen, zetFilterOpen] = useState(false);
-  const gekozen = filter ? huishouden.leden.find(l => l.id === filter) : undefined;
-  const kiesFilter = (f: string | null) => { zetAgenda({ filter: f }); if (!breed) zetFilterOpen(false); };
+  const [kiest, zetKiest] = useState(false);
   const stap = (n: number) => zetAgenda({ datum: stapDatum(weergave, datum, n) });
   const { titel, sub, isNu, eenheid } = periode(weergave, datum, vandaag);
+  const naarVandaag = weergave !== 'taken' && !isNu;
+  const huidig = WEERGAVEN.find(w => w.id === weergave)!;
 
-  // Voorstel van 23 november (pakket 1): de kop in twee rijen. Boven de periode met de pijlen en het gezinsfilter, daaronder
-  // de vier weergaven op één regel met "Vandaag" ernaast. De zichtbare titel "Agenda" vervalt (de navigatie zegt het al);
-  // voor schermlezers blijft er een kop.
   return (
     <div className="scherm scherm-breed agenda">
       <header className="kop agenda-kop">
@@ -45,45 +49,28 @@ export function Agenda() {
             </div>
           ) : <p className="week-titel"><span>Taken</span></p>}
           {!breed && (
-            <button type="button" className={'keuze klein filter-knop' + (gekozen ? ' aan' : '')} aria-expanded={filterOpen}
-              aria-controls="agenda-filter" aria-label={`Wiens agenda: ${gekozen?.naam ?? 'Iedereen'}`} onClick={() => zetFilterOpen(!filterOpen)}>
-              {gekozen ? (
-                <><span className="stip" style={{ background: gekozen.kleur }} aria-hidden="true" />{gekozen.naam}</>
-              ) : (
-                <span className="filter-stippen" aria-hidden="true">
-                  {huishouden.leden.map(l => <span key={l.id} className="stip" style={{ background: l.kleur }} />)}
-                </span>
-              )}
-              <IcPijl className="filter-pijl" width={16} height={16} />
+            <button type="button" className="weergave-knop" aria-haspopup="dialog" aria-label={`Weergave: ${huidig.label}`} onClick={() => zetKiest(true)}>
+              {huidig.label} <IcPijl className="weergave-pijl" width={16} height={16} />
             </button>
           )}
         </div>
         <div className="agenda-balk">
-          <div className="agenda-weergaven">
-            <div className="segment klein vier" role="tablist" aria-label="Weergave">
-              {WEERGAVEN.map(w => (
-                <button key={w.id} type="button" role="tab" aria-selected={weergave === w.id}
-                  className={'segment-knop' + (weergave === w.id ? ' aan' : '')} onClick={() => { zetAgenda({ weergave: w.id }); zetFilterOpen(false); }}>
-                  {w.label}
-                </button>
-              ))}
-            </div>
-            {weergave !== 'taken' && !isNu && (
-              <button type="button" className="keuze klein naar-vandaag" onClick={() => zetAgenda({ datum: vandaag })} aria-label="Naar vandaag">Vandaag</button>
-            )}
-          </div>
-          {(breed || filterOpen) && (
-            <div id="agenda-filter" className="filter-rij" role="group" aria-label="Wiens agenda">
-              <button type="button" className={'keuze klein' + (filter === null ? ' aan' : '')} aria-pressed={filter === null}
-                onClick={() => kiesFilter(null)}>Iedereen</button>
-              {huishouden.leden.map(l => (
-                <button key={l.id} type="button" className={'keuze klein' + (filter === l.id ? ' aan' : '')} aria-pressed={filter === l.id}
-                  onClick={() => kiesFilter(filter === l.id ? null : l.id)}>
-                  <span className="stip" style={{ background: l.kleur }} aria-hidden="true" />{l.naam}
-                </button>
-              ))}
+          {breed && (
+            <div className="agenda-weergaven">
+              <div className="segment klein vier" role="tablist" aria-label="Weergave">
+                {WEERGAVEN.map(w => (
+                  <button key={w.id} type="button" role="tab" aria-selected={weergave === w.id}
+                    className={'segment-knop' + (weergave === w.id ? ' aan' : '')} onClick={() => zetAgenda({ weergave: w.id })}>
+                    {w.label}
+                  </button>
+                ))}
+              </div>
+              {naarVandaag && (
+                <button type="button" className="keuze klein naar-vandaag" onClick={() => zetAgenda({ datum: vandaag })} aria-label="Naar vandaag">Vandaag</button>
+              )}
             </div>
           )}
+          <WiensAgenda />
         </div>
       </header>
 
@@ -91,7 +78,49 @@ export function Agenda() {
       {weergave === 'week' && <><WeekWeergave /><ZonderDatum /></>}
       {weergave === 'maand' && <MaandWeergave />}
       {weergave === 'taken' && <TakenWeergave />}
-      <p className="demo-noot">{lokaal ? 'Nog niet' : 'Demo'}: delen met mensen buiten het gezin en uitnodigingen komen in een latere fase.</p>
+
+      {/* iPhone en tablet: binnen duimbereik, en alleen als vandaag niet in beeld is. */}
+      {!breed && naarVandaag && (
+        <button type="button" className="vandaag-zwevend" onClick={() => { zetAgenda({ datum: vandaag }); window.scrollTo({ top: 0 }); }}
+          aria-label={`Naar vandaag, ${langeDatum(vandaag)}`}>
+          Vandaag · {weekdagKort(vandaag)} {vanDatum(vandaag).getDate()}
+        </button>
+      )}
+      {kiest && (
+        <Venster titel="Weergave" sluit={() => zetKiest(false)}>
+          <ul className="lijst">
+            {WEERGAVEN.map(w => (
+              <li key={w.id} className="rij">
+                <button type="button" className="rij-knop weergave-keuze" aria-pressed={w.id === weergave}
+                  onClick={() => { zetAgenda({ weergave: w.id }); zetKiest(false); window.scrollTo({ top: 0 }); }}>
+                  <span className="rij-inhoud"><span className="rij-titel">{w.label}</span><span className="rij-sub">{w.sub}</span></span>
+                  {w.id === weergave && <IcVink className="weergave-gekozen" />}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Venster>
+      )}
+    </div>
+  );
+}
+
+/** Het gezinsfilter (A6, K4): iedereen, de kinderen samen of één lid, met één tik. Nog een tik op de keuze zet het uit. */
+function WiensAgenda() {
+  const { agenda, zetAgenda, huishouden } = useApp();
+  const keuzes = filterKeuzes(huishouden.leden);
+  if (!keuzes.length) return null;
+  return (
+    <div className="filter-rij" role="group" aria-label="Wiens agenda">
+      {keuzes.map(k => {
+        const aan = zelfdeFilter(agenda.filter, k.filter);
+        return (
+          <button key={k.id} type="button" className={'keuze klein' + (aan ? ' aan' : '')} aria-pressed={aan}
+            onClick={() => zetAgenda({ filter: aan ? null : k.filter })}>
+            {k.kleur && <span className="stip" style={{ background: k.kleur }} aria-hidden="true" />}{k.naam}
+          </button>
+        );
+      })}
     </div>
   );
 }

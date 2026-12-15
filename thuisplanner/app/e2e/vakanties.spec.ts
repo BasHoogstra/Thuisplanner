@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { kiesWeergave } from './hulp-agenda';
 
 // F8 Vakanties (V1.3) in de demo, op 360 px, 390 px en desktop (de projecten), plus 320 px: het overzicht, de
 // vakantiepagina, de persoonskeuze op smalle schermen, inpakken (ook vegen), en de koppelingen met Vandaag, Agenda en
@@ -215,7 +216,7 @@ test('koppelingen: de kaart op Vandaag, de vakantie in de Agenda, en het label b
   await expect(page.getByRole('checkbox', { name: 'Adapterstekker' })).toBeVisible();
   // De Agenda: volgende week staat de vakantie op de dagen van de periode.
   await page.getByRole('navigation', { name: 'Hoofdnavigatie' }).getByRole('link', { name: 'Agenda' }).click();
-  await page.getByRole('tab', { name: 'Week', exact: true }).click();
+  await kiesWeergave(page, 'Week');
   await page.getByRole('button', { name: 'Volgende week' }).click();
   const regels = page.getByRole('button', { name: 'Vakantie Frankrijk. Openen' });
   if (isDesktop(page)) {
@@ -245,7 +246,7 @@ test('koppelingen: de kaart op Vandaag, de vakantie in de Agenda, en het label b
 
 test('Agenda en slimme +: op een vakantiedag toevoegen; de taak staat op die dag bij de vakantie, Dag en Week tonen beide', async ({ page }) => {
   await page.goto(START + '#/agenda');
-  await page.getByRole('tab', { name: 'Week', exact: true }).click();
+  await kiesWeergave(page, 'Week');
   await page.getByRole('button', { name: 'Volgende week' }).click();
   // iPhone en tablet: eerst vrijdag kiezen in de weekstrip; de laptop toont de hele week.
   if (!isDesktop(page)) await page.getByRole('group', { name: 'Kies een dag' }).getByRole('button', { name: /^vrijdag 30 oktober/ }).click();
