@@ -233,3 +233,16 @@ die vier handelingen, tot de terugval klaar is. **Niet uitloggen tijdens de uitr
 die versie uit met hetzelfde commando vanuit die map. De oude sleutels werken nog, dus de oude code ook.
 
 **Op de bèta:** dezelfde code gaat mee in bundel II, na de migraties (bundel I), met een eigen akkoord.
+
+**Uitslag, 15 december (uitgevoerd door Bas, na zijn akkoord):**
+- Alle zes functies om 11:47 UTC uitgerold vanaf `9685bc5`: versie 11, en versie 4 voor `bevestig-upload` en
+  `opruimen-documenten`. Actief, `verify_jwt` uit.
+- Proefinlog van Bas gelukt. In de logboeken: `k1_webhook_nieuw`, `k1_nieuwe_code`, `k1_verzending_melden` en `k1_controleer`
+  gaven 200 of 204, zonder fouten. De service-rol werkt dus met de nieuwe code. Het logboek laat niet zien welke van de twee
+  sleutelsoorten is gebruikt.
+- Nog na te kijken: de nachtelijke opruiming van 16 december (04:07 UTC).
+- **Bevinding W-1, los van deze uitrol:** de bezorgmelding van Lettermint kreeg 401 van `mail-bezorging`. De code die de
+  handtekening controleert, is in deze uitrol niet gewijzigd, en de enige uitnodigingsmail op staging (22 november) staat nog op
+  "aangenomen" en nooit op "bezorgd". Waarschijnlijk klopt `LETTERMINT_WEBHOOK_GEHEIM` niet met de webhook; niet bewezen.
+  Gevolg: de uitnodiger ziet geen "bezorgd" of "niet bezorgd". Inloggen en versturen hebben er geen last van. Op de bèta in
+  bundel III het geheim van de eigen webhook zetten en met een proefmail controleren; staging alleen met een eigen akkoord.
