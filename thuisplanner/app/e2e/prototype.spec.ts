@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { kiesWeergave } from './hulp-agenda';
+import { openMaandDag, kiesWeergave } from './hulp-agenda';
 
 // Vaste demo-klok: zaterdag 10 oktober 2026, 11:20 (zie useKlok in App.tsx).
 const START = './?nu=2026-10-10T11:20';
@@ -220,7 +220,7 @@ test('screenshots @screenshot', async ({ page }, info) => {
   await page.getByRole('navigation').getByRole('link', { name: 'Agenda' }).click();
   await kiesWeergave(page, 'Maand');
   await page.screenshot({ path: pad('9-agenda-maand') });
-  await page.getByRole('cell').getByRole('button', { name: /^zaterdag 17 oktober/ }).click();
+  await openMaandDag(page, 'zaterdag 17 oktober');
   await naarFormulier(page);   // W1: eerst het overzicht; dit test het formulier (Alles bewerken)
   await page.screenshot({ path: pad('10-agenda-dag') });
   await page.getByRole('button', { name: /^Zwemles/ }).first().click();

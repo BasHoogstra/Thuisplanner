@@ -44,3 +44,10 @@ export async function kiesFilter(p: Page, naam: string): Promise<void> {
 export async function filterIs(p: Page, naam: string): Promise<void> {
   await expect(p.getByRole('group', { name: 'Wiens agenda' }).getByRole('button', { name: naam, exact: true })).toHaveAttribute('aria-pressed', 'true');
 }
+
+/** Van een dag in de maand naar het dagoverzicht: op de laptop één tik; daaronder eerst de dag kiezen, dan de dagnaam eronder. */
+export async function openMaandDag(p: Page, dag: string): Promise<void> {
+  await p.getByRole('cell').getByRole('button', { name: new RegExp(`^${dag}`) }).click();
+  if (!(await metTabbladen(p))) await p.getByRole('button', { name: `Dagoverzicht ${dag}`, exact: true }).click();
+  await weergaveIs(p, 'Dag');
+}

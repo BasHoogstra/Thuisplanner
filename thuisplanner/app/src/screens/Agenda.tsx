@@ -32,7 +32,8 @@ export function Agenda() {
   const weekLijst = weergave === 'week' && !breed;
   const stap = (n: number) => zetAgenda({ datum: weekLijst ? stapWeek(datum, n, vandaag) : stapDatum(weergave, datum, n) });
   const { titel, sub, isNu, eenheid } = periode(weergave, datum, vandaag);
-  const naarVandaag = weergave !== 'taken' && !isNu;
+  // In de maand op iPhone en tablet hoort er een gekozen dag bij: dan is vandaag ook binnen deze maand één tik weg.
+  const naarVandaag = weergave !== 'taken' && (weergave === 'maand' && !breed ? datum !== vandaag : !isNu);
   const huidig = WEERGAVEN.find(w => w.id === weergave)!;
 
   return (
