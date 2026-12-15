@@ -42,6 +42,12 @@
 //    schrijftransactie zelf, vóór het eerste delete.
 //   DB_URL=postgresql://postgres.<kenmerk>@aws-…-eu-central-1.pooler.supabase.com:5432/postgres PGPASSWORD=… node export.mjs herstel-online <map>
 //   DB_URL=... PGPASSWORD=... node export.mjs vergelijk-online <map>   alleen lezend
+//   DB_URL=... PGPASSWORD=... node export.mjs proef-online <map>   (met bevestiging "proef beta <kenmerk>")
+//   DB_URL=<lokaal> node export.mjs proefexport <map>   een export met alleen verzonnen gegevens, uit een lokale database
+//
+// proef-online is de generale repetitie (bundel V): precies dezelfde controles, hetzelfde schrijven en dezelfde vergelijking
+// als herstel-online, maar alles in één transactie die altijd wordt teruggedraaid. Er hoeft dus niets te worden gewist.
+// Alleen een proefexport mag erin; omgekeerd weigert herstel-online een proefexport.
 //   OPSLAG_URL=https://<kenmerk>.supabase.co OPSLAG_SLEUTEL=… node export.mjs herstel-bestanden-online <map>   (met bevestiging)
 //   DB_URL=... PGPASSWORD=... OPSLAG_URL=... OPSLAG_SLEUTEL=... node export.mjs vergelijk-bestanden-online <map>
 // Bewust niet mee (zoals bij de export): sessies, verversingstokens, eenmalige tokens en het auditlogboek.
@@ -132,24 +138,69 @@ export async function schemaVorm(client) {
 /** Lees alles voor de export, in één read-only momentopname. */
 export async function leesExport(client) {
   await client.query('begin transaction isolation level repeatable read read only');
+  try { return await leesInhoud(client); } finally { await client.query('rollback'); }
+}
+
+/** De inhoud van de export, binnen de lopende transactie van de aanroeper. */
+async function leesInhoud(client) {
+  const wie = (await client.query(`select current_setting('server_version') as versie, now() as moment`)).rows[0];
+  const versies = (await client.query(`select to_regclass('supabase_migrations.schema_migrations') is not null as er`)).rows[0].er
+    ? (await client.query('select version from supabase_migrations.schema_migrations order by version')).rows.map(r => r.version) : [];
+  const uit = [];
+  for (const { schema, tabel } of await tabellen(client)) {
+    const kols = await kolommen(client, schema, tabel);
+    const { tekst, aantal } = await rijenTekst(client, schema, tabel, kols);
+    const telling = Number((await client.query(`select count(*) as n from only ${tabelNaam(schema, tabel)}`)).rows[0].n);
+    if (telling !== aantal) throw new Error(`telling van ${schema}.${tabel} wijkt af binnen één momentopname`);
+    uit.push({ naam: `${schema}.${tabel}`, kolommen: kols, rijenTekst: tekst, aantal });
+  }
+  return { versie: wie.versie, moment: new Date(wie.moment).toISOString(), versies, schema: await schemaVorm(client), tabellen: uit,
+    bestanden: await bestandenLijst(client) };
+}
+
+/** De waarde van `omgeving` in het manifest van een proefexport. */
+export const PROEF = 'proef';
+
+/**
+ * Een export met alleen verzonnen gegevens, uit een LOKALE database met alle migraties. In één transactie die altijd wordt
+ * teruggedraaid: eerst alle tabellen leeg (dus niets van wat er lokaal stond gaat mee), dan een paar verzonnen rijen, dan
+ * lezen. De instellingentabellen krijgen de standaardwaarden van de migraties. Zonder bestanden.
+ */
+export async function leesProefExport(client) {
+  await client.query('begin');
   try {
-    const wie = (await client.query(`select current_setting('server_version') as versie, now() as moment`)).rows[0];
-    const versies = (await client.query(`select to_regclass('supabase_migrations.schema_migrations') is not null as er`)).rows[0].er
-      ? (await client.query('select version from supabase_migrations.schema_migrations order by version')).rows.map(r => r.version) : [];
-    const uit = [];
-    for (const { schema, tabel } of await tabellen(client)) {
-      const kols = await kolommen(client, schema, tabel);
-      const { tekst, aantal } = await rijenTekst(client, schema, tabel, kols);
-      const telling = Number((await client.query(`select count(*) as n from only ${tabelNaam(schema, tabel)}`)).rows[0].n);
-      if (telling !== aantal) throw new Error(`telling van ${schema}.${tabel} wijkt af binnen één momentopname`);
-      uit.push({ naam: `${schema}.${tabel}`, kolommen: kols, rijenTekst: tekst, aantal });
-    }
-    return { versie: wie.versie, moment: new Date(wie.moment).toISOString(), versies, schema: await schemaVorm(client), tabellen: uit,
-      bestanden: await bestandenLijst(client) };
+    await client.query('set local session_replication_role = replica');
+    await client.query("set local lock_timeout = '10s'");
+    for (const { schema, tabel } of await tabellen(client)) await client.query(`delete from only ${tabelNaam(schema, tabel)}`);
+    for (const naam of SEED_TABELLEN) await client.query(`insert into ${tabelNaam(...naam.split('.'))} (id) values (1)`);
+    for (const sql of PROEF_RIJEN) await client.query(sql);
+    return { ...await leesInhoud(client), bestanden: [] };
   } finally {
     await client.query('rollback');
   }
 }
+
+const proefId = n => `'00000000-0000-4000-8000-${String(n).padStart(12, '0')}'`;
+/** Verzonnen rijen: twee accounts met identiteit, een huishouden met leden (ook een kind), boodschappen, taken en een afspraak. */
+const PROEF_RIJEN = [
+  ...[1, 2].flatMap(n => [
+    `insert into auth.users (id, instance_id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
+      values (${proefId(n)}, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'proef${n}@example.invalid', now(),
+        '{"provider":"email","providers":["email"]}', '{}', now(), now())`,
+    `insert into auth.identities (id, user_id, provider, provider_id, identity_data, created_at, updated_at)
+      values (${proefId(10 + n)}, ${proefId(n)}, 'email', ${proefId(n)}, jsonb_build_object('sub', ${proefId(n)}::text, 'email', 'proef${n}@example.invalid'), now(), now())`,
+  ]),
+  `insert into public.households (id, name, created_by) values (${proefId(20)}, 'Proefgezin "één" ☀', ${proefId(1)})`,
+  `insert into public.household_members (id, household_id, user_id, display_name, kind, role, color, legacy_ids, linked_at) values
+    (${proefId(31)}, ${proefId(20)}, ${proefId(1)}, 'Proef Een', 'adult', 'owner', '#336699', '{}', now()),
+    (${proefId(32)}, ${proefId(20)}, ${proefId(2)}, 'Proef Twee', 'adult', 'member', null, '{}', now()),
+    (${proefId(33)}, ${proefId(20)}, null, 'Proefkind', 'child', 'member', null, '{oud-1,oud-2}', null)`,
+  `insert into public.shopping_items (id, household_id, name) values (${proefId(41)}, ${proefId(20)}, 'Proefmelk'), (${proefId(42)}, ${proefId(20)}, 'Crème ''fraîche''')`,
+  `insert into public.tasks (id, household_id, title, due_date, assignee_member_id) values
+    (${proefId(51)}, ${proefId(20)}, 'Proeftaak', '2026-12-21', ${proefId(31)}), (${proefId(52)}, ${proefId(20)}, 'Proeftaak ooit', null, null)`,
+  `insert into public.events (id, household_id, owner_member_id, start_date, start_time, end_time) values
+    (${proefId(61)}, ${proefId(20)}, ${proefId(31)}, '2026-12-21', '09:00', '10:30')`,
+];
 
 /** De bestanden in de bucket "documenten" (pad, grootte, type), in dezelfde momentopname. Zonder Storage: geen. */
 export async function bestandenLijst(client) {
@@ -377,10 +428,18 @@ export function doelLeegFouten(tellingen, manifest) {
   return f;
 }
 
-/** De getypte bevestiging: precies "herstel beta <kenmerk>". */
-export function bevestigingFouten(antwoord, ref) {
+/** Een proefexport hoort alleen bij proef-online, en elke andere export juist nooit. Leeg = in orde. */
+export function proefFouten(manifest, proef) {
+  const is = manifest?.omgeving === PROEF;
+  if (proef && !is) return ['proef-online neemt alleen een proefexport (export.mjs proefexport), nooit echte gegevens.'];
+  if (!proef && is) return ['dit is een proefexport met verzonnen gegevens; die gaat alleen met proef-online.'];
+  return [];
+}
+
+/** De getypte bevestiging: precies "herstel beta <kenmerk>" (bij proef-online: "proef beta <kenmerk>"). */
+export function bevestigingFouten(antwoord, ref, werk = 'herstel') {
   if (!/^[a-z]{20}$/.test(ref || '')) return ['geen kenmerk om te bevestigen'];
-  const verwacht = `herstel ${ONLINE_DOEL} ${ref}`;
+  const verwacht = `${werk} ${ONLINE_DOEL} ${ref}`;
   return String(antwoord ?? '').trim() === verwacht ? [] : [`geen bevestiging: typ precies '${verwacht}'`];
 }
 
@@ -444,9 +503,10 @@ export async function vergelijkExport(client, map, manifest, meldingen = []) {
 /**
  * Zet een export terug in een database met precies dezelfde migraties; daarna vergelijken. Lokaal (herstel) of in het
  * bètaproject (herstel-online). controle: een extra controle in de schrijftransactie, vóór het eerste delete (online:
- * onlineDoelControle); geeft die fouten, dan wordt er niets geschreven.
+ * onlineDoelControle); geeft die fouten, dan wordt er niets geschreven. terugdraaien: de vergelijking loopt in dezelfde
+ * transactie en daarna wordt alles teruggedraaid (proef-online); er blijft dan niets staan, ook niet bij een verschil.
  */
-export async function herstelExport(client, map, meldingen = [], { controle = null, waar = 'lokale' } = {}) {
+export async function herstelExport(client, map, meldingen = [], { controle = null, waar = 'lokale', terugdraaien = false } = {}) {
   const { fouten, manifest } = controleerExport(map);
   if (fouten.length) throw new Error('De export is niet in orde: ' + fouten.join('; '));
   const versies = (await client.query('select version from supabase_migrations.schema_migrations order by version')).rows.map(r => r.version);
@@ -482,6 +542,11 @@ export async function herstelExport(client, map, meldingen = [], { controle = nu
       await client.query(`insert into ${tabelNaam(s, n)} (${lijst}) overriding system value
         select ${lijst} from json_populate_recordset(null::${tabelNaam(s, n)}, $1::json)`, [JSON.stringify(j.rijen)]);
     }
+    if (terugdraaien) {
+      const verschil = await vergelijkExport(client, map, manifest, meldingen);
+      await client.query('rollback');
+      return verschil;
+    }
     await client.query('commit');
   } catch (e) {
     await client.query('rollback');
@@ -490,7 +555,7 @@ export async function herstelExport(client, map, meldingen = [], { controle = nu
   return vergelijkExport(client, map, manifest, meldingen);
 }
 
-const ONLINE_OPDRACHTEN = ['herstel-online', 'vergelijk-online', 'herstel-bestanden-online', 'vergelijk-bestanden-online'];
+const ONLINE_OPDRACHTEN = ['herstel-online', 'proef-online', 'vergelijk-online', 'herstel-bestanden-online', 'vergelijk-bestanden-online'];
 const weiger = (f, code = 2) => { console.log('GEWEIGERD, er is niets geschreven:\n- ' + f.join('\n- ')); process.exit(code); };
 
 /** Eén regel van stdin (de getypte bevestiging); leeg als stdin dicht is. */
@@ -518,6 +583,9 @@ async function online(opdracht, map) {
   if (fouten.length) weiger(['de export is niet in orde: ' + fouten.join('; ')]);
   const bestanden = manifest.bestanden ?? [];
   const rijen = manifest.tabellen.reduce((a, t) => a + t.rijen, 0);
+  const proef = opdracht === 'proef-online';
+  const pf = proefFouten(manifest, proef);
+  if (pf.length) weiger(pf);
   if (opdracht === 'herstel-bestanden-online') {
     const opslag = { url: process.env.OPSLAG_URL, sleutel: process.env.OPSLAG_SLEUTEL, online: true };
     const uf = opslagUrlFouten(opslag.url, { online: true, verwacht: process.env.KG_REF });
@@ -551,15 +619,24 @@ async function online(opdracht, map) {
       console.log('GELIJK aan de export.');
       return;
     }
-    // herstel-online: eerst alleen lezend controleren, dan de bevestiging, dan in één transactie (met dezelfde controle).
+    // herstel-online en proef-online: eerst alleen lezend controleren, dan de bevestiging, dan in één transactie (met dezelfde controle).
     const vf = await onlineDoelControle(client, manifest);
     if (vf.length) weiger(vf, 1);
     console.log(`IN ORDE: dezelfde ${manifest.migraties.length} migraties en schemavorm, en het doel is leeg. Terug te zetten: ${manifest.tabellen.length} tabellen, ${rijen} rijen`
       + (bestanden.length ? ` (daarna ${bestanden.length} bestand(en) met herstel-bestanden-online)` : '') + '.');
-    const bf = bevestigingFouten(await leesRegel(`Typ precies 'herstel beta ${ref}' om terug te zetten (iets anders stopt): `), ref);
+    const werk = proef ? 'proef' : 'herstel';
+    const bf = bevestigingFouten(await leesRegel(`Typ precies '${werk} beta ${ref}' om ${proef ? 'de proef te doen (wordt altijd teruggedraaid)' : 'terug te zetten'} (iets anders stopt): `), ref, werk);
     if (bf.length) weiger(bf);
-    const verschil = await herstelExport(client, map, meldingen, { controle: onlineDoelControle, waar: 'online' });
+    const verschil = await herstelExport(client, map, meldingen, { controle: onlineDoelControle, waar: 'online', terugdraaien: proef });
     for (const m of meldingen) console.log('LET OP: ' + m);
+    if (proef) {
+      // Na de rollback moet het doel nog precies zo leeg zijn als ervoor.
+      const na = await onlineDoelControle(client, manifest);
+      if (na.length) { console.log('NA DE PROEF IS HET DOEL NIET LEEG:\n- ' + na.join('\n- ')); process.exit(1); }
+      if (verschil.length) { console.log('VERSCHIL in de proef (teruggedraaid, er is niets blijven staan):\n- ' + verschil.join('\n- ')); process.exit(1); }
+      console.log('PROEF GESLAAGD: geschreven, gelijk aan de export, en teruggedraaid. Het bètaproject is nog leeg.');
+      return;
+    }
     if (verschil.length) { console.log('VERSCHIL na het terugzetten:\n- ' + verschil.join('\n- ')); process.exit(1); }
     console.log('TERUGGEZET in het bètaproject en gelijk aan de export (alle tabellen, alle rijen).');
   } finally { await client.end(); }
@@ -572,6 +649,18 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       const f = exportMapFouten(map);
       if (f.length) { console.log('GEWEIGERD: ' + f.join(' ')); process.exit(2); }
       console.log('exportmap: ' + path.resolve(map) + ' (buiten de repository, leeg)');
+      return;
+    }
+    if (opdracht === 'proefexport' && map) {
+      const f = [...lokaalFouten(process.env.DB_URL), ...exportMapFouten(map)];
+      if (f.length) { console.log('GEWEIGERD: ' + f.join(' ')); process.exit(2); }
+      const { Client } = createRequire(path.join(HIER, '../tests/integratie/package.json'))('pg');
+      const client = new Client({ connectionString: process.env.DB_URL, application_name: 'thuisplanner-proefexport' });
+      await client.connect();
+      try {
+        const { manifest } = schrijfExport(map, await leesProefExport(client), { omgeving: PROEF });
+        console.log(`PROEFEXPORT: ${manifest.tabellen.length} tabellen, ${manifest.tabellen.reduce((a, t) => a + t.rijen, 0)} verzonnen rijen, ${manifest.migraties.length} migraties. De lokale database is niet gewijzigd.`);
+      } finally { await client.end(); }
       return;
     }
     if (opdracht === 'controleer' && map) {
@@ -600,7 +689,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       return;
     }
     if (ONLINE_OPDRACHTEN.includes(opdracht) && map) { await online(opdracht, map); return; }
-    if (!['herstel', 'vergelijk'].includes(opdracht) || !map) { console.log('gebruik: controleer <map> | herstel <map> | vergelijk <map>  (met DB_URL naar een lokale database) | ' + ONLINE_OPDRACHTEN.join(' | ') + ' <map>  (alleen het bètaproject; via herstel-online.ps1)'); process.exit(2); }
+    if (!['herstel', 'vergelijk'].includes(opdracht) || !map) { console.log('gebruik: proefexport <map> | controleer <map> | herstel <map> | vergelijk <map>  (met DB_URL naar een lokale database) | ' + ONLINE_OPDRACHTEN.join(' | ') + ' <map>  (alleen het bètaproject; via herstel-online.ps1)'); process.exit(2); }
     const f = lokaalFouten(process.env.DB_URL);
     if (f.length) { console.log('GEWEIGERD: ' + f.join(' ')); process.exit(2); }
     const { Client } = createRequire(path.join(HIER, '../tests/integratie/package.json'))('pg');

@@ -11,8 +11,9 @@ import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
   bevestigingFouten, doelLeegFouten, herstelExport, kenmerkUitDbUrl, migratieFouten, onlineDoelFouten, opslagUrlFouten,
-  schrijfExport, SEED_TABELLEN,
+  proefFouten, schrijfExport, SEED_TABELLEN,
 } from '../../staging/export.mjs';
+import { leegFouten } from '../../staging/verbinding-controle.mjs';
 
 const HIER = path.dirname(fileURLToPath(import.meta.url));
 const EXPORT = path.join(HIER, '../../staging/export.mjs');
@@ -183,6 +184,30 @@ test('de opdracht zelf: geweigerd vóór er verbinding is (staging, Huisplan, b�
   const r = spawnSync(process.execPath, [EXPORT, 'herstel-online', path.join(tmp, 'bestaat-niet')], { encoding: 'utf8', input: '' });
   assert.equal(r.status, 2);
   assert.match(r.stdout, /export is niet in orde/);
+});
+
+test('proef: alleen een proefexport, en een proefexport nooit in herstel-online', () => {
+  assert.deepEqual(proefFouten({ omgeving: 'proef' }, true), []);
+  assert.deepEqual(proefFouten({ omgeving: 'staging' }, false), []);
+  for (const m of [{ omgeving: 'staging' }, {}, undefined]) assert.match(proefFouten(m, true).join(), /alleen een proefexport/);
+  assert.match(proefFouten({ omgeving: 'proef' }, false).join(), /verzonnen gegevens/);
+  assert.deepEqual(bevestigingFouten(`proef beta ${BETA}`, BETA, 'proef'), []);
+  assert.ok(bevestigingFouten(`herstel beta ${BETA}`, BETA, 'proef').length);
+  assert.ok(bevestigingFouten(`proef beta ${BETA}`, BETA).length);
+  // De opdracht zelf: een gewone export wordt geweigerd vóór er naar een verbinding wordt gekeken.
+  const r = spawnSync(process.execPath, [EXPORT, 'proef-online', maakExport('geen-proef')], { encoding: 'utf8', input: '', env: { ...process.env, DB_URL: '' } });
+  assert.equal(r.status, 2);
+  assert.match(r.stdout, /alleen een proefexport/);
+  const l = spawnSync(process.execPath, [EXPORT, 'proefexport', path.join(tmp, 'px')], { encoding: 'utf8', input: '', env: { ...process.env, DB_URL: pooler(STAGING) } });
+  assert.equal(l.status, 2);
+  assert.match(l.stdout, /op deze computer/);
+});
+
+test('een nieuw project met de automatische RLS van Supabase telt niet als leeg', () => {
+  const s = { migraties: 0, publiek: 0, privaat: false, pgCron: { beschikbaar: true }, wie: { alleen_lezen: 'on' }, publiekeFuncties: [] };
+  assert.deepEqual(leegFouten(s), []);
+  assert.match(leegFouten({ ...s, publiekeFuncties: ['rls_auto_enable'] }).join(), /automatische RLS/);
+  assert.match(leegFouten({ ...s, publiekeFuncties: ['iets'] }).join(), /functies in public: iets/);
 });
 
 test('herstel-online.ps1: verborgen prompts, niets in argumenten, en alles gewist na afloop', () => {

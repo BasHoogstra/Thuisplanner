@@ -3,6 +3,8 @@
 #
 #   terugzetten:  powershell -NoProfile -ExecutionPolicy Bypass -File .\thuisplanner\supabase\staging\herstel-online.ps1 -Ref <bèta-kenmerk> -ExportMap <map>
 #   met bestanden: ... -MetBestanden   (vraagt ook de service-rolsleutel; alleen als de export bestanden bevat)
+#   proef:         ... -Proef          (bundel V: een proefexport schrijven en vergelijken in een transactie die altijd
+#                                      wordt teruggedraaid; er blijft niets staan. Bevestiging: 'proef beta <kenmerk>')
 #   alleen lezend: ... -Vergelijk      (vergelijkt het bètaproject met de export; schrijft niets)
 #
 # - De session-pooler-URI plak je met [YOUR-PASSWORD] of [YOUR-DATABASE-PASSWORD] erin: daar staat geen geheim in.
@@ -11,7 +13,7 @@
 # - export.mjs controleert vóór er iets geschreven wordt: het kenmerk (alleen bèta, nooit staging of Huisplan), TLS met
 #   supabase-root-ca.crt, dezelfde migraties, een leeg doel, en de getypte bevestiging 'herstel beta <kenmerk>'.
 # - Bij een fout stopt het script meteen. Het voert nooit zelf een tweede poging uit.
-param([Parameter(Mandatory = $true)][string]$Ref, [Parameter(Mandatory = $true)][string]$ExportMap, [switch]$Vergelijk, [switch]$MetBestanden)
+param([Parameter(Mandatory = $true)][string]$Ref, [Parameter(Mandatory = $true)][string]$ExportMap, [switch]$Vergelijk, [switch]$Proef, [switch]$MetBestanden)
 $ErrorActionPreference = 'Stop'
 $hier = Split-Path -Parent $MyInvocation.MyCommand.Path
 $export = Join-Path $hier 'export.mjs'
@@ -30,6 +32,7 @@ function Lees-Geheim([string]$vraag) {
 $script:uitkomst = 0
 
 try {
+  if ($Proef -and ($Vergelijk -or $MetBestanden)) { Stop-Hier '-Proef gaat niet samen met -Vergelijk of -MetBestanden.' }
   Write-Host "`n== 0. De export zelf (controlesommen en tellingen, zonder verbinding)" -ForegroundColor Cyan
   node $export controleer $ExportMap
   if ($LASTEXITCODE -ne 0) { Stop-Hier 'de export is niet in orde. Er is niets uitgevoerd.' }
@@ -56,6 +59,13 @@ try {
       node $export vergelijk-bestanden-online $ExportMap
       if ($LASTEXITCODE -ne 0) { Stop-Hier 'de bestanden zijn niet gelijk aan de export.' }
     }
+    return
+  }
+
+  if ($Proef) {
+    Write-Host "`n== 1. Proef: controles, bevestiging, schrijven, vergelijken en terugdraaien (een transactie)" -ForegroundColor Cyan
+    node $export proef-online $ExportMap
+    if ($LASTEXITCODE -ne 0) { Stop-Hier 'de proef slaagde niet of is geweigerd (zie hierboven).' }
     return
   }
 

@@ -177,10 +177,11 @@ lokale herstel). Vóór er iets geschreven wordt, weigert het:
 Het wachtwoord en de service-rolsleutel gaan alleen via een verborgen prompt; sessies en verversingstokens gaan bewust
 niet mee.
 
-- **Bundel V (proef):** een testexport met alleen verzonnen gegevens, met precies de migraties van de bèta, terugzetten
-  met `herstel-online.ps1`. Daarna `-Vergelijk`. Hier wordt online bewezen wat lokaal niet kan (zie de open punten
-  hieronder). Daarna worden de proefgegevens gewist, en dat is een eigen stap met akkoord. Pas als het doel weer leeg is,
-  laat `herstel-online` bundel VI toe.
+- **Bundel V (proef):** eerst `DB_URL=<lokale stack> node export.mjs proefexport <map>`: een export met alleen verzonnen
+  gegevens (de lokale database verandert niet). Dan `herstel-online.ps1 -Ref <kenmerk> -ExportMap <map> -Proef`, met de
+  bevestiging `proef beta <kenmerk>`: dezelfde controles, hetzelfde schrijven en dezelfde vergelijking als bundel VI, in één
+  transactie die altijd wordt teruggedraaid. Er hoeft dus niets te worden gewist. `-Proef` weigert een echte export en
+  bundel VI weigert een proefexport. Niet gedekt: inloggen met een overgezet account, en bestanden.
 - **Bundel VI (echt):** de verse export van staging (`verbinding.ps1 -Ref <staging> -Export -ExportMap …`, met
   `-MetBestanden` als er bestanden zijn), daarna hetzelfde commando met `-MetBestanden` als de export bestanden bevat,
   en dan `-Vergelijk` en de nacontrole. Verwijder de exportmap daarna.
@@ -189,8 +190,6 @@ Open punten voor bundel V:
 - Mag `postgres` op het gehoste project `session_replication_role = replica` zetten, en in `auth.users` en
   `auth.identities` schrijven?
 - Werkt TLS met `supabase-root-ca.crt` ook op de directe host `db.<kenmerk>.supabase.co`?
-- Hoe maak je de testexport? Voor een lokale stack is er geen exportcommando; de integratietest doet het wel. En hoe wis
-  je de proefgegevens?
 
 ## 5. Checklist B4: geheimen voor de bèta
 
