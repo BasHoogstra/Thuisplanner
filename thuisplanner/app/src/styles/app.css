@@ -1100,6 +1100,34 @@ body:has(.melding) .vandaag-zwevend { visibility: hidden; }
 .raster-nu::before { content: ""; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--fout); }
 .lijst-maand { margin: 12px 2px 4px; font-family: var(--font-kop); font-size: 21px; font-weight: 700; }
 .lijst-meer { width: 100%; margin: 16px 0; }
+/* De doorlopende maand: de dagnamen staan in de vaste kop, de maanden lopen eronder door. */
+.agenda-a .week-titel b { font-family: var(--font-kop); font-size: 21px; white-space: nowrap; }
+@media (max-width: 359px) { .agenda-a .maand-jaar { display: none; } }
+.maand-dagnamen, .maand-rij { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.maand-dagnamen { padding: 4px 0; font-size: 12px; font-weight: 600; text-align: center; color: var(--inkt-2); }
+.maand-eerder { width: 100%; margin: 12px 0 0; }
+.maand-blok h2 { margin: 18px 2px 4px; font-size: 21px; }
+.maand-blok h2.nu { color: var(--accent); }
+.maand-vak {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%; min-height: 56px; padding: 3px 1px 6px;
+  border: 0; border-top: 1px solid var(--lijn); background: none; color: var(--inkt); font: inherit;
+}
+.gestapeld .maand-vak { min-height: 64px; }
+.details .maand-vak { min-height: 92px; }
+.maand-rij > div { display: flex; }
+.vak-nr { display: grid; place-items: center; flex: 0 0 auto; width: 30px; height: 30px; border-radius: 50%; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.maand-vak.verleden .vak-nr { color: var(--inkt-2); font-weight: 500; }
+.maand-vak.vandaag .vak-nr { background: var(--accent); color: var(--accent-inkt); font-weight: 700; }
+.vak-inhoud { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%; min-width: 0; }
+.maand-vak.verleden .vak-balk, .maand-vak.verleden .vak-stip { opacity: .55; }
+.vak-stip { width: 6px; height: 6px; margin-top: 2px; border-radius: 50%; background: var(--inkt-2); }
+.vak-balk { width: calc(100% - 8px); max-width: 64px; height: 4px; border-radius: 2px; }
+.vak-titel, .vak-nog { width: 100%; padding: 0 2px; overflow: hidden; font-size: 12px; line-height: 1.3; text-align: left; white-space: nowrap; }
+.vak-titel { border-radius: 3px; background: color-mix(in srgb, var(--kleur) 18%, transparent); }
+.vak-nog { color: var(--inkt-2); }
+.vak-vakantie { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: color-mix(in srgb, var(--accent) 55%, transparent); }
+.keuze-kop { margin: 12px 2px 6px; }
+
 /* Meerdaags op iPhone en tablet: een smalle kolom, dus de titel over de hele breedte en de naam eronder. */
 @media (max-width: 959px) {
   .raster.meer .week-rij.taak .vink-knop { flex: 0 0 auto; width: 44px; margin-left: -8px; }
@@ -1113,6 +1141,9 @@ body:has(.melding) .vandaag-zwevend { visibility: hidden; }
 @media (min-width: 960px) {
   .scherm.scherm-breed.agenda-a.smal { max-width: 680px; }
   .agenda-a .agenda-lijst { display: block; }
+  .agenda-a .agenda-kop.met-strip { position: sticky; top: 0; z-index: 12; background: var(--bg); padding-bottom: 4px; }
+  .details .maand-vak { min-height: 112px; padding-left: 4px; padding-right: 4px; }
+  .vak-titel { padding: 0 5px; text-overflow: ellipsis; }
 }
 
 /* Detailvenster: "Alles bewerken" en "Verwijderen" altijd onderaan in beeld, even groot. */

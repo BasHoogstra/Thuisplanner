@@ -86,6 +86,58 @@ test('het filter zit achter één knop, die de keuze noemt', async ({ page }) =>
   await expect(page.getByRole('button', { name: /^Voetbal, 13:00/ })).toBeVisible();
 });
 
+const maandKop = (p: Page) => p.locator('.agenda-kop .week-titel');
+
+test('Maand: de maanden lopen door en de kop volgt; pijlen, Vandaag en eerdere maanden', async ({ page }) => {
+  await expect(maandKop(page)).toContainText('Oktober 2026');
+  const boven = async (naam: string) => (await page.getByRole('region', { name: naam }).boundingBox())!.y - (await page.locator('.agenda-kop').evaluate(e => e.getBoundingClientRect().bottom));
+  expect(Math.abs(await boven('Oktober 2026'))).toBeLessThanOrEqual(2);
+  await page.getByRole('button', { name: 'Volgende maand' }).click();
+  await expect(maandKop(page)).toContainText('November 2026');
+  // Ver doorscrollen: er komen vanzelf maanden bij.
+  for (let i = 0; i < 4; i++) { await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight)); await page.waitForTimeout(150); }
+  await expect(page.getByRole('region', { name: 'Oktober 2027' })).toBeAttached();
+  await page.getByRole('button', { name: /^Naar vandaag/ }).click();
+  await expect(maandKop(page)).toContainText('Oktober 2026');
+  await expect(page.getByRole('button', { name: /^Naar vandaag/ })).toHaveCount(0);
+  // Eerdere maanden komen erboven; wat je zag blijft op zijn plek.
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const juli = page.getByRole('region', { name: 'Juli 2026' });
+  const y = (await juli.boundingBox())!.y;
+  await page.getByRole('button', { name: 'Eerdere maanden' }).click();
+  await expect(page.getByRole('region', { name: 'Januari 2026' })).toBeAttached();
+  expect(Math.abs((await juli.boundingBox())!.y - y)).toBeLessThanOrEqual(2);
+  await geenHorizontaleScroll(page);
+});
+
+test('Maand: vier dichtheden; een tik op een dag opent die dag en terug brengt je in dezelfde maand', async ({ page }) => {
+  const vak = page.getByRole('region', { name: 'Oktober 2026' }).getByRole('button', { name: /^zaterdag 10 oktober \(vandaag\): 4 afspraken, 3 taken$/ });
+  const kiesMaand = async (naam: string) => {
+    await page.getByRole('button', { name: /^Weergave: / }).click();
+    await page.getByRole('dialog', { name: 'Weergave' }).getByRole('button', { name: new RegExp(`^${naam}`) }).click();
+  };
+  await kiesMaand('Compact');
+  await expect(vak.locator('.vak-stip')).toHaveCount(1);
+  await kiesMaand('Gestapeld');
+  await expect(vak.locator('.vak-balk')).toHaveCount(5);   // vier afspraken en één grijs balkje voor de taken
+  await kiesMaand('Details');
+  await expect(vak.locator('.vak-titel')).toHaveText(['Zwemles', 'Voetbal', 'Bezet']);
+  await expect(vak.locator('.vak-nog')).toHaveText(['+1', '○ 3']);
+  for (const b of await page.getByRole('region', { name: 'Oktober 2026' }).getByRole('button').all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await page.getByRole('button', { name: 'Volgende maand' }).click();
+  await page.getByRole('button', { name: /^zaterdag 7 november:/ }).click();
+  await expect(page.getByRole('button', { name: 'Weergave: Dag' })).toBeVisible();
+  await page.getByRole('button', { name: 'Terug naar de maand November' }).click();
+  await expect(maandKop(page)).toContainText('November 2026');
+  if (!isDesktop(page)) {
+    await kiesMaand('Met de dag eronder');
+    await page.getByRole('cell').getByRole('button', { name: /^zaterdag 14 november/ }).click();
+    await expect(page.getByRole('region', { name: 'zaterdag 14 november' })).toContainText('Zwemles');
+    await expect(page.getByRole('button', { name: 'Weergave: Maand' })).toBeVisible();
+  }
+  await geenHorizontaleScroll(page);
+});
+
 test('zonder ?agenda=a blijft B de Agenda', async ({ page }) => {
   await page.goto('./?nu=2026-10-10T11:20');
   await page.getByRole('navigation', { name: 'Hoofdnavigatie' }).getByRole('link', { name: 'Agenda' }).click();
