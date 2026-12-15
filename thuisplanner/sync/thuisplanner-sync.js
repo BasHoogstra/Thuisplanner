@@ -770,15 +770,9 @@ export function maakSync({ supabase, huishoudenId, opWijziging = () => {}, vangn
     try { r = await uitvoeren(); } catch (e) { r = { error: { onzeker: true, message: String(e?.message || e) } }; }
     if (laag) laag.tot = ++klok;   // het antwoord is binnen: een ronde die hierna begint, toont wat de server heeft
     if (!geldig(g)) { if (laag) lagen.delete(laag); return { ok: false, vervallen: true }; }
-    if (r.verwijderd) {
-      // Niet geslaagd, maar ook geen fout om te tonen: de app voegt het onder een nieuwe UUID toe.
-      if (laag) lagen.delete(laag);
-      if (terugdraaien) zet(terugdraaien(toestand));
-      vernieuw();
-      return { ok: false, verwijderd: true };
-    }
-    if (r.error || r.conflict) {
-      const melding = r.conflict ? { soort: 'conflict', tekst: MELDINGEN.conflict }
+    if (r.error || r.conflict || r.verwijderd) {
+      // Verwijderd (voegRijToe): niet geslaagd, maar geen fout om te tonen; de app voegt het onder een nieuwe UUID toe.
+      const melding = r.verwijderd ? null : r.conflict ? { soort: 'conflict', tekst: MELDINGEN.conflict }
         : nietGevonden && r.error?.code === 'P0002' ? { soort: 'weg', tekst: nietGevonden } : meldingVoor(foutVan(r));
       if (r.conflict && laag) {
         // Iemand anders wijzigde dit net (bijvoorbeeld de partner vinkte dezelfde boodschap al af). Niet eerst terug naar de
@@ -792,7 +786,7 @@ export function maakSync({ supabase, huishoudenId, opWijziging = () => {}, vangn
       if (terugdraaien) zet(terugdraaien(toestand));
       zet({ melding });
       vernieuw();
-      return { ok: false, melding };
+      return r.verwijderd ? { ok: false, verwijderd: true } : { ok: false, melding };
     }
     zet({ melding: null });
     vernieuw();
