@@ -74,7 +74,9 @@ Zo kan stap 4 later zonder herbouw volgen.
   - Er is **geen automatische wachtrij**: wat de server niet heeft, wordt pas opnieuw verstuurd als de gebruiker dat vraagt (bouwplan: zonder verbinding niet schrijven). Is het toestel aantoonbaar offline (`navigator.onLine === false`), dan wordt niets verstuurd en zegt de melding dat het niet is opgeslagen.
   - **Wijzigen, afvinken en verwijderen** van boodschappen en taken gebeuren met `... where id = x and version = v`. Raakt dat 0 rijen, dan is er een **conflict**: de module zet een melding, haalt de nieuwste stand op, en er gaat niets verloren.
   - **Afspraken** gaan via `save_event` en `delete_event`; `PT409` (HTTP 409) betekent conflict.
-  - **Mislukt een wijziging** (of is de uitkomst onbekend), dan draait de module alleen haar eigen optimistische wijziging terug, op de huidige stand. Ze zet nooit een oude momentopname terug. Bij een onbekende uitkomst zegt de melding dat het niet zeker is; de volgende ophaalronde laat zien wat er echt staat. Een gewijzigde rij wordt niet automatisch opnieuw verstuurd (de versie zou dan al verouderd zijn).
+  - **Eigen wijzigingen blijven boven op een oudere ophaalronde liggen** (werkpakket A, 13 december 2026, §12): een ronde die begon vóórdat de server een eigen wijziging had, vervangt die optimistische stand niet meer. Pas een ronde die begon nadat het antwoord binnen was, bepaalt de stand.
+  - **Conflict:** de module draait niet eerst terug naar de eigen oude stand, maar laat de volgende ophaalronde de nieuwste versie tonen. Mislukt die ronde, dan draait ze alsnog alleen de eigen wijziging terug.
+  - **Mislukt een wijziging op een andere manier** (of is de uitkomst onbekend), dan draait de module alleen haar eigen optimistische wijziging terug, op de huidige stand. Ze zet nooit een oude momentopname terug. Bij een onbekende uitkomst zegt de melding dat het niet zeker is; de volgende ophaalronde laat zien wat er echt staat. Een gewijzigde rij wordt niet automatisch opnieuw verstuurd (de versie zou dan al verouderd zijn).
   - supabase-js herhaalt een mislukte GET zelf (tot drie keer); schrijfverzoeken (POST/PATCH) niet.
 - **Toegang weg** (vertrek, archiveren, huishouden verwijderd):
   - de ophaalronde ziet geen lidmaatschap meer;
@@ -497,3 +499,26 @@ Geen databasemigratie; de module gebruikt alleen wat V1.1 heeft.
 
 **Tests:** `tests/integratie/vakanties-sync.test.mjs` (V1–V9) en `tests/integratie/vakanties-sync-tegenproeven.mjs`
 (9 sabotages, elk gevangen). Resultaten: `docs/thuisplanner-vakanties.md` §14.9.
+
+## 12. Afgevinkte boodschap verschijnt kort opnieuw (werkpakket A, 13 december 2026)
+
+**Wat Bas en Sanne zagen:** een boodschap die net was afgevinkt, stond heel even weer op de lijst en verdween daarna pas.
+
+**Oorzaak:** `vernieuw()` verving de lijsten altijd door wat de server teruggaf. Begon een ophaalronde vóórdat de server het
+vinkje had (door een seintje, het vangnet van 30 s, een eerdere eigen wijziging of een wijziging van de partner) en kwam het
+antwoord pas ná het afvinken binnen, dan overschreef de oude serverrij de optimistische stand: de boodschap stond weer open.
+De extra ronde die het afvinken zelf aanvroeg, zette hem daarna weer goed. Dat gebeurt vooral bij snel achter elkaar
+afvinken in de winkel en op een trage verbinding. Een tweede, kleinere oorzaak: bij een conflict (de partner vinkte dezelfde
+boodschap net af) draaide de module eerst terug naar de eigen oude stand, met hetzelfde effect.
+
+**Oplossing (`thuisplanner/sync/thuisplanner-sync.js`):** elke optimistische wijziging is een *laag* met een klokstand. Elke
+ophaalronde noteert bij de start de klok; bij binnenkomst gaan alle lagen die die ronde nog niet kon zien er weer overheen.
+Een laag vervalt zodra een ronde landt die begon nadat het antwoord van de server binnen was; dan geldt weer gewoon de
+server, ook als iemand anders het intussen bewust terugzette. Bij een conflict blijft de laag liggen tot die volgende ronde;
+lukt die niet, dan wordt alleen de eigen wijziging teruggedraaid. Andere fouten en een onbekende uitkomst werken als
+voorheen (direct terugdraaien, B1d). Dit geldt voor alle optimistische wijzigingen (ook taken, vakanties, pakitems), niet
+alleen voor boodschappen. Geen databasewijziging.
+
+**Tests:** `thuisplanner/app/tests/boodschappen-afvinken-sync.test.ts` (13 tests, met een nagebootste server zonder
+netwerk): normaal gebruik, een vertraagde verbinding, offline en beide partners tegelijk. Op de oude code faalden er 6, alle
+met "verscheen opnieuw op de lijst".

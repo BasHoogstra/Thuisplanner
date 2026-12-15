@@ -1,5 +1,5 @@
 {
-  "_uitleg": "De online omgevingen van Thuisplanner (geen geheimen; die staan alleen in Supabase, Cloudflare en Lettermint). supabaseRef: het projectkenmerk van het Thuisplanner-project van die omgeving (organisatie Thuisplanner, nooit Huisplan). De scripts en de stagingbuild weigeren een kenmerk dat hier niet precies bij de omgeving staat, en een omgeving zonder vastgelegd kenmerk. De bèta krijgt een eigen, nieuw project (bouwverslag §6, vaste keuze van 17 oktober 2026); tot dat project bestaat, staat het kenmerk op null en is de bèta dus geblokkeerd.",
+  "_uitleg": "De online omgevingen van Thuisplanner (geen geheimen; die staan alleen in Supabase, Cloudflare en Lettermint). supabaseRef: het projectkenmerk van het Thuisplanner-project van die omgeving (organisatie Thuisplanner of Thuisplanner Beta, nooit Huisplan). De scripts en de stagingbuild weigeren een kenmerk dat hier niet precies bij de omgeving staat, en een omgeving zonder vastgelegd kenmerk. De bèta heeft een eigen project (bouwverslag §6, vaste keuze van 17 oktober 2026), in de organisatie Thuisplanner Beta; vastgelegd op 15 december 2026. Productie staat op null en is dus geblokkeerd.",
   "staging": {
     "doel": "intern testen (de eigenaar en zijn partner, achter Cloudflare Access)",
     "supabaseRef": "mcyjpnnjqxlqfwqhkqrl",
@@ -11,7 +11,7 @@
   },
   "beta": {
     "doel": "externe testers, op uitnodiging",
-    "supabaseRef": null,
+    "supabaseRef": "rnywcmackcsutazdklmw",
     "pagesProject": "thuisplanner-app",
     "appUrl": "https://app.mijnthuisplanner.nl/",
     "toegang": "code-inlog-en-testpoort",

@@ -35,13 +35,16 @@ function bouw(modus: string, vars: Record<string, string>) {
 }
 const project = (ref: string) => ({ VITE_SUPABASE_URL: `https://${ref}.supabase.co`, VITE_SUPABASE_ANON_KEY: jwt({ role: 'anon', ref }) });
 
-test('npm run build:beta: zolang beta.supabaseRef null is, stopt het kenmerkscript met een duidelijke melding', () => {
-  expect(OMGEVINGEN.beta.supabaseRef).toBeNull();
+test('npm run build:beta: met het stagingproject of een onbekend project stopt het kenmerkscript met een duidelijke melding', () => {
+  // Geldt zonder vastgelegd bètakenmerk (null) en ook zodra het in omgevingen.json staat.
+  const melding = OMGEVINGEN.beta.supabaseRef === null
+    ? { [STAGING_REF]: 'beta.supabaseRef', [NEP_REF]: 'beta.supabaseRef' }
+    : { [STAGING_REF]: 'hoort bij de omgeving staging', [NEP_REF]: 'vastgelegde project van de bèta' };
   for (const ref of [STAGING_REF, NEP_REF]) {
     const r = draai(['scripts/staging-kenmerk.mjs', 'beta'], project(ref));
     expect(r.status).toBe(1);
     expect(r.stderr).toContain('Bètabuild geweigerd');
-    expect(r.stderr).toContain('beta.supabaseRef');
+    expect(r.stderr).toContain(melding[ref]);
   }
 });
 

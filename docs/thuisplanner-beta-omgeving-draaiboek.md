@@ -160,6 +160,37 @@ Nooit een wachtwoord of sleutel.
 Daarna komen de handelingen 6–12 uit §2.5: de app uitrollen, de Access-poort (V7), back-ups en herstel (V9), de
 verhuizing van Bas en Sanne, en de korte reeks van "Eén keer inloggen".
 
+### 4a. De verhuizing: online terugzetten in de bèta (F-2)
+
+`staging/herstel-online.ps1 -Ref <bèta-kenmerk> -ExportMap <map> [-MetBestanden] [-Vergelijk]` zet een export uit
+`verbinding.ps1 -Export` terug in het bètaproject (`export.mjs herstel-online`, met dezelfde terugzetlogica als het
+lokale herstel). Vóór er iets geschreven wordt, weigert het:
+- elk ander project dan `beta.supabaseRef` (staging, productie, Huisplan, een onbekend kenmerk; nu dus alles, want het
+  kenmerk staat op `null`);
+- andere migraties of een andere schemavorm dan in het manifest;
+- een doel dat niet leeg is: alle tabellen uit de export, `auth.users`, `auth.identities` en de bucket `documenten`. Alleen
+  de vier instellingentabellen die de migraties zelf vullen (`private.instellingen`, `k1_grenzen`, `k1_verzending`,
+  `uitnodigingsmail_grenzen`) mogen hun ene rij hebben. Die rij wordt vervangen door die van de export, dus ná het
+  terugzetten staan de schakelaars en grenzen van staging in de bèta: controleer ze met de nacontrole (B7/B8);
+- zonder de getypte bevestiging `herstel beta <kenmerk>`.
+
+Het wachtwoord en de service-rolsleutel gaan alleen via een verborgen prompt; sessies en verversingstokens gaan bewust
+niet mee.
+
+- **Bundel V (proef):** eerst `DB_URL=<lokale stack> node export.mjs proefexport <map>`: een export met alleen verzonnen
+  gegevens (de lokale database verandert niet). Dan `herstel-online.ps1 -Ref <kenmerk> -ExportMap <map> -Proef`, met de
+  bevestiging `proef beta <kenmerk>`: dezelfde controles, hetzelfde schrijven en dezelfde vergelijking als bundel VI, in één
+  transactie die altijd wordt teruggedraaid. Er hoeft dus niets te worden gewist. `-Proef` weigert een echte export en
+  bundel VI weigert een proefexport. Niet gedekt: inloggen met een overgezet account, en bestanden.
+- **Bundel VI (echt):** de verse export van staging (`verbinding.ps1 -Ref <staging> -Export -ExportMap …`, met
+  `-MetBestanden` als er bestanden zijn), daarna hetzelfde commando met `-MetBestanden` als de export bestanden bevat,
+  en dan `-Vergelijk` en de nacontrole. Verwijder de exportmap daarna.
+
+Open punten voor bundel V:
+- Mag `postgres` op het gehoste project `session_replication_role = replica` zetten, en in `auth.users` en
+  `auth.identities` schrijven?
+- Werkt TLS met `supabase-root-ca.crt` ook op de directe host `db.<kenmerk>.supabase.co`?
+
 ## 5. Checklist B4: geheimen voor de bèta
 
 Elke waarde is **nieuw en anders dan op staging**. Je maakt elke willekeurige waarde met het commando uit

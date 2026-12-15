@@ -87,7 +87,11 @@
   const db = { doc: docRef, collection: (c) => colRef(c) };
   /* Testhulp: de regie (of een andere kijker) wijzigt een document buiten de pagina om. */
   window.__zetDoc = (pad, data) => { store.set(pad, samenvoegen(store.get(pad) || {}, data)); melding(pad); };
-  const assets = { upload: async (f) => { const id = "a" + ++teller; writes.push({ op: "upload", naam: f.name }); return { id, url: "/_blob/" + id, contentType: f.type }; } };
+  /* `uploadWacht`: elke upload wacht tot de test window.__laatUploadsGaan() aanroept (een trage verbinding). */
+  const uploadWachters = [];
+  window.__laatUploadsGaan = () => { while (uploadWachters.length) uploadWachters.shift()(); };
+  window.__uploadsWachtend = () => uploadWachters.length;
+  const assets = { upload: async (f) => { if (opties.uploadWacht) await new Promise((r) => uploadWachters.push(r)); const id = "a" + ++teller; writes.push({ op: "upload", naam: f.name }); return { id, url: "/_blob/" + id, contentType: f.type }; } };
   const user = { isOwner: async () => opties.eigenaar !== false, canEdit: async () => true };
   /* Projectassistent: een vast testantwoord; elke vraag komt in window.__samples. `geenSample` = niet beschikbaar,
      `sampleFout` = de aanroep wordt geweigerd met deze code. */
@@ -95,7 +99,12 @@
   const sample = async (invoer, opts = {}) => {
     samples.push(kopie(invoer));
     if (opties.sampleFout) throw Object.assign(new Error(opties.sampleFout), { code: opties.sampleFout });
-    const text = "Testantwoord van de assistent.";
+    /* `sampleHulpmiddel` = {name, input}: de nagebootste Claude roept dat hulpmiddel van de pagina aan.
+       `sampleAntwoord` = eigen antwoordtekst; `sampleZonderHulpmiddelen` = een aanroep met tools wordt geweigerd. */
+    if (opties.sampleZonderHulpmiddelen && opts.tools) throw Object.assign(new Error("tools"), { code: "tools_unavailable" });
+    if (opties.sampleHulpmiddel && opts.tools) { const h = opts.tools.find((x) => x.name === opties.sampleHulpmiddel.name); if (h) await h.execute(opties.sampleHulpmiddel.input || {}); }
+    window.__sampleOpties = (window.__sampleOpties || []).concat([{ tools: (opts.tools || []).map((x) => x.name), cache: opts.cache }]);
+    const text = opties.sampleAntwoord || "Testantwoord van de assistent.";
     opts.onText?.({ text, delta: text });
     return { text, truncated: false };
   };

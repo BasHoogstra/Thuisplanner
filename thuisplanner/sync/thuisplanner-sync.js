@@ -324,6 +324,23 @@ export function maakSync({ supabase, huishoudenId, opWijziging = () => {}, vangn
 
   // Hoort een antwoord nog bij de huidige generatie? Zo niet, dan negeren: niets in de cache, niets melden.
   const geldig = g => levend && g === generatie;
+
+  // ---- eigen wijzigingen boven op een ophaalronde ------------------------------------------------
+  // Een ophaalronde die begon vóórdat de server een eigen wijziging had (een seintje, het vangnet, een eerdere eigen
+  // wijziging of een wijziging van een ander lid), kan pas ná die wijziging binnenkomen. Zonder meer zou de oude serverrij
+  // dan de optimistische stand vervangen: een net afgevinkte boodschap staat even weer op de lijst en verdwijnt pas bij de
+  // volgende ronde (werkpakket A, 13 december 2026). Daarom blijft elke optimistische wijziging een laag die over elke
+  // binnenkomende ronde wordt gelegd, tot een ronde landt die pas begon nadat de server antwoordde.
+  //   tot: Infinity zolang de wijziging onderweg is; daarna de klokstand van het antwoord. Een ronde met een latere
+  //   startstand heeft de wijziging gezien (of wat iemand daarna deed): dan valt de laag weg en geldt de server.
+  let klok = 0;
+  const lagen = new Set();   // { f: optimistisch, g: generatie, tot }
+  function metLagen(delta, start) {
+    for (const l of lagen) if (l.g !== generatie || l.tot < start) lagen.delete(l);
+    let uit = delta;
+    for (const l of lagen) uit = { ...uit, ...l.f({ ...toestand, ...uit }) };
+    return uit;
+  }
   const zet = (delta) => {
     if (!levend) return;
     toestand = { ...toestand, ...delta };
@@ -575,6 +592,7 @@ export function maakSync({ supabase, huishoudenId, opWijziging = () => {}, vangn
       do {
         nogmaals = false;
         verwerkt.rondes++;
+        const start = ++klok;   // wat de server vóór dit moment bevestigde, zit in deze ronde (zie lagen)
         if (toestand.status !== STATUS.OFFLINE) zet({ status: toestand.lid ? STATUS.SYNCHRONISEREN : STATUS.LADEN });
         let r;
         try {
@@ -609,10 +627,11 @@ export function maakSync({ supabase, huishoudenId, opWijziging = () => {}, vangn
           vakanties: r.vakanties, pakitems: r.pakitems, paklijsten: r.paklijsten }, r.bevestigd);
         // Verbonden = gegevens actueel én het kanaal luistert. Kanaal nog niet open: bij de eerste ronde
         // nog "laden", daarna "offline" (er komen dan geen seintjes binnen).
-        zet({ lid: r.lid, leden: r.leden, uitzonderingen: r.uitzonderingen, vakantieKoppelingen: r.vakantieKoppelingen, ...lijsten,
+        // Eigen wijzigingen die deze ronde mogelijk nog niet zag, gaan er weer overheen (zie lagen).
+        zet({ ...metLagen({ lid: r.lid, leden: r.leden, uitzonderingen: r.uitzonderingen, vakantieKoppelingen: r.vakantieKoppelingen, ...lijsten,
               ...(spullen ? { spullen: r.spullen, documenten: r.documenten, documentKoppelingen: r.documentKoppelingen } : {}),
               ...(plannen ? { plannen: r.plannen, planOnderdelen: r.planOnderdelen } : {}),
-              ...(evenementen ? { evenementen: r.evenementen, evenementLijsten: r.evenementLijsten, evenementItems: r.evenementItems } : {}),
+              ...(evenementen ? { evenementen: r.evenementen, evenementLijsten: r.evenementLijsten, evenementItems: r.evenementItems } : {}) }, start),
               status: kanaalOpen() ? STATUS.VERBONDEN : (kanaal ? STATUS.OFFLINE : STATUS.LADEN),
               // De database is bij (de migratie staat er nu): de melding "wordt bijgewerkt" verdwijnt vanzelf.
               ...(toestand.melding?.soort === 'bijwerken' ? { melding: null } : {}),
@@ -721,6 +740,7 @@ export function maakSync({ supabase, huishoudenId, opWijziging = () => {}, vangn
     globalThis.removeEventListener?.('offline', opOffline);
     bezig = null; nogmaals = false; kanaalNaam = null;
     bekend.clear();
+    lagen.clear();
     geopend.clear();
     metOpslag();
     toestand = { status, melding, laatstOpgehaald: null, opslagDuurzaam: toestand.opslagDuurzaam, bewaardOpToestel: openstaand.size, ...leeg() };
@@ -774,14 +794,27 @@ export function maakSync({ supabase, huishoudenId, opWijziging = () => {}, vangn
       return { ok: false, melding };
     }
     const g = generatie;
+    // De optimistische wijziging blijft ook over ophaalrondes liggen die haar nog niet zagen (zie lagen).
+    const laag = optimistisch ? { f: optimistisch, g, tot: Infinity } : null;
+    if (laag) lagen.add(laag);
     if (optimistisch) zet(optimistisch(toestand));
     let r;
     try { r = await uitvoeren(); } catch (e) { r = { error: { onzeker: true, message: String(e?.message || e) } }; }
-    if (!geldig(g)) return { ok: false, vervallen: true };
+    if (laag) laag.tot = ++klok;   // het antwoord is binnen: een ronde die hierna begint, toont wat de server heeft
+    if (!geldig(g)) { if (laag) lagen.delete(laag); return { ok: false, vervallen: true }; }
     if (r.error || r.conflict) {
-      if (terugdraaien) zet(terugdraaien(toestand));
       const melding = r.conflict ? { soort: 'conflict', tekst: MELDINGEN.conflict }
         : nietGevonden && r.error?.code === 'P0002' ? { soort: 'weg', tekst: nietGevonden } : meldingVoor(foutVan(r));
+      if (r.conflict && laag) {
+        // Iemand anders wijzigde dit net (bijvoorbeeld de partner vinkte dezelfde boodschap al af). Niet eerst terug naar de
+        // eigen oude stand, want dan staat die boodschap even weer op de lijst: de volgende ronde toont de nieuwste versie en
+        // laat de laag vallen. Lukt die ronde niet, dan alsnog alleen de eigen wijziging terugdraaien.
+        zet({ melding });
+        void vernieuw().then(() => { if (lagen.delete(laag) && geldig(g) && terugdraaien) zet(terugdraaien(toestand)); });
+        return { ok: false, melding };
+      }
+      if (laag) lagen.delete(laag);
+      if (terugdraaien) zet(terugdraaien(toestand));
       zet({ melding });
       vernieuw();
       return { ok: false, melding };
