@@ -1,12 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
-import { kiesFilter } from './hulp-agenda';
+import { kiesFilter, kiesWeergave, weergaveIs, filterIs } from './hulp-agenda';
 
 // Agenda, stap 1 (docs/thuisplanner-agenda.md): visuele rust. Geen woordbreuk (A12), de lidkleur in een streepje of
 // rondje in plaats van een extra stip (A6), een rustige maand zonder legenda (A5) en informatieve tekst met genoeg
 // contrast. Vaste demo-klok: zaterdag 10 oktober 2026, 11:20.
 const START = './?nu=2026-10-10T11:20';
 const isDesktop = (p: Page) => (p.viewportSize()?.width ?? 0) >= 960;
-const weergave = (p: Page, naam: 'Dag' | 'Week' | 'Maand') => p.getByRole('tab', { name: naam, exact: true }).click();
+const weergave = kiesWeergave;
 
 /** Woorden die over twee regels zijn verdeeld (midden in het woord afgebroken), alleen in zichtbare tekst. */
 async function gebrokenWoorden(p: Page): Promise<string[]> {
@@ -83,7 +83,7 @@ test.beforeEach(async ({ page }) => {
 test('geen woord breekt midden in het woord af, in Week, Dag en Maand (A12)', async ({ page }) => {
   for (const w of ['Week', 'Dag', 'Maand'] as const) {
     await weergave(page, w);
-    await expect(page.getByRole('tab', { name: w, exact: true })).toHaveAttribute('aria-selected', 'true');
+    await weergaveIs(page, w);
     expect(await gebrokenWoorden(page), `afgebroken woorden in ${w}`).toEqual([]);
     await geenHorizontaleScroll(page);
   }
@@ -285,7 +285,7 @@ test('Zonder datum: afvinken gaat naar een eigen ingeklapte groep afgerond; de t
   await expect(zdKnop(page)).toHaveText('Zonder datum · 2 open · 9 uit plannen');
 });
 
-// ---------- Stap 4: de weekstrip (A2), de rest van de week (A3) en de filterknop op mobiel (A6) ----------
+// ---------- Stap 4: de weekstrip (A2), de rest van de week (A3) en het filter (A6) ----------
 const strip = (p: Page) => p.getByRole('group', { name: 'Kies een dag' });
 const stripDag = (p: Page, dag: string) => strip(p).getByRole('button', { name: new RegExp(`^${dag}(, vandaag)?:`) });
 
@@ -358,33 +358,54 @@ test('iPhone en tablet: rest van de week, één regel per dag; een tik kiest die
   }
 });
 
-test('filter op iPhone en tablet achter één knop; alle leden zichtbaar; kiezen sluit het paneel; laptop toont de keuzes (A6)', async ({ page }) => {
+test('gezinsfilter: één tik, ook "Kinderen"; nog een tik zet het uit (A6, K4, O7)', async ({ page }) => {
   await weergave(page, 'Week');
-  const knop = page.getByRole('button', { name: /^Wiens agenda/ });
   const groep = page.getByRole('group', { name: 'Wiens agenda' });
-  if (isDesktop(page)) {
-    await expect(knop).toHaveCount(0);
-    await expect(groep.getByRole('button')).toHaveCount(5);
-    return;
-  }
-  await expect(groep).toHaveCount(0);
-  await expect(knop).toHaveAccessibleName('Wiens agenda: Iedereen');
-  await expect(knop).toHaveAttribute('aria-expanded', 'false');
-  expect((await knop.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  await knop.click();
-  await expect(knop).toHaveAttribute('aria-expanded', 'true');
-  await expect(groep.getByRole('button')).toHaveCount(5);
-  const breedte = page.viewportSize()!.width;
-  for (const b of await groep.getByRole('button').all()) expect((await b.boundingBox())!.x + (await b.boundingBox())!.width).toBeLessThanOrEqual(breedte);
-  await groep.getByRole('button', { name: 'Lotte', exact: true }).click();
-  await expect(groep).toHaveCount(0);
-  await expect(knop).toHaveAccessibleName('Wiens agenda: Lotte');
-  const c = await laagsteContrast(page, '.filter-knop');   // met een gekozen lid staat er een naam in de knop
+  await expect(groep.getByRole('button')).toHaveText(['Iedereen', 'Kinderen', 'Eva', 'Thomas', 'Lotte', 'Daan']);
+  await filterIs(page, 'Iedereen');
+  const vandaag = page.getByRole('region', { name: 'zaterdag 10 oktober, vandaag' });
+  await kiesFilter(page, 'Lotte');
+  await expect(vandaag).not.toContainText('Zwemles');
+  await expect(vandaag).toContainText('Voetbal');
+  await kiesFilter(page, 'Kinderen');
+  await expect(vandaag).toContainText('Zwemles');            // Daan
+  await expect(vandaag).toContainText('Voetbal');            // Lotte
+  await expect(vandaag).toContainText('Pizza bakken');       // voor iedereen
+  await expect(vandaag).not.toContainText('Bezet');          // Thomas
+  const c = await laagsteContrast(page, '.filter-rij .keuze');
   expect(c!.waarde).toBeGreaterThanOrEqual(4.5);
-  await expect(page.getByRole('region', { name: 'zaterdag 10 oktober, vandaag' })).not.toContainText('Zwemles');
-  await expect(page.getByRole('region', { name: 'zaterdag 10 oktober, vandaag' })).toContainText('Voetbal');
-  await kiesFilter(page, 'Iedereen');
-  await expect(knop).toHaveAccessibleName('Wiens agenda: Iedereen');
-  await expect(page.getByRole('region', { name: 'zaterdag 10 oktober, vandaag' })).toContainText('Zwemles');
+  await groep.getByRole('button', { name: 'Kinderen' }).click();
+  await filterIs(page, 'Iedereen');
+  await expect(vandaag).toContainText('Bezet');
   await geenHorizontaleScroll(page);
+});
+
+test('iPhone en tablet: kop met één weergaveknop; "Vandaag" zweeft binnen duimbereik als vandaag niet in beeld is (K1)', async ({ page }) => {
+  if (isDesktop(page)) { await expect(page.getByRole('tab')).toHaveCount(4); return; }
+  await expect(page.getByRole('tab')).toHaveCount(0);
+  const knop = page.getByRole('button', { name: 'Weergave: Week' });
+  await knop.click();
+  const keuze = page.getByRole('dialog', { name: 'Weergave' });
+  await expect(keuze.getByRole('button', { name: /^Week/ })).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
+  await expect(keuze).toHaveCount(0);
+  await expect(knop).toBeFocused();
+  // Tikvlakken in de kop: minstens 44 px hoog.
+  for (const b of await page.locator('.agenda-titelrij button').all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  // Buiten het knopje zelf, maar binnen de 44 px, is een filter ook raak.
+  const eva = page.getByRole('group', { name: 'Wiens agenda' }).getByRole('button', { name: 'Eva', exact: true });
+  const v = (await eva.boundingBox())!;
+  await page.mouse.click(v.x + v.width / 2, v.y - 4);
+  await filterIs(page, 'Eva');
+  await kiesFilter(page, 'Iedereen');
+  const vandaag = page.getByRole('button', { name: 'Naar vandaag, zaterdag 10 oktober' });
+  await expect(vandaag).toHaveCount(0);
+  await page.getByRole('button', { name: 'Volgende week' }).click();
+  await expect(vandaag).toHaveText('Vandaag · za 10');
+  const [b, nav] = [(await vandaag.boundingBox())!, (await page.getByRole('navigation', { name: 'Hoofdnavigatie' }).boundingBox())!];
+  expect(b.height).toBeGreaterThanOrEqual(44);
+  expect(b.y + b.height, 'de knop staat boven de tabbalk').toBeLessThanOrEqual(nav.y);
+  await vandaag.click();
+  await expect(vandaag).toHaveCount(0);
+  await expect(page.getByText('5 – 11 oktober · week 41')).toBeVisible();
 });

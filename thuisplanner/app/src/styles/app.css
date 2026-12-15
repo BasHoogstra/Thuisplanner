@@ -460,17 +460,12 @@ a.rij-knop { text-decoration: none; }   /* Meer → Feedback of hulp: een link d
 
 /* ---------- KG-4: dag, maand, filter, herhaling ---------- */
 .agenda-kop h1 { margin-bottom: 12px; }
-/* Agenda (stap 4b, A6): op iPhone en tablet staat het gezinsfilter achter één knop naast de titel. */
 .agenda-titelrij { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .agenda-titelrij h1 { min-width: 0; }
-.keuze.klein.filter-knop { gap: 6px; min-height: 44px; margin-bottom: 12px; }
-.filter-pijl { transform: rotate(90deg); transition: transform .15s; color: var(--inkt-2); }
-.filter-knop[aria-expanded="true"] .filter-pijl { transform: rotate(-90deg); }
 .agenda-balk { display: flex; flex-direction: column; gap: 10px; }
 .segment.klein { max-width: 320px; }
 .segment.twee { grid-template-columns: repeat(2, 1fr); margin: 12px 0 4px; }
 .segment.klein .segment-knop { min-height: 36px; font-size: 14px; }
-/* Filter: op iPhone en tablet het uitgeklapte paneel onder de knop, alle leden zichtbaar (geen schuiven opzij). */
 .filter-rij { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 2px 0; }
 .filter-rij .keuze.klein { min-height: 40px; }
 .keuze.klein { flex: 0 0 auto; min-height: 34px; padding: 0 12px; font-size: 14px; }
@@ -1005,7 +1000,7 @@ body.geen-scroll .melding-plek { opacity: 0; clip-path: inset(50%); }
 .verder .vooruit-wat { display: block; color: var(--inkt-2); }
 .verder .vakantie-kaart { margin-top: 24px; }
 
-/* Agenda: de periode met pijlen en het filter in één rij; de vier weergaven op één regel, met "Vandaag" ernaast. */
+/* Agenda: de periode met pijlen en de weergaveknop in één rij (laptop: de vier weergaven op een eigen regel). */
 .agenda-kop { padding-top: 12px; }
 .agenda-titelrij { align-items: center; gap: 8px; }
 .agenda-titelrij > .week-titel, .agenda-titelrij .week-balk { flex: 1 1 auto; min-width: 0; }
@@ -1014,15 +1009,43 @@ body.geen-scroll .melding-plek { opacity: 0; clip-path: inset(50%); }
 .agenda-titelrij .week-titel span { font-family: var(--font-kop); font-size: 21px; font-weight: 700; letter-spacing: -.015em; line-height: 1.2; }
 .agenda-titelrij .week-titel small { line-height: 1.3; font-size: 13px; }
 .agenda-titelrij .icoonknop { flex: 0 0 auto; width: 44px; height: 44px; }
-.keuze.klein.filter-knop { margin-bottom: 0; min-height: 44px; padding: 0 10px; }
-.filter-stippen { display: inline-flex; }
-.filter-stippen .stip { width: 11px; height: 11px; margin-left: -3px; box-shadow: 0 0 0 2px var(--vlak); }
-.filter-stippen .stip:first-child { margin-left: 0; }
 .agenda-balk { margin-top: 10px; }
 .agenda-weergaven { display: flex; align-items: center; gap: 8px; }
 .segment.klein.vier { grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: none; flex: 1 1 auto; gap: 2px; }
 .segment.klein.vier .segment-knop { min-height: 36px; padding: 0 2px; }
 .keuze.klein.naar-vandaag { min-height: 44px; color: var(--accent); font-weight: 600; }
+
+/* Agenda 2.0 (variant B) op iPhone en tablet: de kop op één regel, het filter met één tik en "Vandaag" binnen duimbereik. */
+.weergave-knop {
+  flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 12px; border: 0;
+  border-radius: 99px; background: var(--vlak-2); color: var(--inkt); font: inherit; font-size: 16px; font-weight: 600;
+}
+.weergave-pijl { transform: rotate(90deg); color: var(--inkt-2); }
+.weergave-keuze { align-items: center; min-height: 56px; }
+.weergave-gekozen { flex: 0 0 auto; color: var(--accent); }
+.vandaag-zwevend {
+  position: fixed; right: 16px; bottom: calc(var(--nav-hoogte) + env(safe-area-inset-bottom) + 12px); z-index: 15;
+  min-height: 44px; padding: 0 16px; border: 1px solid var(--lijn); border-radius: 99px; background: var(--vlak);
+  color: var(--accent); font: inherit; font-weight: 700; box-shadow: var(--schaduw);
+}
+/* De melding ("Ongedaan maken") gaat voor: dan wijkt de knop. */
+body:has(.melding) .vandaag-zwevend { visibility: hidden; }
+@media (max-width: 959px) {
+  .agenda .agenda-kop { padding: 4px 0 0; }
+  .agenda-titelrij .week-balk { gap: 0; }
+  .agenda-titelrij .week-titel span, .agenda-titelrij .week-titel small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .agenda-balk { margin-top: 2px; }
+  /* Eén rij, opzij te schuiven bij een groot gezin. Het knopje is 34 px, het tikvlak 44. */
+  .filter-rij { flex-wrap: nowrap; gap: 6px; margin: 0 -16px; padding: 5px 16px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .filter-rij::-webkit-scrollbar { display: none; }
+  .filter-rij .keuze.klein { position: relative; min-height: 34px; padding: 0 11px; }
+  .filter-rij .keuze.klein::after { content: ""; position: absolute; inset: -5px -3px; }
+  /* Hoogstens vier lettergroottes onder de titel: 16, 14 en 12. */
+  .agenda-titelrij .week-titel small, .agenda .week-sub { font-size: 14px; }
+  .agenda .icoonknop.klein { width: 44px; height: 44px; margin: -6px -6px -6px 0; }
+  .agenda .afgerond-knop { min-height: 44px; }
+  .agenda .dag-knop { min-height: 44px; align-items: center; }
+}
 
 /* Detailvenster: "Alles bewerken" en "Verwijderen" altijd onderaan in beeld, even groot. */
 .detail-tweede { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -1037,7 +1060,6 @@ body.geen-scroll .melding-plek { opacity: 0; clip-path: inset(50%); }
 @media (max-width: 359px) {
   .agenda-titelrij { gap: 4px; }
   .agenda-titelrij .week-titel span { font-size: 19px; }
-  .filter-knop:not(.aan) .filter-pijl { display: none; }
 }
 
 /* ---------- Overzicht (besluit 19): afspraken met de dag erbij, de hele-dagregel en de telregels ---------- */

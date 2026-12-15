@@ -1,6 +1,8 @@
-import type { Page } from '@playwright/test';
+import { expect, type FrameLocator, type Page } from '@playwright/test';
 
-// Hulp voor de Agenda op iPhone en tablet (docs/thuisplanner-agenda.md, stap 4). Op de laptop doen beide niets extra's.
+// Hulp voor de Agenda op iPhone en tablet (docs/thuisplanner-agenda.md). Op de laptop staan de vier weergaven naast elkaar.
+
+type Weergave = 'Dag' | 'Week' | 'Maand' | 'Taken';
 
 /**
  * Stap 4a: onder 960 px staat alleen de gekozen dag uitgebreid in beeld. Kies eerst die dag in de weekstrip.
@@ -11,9 +13,34 @@ export async function kiesDag(p: Page, dag: string): Promise<void> {
   if (await strip.isVisible()) await strip.getByRole('button', { name: new RegExp(`^${dag}(, vandaag)?:`) }).click();
 }
 
-/** Stap 4b: onder 960 px staat het gezinsfilter achter één knop; open die eerst en kies dan het lid. */
+/** Wacht tot de kop er staat; waar als die de vier tabbladen heeft (laptop), onwaar met de weergaveknop. */
+async function metTabbladen(p: Page | FrameLocator): Promise<boolean> {
+  const tabs = p.getByRole('tablist', { name: 'Weergave' });
+  await expect(tabs.or(p.getByRole('button', { name: /^Weergave: / }))).toBeVisible();
+  return tabs.isVisible();
+}
+
+/** Agenda 2.0: onder 960 px kies je de weergave via de knop "Weergave: …"; op de laptop met de tabbladen. */
+export async function kiesWeergave(p: Page | FrameLocator, naam: Weergave): Promise<void> {
+  if (await metTabbladen(p)) { await p.getByRole('tab', { name: naam, exact: true }).click(); return; }
+  await p.getByRole('button', { name: /^Weergave: / }).click();
+  await p.getByRole('dialog', { name: 'Weergave' }).getByRole('button', { name: new RegExp(`^${naam}`) }).click();
+  await expect(p.getByRole('dialog', { name: 'Weergave' })).toHaveCount(0);
+}
+
+/** Welke weergave staat open? */
+export async function weergaveIs(p: Page, naam: Weergave): Promise<void> {
+  if (await metTabbladen(p)) await expect(p.getByRole('tab', { name: naam, exact: true })).toHaveAttribute('aria-selected', 'true');
+  else await expect(p.getByRole('button', { name: `Weergave: ${naam}`, exact: true })).toBeVisible();
+}
+
+/** Agenda 2.0: het gezinsfilter staat altijd in beeld. Een tik op de gekozen keuze zet het uit, dus alleen tikken als het nodig is. */
 export async function kiesFilter(p: Page, naam: string): Promise<void> {
-  const knop = p.getByRole('button', { name: /^Wiens agenda/ });
-  if (await knop.isVisible() && (await knop.getAttribute('aria-expanded')) !== 'true') await knop.click();
-  await p.getByRole('group', { name: 'Wiens agenda' }).getByRole('button', { name: naam, exact: true }).click();
+  const knop = p.getByRole('group', { name: 'Wiens agenda' }).getByRole('button', { name: naam, exact: true });
+  if ((await knop.getAttribute('aria-pressed')) !== 'true') await knop.click();
+  await filterIs(p, naam);
+}
+
+export async function filterIs(p: Page, naam: string): Promise<void> {
+  await expect(p.getByRole('group', { name: 'Wiens agenda' }).getByRole('button', { name: naam, exact: true })).toHaveAttribute('aria-pressed', 'true');
 }

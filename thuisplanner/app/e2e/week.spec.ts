@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { kiesDag } from './hulp-agenda';
+import { kiesDag, kiesWeergave, weergaveIs } from './hulp-agenda';
 
 // W2 in de demo: op iPhone en tablet de weekstrip met de gekozen dag (Agenda stap 4, vervangt D5), op desktop zeven
 // compacte kolommen (D6, tot stap 5). Per rij alleen tijd, titel (hoogstens twee regels, zonder afbreekstreepjes) en één
@@ -11,7 +11,7 @@ const isDesktop = (p: Page) => (p.viewportSize()?.width ?? 0) >= 960;
 
 async function naarWeek(p: Page) {
   await p.getByRole('navigation', { name: 'Hoofdnavigatie' }).getByRole('link', { name: 'Agenda' }).click();
-  await p.getByRole('tab', { name: 'Week', exact: true }).click();
+  await kiesWeergave(p, 'Week');
   await expect(p.getByText('5 – 11 oktober · week 41')).toBeVisible();
 }
 
@@ -75,7 +75,7 @@ test('desktop: elke dag een eigen kolom; iPhone en tablet: alleen de gekozen dag
   }
   await kiesDag(page, 'dinsdag 6 oktober');
   await page.getByRole('button', { name: 'Dagoverzicht dinsdag 6 oktober' }).click();
-  await expect(page.getByRole('tab', { name: 'Dag', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await weergaveIs(page, 'Dag');
 });
 
 test('de + van een lege dag opent de zin met die dag', async ({ page }) => {
