@@ -47,11 +47,11 @@ describe('het oordeel', () => {
     expect(migratieOordeel({ repo: REPO, online: { versie: null as unknown as string } }).fouten).toHaveLength(1);
     expect(migratieOordeel({ repo: REPO, online: { versie: 'x' } }).fouten).toHaveLength(1);
   });
-  it('de versies van de repository zelf: oplopend, alleen geldige namen, met de pushmeldingen als laatste (P2 ervoor)', () => {
+  it('de versies van de repository zelf: oplopend, alleen geldige namen, met de indeling van de agenda als laatste (de pushmeldingen ervoor)', () => {
     const v = migratieVersies();
     expect(v).toEqual([...v].sort());
     expect(v.at(-1)).toBe(LAATSTE);
-    expect(v.at(-2)).toBe('20261202120000');
+    expect(v.at(-2)).toBe('20261203120000');
     expect(v.every(x => /^\d{14}$/.test(x))).toBe(true);
   });
 });
