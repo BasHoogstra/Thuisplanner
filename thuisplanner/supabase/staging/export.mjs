@@ -36,7 +36,7 @@
 //    vastgelegd kenmerk wordt geweigerd, vóór er verbinding is; TLS alleen met supabase-root-ca.crt;
 // 2. precies de migraties en de schemavorm van het manifest;
 // 3. het doel is leeg: elke tabel uit de export (public, private, auth.users, auth.identities) en de bucket documenten.
-//    Alleen de vier instellingentabellen die de migraties zelf vullen (SEED_TABELLEN) mogen die ene rij hebben; die
+//    Alleen de vijf instellingentabellen die de migraties zelf vullen (SEED_TABELLEN) mogen die ene rij hebben; die
 //    rij wordt, net als bij het lokale herstel, vervangen door de rij uit de export;
 // 4. een getypte bevestiging "herstel beta <kenmerk>" (stdin, na de controles). De controles 2 en 3 lopen nog eens in de
 //    schrijftransactie zelf, vóór het eerste delete.
@@ -350,12 +350,12 @@ export const ONLINE_DOEL = 'beta';
 /**
  * De tabellen die de migraties zelf vullen met één rij (id = 1, de instellingen en grenzen van het project):
  * private.instellingen (20261021120000), private.k1_grenzen (20261022120000), private.uitnodigingsmail_grenzen
- * (20261125120000) en private.k1_verzending (20261202120000). Een vers project heeft die rij al; daarom mag daar ten
+ * (20261125120000), private.k1_verzending (20261202120000) en private.meldingen_config (20261203120000). Een vers project heeft die rij al; daarom mag daar ten
  * hoogste één rij staan. Bij het terugzetten wordt die rij, net als bij het lokale herstel, vervangen door de rij uit de
  * export (dus de schakelaars, grenzen en de uitnodigingssleutel van staging). De nacontrole na de verhuizing toont de
  * schakelaars; zie het draaiboek. Een test houdt deze lijst gelijk aan de migraties.
  */
-export const SEED_TABELLEN = Object.freeze(['private.instellingen', 'private.k1_grenzen', 'private.k1_verzending', 'private.uitnodigingsmail_grenzen']);
+export const SEED_TABELLEN = Object.freeze(['private.instellingen', 'private.k1_grenzen', 'private.k1_verzending', 'private.meldingen_config', 'private.uitnodigingsmail_grenzen']);
 
 /** Het projectkenmerk uit DB_URL: directe host db.<kenmerk>.supabase.co (gebruiker postgres) of de pooler-gebruiker postgres.<kenmerk>. Anders null. */
 export function kenmerkUitDbUrl(url) {

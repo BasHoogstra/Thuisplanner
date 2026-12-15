@@ -56,6 +56,7 @@ branches zelf zijn niet gewijzigd. Krijgt een ervan nog een commit, dan moet die
 | RLS-matrix | 103 scenario's: KG-T102 is Evenementen, KG-T110 is Notities. De matrix van push (`meldingen_tests.sql`) blijft apart |
 | `sync/thuisplanner-sync.js` | Evenementen en Notities vallen allebei binnen de lagen van werkpakket A (een oude ophaalronde zet een eigen wijziging niet terug) |
 | AVG-export, verwijderen, `scheiding.mjs` | Alle domeinen naast elkaar; in de realtimeproef wijzigt B nu ook een evenement, een item en zijn notities |
+| `export.mjs` (`SEED_TABELLEN`) | Geen tekstconflict, wel een fout die pas samen zichtbaar werd: push 1a vult zelf `private.meldingen_config`, en het bètaherstel (#120) kende die tabel niet en zou een vers doel weigeren. De tabel staat nu in de lijst; #99 heeft dit ook nodig zodra die staging overneemt |
 | App (`App.tsx`, `store.ts`, `staat.ts`, `omzetten.ts`, `acties.ts`, `Meer.tsx` en dergelijke) | Beide schermen, acties en schakelaars; elk blijft online uit zonder `VITE_EVENEMENTEN` of `VITE_NOTITIES` |
 
 ## Waarom `20261027180000` voor de herstelmigratie
