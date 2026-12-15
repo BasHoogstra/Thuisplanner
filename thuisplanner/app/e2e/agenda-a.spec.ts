@@ -144,3 +144,14 @@ test('zonder ?agenda=a blijft B de Agenda', async ({ page }) => {
   await expect(page.getByRole('group', { name: 'Wiens agenda' })).toBeVisible();
   await expect(page.locator('.agenda-a')).toHaveCount(0);
 });
+
+test('Lijst: een dag openen vanuit een gescrolde lijst begint bovenaan de dag', async ({ page }) => {
+  await kies(page, 'Lijst');
+  await page.getByRole('button', { name: 'Drie weken verder' }).click();
+  const dag = page.locator('.agenda-lijst .dag-knop').last();
+  await dag.scrollIntoViewIfNeeded();
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(300);
+  await dag.click();
+  await expect(page.getByRole('button', { name: 'Weergave: Dag', exact: true })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+});
