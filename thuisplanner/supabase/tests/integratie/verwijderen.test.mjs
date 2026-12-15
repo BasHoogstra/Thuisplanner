@@ -101,6 +101,18 @@ async function inhoud(h, m, naam) {
   await db.query(`insert into public.trip_packing_lists (household_id, trip_id, name) values ($1, $2, $3)`, [h, trip, 'Extra']);
   await db.query(`insert into public.plans (id, household_id, title, member_ids) values ($1, $2, $3, $4)`, [plan, h, 'Plan ' + naam, [m]]);
   await db.query(`insert into public.plan_sections (household_id, plan_id, name) values ($1, $2, 'Onderdeel')`, [h, plan]);
+  const evenement = randomUUID(), lijst = randomUUID();
+  await db.query(`insert into public.occasions (id, household_id, name, occasion_date) values ($1, $2, $3, current_date)`, [evenement, h, 'Feest ' + naam]);
+  await db.query(`insert into public.occasion_lists (id, household_id, occasion_id, name) values ($1, $2, $3, 'Lijst')`, [lijst, h, evenement]);
+  await db.query(`insert into public.occasion_items (household_id, occasion_id, list_id, name) values ($1, $2, $3, 'Item')`, [h, evenement, lijst]);
+  // Notities (besluit 22): een gedeelde met een regel en een pin, en een privénotitie met een regel.
+  for (const zicht of ['household', 'private']) {
+    const note = randomUUID();
+    await db.query(`insert into public.notes (id, household_id, owner_member_id, owner_user_id, visibility, title)
+      select $1, $2, $3, m.user_id, $4, $5 from public.household_members m where m.id = $3`, [note, h, m, zicht, `Notitie ${zicht} ${naam}`]);
+    await db.query(`insert into public.note_items (household_id, note_id, name) values ($1, $2, 'Regel')`, [h, note]);
+    await db.query(`insert into public.note_pins (household_id, note_id, member_id) values ($1, $2, $3)`, [h, note, m]);
+  }
   return { prive, gedeeld, trip, plan };
 }
 
@@ -185,6 +197,7 @@ test('(a) heel huishouden op verzoek van de eigenaar: alles weg, partner zonder 
   assert.equal(await tel('select count(*) as n from public.households where id = $1', [h]), 0);
   assert.equal(await tel('select count(*) as n from auth.users where id = $1', [anna.id]), 0);
   for (const t of ['events', 'event_details', 'tasks', 'shopping_items', 'trips', 'trip_packing_items', 'trip_packing_lists', 'plans', 'plan_sections',
+    'occasions', 'occasion_lists', 'occasion_items', 'notes', 'note_items', 'note_pins',
     'possessions', 'documents', 'document_links', 'household_members', 'household_invites']) {
     assert.equal(await tel(`select count(*) as n from public.${t} where household_id = $1`, [h]), 0, `nog rijen in ${t}`);
   }
@@ -267,6 +280,36 @@ test('(b) een partner vraagt om alleen het eigen account: persoonlijk weg, gedee
     const f = (await controleer(db, plan, { wachtMs: 0 })).fouten;
     assert.ok(f.some(x => /private\.k1_codes: nog 1 rij\(en\) met een account-id/.test(x)), 'achtergelaten code niet gemeld: ' + JSON.stringify(f));
   } finally { await db.query('delete from private.k1_codes where user_id = $1', [dirk.id]); }
+});
+
+// Pushmeldingen (spoor 1a): toestel en herinnering gaan mee, en de lijst "eerst intern" noemt het account niet meer. Een
+// lege lijst betekent "iedereen": wordt de lijst door het verwijderen leeg, dan gaan de meldingen uit, nooit breder aan.
+test('(c) pushmeldingen: toestel weg, account uit "eerst intern"; een lege lijst zet de meldingen uit', async () => {
+  const vorig = (await db.query('select actief, alleen_accounts from private.meldingen_config where id = 1')).rows[0];
+  const toestel = wie => db.query(`insert into private.push_devices (user_id, endpoint, endpoint_hash, p256dh, auth, label, timezone)
+    values ($1, $2, encode(sha256(convert_to($2, 'UTF8')), 'hex'), $3, $4, 'Android', 'Europe/Amsterdam')`,
+    [wie.id, `https://fcm.googleapis.com/fcm/send/verwijderen-${wie.id}`, 'B'.repeat(87), 'A'.repeat(22)]);
+  try {
+    const eva = await account('eva'), fem = await account('fem'), blijft = await account('blijft');
+    for (const wie of [eva, fem, blijft]) { await huishouden(wie, wie === eva ? 'Eva' : wie === fem ? 'Fem' : 'Blijft'); await toestel(wie); }
+    // Twee in de lijst: na het verwijderen van Eva blijft alleen het andere account, en de meldingen blijven aan.
+    await db.query('update private.meldingen_config set actief = true, alleen_accounts = $1::uuid[] where id = 1', [[eva.id, blijft.id]]);
+    let r = await script(['--soort', 'account', '--adres', eva.email], bevestig(eva.email));
+    assert.equal(r.code, 0, r.uit);
+    assert.match(r.uit, /NIETS MEER AANWEZIG/);
+    let cfg = (await db.query('select actief, alleen_accounts from private.meldingen_config where id = 1')).rows[0];
+    assert.deepEqual([cfg.actief, cfg.alleen_accounts], [true, [blijft.id]]);
+    assert.equal(await tel('select count(*) as n from private.push_devices where user_id = $1', [eva.id]), 0);
+    assert.equal(await tel('select count(*) as n from private.push_devices where user_id = $1', [blijft.id]), 1);
+    // Alleen Fem in de lijst: na het verwijderen is de lijst leeg en staan de meldingen uit (niet: aan voor iedereen).
+    await db.query('update private.meldingen_config set actief = true, alleen_accounts = $1::uuid[] where id = 1', [[fem.id]]);
+    r = await script(['--soort', 'account', '--adres', fem.email], bevestig(fem.email));
+    assert.equal(r.code, 0, r.uit);
+    cfg = (await db.query('select actief, alleen_accounts from private.meldingen_config where id = 1')).rows[0];
+    assert.deepEqual([cfg.actief, cfg.alleen_accounts], [false, []]);
+  } finally {
+    await db.query('update private.meldingen_config set actief = $1, alleen_accounts = $2 where id = 1', [vorig.actief, vorig.alleen_accounts]);
+  }
 });
 
 test('weigeringen: de database zou weigeren, of de pepper klopt niet: er wordt niets verwijderd', async () => {

@@ -11,7 +11,7 @@ import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import {
-  controleerExport, exportMapFouten, haalBestanden, herstelExport, leesExport, leesProefExport, lokaalFouten, schrijfExport, vergelijkExport,
+  controleerExport, doelLeegFouten, exportMapFouten, haalBestanden, herstelExport, leesExport, leesProefExport, lokaalFouten, schrijfExport, SEED_TABELLEN, vergelijkExport,
 } from '../../staging/export.mjs';
 
 const DB_URL = process.env.DB_URL || '';
@@ -117,6 +117,34 @@ test('tegenproef: terugzetten weigert bij andere migraties, en verandert dan nie
   assert.deepEqual(await vergelijkExport(client, map, m), []);
 });
 
+test('meldingen_config (push 1a): een vers doel met de eigen rij van de migratie mag, en krijgt de waarden uit de export', async () => {
+  const lees = async () => (await client.query('select id, actief, soorten_aan, alleen_accounts from private.meldingen_config')).rows;
+  const zet = r => client.query('update private.meldingen_config set actief = $1, soorten_aan = $2, alleen_accounts = $3 where id = 1', [r.actief, r.soorten_aan, r.alleen_accounts]);
+  const [origineel] = await lees();
+  // Afwijkend in elke kolom; het account bestaat niet, dus er gaat ook met actief = true geen melding uit.
+  const bron = { id: 1, actief: true, soorten_aan: ['s1', 's3'], alleen_accounts: ['00000000-0000-4000-8000-0000000000c1'] };
+  const vers = { id: 1, actief: false, soorten_aan: ['s1', 's2', 's3', 's4', 's5'], alleen_accounts: [] };
+  const configmap = path.join(tmp, 'config');
+  try {
+    await zet(bron);
+    const exp = await leesExport(client);
+    if (exp.bestanden.length) exp.bestandenInhoud = await haalBestanden(exp.bestanden, { url: process.env.API_URL, sleutel: process.env.SERVICE_ROLE_KEY });
+    const { manifest } = schrijfExport(configmap, exp, { omgeving: 'lokaal-test' });
+    assert.equal(manifest.tabellen.find(t => t.naam === 'private.meldingen_config')?.rijen, 1);
+    // Zoals een vers project: alleen de rijen die de migraties zelf vullen.
+    const tellingen = Object.fromEntries([...manifest.tabellen.map(t => [t.naam, SEED_TABELLEN.includes(t.naam) ? 1 : 0]), ['storage.objects', 0]]);
+    assert.equal(tellingen['private.meldingen_config'], 1);
+    assert.deepEqual(doelLeegFouten(tellingen, manifest), []);
+    assert.match(doelLeegFouten({ ...tellingen, 'private.meldingen_config': 2 }, manifest).join(), /private\.meldingen_config: 2/);
+    await zet(vers);
+    assert.match((await vergelijkExport(client, configmap, manifest)).join(), /meldingen_config/, 'het verschil wordt gezien');
+    assert.deepEqual(await herstelExport(client, configmap), []);
+    assert.deepEqual(await lees(), [bron], 'alle waarden uit de export, en nog steeds één rij');
+  } finally {
+    await zet(origineel);
+  }
+});
+
 test('proefexport: alleen verzonnen gegevens, lokaal ongewijzigd; en de proef met terugdraaien laat niets achter', async () => {
   const proefmap = path.join(tmp, 'proef');
   const stand = async () => JSON.stringify((await leesExport(client)).tabellen);
@@ -127,6 +155,7 @@ test('proefexport: alleen verzonnen gegevens, lokaal ongewijzigd; en de proef me
   assert.deepEqual(rijen('auth.users').map(r => r.email).sort(), ['proef1@example.invalid', 'proef2@example.invalid']);
   assert.deepEqual(rijen('public.households').map(r => r.name), ['Proefgezin "één" ☀']);
   assert.equal(rijen('private.instellingen')[0].wachtwoordsessies_toegestaan, false);
+  assert.deepEqual(rijen('private.meldingen_config').map(r => [r.id, r.actief]), [[1, false]]);
   const uitslag = [];
   const metGelijk = async c => { uitslag.push((await c.query('select count(*)::int as n from public.households')).rows[0].n); return []; };
   assert.deepEqual(await herstelExport(client, proefmap, [], { controle: metGelijk, terugdraaien: true }), []);

@@ -150,3 +150,20 @@ test('realtime: een wijziging aan een plan bereikt de partner via een seintje (z
   assert.ok((await sSara.acties.planToevoegen(p, { title: 'Seintje ' + run })).ok);
   await totdat(() => !!plan(sTim, p), 15000, 'plan bij Tim via het kanaal');
 });
+
+test('opnieuw toevoegen met dezelfde UUID: staat het er nog, dan geslaagd; verwijderde de partner het, dan niet (Codex-review #131)', async () => {
+  const p = randomUUID(), o = randomUUID();
+  const planVelden = { title: 'Dakgoot ' + run }, deelVelden = { plan_id: p, name: 'Ladder', position: 1 };
+  assert.ok((await sSara.acties.planToevoegen(p, planVelden)).ok);
+  assert.ok((await sSara.acties.onderdeelToevoegen(o, deelVelden)).ok);
+  assert.ok((await sSara.acties.planToevoegen(p, planVelden)).ok);
+  assert.ok((await sSara.acties.onderdeelToevoegen(o, deelVelden)).ok);
+  await sTim.vernieuw();
+  assert.ok((await sTim.acties.onderdeelVerwijderen(sTim.toestand.planOnderdelen.find(x => x.id === o))).ok);
+  assert.deepEqual(await sSara.acties.onderdeelToevoegen(o, deelVelden), { ok: false, verwijderd: true });
+  await sTim.vernieuw();
+  assert.ok((await sTim.acties.planVerwijderen(plan(sTim, p))).ok);
+  assert.deepEqual(await sSara.acties.planToevoegen(p, planVelden), { ok: false, verwijderd: true });
+  await sSara.vernieuw();
+  assert.equal(plan(sSara, p), undefined, 'het verwijderde plan staat weer op het scherm');
+});

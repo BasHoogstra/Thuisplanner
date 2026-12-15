@@ -231,7 +231,8 @@ async function leesKern(db, verzoek, pepper) {
       const [t] = await rijen(db, `select
           (select count(*) from public.events where owner_member_id = $1 and visibility = 'private') as prive_afspraken,
           (select count(*) from public.possessions where owner_user_id = $2 and visibility = 'private' and household_id = $3) as persoonlijke_spullen,
-          (select count(*) from public.documents where owner_user_id = $2 and visibility = 'private' and household_id = $3) as persoonlijke_documenten`,
+          (select count(*) from public.documents where owner_user_id = $2 and visibility = 'private' and household_id = $3) as persoonlijke_documenten,
+          (select count(*) from public.notes where owner_user_id = $2 and visibility = 'private' and household_id = $3) as prive_notities`,
       [l.lid, a.id, l.huishouden]);
       blijvend.push({ huishouden: l.huishouden, naam: l.naam, account: a.email,
         verdwijnt: Object.fromEntries(Object.entries(t).map(([k, v]) => [k, Number(v)])) });
@@ -326,6 +327,17 @@ export async function voerUit(db, plan, pepper) {
     await db.query('delete from private.testers where email = any($1::text[])', [plan.adressen]);
     await db.query('delete from private.k1_codes where adres_hmac = any($1::text[]) or user_id = any($2::uuid[])', [plan.hashes, ids]);
     await db.query('delete from private.k1_accounts where adres_hmac = any($1::text[])', [plan.hashes]);
+    // Pushmeldingen: toestellen, eigen herinneringen en het logboek gaan mee met het account (cascades). De lijst "eerst
+    // intern" (meldingen_config.alleen_accounts) noemt het account nog: eruit. Een lege lijst betekent "iedereen"; wordt
+    // de lijst hierdoor leeg, dan gaan de meldingen uit (de noodschakelaar), zodat verwijderen nooit meer mensen meldingen
+    // geeft. Aanzetten is daarna weer een eigen besluit.
+    if (ids.length && await tabelBestaat(db, 'private.meldingen_config')) {
+      await db.query(`update private.meldingen_config c
+        set actief = c.actief and cardinality(x.rest) > 0, alleen_accounts = x.rest
+        from (select coalesce(array_agg(a) filter (where not a = any($1::uuid[])), '{}') as rest
+              from private.meldingen_config k, unnest(k.alleen_accounts) a where k.id = 1) x
+        where c.id = 1 and c.alleen_accounts && $1::uuid[]`, [ids]);
+    }
     // Uitnodigingen naar dit adres in andere huishoudens: ingetrokken en zonder adres (zoals intrekken in de app).
     await db.query(`update public.household_invites set revoked_at = coalesce(revoked_at, now()), invited_email = null
       where invited_email = any($1::text[])`, [plan.adressen]);
@@ -401,7 +413,7 @@ export function overzichtTekst(p) {
   }
   for (const b of p.blijvend) {
     r.push(`HUISHOUDEN BLIJFT: "${b.naam}" (${b.huishouden}); van ${b.account} verdwijnen: ${b.verdwijnt.prive_afspraken} privé-afspraak/-afspraken, `
-      + `${b.verdwijnt.persoonlijke_spullen} persoonlijk(e) spul(len), ${b.verdwijnt.persoonlijke_documenten} persoonlijk(e) document(en); de gedeelde gegevens blijven, het lid blijft zonder account`);
+      + `${b.verdwijnt.persoonlijke_spullen} persoonlijk(e) spul(len), ${b.verdwijnt.persoonlijke_documenten} persoonlijk(e) document(en), ${b.verdwijnt.prive_notities} privénotitie(s); de gedeelde gegevens blijven, het lid blijft zonder account`);
   }
   r.push(`Bij het adres: testerslijst ${p.resten.testerslijst}, uitnodigingen in andere huishoudens ${p.resten.uitnodigingen_elders}, codes ${p.resten.codes}, tellers van de grenzen ${p.resten.tellers_grenzen}`);
   r.push(`Pepper: ${p.pepperControle}`);

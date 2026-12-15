@@ -3354,6 +3354,146 @@ do $$ declare h uuid := current_setting('test.hv')::uuid; vt uuid := gen_random_
 end $$;
 set local role authenticated;
 
+-- KG-T110 (Notities, besluit 22; gate 9 voor het domein notities) Gedeeld: ieder actief lid leest en wijzigt notitie,
+-- regels en koppelingen. Privé: alleen de eigenaar, ook niet de eigenaar van het huishouden, langs geen enkel pad (lezen,
+-- wijzigen, regel, koppeling, pin, seintje). Een ander huishouden en anon zien niets en koppelen niets. Alleen de eigenaar
+-- wisselt privé/gedeeld; de server bepaalt wie en wanneer afvinkt; pins zijn persoonlijk; geen delete-recht; hoogstens 200
+-- regels; verwijderen is markeren en na 30 dagen wist de ronde definitief.
+do $$ declare ha uuid := current_setting('test.ha')::uuid; hb uuid := current_setting('test.hb')::uuid;
+  ms uuid := current_setting('test.m_sara')::uuid; mt uuid := current_setting('test.m_tim')::uuid; mb uuid := current_setting('test.m_bo')::uuid;
+  ng uuid := gen_random_uuid(); np uuid := gen_random_uuid(); nb uuid := gen_random_uuid();
+  ig uuid := gen_random_uuid(); ip uuid := gen_random_uuid(); lg uuid := gen_random_uuid(); lp uuid := gen_random_uuid();
+  pin uuid := gen_random_uuid(); trip uuid := gen_random_uuid(); trip2 uuid := gen_random_uuid(); pl uuid := gen_random_uuid();
+  tripb uuid := gen_random_uuid(); trip3 uuid := gen_random_uuid(); n integer; m record; begin
+  perform pg_temp.als('sara');
+  insert into public.trips (id, household_id, name) values (trip, ha, 'Frankrijk'), (trip2, ha, 'Weg'), (trip3, ha, 'Ardennen');
+  insert into public.plans (id, household_id, title) values (pl, ha, 'Kerst');
+  update public.trips set deleted_at = now() where id = trip2;
+  -- Gedeelde notitie van Sara, privénotitie van Tim. insert ... returning is hoe PostgREST toevoegt.
+  insert into public.notes (id, household_id, title, owner_member_id) values (ng, ha, 'AH Kerstdorp', ms) returning version into n;
+  if (select visibility from public.notes where id = ng) <> 'household' then raise exception 'KG-T110: een nieuwe notitie is niet standaard gedeeld'; end if;
+  insert into public.note_items (id, household_id, note_id, name) values (ig, ha, ng, 'Kerk') returning version into n;
+  if not pg_temp.faalt(format('insert into public.notes (household_id, title, owner_member_id) values (%L, %L, %L)', ha, 'x', mt)) then raise exception 'KG-T110: een notitie op naam van een ander'; end if;
+  if not pg_temp.faalt('select owner_user_id from public.notes') then raise exception 'KG-T110: account-id leesbaar'; end if;
+  perform pg_temp.als('tim');
+  insert into public.notes (id, household_id, title, body, owner_member_id, visibility) values (np, ha, 'Cadeau voor Sara', 'ring', mt, 'private') returning version into n;
+  insert into public.note_items (id, household_id, note_id, name) values (ip, ha, np, 'Ring') returning version into n;
+  insert into public.note_links (id, household_id, note_id, target) values (lp, ha, np, 'shopping') returning version into n;
+  -- Gedeeld: Tim leest en wijzigt de notitie van Sara; de server zet wie en wanneer afvinkt.
+  if pg_temp.aantal(format('select 1 from public.notes where id = %L', ng)) <> 1 or pg_temp.aantal(format('select 1 from public.note_items where id = %L', ig)) <> 1 then raise exception 'KG-T110: Tim ziet de gedeelde notitie niet'; end if;
+  if pg_temp.geraakt(format('update public.notes set body = %L where id = %L', 'bij de kassa', ng)) <> 1 then raise exception 'KG-T110: Tim wijzigt de gedeelde notitie niet'; end if;
+  update public.note_items set checked_at = '2000-01-01' where id = ig;
+  if (select checked_by_member_id from public.note_items where id = ig) is distinct from mt or (select checked_at from public.note_items where id = ig) < now() - interval '1 minute' then raise exception 'KG-T110: afvinken niet door de server gezet'; end if;
+  if not pg_temp.faalt(format('update public.note_items set checked_by_member_id = %L where id = %L', ms, ig)) then raise exception 'KG-T110: afvinker te kiezen'; end if;
+  if not pg_temp.faalt(format('update public.notes set visibility = %L where id = %L', 'private', ng)) then raise exception 'KG-T110: niet-eigenaar maakt een notitie privé'; end if;
+  if not pg_temp.faalt(format('update public.notes set owner_member_id = %L where id = %L', mt, ng)) then raise exception 'KG-T110: eigenaar gewijzigd'; end if;
+  if not pg_temp.faalt(format('update public.note_items set note_id = %L where id = %L', np, ig)) then raise exception 'KG-T110: regel verhuisd naar een andere notitie'; end if;
+  -- Koppelen: bestaand doel in het eigen huishouden, hoogstens één actuele koppeling per doel.
+  insert into public.note_links (id, household_id, note_id, target) values (lg, ha, ng, 'shopping') returning version into n;
+  insert into public.note_links (household_id, note_id, target, trip_id) values (ha, ng, 'trip', trip);
+  insert into public.note_links (household_id, note_id, target, plan_id) values (ha, ng, 'plan', pl);
+  if not pg_temp.faalt(format('insert into public.note_links (household_id, note_id, target) values (%L, %L, %L)', ha, ng, 'shopping')) then raise exception 'KG-T110: dubbele koppeling'; end if;
+  if not pg_temp.faalt(format('insert into public.note_links (household_id, note_id, target, trip_id) values (%L, %L, %L, %L)', ha, ng, 'trip', trip2)) then raise exception 'KG-T110: koppelen aan een verwijderde vakantie'; end if;
+  if not pg_temp.faalt(format('insert into public.note_links (household_id, note_id, target) values (%L, %L, %L)', ha, ng, 'trip')) then raise exception 'KG-T110: vakantiekoppeling zonder vakantie'; end if;
+  if not pg_temp.faalt(format('insert into public.note_links (household_id, note_id, target, trip_id, plan_id) values (%L, %L, %L, %L, %L)', ha, ng, 'trip', trip3, pl)) then raise exception 'KG-T110: twee doelen in één koppeling'; end if;
+  update public.note_links set deleted_at = now() where id = lg;
+  update public.note_links set deleted_at = null where id = lg;
+  -- Vastpinnen is persoonlijk.
+  insert into public.note_pins (id, household_id, note_id, member_id) values (pin, ha, ng, mt) returning version into n;
+  if not pg_temp.faalt(format('insert into public.note_pins (household_id, note_id, member_id) values (%L, %L, %L)', ha, ng, ms)) then raise exception 'KG-T110: een pin op naam van een ander'; end if;
+  perform pg_temp.als('sara');
+  if pg_temp.aantal(format('select 1 from public.note_pins where id = %L', pin)) <> 0 then raise exception 'KG-T110: Sara ziet de pin van Tim'; end if;
+  if pg_temp.geraakt(format('update public.note_pins set pinned = false where id = %L', pin)) <> 0 then raise exception 'KG-T110: Sara wijzigt de pin van Tim'; end if;
+  -- Privé: Sara (eigenaar van het huishouden) ziet en raakt niets.
+  if pg_temp.aantal(format('select 1 from public.notes where id = %L', np)) <> 0 or pg_temp.aantal(format('select 1 from public.note_items where note_id = %L', np)) <> 0 or pg_temp.aantal(format('select 1 from public.note_links where note_id = %L', np)) <> 0 then raise exception 'KG-T110: Sara ziet de privénotitie van Tim'; end if;
+  if pg_temp.geraakt(format('update public.notes set title = %L where id = %L', 'x', np)) <> 0 or pg_temp.geraakt(format('update public.note_items set name = %L where id = %L', 'x', ip)) <> 0 or pg_temp.geraakt(format('update public.note_links set deleted_at = now() where id = %L', lp)) <> 0 then raise exception 'KG-T110: Sara wijzigt de privénotitie van Tim'; end if;
+  if not pg_temp.faalt(format('insert into public.note_items (household_id, note_id, name) values (%L, %L, %L)', ha, np, 'x')) then raise exception 'KG-T110: Sara voegt een regel toe aan een privénotitie'; end if;
+  if not pg_temp.faalt(format('insert into public.note_links (household_id, note_id, target, trip_id) values (%L, %L, %L, %L)', ha, np, 'trip', trip)) then raise exception 'KG-T110: Sara koppelt een privénotitie'; end if;
+  if not pg_temp.faalt(format('insert into public.note_pins (household_id, note_id, member_id) values (%L, %L, %L)', ha, np, ms)) then raise exception 'KG-T110: Sara pint een privénotitie'; end if;
+  if not pg_temp.faalt(format('delete from public.notes where id = %L', ng)) or not pg_temp.faalt(format('delete from public.note_items where id = %L', ig)) then raise exception 'KG-T110: delete-recht op notities'; end if;
+  -- Ander huishouden en anon.
+  perform pg_temp.als('bo');
+  if pg_temp.aantal(format('select 1 from public.notes where household_id = %L', ha)) <> 0 or pg_temp.aantal(format('select 1 from public.note_items where household_id = %L', ha)) <> 0
+     or pg_temp.aantal(format('select 1 from public.note_links where household_id = %L', ha)) <> 0 or pg_temp.aantal(format('select 1 from public.note_pins where household_id = %L', ha)) <> 0 then raise exception 'KG-T110: Bo ziet notities van HA'; end if;
+  if pg_temp.geraakt(format('update public.notes set title = %L where id = %L', 'x', ng)) <> 0 then raise exception 'KG-T110: Bo wijzigt een notitie van HA'; end if;
+  if not pg_temp.faalt(format('insert into public.notes (household_id, title, owner_member_id) values (%L, %L, %L)', ha, 'x', mb)) then raise exception 'KG-T110: Bo maakt een notitie in HA'; end if;
+  if not pg_temp.faalt(format('insert into public.note_items (household_id, note_id, name) values (%L, %L, %L)', hb, ng, 'x')) then raise exception 'KG-T110: regel van HB in een notitie van HA'; end if;
+  insert into public.notes (id, household_id, title, owner_member_id) values (nb, hb, 'Buren', mb);
+  insert into public.trips (id, household_id, name) values (tripb, hb, 'Buurreis');
+  if not pg_temp.faalt(format('insert into public.note_links (household_id, note_id, target, trip_id) values (%L, %L, %L, %L)', hb, nb, 'trip', trip)) then raise exception 'KG-T110: koppeling naar een vakantie van een ander huishouden'; end if;
+  reset role;
+  set local role anon;
+  if not pg_temp.faalt('select 1 from public.notes') or not pg_temp.faalt('select 1 from public.note_items') then raise exception 'KG-T110: anon leest notities'; end if;
+  reset role;
+  -- Seintjes: alleen {t, id, v, op}, nooit over een privérij, nooit over een pin.
+  for m in select payload from realtime.messages where payload->>'t' in ('notes', 'note_items', 'note_links', 'note_pins') loop
+    if exists (select 1 from jsonb_object_keys(m.payload) k where k not in ('t', 'id', 'v', 'op')) then raise exception 'KG-T110: seintje bevat meer dan t/id/v/op'; end if;
+    if m.payload->>'id' in (np::text, ip::text, lp::text) then raise exception 'KG-T110: seintje over een privérij'; end if;
+    if m.payload->>'t' = 'note_pins' then raise exception 'KG-T110: seintje over een pin'; end if;
+  end loop;
+  if not exists (select 1 from realtime.messages where payload->>'id' = ng::text) or not exists (select 1 from realtime.messages where payload->>'id' = ig::text) then raise exception 'KG-T110: geen seintje over een gedeelde notitie of regel'; end if;
+  set local role authenticated;
+  -- Gedeeld wordt privé: precies dan nog een seintje, en de ander ziet niets meer (ook regels en de eigen pin niet).
+  perform pg_temp.als('sara');
+  update public.notes set visibility = 'private' where id = ng;
+  perform pg_temp.als('tim');
+  if pg_temp.aantal(format('select 1 from public.notes where id = %L', ng)) <> 0 or pg_temp.aantal(format('select 1 from public.note_items where note_id = %L', ng)) <> 0
+     or pg_temp.aantal(format('select 1 from public.note_pins where id = %L', pin)) <> 0 then raise exception 'KG-T110: Tim ziet de privé gemaakte notitie nog'; end if;
+  perform pg_temp.als('sara');
+  update public.notes set visibility = 'household' where id = ng;
+  -- Hoogstens 200 regels; een herhaalde toevoeging met dezelfde id geeft de gewone dubbel-fout (23505).
+  insert into public.note_items (household_id, note_id, name, position) select ha, ng, 'r' || g, g from generate_series(1, 199) g;
+  if pg_temp.fout(format('insert into public.note_items (household_id, note_id, name) values (%L, %L, %L)', ha, ng, 'te veel')) is distinct from '23514' then raise exception 'KG-T110: meer dan 200 regels'; end if;
+  if pg_temp.fout(format('insert into public.note_items (id, household_id, note_id, name) values (%L, %L, %L, %L)', ig, ha, ng, 'Kerk')) is distinct from '23505' then raise exception 'KG-T110: herhaalde toevoeging geeft niet de dubbel-fout'; end if;
+  update public.note_items set deleted_at = now() where id = ig;
+  insert into public.note_items (household_id, note_id, name) values (ha, ng, 'weer plek');
+  if not pg_temp.faalt(format('update public.note_items set deleted_at = null where id = %L', ig)) then raise exception 'KG-T110: terugzetten boven de 200'; end if;
+  update public.notes set deleted_at = now() where id = ng;
+  if not pg_temp.faalt(format('insert into public.note_items (household_id, note_id, name) values (%L, %L, %L)', ha, ng, 'x')) then raise exception 'KG-T110: regel bij een verwijderde notitie'; end if;
+  update public.notes set deleted_at = null where id = ng;
+  -- Levensloop (in een deeltransactie die wordt teruggedraaid, zodat de volgende scenario's niets merken).
+  reset role;
+  begin
+    -- 30 dagen: alleen wat langer dan 30 dagen verwijderd is verdwijnt, met regels, koppelingen en pins.
+    update public.notes set deleted_at = now() - interval '29 days' where id = np;
+    perform private.notities_opruimen();
+    if not exists (select 1 from public.notes where id = np) then raise exception 'KG-T110: te vroeg gewist'; end if;
+    update public.notes set deleted_at = now() - interval '31 days' where id = ng;
+    perform private.notities_opruimen();
+    if exists (select 1 from public.notes where id = ng) or exists (select 1 from public.note_items where note_id = ng)
+       or exists (select 1 from public.note_links where note_id = ng) or exists (select 1 from public.note_pins where note_id = ng) then raise exception 'KG-T110: na 30 dagen niet gewist'; end if;
+    raise exception 'terug' using errcode = 'P0099';
+  exception when sqlstate 'P0099' then null;
+  end;
+  begin
+    -- Bewaartermijn van een gearchiveerd lid zonder privé-afspraken: de dagelijkse ronde wist zijn privénotities.
+    delete from public.events where owner_member_id = mt and visibility = 'private';
+    update public.household_members set status = 'archived', archived_at = now() - private.archive_retention() - interval '1 day' where id = mt;
+    perform private.purge_archived_private();
+    if exists (select 1 from public.notes where id = np) then raise exception 'KG-T110: privénotitie blijft na de bewaartermijn'; end if;
+    if exists (select 1 from public.note_pins where member_id = mt) then raise exception 'KG-T110: pin blijft na de bewaartermijn'; end if;
+    if not exists (select 1 from public.notes where id = ng) then raise exception 'KG-T110: gedeelde notitie gewist'; end if;
+    raise exception 'terug' using errcode = 'P0099';
+  exception when sqlstate 'P0099' then null;
+  end;
+  begin
+    update public.household_members set user_id = null, linked_at = null where id = mt;
+    if exists (select 1 from public.notes where id = np) or exists (select 1 from public.note_pins where member_id = mt) then raise exception 'KG-T110: privénotitie blijft na losmaken van het account'; end if;
+    raise exception 'terug' using errcode = 'P0099';
+  exception when sqlstate 'P0099' then null;
+  end;
+  begin
+    delete from auth.users where id = current_setting('test.tim')::uuid;
+    if exists (select 1 from public.notes where id = np) then raise exception 'KG-T110: privénotitie blijft na een verwijderd account'; end if;
+    if not exists (select 1 from public.notes where id = ng) then raise exception 'KG-T110: gedeelde notitie verdwijnt met een account'; end if;
+    raise exception 'terug' using errcode = 'P0099';
+  exception when sqlstate 'P0099' then null;
+  end;
+  set local role authenticated;
+  perform pg_temp.ok('KG-T110');
+end $$;
+set local role authenticated;
+
 -- KG-T101 (uitrolblokkade, migratie 20261201120000) public.schema_versie(): voor anon en authenticated uitvoerbaar, geeft
 -- precies de hoogste migratieversie (of null zonder migratiegeschiedenis, zoals in de nabootsing), schrijft niets en geeft
 -- anon geen andere toegang: geen rijen, geen andere functies, geen schema private. Security definer met een vast, leeg
@@ -3381,6 +3521,105 @@ do $$ declare verwacht text; r text; begin
       where n.nspname = 'public' and p.prosecdef) <> 1 then raise exception 'KG-T101: meer security definer-functies in public dan alleen schema_versie'; end if;
   set local role authenticated;
   perform pg_temp.ok('KG-T101');
+end $$;
+set local role authenticated;
+
+-- KG-T102 (Evenementen V1, migratie 20261211120000; gate 9 voor het domein evenementen) Gedeeld binnen het huishouden:
+-- ieder actief lid leest en wijzigt evenementen, lijsten en items; een ander huishouden, een gearchiveerd lid en anon zien
+-- niets en schrijven niets. Een item hoort bij een lijst van hetzelfde evenement; geen nieuwe lijst in een verwijderd
+-- evenement en geen nieuw item in een verwijderde lijst; vaste kolommen blijven vast; afvinken legt de server vast (wie en
+-- wanneer; nog eens afvinken overschrijft niets; heropenen maakt beide leeg); "wie" is niet door de app te zetten; geen
+-- delete-recht; versiecontrole; seintjes alleen {t, id, v, op}.
+do $$ declare ha uuid := current_setting('test.ha')::uuid; hb uuid := current_setting('test.hb')::uuid; hv uuid := current_setting('test.hv')::uuid;
+  ms uuid := current_setting('test.m_sara')::uuid; mt uuid := current_setting('test.m_tim')::uuid; mb uuid := current_setting('test.m_bo')::uuid;
+  e1 uuid := gen_random_uuid(); e2 uuid := gen_random_uuid(); l1 uuid := gen_random_uuid(); l2 uuid := gen_random_uuid(); l3 uuid := gen_random_uuid(); l4 uuid := gen_random_uuid();
+  i1 uuid := gen_random_uuid(); i2 uuid := gen_random_uuid(); i3 uuid := gen_random_uuid(); ev uuid := gen_random_uuid(); lv uuid := gen_random_uuid();
+  eb uuid := gen_random_uuid(); moment timestamptz; v integer; m record; begin
+  perform pg_temp.als('sara');
+  insert into public.occasions (id, household_id, name, occasion_date, description) values (e1, ha, 'Feestje Mila', '2026-12-20', 'Thuis');
+  insert into public.occasions (id, household_id, name, occasion_date) values (e2, ha, 'Sinterklaas', '2026-12-05');
+  insert into public.occasion_lists (id, household_id, occasion_id, name, due_date, position) values
+    (l1, ha, e1, 'Traktatie', '2026-12-18', 1), (l2, ha, e1, 'Boodschappen', '2026-12-20', 2), (l3, ha, e2, 'Cadeaus', null, 1);
+  insert into public.occasion_items (id, household_id, occasion_id, list_id, name) values
+    (i1, ha, e1, l1, 'Bekers kopen'), (i2, ha, e1, l1, 'Popcorn kopen'), (i3, ha, e1, l2, 'Taart ophalen');
+  -- Een evenement zonder datum, en te lange teksten: geweigerd.
+  if not pg_temp.faalt(format('insert into public.occasions (household_id, name) values (%L, %L)', ha, 'Zonder datum')) then raise exception 'KG-T102: evenement zonder datum'; end if;
+  if not pg_temp.faalt(format($q$ insert into public.occasion_items (household_id, occasion_id, list_id, name) values (%L, %L, %L, repeat('x', 201)) $q$, ha, e1, l1)) then raise exception 'KG-T102: te lange tekst'; end if;
+  -- Een item in een lijst van een ander evenement: geweigerd (samengestelde verwijzing).
+  if not pg_temp.faalt(format('insert into public.occasion_items (household_id, occasion_id, list_id, name) values (%L, %L, %L, %L)', ha, e1, l3, 'x')) then raise exception 'KG-T102: item in een lijst van een ander evenement'; end if;
+  -- Vaste kolommen: een item of lijst verhuist niet.
+  if not pg_temp.faalt(format('update public.occasion_items set list_id = %L where id = %L', l2, i1)) then raise exception 'KG-T102: item naar een andere lijst'; end if;
+  if not pg_temp.faalt(format('update public.occasion_lists set occasion_id = %L where id = %L', e2, l1)) then raise exception 'KG-T102: lijst naar een ander evenement'; end if;
+  -- Geen delete-recht; "wie" is niet door de app te zetten.
+  if not pg_temp.faalt(format('delete from public.occasion_items where id = %L', i1)) then raise exception 'KG-T102: delete-recht op items'; end if;
+  if not pg_temp.faalt(format('delete from public.occasions where id = %L', e2)) then raise exception 'KG-T102: delete-recht op evenementen'; end if;
+  if not pg_temp.faalt(format('update public.occasion_items set done_by_member_id = %L where id = %L', mt, i1)) then raise exception 'KG-T102: wie afvinkte is door de app te zetten'; end if;
+  -- Afvinken: de server legt het moment en de persoon vast, ook als de app een ander moment stuurt.
+  update public.occasion_items set done_at = '2000-01-01' where id = i1;
+  select done_at into moment from public.occasion_items where id = i1;
+  if moment < now() - interval '1 minute' or (select done_by_member_id from public.occasion_items where id = i1) is distinct from ms then raise exception 'KG-T102: afvinken niet door de server vastgelegd'; end if;
+  -- Tim (lid) leest alles en vinkt hetzelfde item nog eens af: moment en persoon blijven (niets overschreven).
+  perform pg_temp.als('tim');
+  if pg_temp.aantal(format('select 1 from public.occasions where household_id = %L', ha)) <> 2 or pg_temp.aantal(format('select 1 from public.occasion_lists where household_id = %L', ha)) <> 3
+     or pg_temp.aantal(format('select 1 from public.occasion_items where household_id = %L', ha)) <> 3 then raise exception 'KG-T102: Tim ziet de evenementen niet'; end if;
+  update public.occasion_items set done_at = now() where id = i1;
+  if (select done_at from public.occasion_items where id = i1) is distinct from moment or (select done_by_member_id from public.occasion_items where id = i1) is distinct from ms then raise exception 'KG-T102: nog eens afvinken overschrijft'; end if;
+  -- Tim vinkt een ander item af (gelijktijdig werken aan verschillende items raakt elkaar niet).
+  update public.occasion_items set done_at = now() where id = i2;
+  if (select done_by_member_id from public.occasion_items where id = i2) is distinct from mt or (select done_at from public.occasion_items where id = i1) is distinct from moment then raise exception 'KG-T102: twee vinkjes raken elkaar'; end if;
+  -- Heropenen maakt beide leeg.
+  update public.occasion_items set done_at = null where id = i2;
+  if (select done_by_member_id from public.occasion_items where id = i2) is not null then raise exception 'KG-T102: heropenen laat de persoon staan'; end if;
+  -- Versiecontrole: een update met een oude versie raakt niets.
+  v := (select version from public.occasions where id = e1);
+  if pg_temp.geraakt(format('update public.occasions set name = %L where id = %L and version = %s', 'Feest', e1, v)) <> 1 then raise exception 'KG-T102: Tim wijzigt een gedeeld evenement niet'; end if;
+  if pg_temp.geraakt(format('update public.occasions set name = %L where id = %L and version = %s', 'Oud', e1, v)) <> 0 then raise exception 'KG-T102: versie loopt niet op'; end if;
+  -- Archiveren en terugzetten.
+  if pg_temp.geraakt(format('update public.occasions set archived_on = current_date where id = %L', e2)) <> 1 then raise exception 'KG-T102: archiveren lukt niet'; end if;
+  if pg_temp.geraakt(format('update public.occasions set archived_on = null where id = %L', e2)) <> 1 then raise exception 'KG-T102: terugzetten lukt niet'; end if;
+  -- Verwijderde lijst neemt geen items aan; verwijderd evenement geen lijsten.
+  update public.occasion_lists set deleted_at = now() where id = l3;
+  if not pg_temp.faalt(format('insert into public.occasion_items (household_id, occasion_id, list_id, name) values (%L, %L, %L, %L)', ha, e2, l3, 'x')) then raise exception 'KG-T102: item in een verwijderde lijst'; end if;
+  insert into public.occasion_lists (id, household_id, occasion_id, name) values (l4, ha, e2, 'Inpakken');
+  update public.occasions set deleted_at = now() where id = e2;
+  if not pg_temp.faalt(format('insert into public.occasion_lists (household_id, occasion_id, name) values (%L, %L, %L)', ha, e2, 'x')) then raise exception 'KG-T102: lijst in een verwijderd evenement'; end if;
+  -- Ook een item in een (niet verwijderde) lijst van een verwijderd evenement: geweigerd (review PR #103).
+  if pg_temp.fout(format('insert into public.occasion_items (household_id, occasion_id, list_id, name) values (%L, %L, %L, %L)', ha, e2, l4, 'x')) is distinct from 'P0002' then raise exception 'KG-T102: item in een lijst van een verwijderd evenement'; end if;
+  -- Bo (ander huishouden): niets lezen, niets wijzigen, niets toevoegen, ook niet met bekende ID's.
+  perform pg_temp.als('bo');
+  if pg_temp.aantal(format('select 1 from public.occasions where household_id = %L', ha)) <> 0 or pg_temp.aantal(format('select 1 from public.occasion_lists where household_id = %L', ha)) <> 0
+     or pg_temp.aantal(format('select 1 from public.occasion_items where household_id = %L', ha)) <> 0 then raise exception 'KG-T102: Bo ziet evenementen van HA'; end if;
+  if pg_temp.geraakt(format('update public.occasions set name = %L where id = %L', 'Gekaapt', e1)) <> 0 then raise exception 'KG-T102: Bo wijzigt een evenement van HA'; end if;
+  if pg_temp.geraakt(format('update public.occasion_items set done_at = now() where id = %L', i3)) <> 0 then raise exception 'KG-T102: Bo vinkt een item van HA af'; end if;
+  if not pg_temp.faalt(format('insert into public.occasions (household_id, name, occasion_date) values (%L, %L, current_date)', ha, 'Indringer')) then raise exception 'KG-T102: Bo maakt een evenement in HA'; end if;
+  if not pg_temp.faalt(format('insert into public.occasion_lists (household_id, occasion_id, name) values (%L, %L, %L)', hb, e1, 'x')) then raise exception 'KG-T102: lijst van HB in een evenement van HA'; end if;
+  if not pg_temp.faalt(format('insert into public.occasion_items (household_id, occasion_id, list_id, name) values (%L, %L, %L, %L)', ha, e1, l1, 'x')) then raise exception 'KG-T102: Bo voegt een item toe in HA'; end if;
+  if not pg_temp.faalt(format('insert into public.occasion_items (household_id, occasion_id, list_id, name) values (%L, %L, %L, %L)', hb, e1, l1, 'x')) then raise exception 'KG-T102: item van HB in een lijst van HA'; end if;
+  insert into public.occasions (id, household_id, name, occasion_date) values (eb, hb, 'Buren', current_date);
+  if (select done_at from public.occasion_items where id = i3) is not null then raise exception 'KG-T102: vinkje van Bo toch gezet'; end if;
+  -- Xan (gearchiveerd lid van HV): niets.
+  perform pg_temp.als('vera');
+  insert into public.occasions (id, household_id, name, occasion_date) values (ev, hv, 'Vakantiefeest', current_date);
+  insert into public.occasion_lists (id, household_id, occasion_id, name) values (lv, hv, ev, 'Lijst');
+  perform pg_temp.als('xan');
+  if pg_temp.aantal(format('select 1 from public.occasions where household_id = %L', hv)) <> 0 then raise exception 'KG-T102: gearchiveerd lid leest evenementen'; end if;
+  if not pg_temp.faalt(format('insert into public.occasion_items (household_id, occasion_id, list_id, name) values (%L, %L, %L, %L)', hv, ev, lv, 'x')) then raise exception 'KG-T102: gearchiveerd lid voegt een item toe'; end if;
+  -- anon: niets.
+  reset role;
+  set local role anon;
+  if not pg_temp.faalt('select 1 from public.occasions') or not pg_temp.faalt('select 1 from public.occasion_items') then raise exception 'KG-T102: anon leest evenementen'; end if;
+  reset role;
+  -- Catalogus: RLS aan, geen delete-recht, index met household_id voorop, seintjes alleen {t, id, v, op} en zonder inhoud.
+  if exists (select 1 from pg_class where oid in ('public.occasions'::regclass, 'public.occasion_lists'::regclass, 'public.occasion_items'::regclass) and not relrowsecurity) then raise exception 'KG-T102: tabel zonder RLS'; end if;
+  if has_column_privilege('authenticated', 'public.occasion_items', 'done_by_member_id', 'update') or has_column_privilege('authenticated', 'public.occasion_items', 'done_by_member_id', 'insert')
+     or has_column_privilege('authenticated', 'public.occasion_items', 'done_at', 'insert') then raise exception 'KG-T102: rechten te ruim'; end if;
+  for m in select payload from realtime.messages where payload->>'t' in ('occasions', 'occasion_lists', 'occasion_items') loop
+    if exists (select 1 from jsonb_object_keys(m.payload) k where k not in ('t', 'id', 'v', 'op')) then raise exception 'KG-T102: seintje bevat meer dan t/id/v/op'; end if;
+    if m.payload::text ~* '(mila|traktatie|bekers|popcorn|taart|sinterklaas|thuis)' then raise exception 'KG-T102: seintje bevat inhoud'; end if;
+  end loop;
+  if not exists (select 1 from realtime.messages where payload->>'t' = 'occasion_items' and payload->>'id' = i1::text) then raise exception 'KG-T102: geen seintje over een item'; end if;
+  set local role authenticated;
+  perform pg_temp.ok('KG-T102');
 end $$;
 set local role authenticated;
 
@@ -3499,6 +3738,6 @@ do $$ declare r record; begin
 end $$;
 set local role authenticated;
 
-select 'KG-RLS-tests geslaagd: ' || current_setting('test.aantal') || ' van 101' as resultaat;
+select 'KG-RLS-tests geslaagd: ' || current_setting('test.aantal') || ' van 103' as resultaat;
 
 rollback;

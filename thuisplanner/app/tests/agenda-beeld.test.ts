@@ -1,6 +1,6 @@
 // Agenda 2.0, stap 1: de agendalogica die elke weergave deelt (lib/agenda.ts), los van het scherm.
 import { dagBeeld, periode, stapDatum, takenBeeld, weekDagen } from '../src/lib/agenda';
-import type { Afspraak, Item, Taak, Vakantie } from '../src/lib/types';
+import type { Afspraak, Evenement, Item, Taak, Vakantie } from '../src/lib/types';
 
 const VANDAAG = '2026-10-10';   // zaterdag, week 41
 const klok = { vandaag: VANDAAG, nu: '11:20' };
@@ -62,6 +62,13 @@ describe('dagBeeld', () => {
     const v = { id: 'v', naam: 'Texel', vertrek: VANDAAG, terug: '2026-10-12' } as unknown as Vakantie;
     expect(dagBeeld(staat([], [v]), '2026-10-11', null, klok).leeg).toBe(false);
     expect(dagBeeld(staat([], [v]), '2026-10-13', null, klok).leeg).toBe(true);
+  });
+  it('een dag met alleen een evenement is niet leeg; een dag later wel, en gearchiveerd telt niet', () => {
+    const e = { id: 'e', naam: 'Verjaardag Daan', datum: VANDAAG, omschrijving: '', gearchiveerdOp: null } as unknown as Evenement;
+    const b = (datum: string, ev: Evenement) => dagBeeld({ ...staat([]), evenementen: [ev] }, datum, null, klok);
+    expect(b(VANDAAG, e)).toMatchObject({ leeg: false, evenementen: [{ id: 'e' }] });
+    expect(b('2026-10-11', e).leeg).toBe(true);
+    expect(b(VANDAAG, { ...e, gearchiveerdOp: VANDAAG }).leeg).toBe(true);
   });
   it('het gezinsfilter: het lid, en wat voor iedereen is', () => {
     const items = [afspraak('daan', VANDAAG, { wie: ['daan'] }), afspraak('eva', VANDAAG, { wie: ['eva'] }), afspraak('allen', VANDAAG)];

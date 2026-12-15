@@ -74,6 +74,18 @@ test('de referenties per stand: staging (16 migraties) ongewijzigd; Vakanties pr
   const [p11, u11] = SCHEMA_PER_STAND['20261202120000'];
   assert.deepEqual([p11.relaties - p10.relaties, p11.functies - p10.functies, p11.policies - p10.policies], [2, 4, 0]);
   assert.deepEqual([u11.relaties - u10.relaties, u11.functies - u10.functies, u11.policies - u10.policies], [0, 3, 0]);
+  // Pushmeldingen fase 1 (spoor 1a): +5 relaties en +38 functies in private, +1 relatie, +13 functies en +1 policy in public.
+  const [p12, u12] = SCHEMA_PER_STAND['20261203120000'];
+  assert.deepEqual([p12.relaties - p11.relaties, p12.functies - p11.functies, p12.policies - p11.policies], [5, 38, 0]);
+  assert.deepEqual([u12.relaties - u11.relaties, u12.functies - u11.functies, u12.policies - u11.policies], [1, 13, 1]);
+  // Evenementen V1, ná push 1a: private +2 functies (triggers); public +3 tabellen en +9 policies.
+  const [p13, u13] = SCHEMA_PER_STAND['20261211120000'];
+  assert.deepEqual([p13.relaties - p12.relaties, p13.functies - p12.functies, p13.policies - p12.policies], [0, 2, 0]);
+  assert.deepEqual([u13.relaties - u12.relaties, u13.functies - u12.functies, u13.policies - u12.policies], [3, 0, 9]);
+  // Notities (besluit 22): vier tabellen en twaalf policies in public, tien functies in private.
+  const [p14, u14] = SCHEMA_PER_STAND['20261213120000'];
+  assert.deepEqual([p14.relaties - p13.relaties, p14.functies - p13.functies, p14.policies - p13.policies], [0, 10, 0]);
+  assert.deepEqual([u14.relaties - u13.relaties, u14.functies - u13.functies, u14.policies - u13.policies], [4, 0, 12]);
   // Elke referentie hoort bij een migratie die in de repository staat, en een onbekende stand is een fout.
   for (const v of Object.keys(SCHEMA_PER_STAND)) assert.ok(repoVersies().includes(v), `referentie voor onbekende migratie ${v}`);
   assert.throws(() => verwachtSchemaVoor(['20261009120000']), /geen schemareferentie/);
@@ -85,9 +97,13 @@ test('de referenties per stand: staging (16 migraties) ongewijzigd; Vakanties pr
 test('de migratiegeschiedenis is die van de repository, en de geplande taken zijn precies de verwachte', () => {
   assert.deepEqual(n.versies, repoVersies());
   assert.deepEqual(n.cron.map(j => j.jobname).sort(), verwachteTakenVoor(n.versies).map(t => t.jobname).sort());
-  // Per stand: tot en met migratie 27 de vijf bestaande taken; vanaf 29 de opruimronde van de documenten erbij.
-  assert.equal(verwachteTakenVoor(['20261027120000']), VERWACHTE_TAKEN);
+  // Per stand: tot en met migratie 27 de vijf bestaande taken; vanaf 29 de opruimronde van de documenten erbij; vanaf de
+  // pushmeldingen de ronde van elke minuut en het opruimen; vanaf Notities het opruimen daarvan.
+  assert.deepEqual(verwachteTakenVoor(['20261027120000']), VERWACHTE_TAKEN);
   assert.deepEqual(verwachteTakenVoor(['20261027120000', '20261029120000']).map(t => t.jobname).slice(-1), ['thuisplanner-documenten-opruimen']);
+  assert.deepEqual(verwachteTakenVoor(['20261029120000', '20261203120000']).map(t => t.jobname).slice(-2),
+    ['thuisplanner-meldingen-versturen', 'thuisplanner-meldingen-opruimen']);
+  assert.equal(verwachteTakenVoor(repoVersies()).length, 9);
 });
 
 test('de nacontrole vindt lokaal alleen de bekende, lokale afwijkingen', () => {

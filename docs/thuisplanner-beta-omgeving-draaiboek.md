@@ -169,8 +169,8 @@ lokale herstel). Vóór er iets geschreven wordt, weigert het:
   kenmerk staat op `null`);
 - andere migraties of een andere schemavorm dan in het manifest;
 - een doel dat niet leeg is: alle tabellen uit de export, `auth.users`, `auth.identities` en de bucket `documenten`. Alleen
-  de vier instellingentabellen die de migraties zelf vullen (`private.instellingen`, `k1_grenzen`, `k1_verzending`,
-  `uitnodigingsmail_grenzen`) mogen hun ene rij hebben. Die rij wordt vervangen door die van de export, dus ná het
+  de vijf instellingentabellen die de migraties zelf vullen (`private.instellingen`, `k1_grenzen`, `k1_verzending`,
+  `uitnodigingsmail_grenzen` en, na push 1a, `meldingen_config`) mogen hun ene rij hebben. Die rij wordt vervangen door die van de export, dus ná het
   terugzetten staan de schakelaars en grenzen van staging in de bèta: controleer ze met de nacontrole (B7/B8);
 - zonder de getypte bevestiging `herstel beta <kenmerk>`.
 

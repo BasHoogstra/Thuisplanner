@@ -64,6 +64,11 @@ async function inhoud(h, m, naam) {
     await db.query(`insert into public.documents (id, household_id, title, kind, owner_member_id, mime, size_bytes, visibility)
       values ($1, $2, $3, 'factuur', $4, 'application/pdf', 10, $5)`, [doc, h, `Document-${zicht}-${naam}-${run}`, m, zicht]);
     await db.query(`insert into public.document_links (household_id, document_id, possession_id) values ($1, $2, $3)`, [h, doc, spul]);
+    // Notities (besluit 22): elk met een regel.
+    const note = randomUUID();
+    await db.query(`insert into public.notes (id, household_id, owner_member_id, owner_user_id, visibility, title)
+      select $1, $2, $3, m.user_id, $4, $5 from public.household_members m where m.id = $3`, [note, h, m, zicht, `Notitie-${zicht}-${naam}-${run}`]);
+    await db.query(`insert into public.note_items (household_id, note_id, name) values ($1, $2, $3)`, [h, note, `Regel-${zicht}-${naam}-${run}`]);
   }
   const trip = randomUUID(), plan = randomUUID();
   await db.query(`insert into public.tasks (household_id, title) values ($1, $2)`, [h, `Taak-${naam}-${run}`]);
@@ -73,6 +78,10 @@ async function inhoud(h, m, naam) {
   await db.query(`insert into public.trip_packing_items (household_id, trip_id, member_id, name) values ($1, $2, $3, $4)`, [h, trip, m, `Inpak-${naam}-${run}`]);
   await db.query(`insert into public.plans (id, household_id, title) values ($1, $2, $3)`, [plan, h, `Plan-${naam}-${run}`]);
   await db.query(`insert into public.plan_sections (household_id, plan_id, name) values ($1, $2, $3)`, [h, plan, `Onderdeel-${naam}`]);
+  const evenement = randomUUID(), lijst = randomUUID();
+  await db.query(`insert into public.occasions (id, household_id, name, occasion_date) values ($1, $2, $3, current_date)`, [evenement, h, `Evenement-${naam}-${run}`]);
+  await db.query(`insert into public.occasion_lists (id, household_id, occasion_id, name) values ($1, $2, $3, $4)`, [lijst, h, evenement, `Lijst-${naam}`]);
+  await db.query(`insert into public.occasion_items (household_id, occasion_id, list_id, name) values ($1, $2, $3, $4)`, [h, evenement, lijst, `Item-${naam}-${run}`]);
 }
 
 /** De query zoals de producteigenaar hem uitvoert, in een alleen-lezende transactie. */
@@ -90,8 +99,8 @@ let anna, bram, gijs, h, g;
 /** De privacytoetsen: wat van een ander is, of buiten de huishoudens van het account, staat er niet in. */
 function privacyFouten(tekst) {
   const f = [];
-  for (const s of [`Afspraak-private-Bram-${run}`, `Spul-private-Bram-${run}`, `Document-private-Bram-${run}`]) if (tekst.includes(s)) f.push('privé van een ander: ' + s);
-  for (const s of [`Afspraak-household-Gijs-${run}`, `Taak-Gijs-${run}`, `Plan-Gijs-${run}`, g]) if (tekst.includes(s)) f.push('ander huishouden: ' + s);
+  for (const s of [`Afspraak-private-Bram-${run}`, `Spul-private-Bram-${run}`, `Document-private-Bram-${run}`, `Notitie-private-Bram-${run}`, `Regel-private-Bram-${run}`]) if (tekst.includes(s)) f.push('privé van een ander: ' + s);
+  for (const s of [`Afspraak-household-Gijs-${run}`, `Taak-Gijs-${run}`, `Plan-Gijs-${run}`, `Evenement-Gijs-${run}`, `Notitie-household-Gijs-${run}`, g]) if (tekst.includes(s)) f.push('ander huishouden: ' + s);
   for (const s of [bram.email, bram.id, gijs.email, gijs.id, anna.id]) if (tekst.includes(s)) f.push('account-id of adres: ' + s);
   if (/[0-9a-f]{64}/.test(tekst)) f.push('een hash of token');
   return f;
@@ -118,6 +127,9 @@ test('de kopie bevat alle domeinen van het account, en niets wat het account in 
   assert.equal(json.op_de_testerslijst, true);
   assert.equal(json.huishoudens.length, 1);
   const x = json.huishoudens[0];
+  // Notities: de eigen privé en gedeelde, en de gedeelde van de partner, met hun regels.
+  assert.deepEqual(x.notities.map(n => n.title).sort(), [`Notitie-household-Anna-${run}`, `Notitie-household-Bram-${run}`, `Notitie-private-Anna-${run}`]);
+  assert.deepEqual(x.notities.map(n => n.regels.length), [1, 1, 1]);
   assert.equal(x.mijn_rol, 'owner');
   assert.deepEqual(x.leden.map(l => l.naam).sort(), ['Anna', 'Bram']);
   const titels = x.afspraken.map(a => a.titel).sort();
@@ -131,6 +143,8 @@ test('de kopie bevat alle domeinen van het account, en niets wat het account in 
   assert.ok(x.vakanties.every(v => v.paklijsten.length === 1 && v.inpakken.length === 1));
   assert.equal(x.plannen.length, 2);
   assert.ok(x.plannen.every(p => p.onderdelen.length === 1));
+  assert.equal(x.evenementen.length, 2);
+  assert.ok(x.evenementen.every(e => e.lijsten.length === 1 && e.lijsten[0].items.length === 1));
   assert.equal(x.uitnodigingen_die_ik_maakte.filter(u => u.met_adres).length, 1);
   assert.equal(json.open_uitnodigingen_aan_dit_adres.length, 1);
   assert.equal(json.open_uitnodigingen_aan_dit_adres[0].huishouden, `Gijs ${run}`);
@@ -162,6 +176,31 @@ test('tegenproeven: zonder de privacyfilter, of met een ander huishouden, falen 
   assert.notEqual(zonderInstellingfilter, SQL, 'tegenproef instellingen: de sabotage vond zijn plek niet');
   const { json } = await exporteer(anna.email, zonderInstellingfilter);
   assert.notDeepEqual(json.persoonlijke_instellingen?.instellingen, { startscherm: 'agenda' }, 'tegenproef instellingen: de toets merkte niets');
+});
+
+// Pushmeldingen (spoor 1a): de eigen toestellen zonder endpoint of sleutels, en de eigen herinneringen; nooit die van Bram.
+test('pushmeldingen: eigen toestellen zonder endpoint of sleutels, eigen herinneringen, niets van een ander', async () => {
+  const toestel = (wie, label) => db.query(`insert into private.push_devices (user_id, endpoint, endpoint_hash, p256dh, auth, label, timezone)
+    values ($1, $2, encode(sha256(convert_to($2, 'UTF8')), 'hex'), $3, $4, $5, 'Europe/Amsterdam')`,
+    [wie.id, `https://fcm.googleapis.com/fcm/send/avg-${label}-${run}`, 'P256-' + label + '-' + run, 'AUTH-' + label + '-' + run, label]);
+  await toestel(anna, 'Android'); await toestel(bram, 'iPhone');
+  const taak = (await db.query(`select id from public.tasks where household_id = $1 and title = $2`, [h, `Taak-Anna-${run}`])).rows[0].id;
+  for (const wie of [anna, bram]) {
+    await db.query(`insert into public.item_reminders (user_id, household_id, item_soort, task_id, stand, dag_offset, tijd)
+      values ($1, $2, 'task', $3, 'moment', $4, '08:00')`, [wie.id, h, taak, wie === anna ? -1 : 0]);
+  }
+  const { tekst, json } = await exporteer(anna.email);
+  assert.deepEqual(json.toestellen_met_meldingen.map(t => [t.soort, t.aan]), [['Android', true]]);
+  assert.deepEqual(json.eigen_herinneringen.map(r => [r.soort, r.item, r.dagen]), [['task', taak, -1]]);
+  for (const s of ['fcm.googleapis.com', 'P256-', 'AUTH-', 'iPhone']) assert.ok(!tekst.includes(s), `uit de toestellen: ${s}`);
+  assert.deepEqual(privacyFouten(tekst), []);
+  // Tegenproef: zonder de beperking tot dit account komt het toestel van Bram erin.
+  const zonder = SQL.replace('from private.push_devices d join acc on d.user_id = acc.id', 'from private.push_devices d join acc on true');
+  assert.notEqual(zonder, SQL, 'tegenproef toestellen: de sabotage vond zijn plek niet');
+  assert.ok((await exporteer(anna.email, zonder)).tekst.includes('iPhone'), 'tegenproef toestellen: de toets merkte niets');
+  const zonderH = SQL.replace('from public.item_reminders r join acc on r.user_id = acc.id', 'from public.item_reminders r join acc on true');
+  assert.notEqual(zonderH, SQL, 'tegenproef herinneringen: de sabotage vond zijn plek niet');
+  assert.equal((await exporteer(anna.email, zonderH)).json.eigen_herinneringen.length, 2, 'tegenproef herinneringen: de toets merkte niets');
 });
 
 test('geen account bij het adres; en de query schrijft niets', async () => {

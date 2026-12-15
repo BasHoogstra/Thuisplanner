@@ -265,6 +265,31 @@ export const SCHEMA_PER_STAND = Object.freeze({
     Object.freeze({ schema: 'private', relaties: 14, functies: 147, policies: 0 }),
     Object.freeze({ schema: 'public', relaties: 21, functies: 55, policies: 46 }),
   ]),
+  // Plus pushmeldingen fase 1 (spoor 1a, 20261203120000, nummer van de regie; nog niet online):
+  // +5 relaties in private (push_devices, notification_outbox, notification_log, meldingen_tellingen, meldingen_config),
+  // +1 in public (item_reminders, met 1 policy: alleen lezen van de eigen rijen), +38 functies in private (planner, ronde,
+  // pak/klaar/los, de RPC's, opruimen, stand) en +13 in public (de wrappers van contract §3 en §4); voorkeur_geldig en
+  // reset_preferences zijn vervangen (zelfde aantal). Gemeten op een lege geïsoleerde database met de Supabase-nabootsing
+  // en alle 30 migraties, bovenop P2 (13 december 2026).
+  '20261203120000': Object.freeze([
+    Object.freeze({ schema: 'private', relaties: 19, functies: 185, policies: 0 }),
+    Object.freeze({ schema: 'public', relaties: 22, functies: 68, policies: 47 }),
+  ]),
+  // Plus Evenementen V1 (migratie 20261211120000; nog niet online), ná push 1a (20261203120000): +3 relaties in public
+  // (occasions, occasion_lists, occasion_items), +9 policies (drie per tabel) en +2 functies in private (de triggers
+  // guard_occasion_list en guard_occasion_item). Geen functie in public. Berekend op de stand ervoor; de nacontrole op de
+  // lokale stack (CI) toetst het.
+  '20261211120000': Object.freeze([
+    Object.freeze({ schema: 'private', relaties: 19, functies: 187, policies: 0 }),
+    Object.freeze({ schema: 'public', relaties: 25, functies: 68, policies: 56 }),
+  ]),
+  // Plus Notities (besluit 22, migratie 20261213120000; nog niet online): public +4 relaties (notes, note_items,
+  // note_links, note_pins) en +12 policies; private +10 functies. Op de integratiebranch ná push 1a en Evenementen; de
+  // nacontrole op een echte lokale stack toetst het.
+  '20261213120000': Object.freeze([
+    Object.freeze({ schema: 'private', relaties: 19, functies: 197, policies: 0 }),
+    Object.freeze({ schema: 'public', relaties: 29, functies: 68, policies: 68 }),
+  ]),
 });
 
 // De opslag (Storage) per stand: tot en met migratie 27 niets; vanaf migratie 29 precies de privé-bucket "documenten" en
@@ -327,9 +352,22 @@ export const VERWACHTE_TAKEN = [
 export const SPULLEN_TAKEN = Object.freeze([
   Object.freeze({ jobname: 'thuisplanner-documenten-opruimen', schedule: '7 4 * * *', command: 'select private.documenten_opruimen_ronde()' }),
 ]);
+// Vanaf de pushmeldingen (spoor 1a) de ronde van elke minuut en het dagelijkse opruimen.
+export const MELDINGEN_STAND = '20261203120000';
+export const MELDINGEN_TAKEN = Object.freeze([
+  Object.freeze({ jobname: 'thuisplanner-meldingen-versturen', schedule: '* * * * *', command: 'select private.meldingen_ronde()' }),
+  Object.freeze({ jobname: 'thuisplanner-meldingen-opruimen', schedule: '37 4 * * *', command: 'select private.meldingen_opruimen()' }),
+]);
+// Vanaf Notities het dagelijkse opruimen van verwijderde notities.
+export const NOTITIES_STAND = '20261213120000';
+export const NOTITIES_TAKEN = Object.freeze([
+  Object.freeze({ jobname: 'thuisplanner-notities-opruimen', schedule: '23 4 * * *', command: 'select private.notities_opruimen()' }),
+]);
 /** De verwachte geplande taken voor een migratiegeschiedenis. */
 export function verwachteTakenVoor(versies) {
-  return (versies ?? []).includes(SPULLEN_STAND) ? [...VERWACHTE_TAKEN, ...SPULLEN_TAKEN] : VERWACHTE_TAKEN;
+  const v = versies ?? [];
+  return [...VERWACHTE_TAKEN, ...(v.includes(SPULLEN_STAND) ? SPULLEN_TAKEN : []), ...(v.includes(MELDINGEN_STAND) ? MELDINGEN_TAKEN : []),
+    ...(v.includes(NOTITIES_STAND) ? NOTITIES_TAKEN : [])];
 }
 
 /**
