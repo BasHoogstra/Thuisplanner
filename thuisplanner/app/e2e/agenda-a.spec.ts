@@ -160,3 +160,57 @@ test('de keuze staat in Persoonlijke instellingen; van Meerdaags in A terug naar
   await expect(page.locator('.agenda-a')).toHaveCount(0);
   await weergaveIs(page, 'Dag');
 });
+
+test('Lijst: een dag openen vanuit een gescrolde lijst begint bovenaan de dag', async ({ page }) => {
+  await kies(page, 'Lijst');
+  await page.getByRole('button', { name: 'Drie weken verder' }).click();
+  const dag = page.locator('.agenda-lijst .dag-knop').last();
+  await dag.scrollIntoViewIfNeeded();
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(300);
+  await dag.click();
+  await expect(page.getByRole('button', { name: 'Weergave: Dag', exact: true })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+});
+
+test('de bekeken maand blijft staan: bij een andere weergave en na een ander hoofdscherm', async ({ page }) => {
+  const maand = page.locator('.week-titel');
+  const menu = page.getByRole('navigation', { name: 'Hoofdnavigatie' });
+  const weg = async () => {
+    await menu.getByRole('link', { name: 'Boodschappen' }).click();
+    await expect(page.locator('.agenda')).toHaveCount(0);
+    await menu.getByRole('link', { name: 'Agenda' }).click();
+  };
+  await page.getByRole('button', { name: 'Volgende maand' }).click();
+  await expect(maand).toContainText('November 2026');
+  await weg();
+  await expect(maand).toContainText('November 2026');
+  // Ook na scrollen met de vinger of het wiel, zonder de pijlen.
+  await page.locator('#maand-2026-12-01').evaluate(el => window.scrollBy({ top: el.getBoundingClientRect().top - 60 }));
+  await expect(maand).toContainText('December 2026');
+  await weg();
+  await expect(maand).toContainText('December 2026');
+  // Een andere weergave begint in de bekeken maand.
+  await kies(page, 'Dag');
+  await expect(page.getByRole('button', { name: 'Terug naar de maand December' })).toBeVisible();
+  await page.getByRole('button', { name: 'Terug naar de maand December' }).click();
+  if (!isDesktop(page)) {
+    await page.getByRole('button', { name: 'Vorige maand' }).click();
+    await expect(maand).toContainText('November 2026');
+    await page.getByRole('button', { name: /^Weergave: / }).click();
+    await page.getByRole('dialog', { name: 'Weergave' }).getByRole('button', { name: /^Met de dag eronder/ }).click();
+    await expect(maand).toContainText('November 2026');
+    await expect(page.getByRole('region', { name: 'zondag 1 november' })).toBeVisible();
+  }
+});
+
+test('wie in de huidige maand blijft, houdt de gekozen dag; een tik op een dag in een andere maand opent die dag', async ({ page }) => {
+  await kies(page, 'Dag');
+  await page.getByRole('button', { name: 'Volgende dag' }).click();
+  await page.getByRole('button', { name: 'Terug naar de maand Oktober' }).click();
+  await kies(page, 'Dag');
+  await expect(page.locator('.dag-regel')).toContainText('Zondag 11');
+  await page.getByRole('button', { name: 'Terug naar de maand Oktober' }).click();
+  await page.locator('#maand-2026-11-01').getByRole('button', { name: /^zaterdag 14 november/ }).click();
+  await expect(page.locator('.dag-regel')).toContainText('Zaterdag 14');
+  await expect(page.getByRole('button', { name: 'Terug naar de maand November' })).toBeVisible();
+});

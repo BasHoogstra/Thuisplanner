@@ -84,7 +84,7 @@ function useKlok(): Date {
 }
 
 // Demo: met ?agenda=a begint de Agenda in variant A (tests en schermafbeeldingen).
-const DEMO_BEGIN = new URLSearchParams(window.location.search).get('agenda') === 'a' ? metWaarde(STANDAARD, 'agenda.stijl', 'a') : STANDAARD;
+const demoBegin = () => new URLSearchParams(window.location.search).get('agenda') === 'a' ? metWaarde(STANDAARD, 'agenda.stijl', 'a') : STANDAARD;
 
 /**
  * Twee modi met dezelfde schermen:
@@ -121,7 +121,7 @@ function DemoApp() {
   // De demo-extra's gaan apart naar de schermen (ctx.demo); de rest is hetzelfde contract als online (acties.ts).
   const { kiesScenario, vervangAlles: _alleenDemo, ...data } = demo;
   const demoExtra = useMemo(() => ({ scenario: demo.staat.scenario, kiesScenario }), [demo.staat.scenario, kiesScenario]);
-  const voorkeuren = useDemoVoorkeuren(DEMO_BEGIN);
+  const voorkeuren = useDemoVoorkeuren(demoBegin);
   // Pushmeldingen (fase 1): alleen met VITE_MELDINGEN=aan, met de RPC's nagebootst in het geheugen van dit tabblad.
   const meldingAfh = useMemo(() => ({ api: geheugenApi(), toestel: browserToestel(), opslag: geheugenOpslag() }), []);
   const meldingen = useMeldingen({ ...meldingAfh, account: 'demo', voorkeuren, aan: import.meta.env.VITE_MELDINGEN === 'aan' });
