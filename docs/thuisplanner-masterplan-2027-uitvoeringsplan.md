@@ -119,6 +119,9 @@ startvoorwaarde).
     het huishouden werk bespaart;
   - schermafdrukken alleen als verwijzing of eigen weergave, niet overgenomen uit de app-winkels.
 - **Oplevering:** het rapport **vr 18 december**.
+- **Aanvulling 15 december 2026:** FamilyWall is als commerciële maatstaf per functie naast Thuisplanner gezet in
+  `docs/thuisplanner-familywall-benchmark.md`. De matrix op basis van bronnen en code is klaar. De praktijktest doet Bas
+  met de hand, omdat de voorwaarden geautomatiseerd testen verbieden. De keuzes F1–F3 liggen open.
 
 ### TP-03 Agenda 2.0 (P1)
 
@@ -229,7 +232,10 @@ startvoorwaarde).
   - de assistent stelt voor; zelfstandig handelen alleen na eerder gegeven toestemming, zichtbaar en terug te draaien
     (C1);
   - meldingen alleen binnen besluit 20 (soorten, stille uren, vergrendelscherm);
-  - geen vergelijking per persoon.
+  - geen vergelijking per persoon;
+  - de centrale + herkent "om de week" en meer weekdagen bij taken, zoals besluit 15 al vraagt. Nu wordt "om de week" één losse
+    taak en blijft van twee weekdagen alleen de eerste over (gemeten in de demo, 15 december 2026; `docs/thuisplanner-familywall-benchmark.md`). Voor afspraken hoort dit bij
+    TP-07 fase A (#50).
 - **Oplevering:**
   - pushmeldingen bij de gezinnen **11 januari** (planning A);
   - herhalende taken als eerstvolgende bouwstap na de verhuizing, januari 2027 (met een eigen migratie en gate 9);
@@ -323,8 +329,10 @@ startvoorwaarde).
 
 ### TP-13 Commerciële voorbereiding (P3)
 
-- **Status:** alleen het KvK-onderzoek loopt (sessie TP-13). KvK, D-U-N-S, het Google-project en de bedrijfsgegevens
-  zijn geparkeerd met een startvoorwaarde. De rest wacht op de productvalidatie.
+- **Status (bijgewerkt 15 december 2026):** drie voorstellen liggen klaar, zonder besluit: het KvK-advies (#106), de
+  commerciële voorbereiding (#123, keuzes C1–C5) en de vergelijking met FamilyWall
+  (`docs/thuisplanner-familywall-benchmark.md`, keuzes F1–F3). KvK, D-U-N-S, het Google-project en de bedrijfsgegevens
+  blijven geparkeerd met een startvoorwaarde. Prijs en verkoop wachten op de productvalidatie.
 - **Uitvoerder:** Claude (het onderzoek naar de KvK en de verplichtingen); later ChatGPT en Claude voor de markt (B7).
 - **Afhankelijkheden:** de productvalidatie (de bèta met 3–5 gezinnen, ≥ 30 dagen); B4.
 - **Acceptatiecriteria:**

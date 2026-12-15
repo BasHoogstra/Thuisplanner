@@ -423,7 +423,7 @@ wordt niet meer gebruikt. De verhuizing van staging naar de bèta-omgeving is ee
 | TP | Werkpakket | Prio | Past in de roadmap bij | Voorgesteld opleveringsmoment |
 | --- | --- | --- | --- | --- |
 | TP-01 | Stabiliteit en de boodschappenbug | P1 | Acceptatiepoort bèta (V1); P2-verbeterpunt "kan nu niet laden" | Herstel op staging 17 december, vóór de verhuizing |
-| TP-02 | Concurrentieonderzoek | P1 | Nieuw: input voor de navigatietoets (beslissing 2) en Agenda-stap 5–7 | Rapport 18 december |
+| TP-02 | Concurrentieonderzoek | P1 | Nieuw: input voor de navigatietoets (beslissing 2) en Agenda-stap 5–7 | Rapport 18 december. Matrix FamilyWall klaar (`docs/thuisplanner-familywall-benchmark.md`); de praktijktest volgt |
 | TP-03 | Agenda 2.0 | P1 | Agenda-stap 5–7 (mijlpaal 2c) gaat erin op; Belangrijke dagen O1–O9 | Prototypes 22 december; keuze 8 januari; bouw januari–februari 2027 |
 | TP-04 | UX 2.0 | P1/P2 | Acceptatiepoort mobiele UX (V10), Notities, taakstatus (P8); ⛔ gate beslissing 2 voor de navigatie | Audit 8 januari; ontwerpen 22 januari; realisatie februari–maart 2027 |
 | TP-05 | Slimme invoer (Inbox) | P1 onderzoek / P2 | Fase 3 (centrale +, 3.4 en 3.8); ⛔ gate besluit 13 vóór AI | Onderzoek 22 december; stap 1 zonder AI februari 2027 |
@@ -434,7 +434,7 @@ wordt niet meer gebruikt. De verhuizing van staging naar de bèta-omgeving is ee
 | TP-10 | Externe gezinsbèta | P1 | Mijlpaal 2 (besloten bèta): V1–V11 en E-1 t/m E-11 | Verhuizing 21 december (anders 4 januari); gezinnen 11 januari (anders 18 januari) |
 | TP-11 | Privacy en betrouwbaarheid | P1 | V5–V9, E-1 t/m E-11 | E-1 15 december; de rest vóór 11 januari |
 | TP-12 | Regiebord en AI-samenwerking | P1 | Proces (geen app-stap) | Lynn en Loïs als prototype 21 december; meting van de regietijd tot 10 januari |
-| TP-13 | Commerciële voorbereiding | P3 | Mijlpaal 3 (publieke lancering), fase 4.5 | KvK-onderzoek 18 december; marktonderzoek na de productvalidatie (vroegst half februari 2027) |
+| TP-13 | Commerciële voorbereiding | P3 | Mijlpaal 3 (publieke lancering), fase 4.5 | Voorstellen klaar op 15 december: KvK (#106), commerciële voorbereiding (#123) en FamilyWall (F1–F3). Prijs en verkoop na de productvalidatie |
 
 **Besloten wijzigingen in deze roadmap (besluit 21):**
 - **B3:** tweerichting blijft een eis voor de lancering. Fase A van de agendakoppelingen begint op 4 januari 2027 in
