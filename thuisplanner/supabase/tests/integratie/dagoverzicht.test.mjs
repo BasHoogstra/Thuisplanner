@@ -113,10 +113,11 @@ test('elke regel telt precies wat erbij komt; oude codes tellen niet mee; geen a
   for (const n of ['uitnodigingsmails langer dan 10 minuten wachtend', 'uitnodigingsmails vastgelopen (bezig over de termijn)', 'uitnodigingsmails onzeker (7 dagen)']) getal(o, n);
   const taken = o.rijen.filter(r => r.onderdeel.startsWith('geplande taak thuisplanner-'));
   assert.deepEqual(taken.map(r => r.onderdeel.replace('geplande taak ', '')).sort(), ['thuisplanner-archief-opruimen', 'thuisplanner-codes-opruimen',
-    'thuisplanner-documenten-opruimen', 'thuisplanner-notities-opruimen', 'thuisplanner-meldingen-opruimen', 'thuisplanner-meldingen-versturen', 'thuisplanner-uitnodigingen-opschonen',
+    'thuisplanner-documenten-opruimen', 'thuisplanner-meldingen-opruimen', 'thuisplanner-meldingen-versturen', 'thuisplanner-notities-opruimen', 'thuisplanner-uitnodigingen-opschonen',
     'thuisplanner-uitnodigingsmails-opruimen', 'thuisplanner-uitnodigingsmails-versturen']);
   assert.ok(taken.every(r => /^(succeeded|failed|running|starting|nog niet gelopen)/.test(r.waarde)), JSON.stringify(taken));
   assert.equal(getal(o, 'geplande taken van Thuisplanner'), 9);
+  assert.equal(o.rijen.find(r => r.onderdeel === 'geplande taken van Thuisplanner').let_op, '', 'geen valse waarschuwing over het aantal taken');
   assert.equal(o.rijen.find(r => r.onderdeel === REGELS.h).let_op, 'let op: vergrendeld adres');
 });
 

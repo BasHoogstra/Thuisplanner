@@ -62,7 +62,7 @@ regels (volgorde, onderdeel, waarde, let_op) as (
          when jobname in ('thuisplanner-uitnodigingsmails-versturen', 'thuisplanner-meldingen-versturen') and laatst < now() - interval '10 minutes' then 'let op: niet gelopen' end
   from taken
   union all select 59, 'geplande taken van Thuisplanner', (select count(*) from taken)::text,
-    case when (select count(*) from taken) <> 8 then 'let op: verwacht 8' end
+    case when (select count(*) from taken) <> 9 then 'let op: verwacht 9' end
   -- Pushmeldingen (private.meldingen_stand, 24 uur per soort; s1 afspraken, s2 taken, s3 toegewezen, s4 jaarlijks, s5 vakantie)
   union all select 60, 'pushmeldingen aan', (select case when actief then 'ja' else 'nee' end
     || case when cardinality(alleen_accounts) > 0 then ' (alleen ' || cardinality(alleen_accounts) || ' accounts)' else '' end

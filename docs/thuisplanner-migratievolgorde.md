@@ -57,6 +57,7 @@ branches zelf zijn niet gewijzigd. Krijgt een ervan nog een commit, dan moet die
 | `sync/thuisplanner-sync.js` | Evenementen en Notities vallen allebei binnen de lagen van werkpakket A (een oude ophaalronde zet een eigen wijziging niet terug) |
 | AVG-export, verwijderen, `scheiding.mjs` | Alle domeinen naast elkaar; in de realtimeproef wijzigt B nu ook een evenement, een item en zijn notities |
 | `export.mjs` (`SEED_TABELLEN`) | Geen tekstconflict, wel een fout die pas samen zichtbaar werd: push 1a vult zelf `private.meldingen_config`, en het bètaherstel (#120) kende die tabel niet en zou een vers doel weigeren. De tabel staat nu in de lijst; #99 heeft dit ook nodig zodra die staging overneemt |
+| `dagoverzicht.sql` | Het verwachte aantal geplande taken is 9; met de 8 van push alleen gaf het overzicht elke dag een valse "let op" |
 | App (`App.tsx`, `store.ts`, `staat.ts`, `omzetten.ts`, `acties.ts`, `Meer.tsx` en dergelijke) | Beide schermen, acties en schakelaars; elk blijft online uit zonder `VITE_EVENEMENTEN` of `VITE_NOTITIES` |
 
 ## Waarom `20261027180000` voor de herstelmigratie

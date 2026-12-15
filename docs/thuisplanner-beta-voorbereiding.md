@@ -629,7 +629,7 @@ met de producteigenaar.**
 
 **Stand P4 (25 november 2026): `staging/dagoverzicht.sql` lokaal gebouwd en getest; nog niet gecommit.** Eén
 alleen-lezende select in de SQL-editor; per regel een onderdeel, een waarde en eventueel "let op" (bijvoorbeeld een
-vergrendeld adres, een mislukte of niet gelopen geplande taak, of niet precies 6 geplande taken). Test
+vergrendeld adres, een mislukte of niet gelopen geplande taak, of niet precies 9 geplande taken, de stand na push 1a en Notities). Test
 `tests/integratie/dagoverzicht.test.mjs`: elke regel telt precies wat erbij komt, oude codes (ouder dan 24 uur) tellen
 niet mee, en er staat nooit een adres, hash of id in; met tegenproeven (een variant die een adres toont, of oude codes
 meetelt, laat de toets falen).
