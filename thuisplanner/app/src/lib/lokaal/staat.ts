@@ -44,6 +44,9 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
   // Wat "Ongedaan maken" bij de huidige melding terugdraait (alleen vakantiehandelingen).
   const terug = useRef<(() => void) | null>(null);
   const hhRef = useRef(huishouden);
+  // Evenementen: toevoegingen waarvan niet zeker is of ze zijn opgeslagen. Dezelfde invoer opnieuw gebruikt dezelfde UUID, tot
+  // de opslag bevestigd is (de server kent die UUID dan al: niets dubbel).
+  const onafEvenement = useRef(new Map<string, string>());
   hhRef.current = huishouden;
   const [weggeklikt, zetWeggeklikt] = useState<Set<string>>(new Set());
   const [melding, zetMelding] = useState<Melding | null>(null);
@@ -90,6 +93,18 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
         void na(a()?.boodschapToevoegen(item.naam, { bewustNieuw }), melding, b => voegToe(item, melding, b));
       }
     };
+
+    // Zolang de poging loopt staat de UUID niet klaar: tweemaal snel hetzelfde item toevoegen blijft twee items.
+    const metVasteId = async (soort: string, velden: object, doe: (id: string) => Promise<Resultaat> | undefined): Promise<{ id: string; r: Resultaat | undefined }> => {
+      const poging = `${hh().ik}\n${soort}\n${JSON.stringify(velden)}`;
+      const id = onafEvenement.current.get(poging) ?? uuidV4();
+      onafEvenement.current.delete(poging);
+      const r = await doe(id);
+      if (!r?.ok) onafEvenement.current.set(poging, id);
+      return { id, r };
+    };
+    /** Verwijderd: was de toevoeging nog onzeker, dan is dezelfde invoer daarna echt nieuw. */
+    const vergeetPoging = (id: string) => { for (const [k, v] of onafEvenement.current) if (v === id) onafEvenement.current.delete(k); };
 
     return {
       toevoegen: (nieuw: Item[], melding?: string) => { for (const i of nieuw) voegToe(i, melding); },
@@ -463,11 +478,11 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
       // tegelijk afvinken raken elkaar niet. Naam, datum en deadline met versiecontrole. Verwijderen is deleted_at;
       // "Ongedaan maken" zet het (met de versie van de server) weer leeg, dan komen lijsten en items mee terug. ----
       evenementToevoegen: async (e: Omit<Evenement, 'id'>): Promise<string | null> => {
-        const id = uuidV4();
-        const r = await a()?.evenementToevoegen(id, naarEvenementVelden(e));
-        if (!r) return null;
-        if (r.ok) meld(`${e.naam} toegevoegd`);
-        return r.ok || r.onzeker ? id : null;
+        const velden = naarEvenementVelden(e);
+        const { id, r } = await metVasteId('evenement', velden, vast => a()?.evenementToevoegen(vast, velden));
+        if (!r?.ok) return null;
+        meld(`${e.naam} toegevoegd`);
+        return id;
       },
       evenementBijwerken: async (e: Evenement, melding?: string): Promise<Opgeslagen> => {
         const r = rij<EvenementRij>(t()?.evenementen, e.id);
@@ -492,6 +507,7 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
         if (!r) return;
         void (async () => {
           const u = await a()?.evenementBijwerken(r, { deleted_at: new Date().toISOString() });
+          if (u?.ok) vergeetPoging(e.id);
           const versie = (u?.data as { version: number }[] | undefined)?.[0]?.version;
           if (u?.ok && versie != null) meldMetTerug(`${e.naam} verwijderd`, () => {
             void (async () => {
@@ -505,13 +521,13 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
         })();
       },
       evenementLijstToevoegen: async (evenementId: string, naam: string, deadline: Datum | null): Promise<string | null> => {
-        const id = uuidV4();
         const schoon = naam.trim().replace(/\s+/g, ' ');
         const position = Math.max(0, ...(t()?.evenementLijsten ?? []).filter(l => l.occasion_id === evenementId).map(l => l.position)) + 1;
-        const r = await a()?.evenementLijstToevoegen(id, { occasion_id: evenementId, name: schoon, due_date: deadline, position });
-        if (!r) return null;
-        if (r.ok) meld(`${schoon} toegevoegd`);
-        return r.ok || r.onzeker ? id : null;
+        const velden = { occasion_id: evenementId, name: schoon, due_date: deadline };   // zonder de plek: die kan intussen schuiven
+        const { id, r } = await metVasteId('lijst', velden, vast => a()?.evenementLijstToevoegen(vast, { ...velden, position }));
+        if (!r?.ok) return null;
+        meld(`${schoon} toegevoegd`);
+        return id;
       },
       evenementLijstBijwerken: async (l: EvenementLijst, melding?: string): Promise<Opgeslagen> => {
         const r = rij<EvenementLijstRij>(t()?.evenementLijsten, l.id);
@@ -522,6 +538,7 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
         if (!r) return;
         void (async () => {
           const u = await a()?.evenementLijstBijwerken(r, { deleted_at: new Date().toISOString() });
+          if (u?.ok) vergeetPoging(l.id);
           const versie = (u?.data as { version: number }[] | undefined)?.[0]?.version;
           if (u?.ok && versie != null) meldMetTerug(`${l.naam} verwijderd`, () => {
             void (async () => {
@@ -535,7 +552,10 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
       },
       evenementItemToevoegen: async (l: EvenementLijst, naam: string): Promise<Opgeslagen> => {
         const schoon = naam.trim().replace(/\s+/g, ' ');
-        return schoon ? na(a()?.evenementItemToevoegen(uuidV4(), { occasion_id: l.evenementId, list_id: l.id, name: schoon })) : 'fout';
+        if (!schoon) return 'fout';
+        const velden = { occasion_id: l.evenementId, list_id: l.id, name: schoon };
+        const { r } = await metVasteId('item', velden, vast => a()?.evenementItemToevoegen(vast, velden));
+        return na(r && Promise.resolve(r));
       },
       evenementItemHernoemen: async (i: EvenementItem, naam: string): Promise<Opgeslagen> => {
         const r = rij<EvenementItemRij>(t()?.evenementItems, i.id);
@@ -551,6 +571,7 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
         if (!r) return;
         void (async () => {
           const u = await a()?.evenementItemBijwerken(r, { deleted_at: new Date().toISOString() });
+          if (u?.ok) vergeetPoging(i.id);
           const versie = (u?.data as { version: number }[] | undefined)?.[0]?.version;
           if (u?.ok && versie != null) meldMetTerug(`${i.naam} verwijderd`, () => {
             void (async () => {
