@@ -102,3 +102,18 @@ test('een taak afvinken in de week, en terug', async ({ page }) => {
   await expect(vink).toHaveAttribute('aria-checked', 'false');
   await expect(page.getByRole('button', { name: /^1 afgerond op zaterdag 10 oktober/ })).toBeVisible();
 });
+
+test('een lange naam of een lang label wordt afgekort en schuift niet over de titel', async ({ page }) => {
+  await page.evaluate(() => {
+    for (const e of document.querySelectorAll('.week-wie-naam')) e.textContent = 'Anna-Wilhelmina Geertruida';
+    for (const e of document.querySelectorAll('.week .vakantie-label')) e.lastChild!.textContent = ' Schuur en zolder helemaal opruimen voor de verbouwing';
+  });
+  const fouten = await page.locator('.week-inhoud').evaluateAll(els => els.flatMap(el => {
+    const titel = el.querySelector('.week-rij-titel')!.getBoundingClientRect(), rij = el.closest('li')!.getBoundingClientRect();
+    return [...el.querySelectorAll('.week-wie, .vakantie-label')].map(x => x.getBoundingClientRect()).filter(r => r.width > 0)
+      .filter(r => r.right > rij.right + 0.5 || (r.left < titel.right - 0.5 && r.right > titel.left && r.top < titel.bottom - 0.5 && r.bottom > titel.top + 0.5))
+      .map(() => el.textContent);
+  }));
+  expect(fouten).toEqual([]);
+  await geenHorizontaleScroll(page);
+});
