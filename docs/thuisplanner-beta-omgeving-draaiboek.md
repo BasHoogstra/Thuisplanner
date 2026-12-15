@@ -215,6 +215,46 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\thuisplanner\supabase\stag
 
 Aan het eind toont het de drie openbare waarden voor Cloudflare Pages. Trek daarna het token in.
 
+### 4c. Na het testen: back-up, testaccounts weg, leeg (`beta-afronden.ps1`)
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\thuisplanner\supabase\staging\beta-afronden.ps1 -Ref <kenmerk> -Uitvoeren
+```
+
+- Zonder `-Uitvoeren` is het de proefstand. Invoer: tijdelijk Supabase-token, databasewachtwoord, `K1_PEPPER` en **alle**
+  testadressen, ook genodigden en adressen op de testerslijst. Bevestiging: `verwijder testaccounts beta <kenmerk>`.
+- **Er verdwijnt niets** als er een account, tester of uitnodiging in staat die niet is genoemd, of een account dat ouder is
+  dan het bètaproject. Dat laatste zijn verhuisde, echte gegevens, ook als het adres wel is genoemd.
+- Volgorde: back-up met bestanden, huishoudens en bestanden weg, per adres de bestaande verwijderprocedure
+  (`verwijderen.mjs`) met haar controle, technische tellers weg, leegcontrole, de back-up als proef terugzetten
+  (teruggedraaid) en de nacontrole.
+- **Herstelproef:** het bestaande `hersteltoets.sh` volstaat. Het script toont aan het eind het volledige commando. Verwijder
+  de back-up daarna zelf; er staan alleen testgegevens in.
+
+### 4d. De verhuizing in één script (`beta-verhuizen.ps1`)
+
+Dit bundelt de export van staging en bundel VI (§4a). Vanaf de start voert niemand meer iets in op staging.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\thuisplanner\supabase\staging\beta-verhuizen.ps1 -Ref <kenmerk> -Uitvoeren
+```
+
+- Zonder `-Uitvoeren` is het de proefstand. Invoer: tijdelijk Supabase-token en de databasewachtwoorden van staging en de
+  bèta. Bevestiging: `verhuis staging naar beta <kenmerk>`.
+- **Staging wordt alleen gelezen:** alleen GET, en databasetransacties die op alleen-lezen staan.
+- Volgorde: export, proef (teruggedraaid), rijen, bestanden, alles vergelijken, nacontrole. Het weigert bij wachtende
+  uitnodigingsmails op staging, want de bèta zou die nog eens versturen.
+- **Stopt het halverwege,** dan blijft de export staan. Na overleg: hetzelfde commando met `-ExportMap <map van de eerste
+  poging>`. Staan de rijen er al gelijk in, dan gaat het verder met de bestanden. Een gewijzigde bèta wordt nooit overschreven.
+- **De tijdelijke export verwijderen** kan pas na een geslaagde vergelijking, en nadat de versleutelde kopie veilig staat:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\thuisplanner\supabase\staging\beta-verhuizen.ps1 -Ref <kenmerk> -VerwijderExport -ExportMap <map>
+```
+
+Beide scripts zijn van begin tot eind te toetsen met `thuisplanner/supabase/tests/integratie/beta-vervolg.sh` (eigen stack,
+verzonnen gegevens).
+
 ## 5. Checklist B4: geheimen voor de bèta
 
 Elke waarde is **nieuw en anders dan op staging**. Je maakt elke willekeurige waarde met het commando uit
