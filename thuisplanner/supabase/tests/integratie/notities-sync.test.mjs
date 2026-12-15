@@ -110,6 +110,23 @@ test('privé: niet bij de ander, ook niet na omzetten; pinnen is persoonlijk', a
   await totdat(() => !van(sTim, gedeeld), 'verdwenen bij Tim zonder handmatig vernieuwen');
 });
 
+test('opnieuw toevoegen met dezelfde UUID: staat het er nog, dan geslaagd; verwijderde de partner het, dan niet (Codex-review #131)', async () => {
+  const n = randomUUID(), r1 = randomUUID(), r2 = randomUUID(), k = randomUUID();
+  const notitie = () => sSara.acties.notitieToevoegen(n, { title: 'Klussen ' + run, visibility: 'household', owner_member_id: mSara });
+  const regels = () => sSara.acties.regelsToevoegen(n, [{ id: r1, name: 'Verf', position: 1 }, { id: r2, name: 'Kwast', position: 2 }]);
+  const koppeling = (id = k) => sSara.acties.notitieKoppelen(n, { target: 'shopping' }, id);
+  for (let i = 0; i < 2; i++) for (const f of [notitie, regels, () => koppeling()]) assert.equal((await f()).ok, true);
+  assert.equal((await koppeling(randomUUID())).ok, true, 'al gekoppeld onder een andere id');
+  await sTim.vernieuw();
+  assert.ok((await sTim.acties.regelVerwijderen(sTim.toestand.notitieRegels.find(x => x.id === r2))).ok);
+  assert.deepEqual(await regels(), { ok: false, verwijderd: true, ids: [r2] });
+  assert.ok((await sTim.acties.notitieOntkoppelen(sTim.toestand.notitieKoppelingen.find(x => x.id === k))).ok);
+  assert.deepEqual(await koppeling(), { ok: false, verwijderd: true });
+  await sTim.vernieuw();
+  assert.ok((await sTim.acties.notitieBijwerken(sTim.toestand.notities.find(x => x.id === n), { deleted_at: new Date().toISOString() })).ok);
+  assert.deepEqual(await notitie(), { ok: false, verwijderd: true });
+});
+
 test('verwijderen en terugzetten komt overal aan', async () => {
   const id = randomUUID();
   await sSara.acties.notitieToevoegen(id, { title: 'Weg en terug', owner_member_id: mSara });

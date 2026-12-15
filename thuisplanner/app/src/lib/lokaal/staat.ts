@@ -108,14 +108,22 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
       const poging = `${notitieId}\n${namen.join('\n')}`;
       const vast = ids ?? onafRegels.current.get(poging) ?? namen.map(() => uuidV4());
       if (!ids) onafRegels.current.set(poging, vast);
-      ids = vast;
       const eigen = (t()?.notitieRegels ?? []).filter(r => r.note_id === notitieId);
       const basis = Math.max(0, ...eigen.map(r => r.position));
-      const nieuw = namen.map((name, i) => ({ id: ids?.[i] ?? uuidV4(), name, position: basis + i + 1 }))
-        .filter(x => !eigen.some(r => r.id === x.id));
+      // Ook wat dit toestel al kent gaat bij opnieuw proberen mee: alleen de server weet of het er nog staat.
+      const nieuw = namen.map((name, i) => ({ id: vast[i] ?? uuidV4(), name, position: basis + i + 1 }));
       if (!nieuw.length) { onafRegels.current.delete(poging); return true; }
-      if (nieuw.length > MAX_REGELS - eigen.length) { meld(`Een notitie heeft hoogstens ${MAX_REGELS} regels.`); return false; }
-      const r = await a()?.regelsToevoegen(notitieId, nieuw);
+      if (nieuw.filter(x => !eigen.some(r => r.id === x.id)).length > MAX_REGELS - eigen.length) { meld(`Een notitie heeft hoogstens ${MAX_REGELS} regels.`); return false; }
+      let r = await a()?.regelsToevoegen(notitieId, nieuw);
+      if (r?.verwijderd) {
+        // Opgeslagen bij een eerdere poging en intussen verwijderd: alleen die regels opnieuw, onder een nieuwe UUID.
+        const over = nieuw.filter(x => r?.ids?.includes(x.id)).map(x => {
+          const id = uuidV4();
+          vast[vast.indexOf(x.id)] = id;   // ook voor een volgende poging
+          return { ...x, id };
+        });
+        r = await a()?.regelsToevoegen(notitieId, over);
+      }
       if (r?.ok) onafRegels.current.delete(poging);
       return !!r?.ok;
     };
@@ -598,19 +606,29 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
       // ---- Notities (besluit 22): de acties van de sync-module (optie notities). ----
       notitieToevoegen: async (n: NieuweNotitie): Promise<string | null> => {
         const sleutel = JSON.stringify(n);
-        let poging = onafNotitie.current.get(sleutel);
-        if (!poging || notitieRij(poging.id)?.deleted_at) {
-          poging = { id: uuidV4(), regels: (n.regels ?? []).slice(0, MAX_REGELS).map(() => uuidV4()), koppeling: uuidV4() };
-          onafNotitie.current.set(sleutel, poging);
-        }
-        const id = poging.id;
-        const r = await a()?.notitieToevoegen(id, { title: n.titel, body: n.tekst?.trim() ? n.tekst : null,
+        const verse = () => {
+          const p = { id: uuidV4(), regels: (n.regels ?? []).slice(0, MAX_REGELS).map(() => uuidV4()), koppeling: uuidV4() };
+          onafNotitie.current.set(sleutel, p);
+          return p;
+        };
+        const voegNotitieToe = (vast: string) => a()?.notitieToevoegen(vast, { title: n.titel, body: n.tekst?.trim() ? n.tekst : null,
           visibility: n.zichtbaarheid === 'prive' ? 'private' : 'household', owner_member_id: hhRef.current?.ik });
+        let poging = onafNotitie.current.get(sleutel);
+        if (!poging || notitieRij(poging.id)?.deleted_at) poging = verse();
+        let r = await voegNotitieToe(poging.id);
+        // Opgeslagen bij een eerdere poging en intussen verwijderd: helemaal opnieuw.
+        if (r?.verwijderd) { poging = verse(); r = await voegNotitieToe(poging.id); }
         if (!r?.ok) return null;
+        const id = poging.id;
         // Eerst ophalen: dan kent de app de versie en de regels tellen op de goede plek.
         await sessie.syncObject?.vernieuw();
         const regelsOk = !n.regels?.length || await regelsErbij(id, n.regels.slice(0, MAX_REGELS), poging.regels);
-        const koppelingOk = !n.doel || !!(await a()?.notitieKoppelen(id, notitieDoelVelden(n.doel), poging.koppeling))?.ok;
+        let koppelingOk = true;
+        if (n.doel) {
+          let k = await a()?.notitieKoppelen(id, notitieDoelVelden(n.doel), poging.koppeling);
+          if (k?.verwijderd) { poging.koppeling = uuidV4(); k = await a()?.notitieKoppelen(id, notitieDoelVelden(n.doel), poging.koppeling); }
+          koppelingOk = !!k?.ok;
+        }
         // Niet alles opgeslagen: het venster houdt de invoer vast, opnieuw proberen vult alleen aan.
         if (!regelsOk || !koppelingOk) { meld(`${n.titel} is nog niet helemaal opgeslagen. Probeer het nog eens.`); return null; }
         onafNotitie.current.delete(sleutel);

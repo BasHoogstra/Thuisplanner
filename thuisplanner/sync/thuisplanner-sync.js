@@ -830,15 +830,9 @@ export function maakSync({ supabase, huishoudenId, opWijziging = () => {}, vangn
     try { r = await uitvoeren(); } catch (e) { r = { error: { onzeker: true, message: String(e?.message || e) } }; }
     if (laag) laag.tot = ++klok;   // het antwoord is binnen: een ronde die hierna begint, toont wat de server heeft
     if (!geldig(g)) { if (laag) lagen.delete(laag); return { ok: false, vervallen: true }; }
-    if (r.verwijderd) {
-      // Niet geslaagd, maar ook geen fout om te tonen: de app voegt het onder een nieuwe UUID toe.
-      if (laag) lagen.delete(laag);
-      if (terugdraaien) zet(terugdraaien(toestand));
-      vernieuw();
-      return { ok: false, verwijderd: true };
-    }
-    if (r.error || r.conflict) {
-      const melding = r.conflict ? { soort: 'conflict', tekst: MELDINGEN.conflict }
+    if (r.error || r.conflict || r.verwijderd) {
+      // Verwijderd (voegRijToe): niet geslaagd, maar geen fout om te tonen; de app voegt het onder een nieuwe UUID toe.
+      const melding = r.verwijderd ? null : r.conflict ? { soort: 'conflict', tekst: MELDINGEN.conflict }
         : nietGevonden && r.error?.code === 'P0002' ? { soort: 'weg', tekst: nietGevonden } : meldingVoor(foutVan(r));
       if (r.conflict && laag) {
         // Iemand anders wijzigde dit net (bijvoorbeeld de partner vinkte dezelfde boodschap al af). Niet eerst terug naar de
@@ -852,7 +846,7 @@ export function maakSync({ supabase, huishoudenId, opWijziging = () => {}, vangn
       if (terugdraaien) zet(terugdraaien(toestand));
       zet({ melding });
       vernieuw();
-      return { ok: false, melding };
+      return r.verwijderd ? { ok: false, verwijderd: true, ...(r.ids ? { ids: r.ids } : {}) } : { ok: false, melding };
     }
     zet({ melding: null });
     vernieuw();
@@ -1079,6 +1073,26 @@ export function maakSync({ supabase, huishoudenId, opWijziging = () => {}, vangn
     const nu = await supabase.from(tabel).select('id,version,deleted_at').eq('id', rij.id).eq('household_id', huishoudenId).maybeSingle();
     if (nu.error) return nu;
     return nu.data && !nu.data.deleted_at ? { data: [nu.data] } : { verwijderd: true };
+  };
+  // Idem voor regels van een notitie, die samen gaan: `ids` zijn de regels die er niet meer staan.
+  const voegRegelsToe = rijen => async () => {
+    const r = await supabase.from('note_items').insert(rijen).select('id,version');
+    if (r.error?.code !== '23505') return r;
+    const nu = await supabase.from('note_items').select('id').eq('household_id', huishoudenId).in('id', rijen.map(x => x.id)).is('deleted_at', null);
+    if (nu.error) return nu;
+    const ids = rijen.map(x => x.id).filter(id => !nu.data.some(x => x.id === id));
+    return ids.length ? { verwijderd: true, ids } : { data: nu.data };
+  };
+  // Een koppeling is er ook als een ander dezelfde notitie al aan hetzelfde doel koppelde (met een andere id).
+  const voegKoppelingToe = rij => async () => {
+    const r = await supabase.from('note_links').insert(rij).select('id,version');
+    if (r.error?.code !== '23505') return r;
+    let q = supabase.from('note_links').select('id,version').eq('household_id', huishoudenId).eq('note_id', rij.note_id).eq('target', rij.target);
+    if (rij.trip_id) q = q.eq('trip_id', rij.trip_id);
+    if (rij.plan_id) q = q.eq('plan_id', rij.plan_id);
+    const nu = await q.is('deleted_at', null);
+    if (nu.error) return nu;
+    return nu.data.length ? { data: nu.data } : { verwijderd: true };
   };
   const deels = n => ({ soort: 'deels', tekst: n === 1
     ? '1 item bleef staan omdat iemand het intussen had aangepast.'
@@ -1604,7 +1618,7 @@ export function maakSync({ supabase, huishoudenId, opWijziging = () => {}, vangn
     notitieToevoegen(id, velden) {
       if (!notities) return Promise.resolve({ ok: false, melding: { soort: 'fout', tekst: MELDINGEN.fout } });
       const rij = { id, household_id: huishoudenId, ...velden };
-      return schrijf(dubbelIsGoed(() => supabase.from('notes').insert(rij).select('id,version')), {
+      return schrijf(voegRijToe('notes', rij), {
         optimistisch: t => ({ notities: [...t.notities.filter(x => x.id !== id), { visibility: 'household', body: null, ...rij, version: 0, wachtend: true }] }),
         terugdraaien: t => ({ notities: t.notities.filter(x => !(x.id === id && x.wachtend)) }),
       });
@@ -1622,9 +1636,10 @@ export function maakSync({ supabase, huishoudenId, opWijziging = () => {}, vangn
       if (!notities || !regels.length) return Promise.resolve({ ok: false, melding: { soort: 'fout', tekst: MELDINGEN.fout } });
       const rijen = regels.map(x => ({ id: x.id, household_id: huishoudenId, note_id: notitieId, name: x.name, position: x.position }));
       const ids = new Set(rijen.map(x => x.id));
-      return schrijf(dubbelIsGoed(() => supabase.from('note_items').insert(rijen).select('id,version')), {
-        optimistisch: t => ({ notitieRegels: [...t.notitieRegels.filter(x => !ids.has(x.id)),
-          ...rijen.map(x => ({ ...x, checked_at: null, checked_by_member_id: null, version: 0, wachtend: true }))].sort(SORTEER.notitieRegels) }),
+      return schrijf(voegRegelsToe(rijen), {
+        // Een regel die er al staat (opnieuw proberen) blijft zoals hij is, met zijn vinkje.
+        optimistisch: t => ({ notitieRegels: [...t.notitieRegels,
+          ...rijen.filter(x => !t.notitieRegels.some(y => y.id === x.id)).map(x => ({ ...x, checked_at: null, checked_by_member_id: null, version: 0, wachtend: true }))].sort(SORTEER.notitieRegels) }),
         terugdraaien: t => ({ notitieRegels: t.notitieRegels.filter(x => !(ids.has(x.id) && x.wachtend)) }),
       });
     },
@@ -1658,7 +1673,7 @@ export function maakSync({ supabase, huishoudenId, opWijziging = () => {}, vangn
     notitieKoppelen(notitieId, doel, id) {
       if (!notities) return Promise.resolve({ ok: false, melding: { soort: 'fout', tekst: MELDINGEN.fout } });
       const rij = { id, household_id: huishoudenId, note_id: notitieId, ...doel };
-      return schrijf(dubbelIsGoed(() => supabase.from('note_links').insert(rij).select('id,version')), {
+      return schrijf(voegKoppelingToe(rij), {
         optimistisch: t => ({ notitieKoppelingen: [...t.notitieKoppelingen.filter(x => x.id !== id), { trip_id: null, plan_id: null, ...rij, version: 0, wachtend: true }] }),
         terugdraaien: t => ({ notitieKoppelingen: t.notitieKoppelingen.filter(x => !(x.id === id && x.wachtend)) }),
       });

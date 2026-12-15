@@ -192,6 +192,8 @@ export interface Resultaat {
   vervallen?: boolean;
   /** Toevoegen met een vaste UUID: die rij bestond al en is intussen verwijderd. */
   verwijderd?: boolean;
+  /** Bij regels van een notitie: welke er niet meer staan. */
+  ids?: string[];
 }
 
 export interface NieuweAfspraak {
