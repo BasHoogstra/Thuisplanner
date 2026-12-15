@@ -40,10 +40,10 @@ function serviceRolFouten(functies) {
   const f = [];
   for (const { naam, bron } of functies) {
     if (naam.startsWith('_gedeeld/')) {
-      if (/SUPABASE_SERVICE_ROLE_KEY/.test(bron) && naam !== '_gedeeld/k1.ts') f.push(`${naam} leest de service-rolsleutel (alleen _gedeeld/k1.ts mag dat, in rpc)`);
+      if (/SUPABASE_SERVICE_ROLE_KEY|SUPABASE_SECRET_KEYS|serviceHeaders/.test(bron) && naam !== '_gedeeld/k1.ts') f.push(`${naam} leest de service-rolsleutel (alleen _gedeeld/k1.ts mag dat, in rpc)`);
       continue;
     }
-    const gebruikt = /SUPABASE_SERVICE_ROLE_KEY/.test(bron) || /import\s*\{[^}]*\brpc\b[^}]*\}\s*from\s*['"]\.\.\/_gedeeld\/k1\.ts['"]/.test(bron);
+    const gebruikt = /SUPABASE_SERVICE_ROLE_KEY|SUPABASE_SECRET_KEYS|serviceHeaders/.test(bron) || /import\s*\{[^}]*\brpc\b[^}]*\}\s*from\s*['"]\.\.\/_gedeeld\/k1\.ts['"]/.test(bron);
     if (!gebruikt) continue;
     const regel = SERVICE_ROL_TOEGESTAAN[naam];
     if (!regel) f.push(`${naam} gebruikt de service-rol maar staat niet op de lijst (SERVICE_ROL_TOEGESTAAN in statisch.js)`);
@@ -302,6 +302,9 @@ const checks = {
       ['stuur-code zonder handtekening', [{ naam: 'stuur-code', bron: echt['stuur-code'].replace(/webhookGeldig\(/g, 'altijdGeldig(') }]],
       ['controleer-code zonder grenzen', [{ naam: 'controleer-code', bron: echt['controleer-code'].replace(/'k1_controleer'/g, "'k1_zonder_grens'") }]],
       ['gedeelde code met de sleutel', [{ naam: '_gedeeld/nieuw.ts', bron: "Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')" }]],
+      ['een nieuwe functie met de nieuwe secret key', [{ naam: 'nieuw', bron: "Deno.env.get('SUPABASE_SECRET_KEYS')" }]],
+      ['een nieuwe functie met serviceHeaders', [{ naam: 'nieuw', bron: "import { serviceHeaders } from '../_gedeeld/k1.ts';" }]],
+      ['gedeelde code met de nieuwe secret key', [{ naam: '_gedeeld/nieuw.ts', bron: "Deno.env.get('SUPABASE_SECRET_KEYS')" }]],
     ];
     for (const [wat, invoer] of proeven) assert(serviceRolFouten(invoer).length > 0, 'Tegenproef niet gevangen: ' + wat);
     return `${Object.keys(SERVICE_ROL_TOEGESTAAN).length} functies op de lijst; ${proeven.length} tegenproeven gevangen`;
