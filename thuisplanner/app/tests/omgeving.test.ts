@@ -100,8 +100,8 @@ describe('bèta en productie (N4, N5, T20): alleen precies het vastgelegde proje
   });
 
   it('zolang beta.supabaseRef (of productie.supabaseRef) null is, faalt de build met een duidelijke melding', () => {
-    expect(OMGEVINGEN.beta.supabaseRef).toBeNull();
-    expect(() => controleerOmgeving('beta', env(BETA_REF))).toThrow(/Bètabuild geweigerd[\s\S]*nog geen projectkenmerk[\s\S]*beta\.supabaseRef/);
+    const ZONDER = { ...OMGEVINGEN, beta: { ...OMGEVINGEN.beta, supabaseRef: null } };
+    expect(() => controleerOmgeving('beta', env(BETA_REF), { omgevingen: ZONDER })).toThrow(/Bètabuild geweigerd[\s\S]*nog geen projectkenmerk[\s\S]*beta\.supabaseRef/);
     expect(() => controleerOmgeving('productie', env(PROD_REF), { omgevingen: MET_BETA })).toThrow(/Productiebuild geweigerd[\s\S]*productie\.supabaseRef/);
   });
 
