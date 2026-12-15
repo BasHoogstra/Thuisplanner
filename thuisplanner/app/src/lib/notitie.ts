@@ -74,3 +74,17 @@ export function overnemen(concept: Pick<Notitie, 'titel' | 'tekst' | 'zichtbaarh
   if (nieuw !== eigen) return nieuw > eigen;
   return n.titel.trim() !== concept.titel.trim() || n.tekst.trim() !== concept.tekst.trim() || n.zichtbaarheid !== concept.zichtbaarheid;
 }
+
+/**
+ * Wat nog niet is opgeslagen, buiten de schermen: een concept dat niet kon worden bewaard terwijl je wegging, en regels die
+ * niet zijn toegevoegd. Alleen in het werkgeheugen van deze sessie (nooit op het toestel), en leeg bij een ander lid, een ander
+ * huishouden of uitloggen: een privénotitie blijft dus niet achter voor een volgend account.
+ */
+export interface NotitieGeheugen {
+  van: string;
+  concepten: Map<string, { concept: { titel: string; tekst: string; zichtbaarheid: Notitie['zichtbaarheid'] }; versie: number | undefined; status: 'conflict' | 'fout' }>;
+  regels: Map<string, string>;
+}
+export function geheugenVoor(huidig: NotitieGeheugen | null, van: string): NotitieGeheugen {
+  return huidig && huidig.van === van ? huidig : { van, concepten: new Map(), regels: new Map() };
+}

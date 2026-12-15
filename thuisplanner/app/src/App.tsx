@@ -30,7 +30,7 @@ import type { Toestand } from '../../sync/thuisplanner-sync.js';
 import { Plannen } from './screens/Plannen';
 import { Notities } from './screens/Notities';
 import { plannenAan, schermVoor } from './lib/plan';
-import { notitiesAan } from './lib/notitie';
+import { geheugenVoor, notitiesAan, type NotitieGeheugen } from './lib/notitie';
 import { Instellingen, INSTELLINGEN_PADEN, type InstellingenPad } from './screens/Instellingen';
 import { useDemoVoorkeuren, useServerVoorkeuren, type VoorkeurenToegang } from './lib/voorkeuren-opslag';
 import { isNieuweStart, neemStartBeurt, startDoel } from './lib/voorkeuren';
@@ -398,6 +398,9 @@ function Schil({ klok, data, demo, huishouden: hh, voorkeuren, meldingen = null,
     else meld(itemDoel.soort === 'afspraak' ? 'Deze afspraak is er niet (meer).' : 'Deze taak is er niet (meer).');
   }, [itemDoel, status, opgehaald, items, hh.ik, vandaag, zetAgenda, meld]);
 
+  // Leeg zodra het lid verandert (een ander account of huishouden); uitloggen haalt deze component zelf weg.
+  const geheugen = useRef<NotitieGeheugen | null>(null);
+  geheugen.current = geheugenVoor(geheugen.current, hh.ik);
   const ctx: AppContext = {
     ...data,
     huishouden: hh,
@@ -416,6 +419,7 @@ function Schil({ klok, data, demo, huishouden: hh, voorkeuren, meldingen = null,
     plan,
     openPlan,
     notitie,
+    notitieGeheugen: geheugen.current,
     openNotitie,
     agenda,
     zetAgenda,

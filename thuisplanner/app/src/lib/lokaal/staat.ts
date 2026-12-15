@@ -46,6 +46,8 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
   const terug = useRef<(() => void) | null>(null);
   const hhRef = useRef(huishouden);
   // Een nieuwe notitie die niet helemaal is opgeslagen: dezelfde invoer opnieuw gebruikt dezelfde UUID's (niets dubbel).
+  // Losse regels die niet zeker zijn opgeslagen: dezelfde invoer opnieuw gebruikt dezelfde UUID's, tot de uitkomst bevestigd is.
+  const onafRegels = useRef(new Map<string, string[]>());
   const onafNotitie = useRef(new Map<string, { id: string; regels: string[]; koppeling: string }>());
   hhRef.current = huishouden;
   const [weggeklikt, zetWeggeklikt] = useState<Set<string>>(new Set());
@@ -99,13 +101,18 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
     const notitieDoelVelden = (doel: NotitieDoel) => (doel.soort === 'vakantie' ? { target: 'trip' as const, trip_id: doel.id }
       : doel.soort === 'plan' ? { target: 'plan' as const, plan_id: doel.id } : { target: 'shopping' as const });
     const regelsErbij = async (notitieId: string, namen: string[], ids?: string[]): Promise<boolean> => {
+      const poging = `${notitieId}\n${namen.join('\n')}`;
+      const vast = ids ?? onafRegels.current.get(poging) ?? namen.map(() => uuidV4());
+      if (!ids) onafRegels.current.set(poging, vast);
+      ids = vast;
       const eigen = (t()?.notitieRegels ?? []).filter(r => r.note_id === notitieId);
       const basis = Math.max(0, ...eigen.map(r => r.position));
       const nieuw = namen.map((name, i) => ({ id: ids?.[i] ?? uuidV4(), name, position: basis + i + 1 }))
         .filter(x => !eigen.some(r => r.id === x.id));
-      if (!nieuw.length) return true;
+      if (!nieuw.length) { onafRegels.current.delete(poging); return true; }
       if (nieuw.length > MAX_REGELS - eigen.length) { meld(`Een notitie heeft hoogstens ${MAX_REGELS} regels.`); return false; }
       const r = await a()?.regelsToevoegen(notitieId, nieuw);
+      if (r?.ok) onafRegels.current.delete(poging);
       return !!r?.ok;
     };
 
@@ -521,7 +528,14 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
       },
       notitieRegelsToevoegen: regelsErbij,
       notitieRegelWissel: (regel: NotitieRegel) => { const r = regelRij(regel.id); if (r) void na(a()?.regelAfvinken(r)); },
-      notitieRegelHernoemen: (regel: NotitieRegel, naam: string) => { const r = regelRij(regel.id); if (r) void na(a()?.regelHernoemen(r, naam, regel.versie)); },
+      notitieRegelHernoemen: (regel: NotitieRegel, naam: string) => {
+        const r = regelRij(regel.id);
+        if (!r) return;
+        void (async () => {
+          const u = await a()?.regelHernoemen(r, naam, regel.versie);
+          if (u && !u.ok) meld(`‘${naam}’ is niet opgeslagen. Pas de regel nog eens aan.`);
+        })();
+      },
       notitieRegelVerwijderen: (regel: NotitieRegel) => {
         const r = regelRij(regel.id);
         if (!r) return;
