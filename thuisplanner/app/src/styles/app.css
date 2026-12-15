@@ -1104,3 +1104,21 @@ body.geen-scroll .melding-plek { opacity: 0; clip-path: inset(50%); }
 .ev-lijst .voortgang { margin: 0 2px 8px; }
 .ev-archief { margin: 0 0 12px; padding: 12px 14px; border-radius: var(--radius); background: var(--accent-zacht); }
 .week-vakantie.week-evenement { border-left-color: var(--inkt-2); }
+
+/* ---------- Notities (besluit 22) ---------- */
+.notitie-kort { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.notitie-weg { align-items: center; justify-content: space-between; gap: 12px; padding: 0 16px; }
+.notitie-knoppen { display: inline-flex; gap: 8px; }
+.icoonknop.aan { background: var(--accent-zacht); }
+.notitie-titel { font-size: 24px; font-weight: 700; }
+.notitie-zicht { align-items: center; margin-top: 10px; }
+.notitie-regels .snel { margin: 10px 0 0; }
+.notitie-regel-bewerk { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; padding: 6px 10px 6px 4px; }
+.notitie-regel-bewerk input { flex: 1; width: 0; min-width: 0; min-height: 40px; font-size: 16px; padding: 0 10px; border: 1.5px solid var(--lijn-sterk); border-radius: 10px; background: var(--vlak); color: inherit; }
+.notitie-dubbel { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0; padding: 12px 14px; border-radius: var(--radius-klein); background: var(--vlak-2); }
+.notitie-dubbel p { flex: 1 1 100%; margin: 0; }
+.notitie-regel-links { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin: -6px 2px 0; }
+.notitie-regel-links .link { min-height: 32px; text-align: left; overflow-wrap: anywhere; }
+.notitie-regel-links .notitie-alle { color: var(--inkt-3); }
+.notitie-gekoppeld { margin-top: 14px; display: flex; flex-direction: column; gap: 6px; }
+.notitie .vak-notities { min-height: 110px; }

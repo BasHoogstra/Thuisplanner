@@ -30,6 +30,8 @@ wordt hier niet gewijzigd of aangevuld.
   tekst blijft staan; de aanvulling staat erbij.
 - Op 13 december 2026 is besluit 21 toegevoegd (Masterplan 2027: uitvoeringsplan, B1–B8). Er komt geen nieuwe gate bij;
   de beslissingen 1–20 zijn niet herschreven.
+- Op 13 december 2026 is besluit 22 toegevoegd (centrale notities), met één nieuwe gate. De beslissingen 1–21 zijn niet
+  herschreven.
 - De roadmap staat in `docs/roadmap.md`. De beslissingen hieronder gelden voor iedere versie ervan.
 
 ## Harde randvoorwaarden (gates)
@@ -52,6 +54,7 @@ Deze punten moeten aantoonbaar zijn opgelost of geborgd vóór het genoemde mome
 | Plannen: KG-5E licht is afgerond; gate 9 voor het domein "plannen" (plannen, onderdelen en de uitbreidingen van taken); plannen gaan nooit over een koppeling tussen huishoudens. Voor echte bijlagen geldt daarnaast de gate van beslissing 17. | De eerste migratie voor plannen | Beslissing 18 |
 | Meerdere verantwoordelijken: voor iedere bestaande bewerkingsroute is met tests en een tegenproef aangetoond dat er geen verantwoordelijke of ander taakveld stil verloren gaat. Waar de server maar één persoon kan bewaren, kan de gebruiker er ook maar één kiezen. | Het aanzetten van meerdere verantwoordelijken in de demo, en opnieuw vóór de eerste migratie daarvoor | Beslissing 18 |
 | Persoonlijke instellingen: gate 9 voor het domein "voorkeuren" (alleen de eigen rij, ook niet voor de eigenaar van het huishouden; alleen bekende sleutels en waarden). Voor meldingen geldt daarnaast de gate van beslissing 16, nu ook voor de uitgebreide soorten, de outbox en per-afspraak- of per-taakherinneringen. Een instelling verandert nooit gedeelde gegevens, privacy of wat een ander ziet. | De eerste migratie voor voorkeuren (gehaald met migratie 25, KG-T99), en opnieuw voor elke uitbreiding van de sleutels of een nieuwe tabel per account | Beslissing 20 |
+| Notities: gate 9 voor het domein "notities" (notities, regels, koppelingen en vastpinnen), met negatieve tests per pad: lezen, zoeken, schrijven, koppelen, seintjes en export; een privénotitie geeft een ander geen aanwijzing dat zij bestaat; een aantoonbare verwijderprocedure (30 dagen, account en lidmaatschap). | De eerste migratie voor notities (lokaal aangetoond met KG-T110), en opnieuw vóór de eerste uitrol op een echte stack | Beslissing 22 |
 
 ## Beslissingen
 
@@ -552,3 +555,35 @@ Deze punten moeten aantoonbaar zijn opgelost of geborgd vóór het genoemde mome
 
 - **Wat niet verandert:** het Productkompas, de beslissingen 1–20, alle gates, en de regel dat elke commit, merge,
   migratie, uitrol, kostenpost en elk gezin een afzonderlijk akkoord vraagt.
+
+### 22. Centrale notities (13 december 2026)
+
+- **Besluit van de producteigenaar:** notities bouwen, stap A en B samen (NT1–NT9 van
+  `docs/thuisplanner-notities-voorstel.md`). Eén notitie is een titel, vrije tekst en een afvinklijst; te koppelen aan
+  Boodschappen, een vakantie of een plan als weergave van dezelfde notitie, nooit een kopie.
+- **Aanleiding:** Sanne wil bijhouden welke onderdelen van een kerstdorpactie er al zijn.
+- **Productkompas:** principes 1, 2, 3, 6, 7 en 8; "Privacy volgt de situatie", "Fouten moeten goedkoop zijn" en
+  "Integreren vóór nabouwen". De toets staat in het voorstel §5.1.
+- **Keuzes:**
+
+  | # | Besluit |
+  | --- | --- |
+  | NT3 | Vastpinnen is persoonlijk |
+  | NT4 | Het notitieveld van een vakantie blijft naast de centrale notities; overnemen is later een eigen stap |
+  | NT5 | De notitievelden bij afspraak, plan, spul en taak blijven gewone velden |
+  | NT6 | Geen knop "Zet op boodschappen" in versie 1 |
+  | NT7 | Verwijderde notities worden na 30 dagen definitief gewist |
+  | NT8 | Een nieuwe notitie is standaard gedeeld, met de keuze altijd in beeld |
+  | NT9 | Stap A en B samen bouwen en samen uitrollen |
+
+- **Grenzen:** een regel is geen taak en geen boodschap (geen datum, persoon of herinnering; nergens anders zichtbaar).
+  Niets op het Overzicht (besluit 19), geen meldingen (besluiten 16 en 20), notities gaan nooit naar AI, geen mappen,
+  labels, opmaak of bijlagen (besluit 17), en ze gaan niet over een koppeling tussen huishoudens (besluit 12). Een naam
+  in een notitie maakt niemand lid (beslissing 6). Notities vervangen huishoudkennis en contacten niet (besluit 14).
+- **Planning:** het eerdere besluit noemde januari 2027, na taakstatus T2. Op 13 december vroeg de producteigenaar "zsm
+  bouwen": het **bouwen** is vervroegd, lokaal en achter `VITE_NOTITIES`. **Een uitrol is daarmee niet goedgekeurd** en
+  mag de besloten bèta niet in gevaar brengen.
+- **Bekende spanning:** de telefoon heeft al een notitie-app; de meerwaarde zit in de koppelingen en het huishouden en
+  is een hypothese (principe 8). Te toetsen met gebruik bij Sanne.
+- **Voorwaarden vóór implementatie:** de gate "notities" hierboven; geen migratie op staging of de bèta, geen commit,
+  push of uitrol zonder afzonderlijk akkoord.

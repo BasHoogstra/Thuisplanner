@@ -109,14 +109,14 @@ test('elke regel telt precies wat erbij komt; oude codes tellen niet mee; geen a
   const delta = Object.fromEntries(Object.keys(REGELS).map(k => [k, na[k] - voor[k]]));
   assert.deepEqual(delta, { aangevraagd: 3, gebruikt: 1, pogingen: 8, vervallen: 1, h: 1, u: 1, d: 1, grens: 1, nieuw: 2, onbevestigd: 1, mislukt: 1, nietBezorgd: 1 });
   assert.deepEqual(lekFouten(o.tekst), []);
-  // De mailwachtrij en de laatste run van de 8 geplande taken staan erin.
+  // De mailwachtrij en de laatste run van de 9 geplande taken staan erin.
   for (const n of ['uitnodigingsmails langer dan 10 minuten wachtend', 'uitnodigingsmails vastgelopen (bezig over de termijn)', 'uitnodigingsmails onzeker (7 dagen)']) getal(o, n);
   const taken = o.rijen.filter(r => r.onderdeel.startsWith('geplande taak thuisplanner-'));
   assert.deepEqual(taken.map(r => r.onderdeel.replace('geplande taak ', '')).sort(), ['thuisplanner-archief-opruimen', 'thuisplanner-codes-opruimen',
-    'thuisplanner-documenten-opruimen', 'thuisplanner-meldingen-opruimen', 'thuisplanner-meldingen-versturen', 'thuisplanner-uitnodigingen-opschonen',
+    'thuisplanner-documenten-opruimen', 'thuisplanner-notities-opruimen', 'thuisplanner-meldingen-opruimen', 'thuisplanner-meldingen-versturen', 'thuisplanner-uitnodigingen-opschonen',
     'thuisplanner-uitnodigingsmails-opruimen', 'thuisplanner-uitnodigingsmails-versturen']);
   assert.ok(taken.every(r => /^(succeeded|failed|running|starting|nog niet gelopen)/.test(r.waarde)), JSON.stringify(taken));
-  assert.equal(getal(o, 'geplande taken van Thuisplanner'), 8);
+  assert.equal(getal(o, 'geplande taken van Thuisplanner'), 9);
   assert.equal(o.rijen.find(r => r.onderdeel === REGELS.h).let_op, 'let op: vergrendeld adres');
 });
 

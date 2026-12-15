@@ -64,6 +64,11 @@ async function inhoud(h, m, naam) {
     await db.query(`insert into public.documents (id, household_id, title, kind, owner_member_id, mime, size_bytes, visibility)
       values ($1, $2, $3, 'factuur', $4, 'application/pdf', 10, $5)`, [doc, h, `Document-${zicht}-${naam}-${run}`, m, zicht]);
     await db.query(`insert into public.document_links (household_id, document_id, possession_id) values ($1, $2, $3)`, [h, doc, spul]);
+    // Notities (besluit 22): elk met een regel.
+    const note = randomUUID();
+    await db.query(`insert into public.notes (id, household_id, owner_member_id, owner_user_id, visibility, title)
+      select $1, $2, $3, m.user_id, $4, $5 from public.household_members m where m.id = $3`, [note, h, m, zicht, `Notitie-${zicht}-${naam}-${run}`]);
+    await db.query(`insert into public.note_items (household_id, note_id, name) values ($1, $2, $3)`, [h, note, `Regel-${zicht}-${naam}-${run}`]);
   }
   const trip = randomUUID(), plan = randomUUID();
   await db.query(`insert into public.tasks (household_id, title) values ($1, $2)`, [h, `Taak-${naam}-${run}`]);
@@ -94,8 +99,8 @@ let anna, bram, gijs, h, g;
 /** De privacytoetsen: wat van een ander is, of buiten de huishoudens van het account, staat er niet in. */
 function privacyFouten(tekst) {
   const f = [];
-  for (const s of [`Afspraak-private-Bram-${run}`, `Spul-private-Bram-${run}`, `Document-private-Bram-${run}`]) if (tekst.includes(s)) f.push('privé van een ander: ' + s);
-  for (const s of [`Afspraak-household-Gijs-${run}`, `Taak-Gijs-${run}`, `Plan-Gijs-${run}`, `Evenement-Gijs-${run}`, g]) if (tekst.includes(s)) f.push('ander huishouden: ' + s);
+  for (const s of [`Afspraak-private-Bram-${run}`, `Spul-private-Bram-${run}`, `Document-private-Bram-${run}`, `Notitie-private-Bram-${run}`, `Regel-private-Bram-${run}`]) if (tekst.includes(s)) f.push('privé van een ander: ' + s);
+  for (const s of [`Afspraak-household-Gijs-${run}`, `Taak-Gijs-${run}`, `Plan-Gijs-${run}`, `Evenement-Gijs-${run}`, `Notitie-household-Gijs-${run}`, g]) if (tekst.includes(s)) f.push('ander huishouden: ' + s);
   for (const s of [bram.email, bram.id, gijs.email, gijs.id, anna.id]) if (tekst.includes(s)) f.push('account-id of adres: ' + s);
   if (/[0-9a-f]{64}/.test(tekst)) f.push('een hash of token');
   return f;
@@ -122,6 +127,9 @@ test('de kopie bevat alle domeinen van het account, en niets wat het account in 
   assert.equal(json.op_de_testerslijst, true);
   assert.equal(json.huishoudens.length, 1);
   const x = json.huishoudens[0];
+  // Notities: de eigen privé en gedeelde, en de gedeelde van de partner, met hun regels.
+  assert.deepEqual(x.notities.map(n => n.title).sort(), [`Notitie-household-Anna-${run}`, `Notitie-household-Bram-${run}`, `Notitie-private-Anna-${run}`]);
+  assert.deepEqual(x.notities.map(n => n.regels.length), [1, 1, 1]);
   assert.equal(x.mijn_rol, 'owner');
   assert.deepEqual(x.leden.map(l => l.naam).sort(), ['Anna', 'Bram']);
   const titels = x.afspraken.map(a => a.titel).sort();

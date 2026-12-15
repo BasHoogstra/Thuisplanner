@@ -4,13 +4,15 @@ import { useMemo, useReducer } from 'react';
 import { demoItems, demoVakanties, huishouden, type Scenario } from '../data/demo';
 import { demoPlannen } from '../data/plannen-demo';
 import { demoEvenementen } from '../data/evenementen-demo';
+import { demoNotities } from '../data/notities-demo';
+import { MAX_REGELS, zelfdeDoel as zelfdeNotitieDoel } from './notitie';
 import { zichtbaarVoor } from './rechten';
 import { boodschappenMelding, voegBoodschappenToe } from './boodschappen';
 import { verwijderReeks, verwijderVoorkomen, wijzigVoorkomen } from './herhaling';
 import { alOpPaklijst, doelVan, doelVelden, groepNaam, inDoel, MOMENT_NIEUWE_VAKANTIE, pakSleutel, paklijstNaamFout, zelfdeDoel } from './vakantie';
-import type { Acties, DemoExtra, Opgeslagen, Staat as AppStaat } from './acties';
+import type { Acties, Bewaard, DemoExtra, Opgeslagen, Staat as AppStaat } from './acties';
 import { zonderPlan, zonderTaken } from './plan-bijlagen';
-import type { Afspraak, Boodschap, Datum, Evenement, EvenementItem, EvenementLijst, Item, LidId, PakDoel, Pakitem, Paklijst, Plan, PlanKoppeling, PlanOnderdeel, Taak, TaakMoment, Vakantie, VakantieKoppeling } from './types';
+import type { Afspraak, Boodschap, Datum, Evenement, EvenementItem, EvenementLijst, Item, LidId, NieuweNotitie, Notitie, NotitieDoel, NotitieKoppeling, NotitieRegel, PakDoel, Pakitem, Paklijst, Plan, PlanKoppeling, PlanOnderdeel, Taak, TaakMoment, Vakantie, VakantieKoppeling } from './types';
 
 export interface Melding {
   id: number;
@@ -36,6 +38,10 @@ export interface Gegevens {
   evenementen: Evenement[];
   evenementLijsten: EvenementLijst[];
   evenementItems: EvenementItem[];
+  /** Besluit 22: notities, hun regels en waar ze ook zichtbaar zijn. */
+  notities: Notitie[];
+  notitieRegels: NotitieRegel[];
+  notitieKoppelingen: NotitieKoppeling[];
 }
 
 /**
@@ -108,14 +114,16 @@ type Actie =
   | { type: 'evenementItemToevoegen'; item: EvenementItem }
   | { type: 'evenementItemHernoemen'; id: string; naam: string }
   | { type: 'evenementItemAfvinken'; id: string; door: LidId }
-  | ({ type: 'evenementItemVerwijderen'; id: string } & Wijziging);
+  | ({ type: 'evenementItemVerwijderen'; id: string } & Wijziging)
+  // Besluit 22: notities (elke handeling geeft alleen de gewijzigde delen terug)
+  | ({ type: 'notitie'; wijzig: (s: Gegevens) => Partial<Gegevens> } & Wijziging);
 
 let meldingTeller = 0;
 const melding = (tekst: string | undefined, ongedaan: boolean): Melding | null =>
   tekst ? { id: ++meldingTeller, tekst, ongedaan } : null;
 
 const gegevens = (s: Staat): Gegevens => ({ items: s.items, vakanties: s.vakanties, pakitems: s.pakitems, paklijsten: s.paklijsten, koppelingen: s.koppelingen, plannen: s.plannen, onderdelen: s.onderdelen, planKoppelingen: s.planKoppelingen,
-  evenementen: s.evenementen, evenementLijsten: s.evenementLijsten, evenementItems: s.evenementItems });
+  evenementen: s.evenementen, evenementLijsten: s.evenementLijsten, evenementItems: s.evenementItems, notities: s.notities, notitieRegels: s.notitieRegels, notitieKoppelingen: s.notitieKoppelingen });
 
 function wijzigAlles(s: Staat, nieuw: Partial<Gegevens>, tekst?: string): Staat {
   return { ...s, vorige: gegevens(s), ...nieuw, melding: melding(tekst, true) };
@@ -319,6 +327,8 @@ export function reducer(s: Staat, a: Actie): Staat {
         : i.klaar ? { ...i, klaar: false, klaarDoor: null } : { ...i, klaar: true, klaarDoor: a.door })) }), melding: null };
     case 'evenementItemVerwijderen':
       return wijzigAlles(s, { evenementItems: s.evenementItems.filter(i => i.id !== a.id) }, a.melding);
+    case 'notitie':
+      return wijzigAlles(s, a.wijzig(s), a.melding);
     // ---- Extra inpaklijsten (§20) ----
     case 'paklijstToevoegen': {
       const fout = paklijstNaamFout(a.lijst.naam, huishouden, s.paklijsten, a.lijst.vakantieId);
@@ -375,6 +385,7 @@ export function beginStaat(vandaag: Datum, scenario: Scenario = 'gewoon'): Staat
     scenario, items: zichtbaarVoor([...demoItems(vandaag, scenario), ...v.items, ...pl.items], huishouden.ik),
     plannen: pl.plannen, onderdelen: pl.onderdelen, planKoppelingen: [],
     ...demoEvenementen(vandaag),
+    ...demoNotities(vandaag),
     vakanties: v.vakanties, pakitems: v.pakitems, paklijsten: v.paklijsten, koppelingen: v.koppelingen,
     weggeklikt: new Set(), vorige: null, melding: null,
   };
@@ -387,7 +398,11 @@ export function useDemoStaat(vandaag: Datum) {
   const [staat, dispatch] = useReducer(reducer, undefined, () => beginStaat(vandaag));
   // Hetzelfde contract als online (acties.ts), plus alleen de demo-extra's. Een handeling buiten het contract is een
   // typefout: geen verborgen demo-pad.
-  const acties = useMemo((): Acties & Omit<DemoExtra, 'scenario'> & { ongedaan: () => void } => ({
+  const acties = useMemo((): Acties & Omit<DemoExtra, 'scenario'> & { ongedaan: () => void } => {
+    const notitie = (wijzig: (s: Gegevens) => Partial<Gegevens>, melding?: string) => dispatch({ type: 'notitie', wijzig, melding });
+    const nu = () => new Date().toISOString();
+    const geraakt = (s: Gegevens, id: string): Partial<Gegevens> => ({ notities: s.notities.map(x => (x.id === id ? { ...x, gewijzigd: nu() } : x)) });
+    return {
     toevoegen: (items: Item[], melding?: string) => dispatch({ type: 'toevoegen', items, melding }),
     vervangAlles: (items: Item[], melding?: string) => dispatch({ type: 'vervangAlles', items, melding }),
     bijwerken: async (item: Item, melding?: string): Promise<Opgeslagen> => { dispatch({ type: 'bijwerken', item, melding }); return 'ok'; },
@@ -483,10 +498,43 @@ export function useDemoStaat(vandaag: Datum) {
     evenementItemHernoemen: async (i: EvenementItem, naam: string): Promise<Opgeslagen> => { dispatch({ type: 'evenementItemHernoemen', id: i.id, naam: naam.trim().replace(/\s+/g, ' ') }); return 'ok'; },
     evenementItemAfvinken: (i: EvenementItem) => dispatch({ type: 'evenementItemAfvinken', id: i.id, door: huishouden.ik }),
     evenementItemVerwijderen: (i: EvenementItem) => dispatch({ type: 'evenementItemVerwijderen', id: i.id, melding: `${i.naam} verwijderd` }),
+    // ---- Notities (besluit 22) ----
+    notitieToevoegen: async (n: NieuweNotitie): Promise<string | null> => {
+      const id = nieuwId('n');
+      notitie(s => ({
+        notities: [...s.notities, { id, titel: n.titel, tekst: n.tekst ?? '', zichtbaarheid: n.zichtbaarheid, eigenaar: huishouden.ik, vastgepind: false, gewijzigd: nu(), versie: 1 }],
+        notitieRegels: [...s.notitieRegels, ...(n.regels ?? []).slice(0, MAX_REGELS).map((naam, i) => ({ id: nieuwId('nr'), notitieId: id, naam, volgorde: i + 1, afgevinkt: false, versie: 1 }))],
+        notitieKoppelingen: n.doel ? [...s.notitieKoppelingen, { id: nieuwId('nk'), notitieId: id, doel: n.doel }] : s.notitieKoppelingen,
+      }), `${n.titel} toegevoegd`);
+      return id;
+    },
+    notitieBijwerken: async (n: Notitie): Promise<Bewaard> => {
+      const versie = (n.versie ?? 1) + 1;
+      notitie(s => ({ notities: s.notities.map(x => (x.id === n.id ? { ...x, titel: n.titel, tekst: n.tekst, zichtbaarheid: n.zichtbaarheid, versie, gewijzigd: nu() } : x)) }));
+      return { uitkomst: 'ok', versie };
+    },
+    notitieVerwijderen: (n: Notitie) => notitie(s => ({ notities: s.notities.map(x => (x.id === n.id ? { ...x, verwijderdOp: nu() } : x)) }), `${n.titel} verwijderd`),
+    notitieTerugzetten: (n: Notitie) => notitie(s => ({ notities: s.notities.map(x => (x.id === n.id ? { ...x, verwijderdOp: null } : x)) }), `${n.titel} teruggezet`),
+    notitieRegelsToevoegen: async (notitieId: string, namen: string[]): Promise<boolean> => {
+      notitie(s => {
+        const eigen = s.notitieRegels.filter(r => r.notitieId === notitieId);
+        const basis = Math.max(0, ...eigen.map(r => r.volgorde));
+        return { ...geraakt(s, notitieId), notitieRegels: [...s.notitieRegels, ...namen.slice(0, MAX_REGELS - eigen.length).map((naam, i) => ({ id: nieuwId('nr'), notitieId, naam, volgorde: basis + i + 1, afgevinkt: false, versie: 1 }))] };
+      });
+      return true;
+    },
+    notitieRegelWissel: (r: NotitieRegel) => notitie(s => ({ ...geraakt(s, r.notitieId), notitieRegels: s.notitieRegels.map(x => (x.id === r.id ? { ...x, afgevinkt: !x.afgevinkt } : x)) })),
+    notitieRegelHernoemen: (r: NotitieRegel, naam: string) => notitie(s => ({ ...geraakt(s, r.notitieId), notitieRegels: s.notitieRegels.map(x => (x.id === r.id ? { ...x, naam } : x)) })),
+    notitieRegelVerwijderen: (r: NotitieRegel) => notitie(s => ({ ...geraakt(s, r.notitieId), notitieRegels: s.notitieRegels.filter(x => x.id !== r.id) }), `${r.naam} verwijderd`),
+    notitieKoppelen: (notitieId: string, doel: NotitieDoel) => notitie(s => (s.notitieKoppelingen.some(k => k.notitieId === notitieId && zelfdeNotitieDoel(k.doel, doel)) ? {}
+      : { notitieKoppelingen: [...s.notitieKoppelingen, { id: nieuwId('nk'), notitieId, doel }] })),
+    notitieOntkoppelen: (k: NotitieKoppeling) => notitie(s => ({ notitieKoppelingen: s.notitieKoppelingen.filter(x => x.id !== k.id) })),
+    notitiePinnen: (n: Notitie, vast: boolean) => notitie(s => ({ notities: s.notities.map(x => (x.id === n.id ? { ...x, vastgepind: vast } : x)) })),
     /** Een afgelopen vakantie tonen (lokaal: haar paklijst ophalen). In de demo staat alles al klaar. */
     vakantieOpenen: (_id: string): Promise<void> => Promise.resolve(),
     vakantieSluiten: (_id: string) => {},
-  }), [vandaag]);
+  };
+  }, [vandaag]);
   return { staat, ...acties };
 }
 

@@ -6,7 +6,7 @@
 // @test.invalid) ziet of wijzigt gezin A via directe API-verzoeken met een eigen sessie niets van gezin B: afspraken (en
 // een privé-afspraak blijft "Bezet" voor de partner), taken, boodschappen, vakanties en paklijsten, leden,
 // uitnodigingen, Mijn spullen en documenten (ook via een bekend pad, id of verlopen link), Plannen, Evenementen met
-// hun afvinklijsten, en de persoonlijke instellingen (account_preferences: alleen de eigen, ook binnen het gezin). Realtime-seintjes
+// hun afvinklijsten, Notities, en de persoonlijke instellingen (account_preferences: alleen de eigen, ook binnen het gezin). Realtime-seintjes
 // bevatten geen inhoud, en het kanaal van B gaat voor A niet open.
 //
 // Hoe: het script maakt zijn eigen accounts en huishoudens aan en ruimt ze aan het eind altijd weer op (ook na een fout),
@@ -211,6 +211,7 @@ const TABELLEN = [
   ['possessions', 'id', 'name'], ['documents', 'id', 'title'], ['document_links', 'id', 'deleted_at'],
   ['plans', 'id', 'title'], ['plan_sections', 'id', 'name'],
   ['occasions', 'id', 'name'], ['occasion_lists', 'id', 'name'], ['occasion_items', 'id', 'name'],
+  ['notes', 'id', 'title'], ['note_items', 'id', 'name'], ['note_links', 'id', 'deleted_at'], ['note_pins', 'id', 'pinned'],
 ];
 const huishoudKolom = t => (t === 'households' ? 'id' : 'household_id');
 
@@ -358,6 +359,13 @@ async function hoofd() {
       ok(await par.from('occasions').insert({ id: x.evenement, household_id: x.h, name: `Evenement ${merk}`, occasion_date: '2026-12-20' }), 'evenement');
       ok(await par.from('occasion_lists').insert({ id: x.evlijst, household_id: x.h, occasion_id: x.evenement, name: `Evlijst ${merk}` }), 'evenementlijst');
       ok(await par.from('occasion_items').insert({ id: x.evitem, household_id: x.h, occasion_id: x.evenement, list_id: x.evlijst, name: `Evitem ${merk}` }), 'evenementitem');
+      // Notities (besluit 22): een gedeelde met een regel, een koppeling en een pin, en een privénotitie.
+      x.notitie = randomUUID(); x.notitiePrive = randomUUID();
+      ok(await eig.from('notes').insert({ id: x.notitie, household_id: x.h, title: `Notitie ${merk}`, owner_member_id: x.lidEig }), 'notitie');
+      ok(await eig.from('notes').insert({ id: x.notitiePrive, household_id: x.h, title: `Privénotitie ${merk}`, owner_member_id: x.lidEig, visibility: 'private' }), 'privénotitie');
+      ok(await par.from('note_items').insert({ household_id: x.h, note_id: x.notitie, name: `Regel ${merk}` }), 'notitieregel');
+      ok(await par.from('note_links').insert({ household_id: x.h, note_id: x.notitie, target: 'shopping' }), 'notitiekoppeling');
+      ok(await eig.from('note_pins').insert({ household_id: x.h, note_id: x.notitie, member_id: x.lidEig }), 'pin');
       return x;
     }
     const A = await gezin('a');
@@ -441,7 +449,7 @@ async function hoofd() {
         const gevonden = [];
         for (const [t, kol] of [['event_details', 'title'], ['tasks', 'title'], ['shopping_items', 'name'], ['trips', 'name'],
           ['trip_packing_items', 'name'], ['possessions', 'name'], ['documents', 'title'], ['plans', 'title'], ['plan_sections', 'name'],
-          ['occasions', 'name'], ['occasion_lists', 'name'], ['occasion_items', 'name']]) {
+          ['occasions', 'name'], ['occasion_lists', 'name'], ['occasion_items', 'name'], ['notes', 'title'], ['note_items', 'name']]) {
           const r = await c.from(t).select(kol).ilike(kol, `%${B.merk}%`);
           if (r.error) return `${t}: ${r.error.message}`;
           if (r.data.length) gevonden.push(t);
@@ -581,6 +589,7 @@ async function hoofd() {
         ok(await accounts.b1.c.from('plans').update({ title: `Realtime ${B.merk}` }).eq('id', B.plan), 'B plan');
         ok(await accounts.b1.c.from('occasions').update({ name: `Realtime ${B.merk}` }).eq('id', B.evenement), 'B evenement');
         ok(await accounts.b2.c.from('occasion_items').update({ done_at: new Date().toISOString() }).eq('id', B.evitem), 'B evenementitem');
+        ok(await accounts.b1.c.from('notes').update({ title: `Realtime ${B.merk}` }).in('id', [B.notitie, B.notitiePrive]), 'B notities');
         const aNieuw = randomUUID();
         ok(await accounts.a1.c.from('tasks').insert({ id: aNieuw, household_id: A.h, title: `Realtime ${A.merk}` }), 'A taak');
         for (let j = 0; j < 100 && !ontvangen.some(p => p?.id === aNieuw); j++) await wacht(100);
@@ -618,7 +627,7 @@ async function hoofd() {
       for (const [t, idk, kol] of TABELLEN) {
         if (!kol) continue;
         await probeer(`${wie} wijzigen ${t} van B`, async () => {
-          const waarde = kol === 'deleted_at' ? new Date().toISOString() : `Overschreven door A ${run}`;
+          const waarde = kol === 'deleted_at' ? new Date().toISOString() : kol === 'pinned' ? false : `Overschreven door A ${run}`;
           const r = await c.from(t).update({ [kol]: waarde }).in(idk, bIds[t]).select(idk);
           return !!r.error || r.data.length === 0 || `${r.data.length} rij(en) van B gewijzigd`;
         });
@@ -635,6 +644,9 @@ async function hoofd() {
         occasions: { household_id: B.h, name: 'Van A', occasion_date: '2026-12-20' },
         occasion_lists: { household_id: B.h, occasion_id: B.evenement, name: 'Van A' },
         occasion_items: { household_id: B.h, occasion_id: B.evenement, list_id: B.evlijst, name: 'Van A' },
+        notes: { household_id: B.h, title: 'Van A', owner_member_id: B.lidEig }, note_items: { household_id: B.h, note_id: B.notitie, name: 'Van A' },
+        note_links: { household_id: B.h, note_id: B.notitie, target: 'trip', trip_id: B.reis },
+        note_pins: { household_id: B.h, note_id: B.notitie, member_id: B.lidEig },
       };
       // In het eigen huishouden, maar met een verwijzing naar iets van B.
       const kruis = {
@@ -649,6 +661,10 @@ async function hoofd() {
         'item op een lijst van B': ['occasion_items', { household_id: A.h, occasion_id: A.evenement, list_id: B.evlijst, name: 'Kruis' }],
         'paklijst bij een vakantie van B': ['trip_packing_lists', { household_id: A.h, trip_id: B.reis, name: 'Kruis' }],
         'boodschap van B aan een eigen vakantie': ['trip_shopping_links', { household_id: A.h, trip_id: A.reis, shopping_item_id: B.boodschap }],
+        'regel in een notitie van B': ['note_items', { household_id: A.h, note_id: B.notitie, name: 'Kruis' }],
+        'notitie van B aan een eigen vakantie': ['note_links', { household_id: A.h, note_id: B.notitie, target: 'trip', trip_id: A.reis }],
+        'eigen notitie aan een vakantie van B': ['note_links', { household_id: A.h, note_id: A.notitie, target: 'trip', trip_id: B.reis }],
+        'eigen notitie met de eigenaar van B': ['notes', { household_id: A.h, title: 'Kruis', owner_member_id: B.lidEig }],
         'eigen document met de eigenaar van B': ['documents', { household_id: A.h, title: 'Kruis', kind: 'factuur', owner_member_id: B.lidEig, mime: 'application/pdf', size_bytes: 10, visibility: 'household' }],
       };
       for (const [t, rij] of Object.entries(nieuw)) {

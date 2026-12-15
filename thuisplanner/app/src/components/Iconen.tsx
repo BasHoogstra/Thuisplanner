@@ -76,3 +76,11 @@ export const IcDocument = (p: SVGProps<SVGSVGElement>) => (
 export const IcBijlage = (p: SVGProps<SVGSVGElement>) => (
   <svg {...basis({ width: 22, height: 22, ...p })}><path d="M20 11.5 12.4 19a4.6 4.6 0 0 1-6.5-6.5l7.8-7.8a3.1 3.1 0 0 1 4.4 4.4l-7.8 7.7a1.5 1.5 0 0 1-2.2-2.1l7.2-7.2" /></svg>
 );
+
+// Notities (besluit 22).
+export const IcNotitie = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...basis(p)}><path d="M6 3.5h9l4 4V20a.5.5 0 0 1-.5.5H6a.5.5 0 0 1-.5-.5V4a.5.5 0 0 1 .5-.5Z" /><path d="M14.5 3.5V8H19M8.5 12h7M8.5 16h5" /></svg>
+);
+export const IcPin = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...basis(p)}><path d="M9 4h6l-.8 6 3.3 3.5H6.5L9.8 10 9 4ZM12 13.5V20" /></svg>
+);

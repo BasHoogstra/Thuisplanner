@@ -8,11 +8,11 @@
 -- Wat erin staat: het account (adres, data), het profiel, of het adres op de testerslijst staat, de bekende toestellen
 -- (alleen data, geen token), de toestellen met pushmeldingen (zonder endpoint of sleutels) en de eigen herinneringen,
 -- en per huishouden waarvan het account actief lid is: het huishouden, de leden, de
--- afspraken, taken, boodschappen, vakanties (met paklijsten), spullen, documenten (zonder de bestanden zelf; die
+-- afspraken, taken, boodschappen, vakanties (met paklijsten), notities, spullen, documenten (zonder de bestanden zelf; die
 -- staan in de opslag en gaan apart mee als daarom gevraagd wordt) en plannen. Daarnaast de uitnodigingen die het
 -- account maakte (zonder het adres van een ander) en de open uitnodigingen aan dit adres.
 --
--- De grens: NOOIT MEER DAN HET ACCOUNT IN DE APP MAG ZIEN. Privé-afspraken, persoonlijke spullen en persoonlijke
+-- De grens: NOOIT MEER DAN HET ACCOUNT IN DE APP MAG ZIEN. Privé-afspraken, privénotities, persoonlijke spullen en persoonlijke
 -- documenten van een ander lid staan er niet in, ook niet als "Bezet". Ook geen account-id's of adressen van anderen,
 -- en geen codes, hashes of tokens. Een gearchiveerd lidmaatschap geeft alleen de naam van het huishouden en de datum.
 --
@@ -125,6 +125,18 @@ select jsonb_pretty(jsonb_build_object(
                                from public.occasion_lists l where l.occasion_id = o.id and l.household_id = h.id))
                   order by o.occasion_date, o.created_at)
                 from public.occasions o where o.household_id = h.id), '[]'::jsonb),
+      -- Besluit 22: gedeelde notities en de eigen privénotities (nooit die van een ander), met regels, koppelingen en
+      -- de eigen vastpinstand.
+      'notities', coalesce((select jsonb_agg((to_jsonb(n) - array['household_id', 'owner_user_id']) || jsonb_build_object(
+                    'regels', (select jsonb_agg(to_jsonb(r) - 'household_id' order by r.position)
+                               from public.note_items r where r.note_id = n.id and r.household_id = h.id),
+                    'ook_zichtbaar_bij', (select jsonb_agg(to_jsonb(k) - 'household_id' order by k.created_at)
+                               from public.note_links k where k.note_id = n.id and k.household_id = h.id),
+                    'door_mij_vastgepind', exists (select 1 from public.note_pins v
+                               where v.note_id = n.id and v.household_id = h.id and v.member_id = l.lid_id and v.pinned))
+                  order by n.created_at)
+                from public.notes n
+                where n.household_id = h.id and (n.visibility = 'household' or n.owner_member_id = l.lid_id)), '[]'::jsonb),
       'uitnodigingen_die_ik_maakte', coalesce((select jsonb_agg(jsonb_build_object('gemaakt', i.created_at, 'verloopt', i.expires_at,
                   'rol', i.role, 'met_adres', i.invited_email is not null, 'geaccepteerd', i.accepted_at, 'ingetrokken', i.revoked_at)
                   order by i.created_at)

@@ -28,9 +28,11 @@ import { useSupabaseSpullen } from './lib/spullen/opslag-supabase';
 import type { Toestand } from '../../sync/thuisplanner-sync.js';
 
 import { Plannen } from './screens/Plannen';
+import { Notities } from './screens/Notities';
 import { plannenAan, schermVoor } from './lib/plan';
 import { evenementenAan, evenementSchermVoor } from './lib/evenement';
 import { Evenementen } from './screens/Evenementen';
+import { notitiesAan } from './lib/notitie';
 import { Instellingen, INSTELLINGEN_PADEN, type InstellingenPad } from './screens/Instellingen';
 import { useDemoVoorkeuren, useServerVoorkeuren, type VoorkeurenToegang } from './lib/voorkeuren-opslag';
 import { isNieuweStart, neemStartBeurt, startDoel } from './lib/voorkeuren';
@@ -38,8 +40,8 @@ import { geheugenApi, serverApi } from './lib/meldingen/api';
 import { browserToestel } from './lib/meldingen/toestel';
 import { geheugenOpslag, useMeldingen, type MeldingenToegang } from './lib/meldingen/opslag';
 
-const SCHERMEN: Scherm[] = ['vandaag', 'agenda', 'boodschappen', 'meer', 'vakanties', 'spullen', 'plannen', 'evenementen', 'instellingen'];
-const TITELS: Record<Scherm, string> = { vandaag: 'Overzicht', agenda: 'Agenda', boodschappen: 'Boodschappen', meer: 'Meer', vakanties: 'Vakanties', spullen: 'Spullen & documenten', plannen: 'Plannen', evenementen: 'Evenementen', instellingen: 'Persoonlijke instellingen' };
+const SCHERMEN: Scherm[] = ['vandaag', 'agenda', 'boodschappen', 'meer', 'vakanties', 'spullen', 'plannen', 'evenementen', 'notities', 'instellingen'];
+const TITELS: Record<Scherm, string> = { vandaag: 'Overzicht', agenda: 'Agenda', boodschappen: 'Boodschappen', meer: 'Meer', vakanties: 'Vakanties', spullen: 'Spullen & documenten', plannen: 'Plannen', evenementen: 'Evenementen', notities: 'Notities', instellingen: 'Persoonlijke instellingen' };
 
 /** decodeURIComponent zonder fout: een kapot adres (een losse %) wordt gewoon een onbekend id. */
 function ontcijfer(s: string): string {
@@ -50,17 +52,19 @@ function ontcijfer(s: string): string {
 /**
  * "#/agenda" → agenda; "#/agenda/<id>/<datum>" → die afspraak op die dag; "#/taak/<id>" → die taak (meldingen);
  * "#/vakanties/<id>" → die vakantie (F8); "#/spullen/<pad>" → Spullen & documenten; "#/plannen/<id>" → dat plan (besluit 18);
+ * "#/notities/<id>" → die notitie (besluit 22);
  * "#/instellingen/<deel>" → Persoonlijke instellingen (besluit 20), ook "#/instellingen/meldingen/<deel>".
  */
-function uitHash(): { scherm: Scherm; vakantie: string | null; spullen: string; plan: string | null; evenement: string | null; instellingen: InstellingenPad; item: ItemDoel | null } {
+function uitHash(): { scherm: Scherm; vakantie: string | null; spullen: string; plan: string | null; evenement: string | null; notitie: string | null; instellingen: InstellingenPad; item: ItemDoel | null } {
   const [h, id, ...rest] = window.location.hash.replace('#/', '').replace('#', '').split('/') as [Scherm, string | undefined, ...string[]];
-  const leeg = { vakantie: null, spullen: '', plan: null, evenement: null, instellingen: '' as const, item: null };
+  const leeg = { vakantie: null, spullen: '', plan: null, evenement: null, notitie: null, instellingen: '' as const, item: null };
   if ((h as string) === 'taak') return { ...leeg, scherm: 'agenda', item: id ? { soort: 'taak', id: ontcijfer(id) } : null };
   if (!SCHERMEN.includes(h)) return { ...leeg, scherm: 'vandaag' };
   const deel = [id, ...rest.slice(0, 1)].filter(Boolean).join('/');
   return { scherm: h, vakantie: h === 'vakanties' && id ? decodeURIComponent(id) : null, spullen: h === 'spullen' ? [id, ...rest].filter(Boolean).join('/') : '',
     plan: h === 'plannen' && id ? decodeURIComponent(id) : null,
     evenement: h === 'evenementen' && id ? decodeURIComponent(id) : null,
+    notitie: h === 'notities' && id ? ontcijfer(id) : null,
     instellingen: h === 'instellingen' && INSTELLINGEN_PADEN.includes(deel as InstellingenPad) ? deel as InstellingenPad
       : h === 'instellingen' && INSTELLINGEN_PADEN.includes(id as InstellingenPad) ? id as InstellingenPad : '',
     item: h === 'agenda' && id ? { soort: 'afspraak', id: ontcijfer(id), datum: rest[0] && isGeldigeDatum(rest[0]) ? rest[0] : null } : null };
@@ -202,6 +206,7 @@ function IngelogdeApp({ sessie, snap, uitnodigingen }: { sessie: Sessie; snap: M
     omgeving: sessie.config.omgeving,
     plannen: !!sessie.config.plannen,
     evenementen: !!sessie.config.evenementen,
+    notities: !!sessie.config.notities,
     sessiediagnose: !!sessie.config.sessiediagnose,
     beheer: {
       client: sessie.client,
@@ -276,11 +281,14 @@ function Schil({ klok, data, demo, huishouden: hh, voorkeuren, meldingen = null,
   // Plannen (besluit 18): in de demo altijd; in lokaal en staging alleen met VITE_PLANNEN=aan (anders geen route).
   // Persoonlijke instellingen (besluit 20): alleen als er voorkeuren zijn.
   // Evenementen: in de demo altijd; online alleen met VITE_EVENEMENTEN=aan (anders geen route).
-  const scherm = evenementSchermVoor(schermVoor(schermKeuze === 'instellingen' && !voorkeuren ? 'meer' : schermKeuze, plannenAan({ lokaal })), evenementenAan({ lokaal }));
+  // Notities (besluit 22): in lokaal en online alleen met VITE_NOTITIES=aan (anders geen route).
+  const gekozen = evenementSchermVoor(schermVoor(schermKeuze === 'instellingen' && !voorkeuren ? 'meer' : schermKeuze, plannenAan({ lokaal })), evenementenAan({ lokaal }));
+  const scherm = gekozen === 'notities' && !notitiesAan({ lokaal }) ? 'vandaag' : gekozen;
   const [vakantie, zetVakantie] = useState<string | null>(() => uitHash().vakantie);
   const [spullenPad, zetSpullenPad] = useState<string>(() => uitHash().spullen);
   const [plan, zetPlan] = useState<string | null>(() => uitHash().plan);
   const [evenement, zetEvenement] = useState<string | null>(() => uitHash().evenement);
+  const [notitie, zetNotitie] = useState<string | null>(() => uitHash().notitie);
   const [instellingenPad, zetInstellingenPad] = useState<InstellingenPad>(() => uitHash().instellingen);
   const [itemDoel, zetItemDoel] = useState<ItemDoel | null>(() => uitHash().item);
   const [venster, zetVenster] = useState<VensterOpdracht | null>(null);
@@ -300,7 +308,7 @@ function Schil({ klok, data, demo, huishouden: hh, voorkeuren, meldingen = null,
   useEffect(() => {
     const opHash = () => {
       const u = uitHash();
-      zetScherm(u.scherm); zetVakantie(u.vakantie); zetSpullenPad(u.spullen); zetPlan(u.plan); zetEvenement(u.evenement); zetInstellingenPad(u.instellingen);
+      zetScherm(u.scherm); zetVakantie(u.vakantie); zetSpullenPad(u.spullen); zetPlan(u.plan); zetEvenement(u.evenement); zetNotitie(u.notitie); zetInstellingenPad(u.instellingen);
       // Een nieuwe route zonder item (zelf genavigeerd): een wachtend meldingsdoel vervalt (review PR #98).
       zetItemDoel(u.item);
     };
@@ -317,6 +325,7 @@ function Schil({ klok, data, demo, huishouden: hh, voorkeuren, meldingen = null,
     zetSpullenPad('');
     zetPlan(null);
     zetEvenement(null);
+    zetNotitie(null);
     zetInstellingenPad('');
     window.scrollTo({ top: 0 });
     hoofd.current?.focus({ preventScroll: true });
@@ -350,6 +359,15 @@ function Schil({ klok, data, demo, huishouden: hh, voorkeuren, meldingen = null,
     if (window.location.hash !== doel) window.location.hash = doel;
     zetScherm('evenementen');
     zetEvenement(id);
+    window.scrollTo({ top: 0 });
+    hoofd.current?.focus({ preventScroll: true });
+  }, []);
+
+  const openNotitie = useCallback((id: string | null) => {
+    const doel = id ? `#/notities/${encodeURIComponent(id)}` : '#/notities';
+    if (window.location.hash !== doel) window.location.hash = doel;
+    zetScherm('notities');
+    zetNotitie(id);
     window.scrollTo({ top: 0 });
     hoofd.current?.focus({ preventScroll: true });
   }, []);
@@ -414,6 +432,8 @@ function Schil({ klok, data, demo, huishouden: hh, voorkeuren, meldingen = null,
     openPlan,
     evenement,
     openEvenement,
+    notitie,
+    openNotitie,
     agenda,
     zetAgenda,
     voorkeuren,
@@ -440,6 +460,7 @@ function Schil({ klok, data, demo, huishouden: hh, voorkeuren, meldingen = null,
             {scherm === 'spullen' && <Spullen />}
             {scherm === 'plannen' && <Plannen />}
             {scherm === 'evenementen' && <Evenementen />}
+            {scherm === 'notities' && <Notities />}
             {scherm === 'instellingen' && <Instellingen />}
           </Foutgrens>
         </main>

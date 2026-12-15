@@ -237,3 +237,46 @@ export interface VakantieKoppeling {
   afgehandeld: boolean;
   versie?: number;
 }
+
+// ---- Notities (besluit 22, docs/thuisplanner-notities-voorstel.md). Los van Item: een regel in een notitie is geen taak en
+// geen boodschap (geen datum, geen persoon, nergens anders zichtbaar). ----
+
+export interface Notitie extends SyncVelden {
+  id: string;
+  titel: string;
+  tekst: string;
+  /** "prive": alleen de eigenaar ziet de notitie; voor anderen bestaat zij niet (ook niet als "Bezet"). */
+  zichtbaarheid: 'huishouden' | 'prive';
+  eigenaar: LidId;
+  /** Persoonlijk: alleen voor wie nu kijkt. */
+  vastgepind: boolean;
+  /** Tijdstip (ISO) van de laatste wijziging aan de notitie of een regel; voor de volgorde. */
+  gewijzigd: string;
+  /** Verwijderd (30 dagen terug te zetten). */
+  verwijderdOp?: string | null;
+}
+
+export interface NotitieRegel extends SyncVelden {
+  id: string;
+  notitieId: string;
+  naam: string;
+  volgorde: number;
+  afgevinkt: boolean;
+}
+
+/** Waar een notitie ook zichtbaar is. Altijd dezelfde notitie, nooit een kopie. */
+export type NotitieDoel = { soort: 'boodschappen' } | { soort: 'vakantie'; id: string } | { soort: 'plan'; id: string };
+
+export interface NotitieKoppeling {
+  id: string;
+  notitieId: string;
+  doel: NotitieDoel;
+}
+
+export interface NieuweNotitie {
+  titel: string;
+  tekst?: string;
+  zichtbaarheid: 'huishouden' | 'prive';
+  regels?: string[];
+  doel?: NotitieDoel;
+}

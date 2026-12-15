@@ -12,7 +12,7 @@ import { leesOnlineVersie, migratieOordeel, migratieVersies } from '../../supaba
 const REPO = ['20261124120000', '20261125120000', '20261127120000', '20261201120000'];
 const SCRIPT = path.resolve(__dirname, '../../supabase/staging/migraties-online.mjs');
 // De laatste migratie in de repository (pushmeldingen fase 1, spoor 1a). Gaat mee met elke nieuwe migratie.
-const LAATSTE = '20261211120000';
+const LAATSTE = '20261213120000';
 
 describe('het oordeel', () => {
   it('repository gelijk aan online: in orde', () => {
@@ -51,7 +51,7 @@ describe('het oordeel', () => {
     const v = migratieVersies();
     expect(v).toEqual([...v].sort());
     expect(v.at(-1)).toBe(LAATSTE);
-    expect(v.at(-2)).toBe('20261203120000');
+    expect(v.at(-2)).toBe('20261211120000');
     expect(v.every(x => /^\d{14}$/.test(x))).toBe(true);
   });
 });

@@ -129,15 +129,17 @@ jobs:
         run: |
           eval "$(cd .. && $SUPABASE status -o env | grep -E '^(API_URL|ANON_KEY|SERVICE_ROLE_KEY)=')"
           KG_CONTRACT=1 KG_CONTRACT_API_URL="$API_URL" KG_CONTRACT_ANON_KEY="$ANON_KEY" KG_CONTRACT_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" npx vitest run tests/acties-contract.test.tsx
-      - name: React-app e2e tegen de lokale stack, met Plannen en Evenementen aan (VITE_PLANNEN=aan, VITE_EVENEMENTEN=aan)
-        # Hierboven draaide dezelfde reeks met beide schakelaars uit (zoals staging nu); hier met de schakelaars aan, inclusief
-        # e2e-lokaal/plannen.spec.ts en e2e-lokaal/evenementen.spec.ts (twee telefoons) en de regressietest P1 (review PR #54).
+      - name: React-app e2e tegen de lokale stack, met Plannen, Evenementen en Notities aan
+        # Hierboven draaide dezelfde reeks met deze schakelaars uit; hier met VITE_PLANNEN, VITE_EVENEMENTEN en VITE_NOTITIES
+        # aan, inclusief plannen.spec.ts, evenementen.spec.ts en notities.spec.ts (twee telefoons) en de regressietest P1
+        # (review PR #54).
         working-directory: thuisplanner/app
         run: npm run e2e:lokaal
         env:
           CI: '1'
           VITE_PLANNEN: aan
           VITE_EVENEMENTEN: aan
+          VITE_NOTITIES: aan
       - name: LAN-proef (browsers op een aparte netwerkhost, zonder secure context)
         working-directory: thuisplanner/app
         run: bash scripts/lan-proef.sh
@@ -152,8 +154,8 @@ jobs:
     # Dezelfde stack op een eigen runner: de vier sabotagescripts van integratie/run.sh (sync, K1 en uitnodigingsmail,
     # vakanties-sync, spullen). Elk zet één regel terug of te ruim en eist dat de bijbehorende test dan faalt.
     runs-on: ubuntu-24.04
-    # Circa 27 minuten (de tegenproeven zelf circa 24).
-    timeout-minutes: 40
+    # Circa 30 minuten (de tegenproeven zelf circa 24, daarna het scheidingsscript met zijn twee tegenproeven).
+    timeout-minutes: 50
     env:
       SUPABASE: npx --yes supabase@2.117.0
       DB_URL: postgresql://postgres:postgres@127.0.0.1:55322/postgres
@@ -185,6 +187,17 @@ jobs:
         run: |
           (cd thuisplanner/supabase/tests/integratie && npm ci --no-audit --no-fund)
           bash thuisplanner/supabase/tests/integratie/run.sh tegenproeven
+      - name: Huishoudscheiding via de API (scheiding.mjs), met de tegenproeven sessie en beleid
+        # Gezin A ziet en wijzigt niets van gezin B, in elk domein van deze branch. De waarden zijn de vaste lokale demosleutels.
+        run: |
+          set -a
+          eval "$(cd thuisplanner && $SUPABASE status -o env | grep -E '^(API_URL|ANON_KEY|SERVICE_ROLE_KEY|DB_URL)=')"
+          KG_OMGEVING=lokaal
+          set +a
+          node thuisplanner/supabase/staging/scheiding.mjs zelftest
+          node thuisplanner/supabase/staging/scheiding.mjs
+          node thuisplanner/supabase/staging/scheiding.mjs --tegenproef sessie
+          node thuisplanner/supabase/staging/scheiding.mjs --tegenproef beleid
       - name: Lokale Supabase stoppen
         if: always()
         working-directory: thuisplanner

@@ -105,6 +105,14 @@ async function inhoud(h, m, naam) {
   await db.query(`insert into public.occasions (id, household_id, name, occasion_date) values ($1, $2, $3, current_date)`, [evenement, h, 'Feest ' + naam]);
   await db.query(`insert into public.occasion_lists (id, household_id, occasion_id, name) values ($1, $2, $3, 'Lijst')`, [lijst, h, evenement]);
   await db.query(`insert into public.occasion_items (household_id, occasion_id, list_id, name) values ($1, $2, $3, 'Item')`, [h, evenement, lijst]);
+  // Notities (besluit 22): een gedeelde met een regel en een pin, en een privénotitie met een regel.
+  for (const zicht of ['household', 'private']) {
+    const note = randomUUID();
+    await db.query(`insert into public.notes (id, household_id, owner_member_id, owner_user_id, visibility, title)
+      select $1, $2, $3, m.user_id, $4, $5 from public.household_members m where m.id = $3`, [note, h, m, zicht, `Notitie ${zicht} ${naam}`]);
+    await db.query(`insert into public.note_items (household_id, note_id, name) values ($1, $2, 'Regel')`, [h, note]);
+    await db.query(`insert into public.note_pins (household_id, note_id, member_id) values ($1, $2, $3)`, [h, note, m]);
+  }
   return { prive, gedeeld, trip, plan };
 }
 
@@ -189,7 +197,7 @@ test('(a) heel huishouden op verzoek van de eigenaar: alles weg, partner zonder 
   assert.equal(await tel('select count(*) as n from public.households where id = $1', [h]), 0);
   assert.equal(await tel('select count(*) as n from auth.users where id = $1', [anna.id]), 0);
   for (const t of ['events', 'event_details', 'tasks', 'shopping_items', 'trips', 'trip_packing_items', 'trip_packing_lists', 'plans', 'plan_sections',
-    'occasions', 'occasion_lists', 'occasion_items',
+    'occasions', 'occasion_lists', 'occasion_items', 'notes', 'note_items', 'note_pins',
     'possessions', 'documents', 'document_links', 'household_members', 'household_invites']) {
     assert.equal(await tel(`select count(*) as n from public.${t} where household_id = $1`, [h]), 0, `nog rijen in ${t}`);
   }
