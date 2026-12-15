@@ -31,7 +31,7 @@ import { Plannen } from './screens/Plannen';
 import { plannenAan, schermVoor } from './lib/plan';
 import { Instellingen, INSTELLINGEN_PADEN, type InstellingenPad } from './screens/Instellingen';
 import { useDemoVoorkeuren, useServerVoorkeuren, type VoorkeurenToegang } from './lib/voorkeuren-opslag';
-import { isNieuweStart, neemStartBeurt, startDoel } from './lib/voorkeuren';
+import { isNieuweStart, metWaarde, neemStartBeurt, STANDAARD, startDoel } from './lib/voorkeuren';
 import { geheugenApi, serverApi } from './lib/meldingen/api';
 import { browserToestel } from './lib/meldingen/toestel';
 import { geheugenOpslag, useMeldingen, type MeldingenToegang } from './lib/meldingen/opslag';
@@ -83,6 +83,9 @@ function useKlok(): Date {
   return nu;
 }
 
+// Demo: met ?agenda=a begint de Agenda in variant A (tests en schermafbeeldingen).
+const DEMO_BEGIN = new URLSearchParams(window.location.search).get('agenda') === 'a' ? metWaarde(STANDAARD, 'agenda.stijl', 'a') : STANDAARD;
+
 /**
  * Twee modi met dezelfde schermen:
  * - demo (standaard): alles in het geheugen van dit tabblad, fictieve gegevens uit data/demo.ts;
@@ -118,7 +121,7 @@ function DemoApp() {
   // De demo-extra's gaan apart naar de schermen (ctx.demo); de rest is hetzelfde contract als online (acties.ts).
   const { kiesScenario, vervangAlles: _alleenDemo, ...data } = demo;
   const demoExtra = useMemo(() => ({ scenario: demo.staat.scenario, kiesScenario }), [demo.staat.scenario, kiesScenario]);
-  const voorkeuren = useDemoVoorkeuren();
+  const voorkeuren = useDemoVoorkeuren(DEMO_BEGIN);
   // Pushmeldingen (fase 1): alleen met VITE_MELDINGEN=aan, met de RPC's nagebootst in het geheugen van dit tabblad.
   const meldingAfh = useMemo(() => ({ api: geheugenApi(), toestel: browserToestel(), opslag: geheugenOpslag() }), []);
   const meldingen = useMeldingen({ ...meldingAfh, account: 'demo', voorkeuren, aan: import.meta.env.VITE_MELDINGEN === 'aan' });
@@ -289,8 +292,8 @@ function Schil({ klok, data, demo, huishouden: hh, voorkeuren, meldingen = null,
     };
   });
   const zetAgenda = useCallback((s: Partial<AgendaStand>) => zetAgendaStand(a => ({ ...a, ...s })), []);
-  // Agenda 2.0, variant A: nog niet zichtbaar als keuze. In de demo te openen met ?agenda=a (tests en schermafbeeldingen).
-  const [agendaStijl] = useState<'a' | 'b'>(() => (demo && new URLSearchParams(window.location.search).get('agenda') === 'a' ? 'a' : 'b'));
+  // Agenda 2.0: de keuze tussen A en B. Online alleen met VITE_AGENDA_A=aan, en dat pas met migratie 20261215120000.
+  const agendaStijl = demo || import.meta.env.VITE_AGENDA_A === 'aan' ? voorkeuren?.voorkeuren.agendaStijl : undefined;
   const hoofd = useRef<HTMLElement>(null);
 
   useEffect(() => {

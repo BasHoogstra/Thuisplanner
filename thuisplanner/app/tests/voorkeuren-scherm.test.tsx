@@ -76,6 +76,23 @@ describe('demo: persoonlijke instellingen', () => {
     expect(screen.getByRole('tab', { name: 'Week' })).toHaveAttribute('aria-selected', 'true');
   });
 
+  it('Agenda 2.0: de indeling van de agenda kiezen; B is de standaard; herstellen zet B terug', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await naarInstellingen(user, 'Agenda en taken');
+    const groep = () => within(screen.getByRole('group', { name: 'Indeling van de agenda' }));
+    expect(groep().getByRole('radio', { name: /^Weeklijst/ })).toBeChecked();
+    await user.click(groep().getByRole('radio', { name: /^Maand en uren/ }));
+    expect(groep().getByRole('radio', { name: /^Maand en uren/ })).toBeChecked();
+    await user.click(within(screen.getByRole('navigation', { name: 'Hoofdnavigatie' })).getByRole('link', { name: 'Agenda' }));
+    expect(document.querySelector('.agenda-a')).not.toBeNull();
+    await naarInstellingen(user);
+    await user.click(screen.getByRole('button', { name: 'Standaardinstellingen herstellen' }));
+    await user.click(within(screen.getByRole('navigation', { name: 'Hoofdnavigatie' })).getByRole('link', { name: 'Agenda' }));
+    await waitFor(() => expect(document.querySelector('.agenda')).not.toBeNull());
+    expect(document.querySelector('.agenda-a')).toBeNull();
+  });
+
   it('een adres naar een deel van de instellingen opent dat deel; een onbekend deel het overzicht', () => {
     window.history.replaceState(null, '', '/?nu=2026-10-10T11:20#/instellingen/agenda');
     const { unmount } = render(<App />);

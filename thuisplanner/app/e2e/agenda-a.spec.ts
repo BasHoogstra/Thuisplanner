@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
+import { weergaveIs } from './hulp-agenda';
 
-// Agenda 2.0, variant A (besluit van 15 december 2026): nog niet zichtbaar als keuze, alleen in de demo met ?agenda=a.
+// Agenda 2.0, variant A (besluit van 15 december 2026): te kiezen in Persoonlijke instellingen; de demo begint er met ?agenda=a in.
 // Vaste demo-klok: zaterdag 10 oktober 2026, 11:20.
 const START = './?nu=2026-10-10T11:20&agenda=a';
 const isDesktop = (p: Page) => (p.viewportSize()?.width ?? 0) >= 960;
@@ -143,4 +144,19 @@ test('zonder ?agenda=a blijft B de Agenda', async ({ page }) => {
   await page.getByRole('navigation', { name: 'Hoofdnavigatie' }).getByRole('link', { name: 'Agenda' }).click();
   await expect(page.getByRole('group', { name: 'Wiens agenda' })).toBeVisible();
   await expect(page.locator('.agenda-a')).toHaveCount(0);
+});
+
+test('de keuze staat in Persoonlijke instellingen; van Meerdaags in A terug naar B geeft een gewone B-weergave', async ({ page }) => {
+  await kies(page, 'Meerdaags');
+  const menu = page.getByRole('navigation', { name: 'Hoofdnavigatie' });
+  await menu.getByRole('link', { name: 'Meer' }).click();
+  await page.getByRole('button', { name: /Persoonlijke instellingen/ }).click();
+  await page.getByRole('button', { name: /^Agenda en taken:/ }).click();
+  const groep = page.getByRole('group', { name: 'Indeling van de agenda' });
+  await expect(groep.getByRole('radio', { name: /^Maand en uren/ })).toBeChecked();
+  await geenHorizontaleScroll(page);
+  await groep.getByRole('radio', { name: /^Weeklijst/ }).check();
+  await menu.getByRole('link', { name: 'Agenda' }).click();
+  await expect(page.locator('.agenda-a')).toHaveCount(0);
+  await weergaveIs(page, 'Dag');
 });

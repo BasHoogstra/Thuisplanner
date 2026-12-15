@@ -21,8 +21,8 @@ export interface VoorkeurenToegang {
 }
 
 /** Demo: alles in het geheugen van dit tabblad; herladen zet het terug, zoals de rest van de demo. */
-export function useDemoVoorkeuren(): VoorkeurenToegang {
-  const [v, zetV] = useState<Voorkeuren>(STANDAARD);
+export function useDemoVoorkeuren(begin: Voorkeuren = STANDAARD): VoorkeurenToegang {
+  const [v, zetV] = useState<Voorkeuren>(begin);
   const zet = useCallback(async (s: Sleutel, w: WaardeVan) => { zetV(x => metWaarde(x, s, w)); return true; }, []);
   const herstel = useCallback(async (deel: HerstelDeel = 'weergave') => { zetV(x => hersteld(x, deel)); return true; }, []);
   return useMemo(() => ({ voorkeuren: v, bijStart: STANDAARD, kanWijzigen: true, reden: null, zet, herstel }), [v, zet, herstel]);

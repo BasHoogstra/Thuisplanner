@@ -4,6 +4,7 @@ import {
   isStandaard, magUit, OVERZICHT_DELEN, type AgendaWie, type OverzichtDeel, type Sleutel, type Startscherm,
 } from '../lib/voorkeuren';
 import type { AgendaWeergave } from '../lib/context';
+import { AgendaStijlKeuze } from './agenda/AgendaStijlKeuze';
 import { Meldingen, MELDINGEN_DELEN, standTekst, type MeldingenDeel } from './Meldingen';
 
 /**
@@ -210,6 +211,7 @@ function AgendaKeuze() {
     <>
       <h1>Agenda en taken</h1>
       <p className="kop-samenvatting">Hoe de Agenda opent. Binnen de Agenda kun je altijd even iets anders kiezen.</p>
+      <AgendaStijlKeuze />
       <fieldset className="instelling-groep" disabled={!vk.kanWijzigen}>
         <legend className="sectie-kop">Standaardweergave</legend>
         <div className="segment vier" role="radiogroup" aria-label="Standaardweergave">
