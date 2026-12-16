@@ -7,11 +7,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import * as herstel from '../../staging/beta-herstel.mjs';
 import * as afronden from '../../staging/beta-afronden.mjs';
 import { mapFouten, voerStappenUit, zonderAdressen } from '../../staging/beta-gedeeld.mjs';
-import { maakUit, Stop } from '../../staging/beta-inrichten.mjs';
+import { ALLE_GEHEIMEN, maakUit, Stop } from '../../staging/beta-inrichten.mjs';
 import * as verhuizen from '../../staging/beta-verhuizen.mjs';
 import { schrijfExport } from '../../staging/export.mjs';
+import { FUNCTIES } from '../../staging/functies.mjs';
 import { leesOmgevingen } from '../../staging/verbinding-controle.mjs';
 
 const HIER = path.dirname(fileURLToPath(import.meta.url)), STAGINGMAP = path.join(HIER, '../../staging');
@@ -28,6 +30,7 @@ test('alleen de bèta: staging, Huisplan en elk ander kenmerk geweigerd vóór e
   assert.ok(HUISPLAN.length);
   for (const ref of [O.staging.supabaseRef, ...HUISPLAN, 'abcdefghijklmnopqrst', '', undefined]) {
     await assert.rejects(afronden.uitvoeren(maakCtx(), af({ ref, bevestiging: `verwijder testaccounts beta ${ref}` })), e => e instanceof Stop && !/verbinding zijn/.test(e.message));
+    await assert.rejects(herstel.uitvoeren(maakCtx(), { ref, token: TOKEN, wachtwoord: 'lang-genoeg', bevestiging: `herstel beta ${ref}` }), e => e instanceof Stop && !/verbinding zijn/.test(e.message));
     await assert.rejects(verhuizen.uitvoeren(maakCtx(), ver({ ref, bevestiging: `verhuis staging naar beta ${ref}` })), e => e instanceof Stop && !/verbinding zijn/.test(e.message));
   }
 });
@@ -36,6 +39,7 @@ test('zonder de precieze bevestiging gebeurt er niets', async () => {
   for (const bevestiging of ['', 'ja', undefined]) {
     await assert.rejects(afronden.uitvoeren(maakCtx(), af({ bevestiging })), /geen bevestiging/);
     await assert.rejects(verhuizen.uitvoeren(maakCtx(), ver({ bevestiging })), /geen bevestiging/);
+    await assert.rejects(herstel.uitvoeren(maakCtx(), { ref: O.beta.supabaseRef, token: TOKEN, wachtwoord: 'lang-genoeg', bevestiging }), /geen bevestiging/);
   }
 });
 
@@ -97,6 +101,39 @@ test('de scripts: proefstand als standaard, geheimen verborgen, niets in argumen
     for (const m of s.matchAll(/\$env:(\w+) =/g)) assert.match(s.split('\n').find(r => r.startsWith('$namen')), new RegExp(`'${m[1]}'`), m[1]);
     assert.ok(/^[\x00-\x7F]*$/.test(s), 'alleen ASCII (Windows PowerShell 5.1 zonder BOM)');
   }
+});
+
+test('herstel: leest de beheer-API alleen, en noemt elke eerdere stap die niet goed staat zonder een waarde', async () => {
+  const ref = O.beta.supabaseRef, app = { ref, appUrl: 'https://app.mijnthuisplanner.nl' }, geheim = Buffer.alloc(32, 7).toString('base64');
+  const auth = { site_url: app.appUrl, uri_allow_list: '', disable_signup: false, external_email_enabled: true, mailer_autoconfirm: false, mailer_secure_email_change_enabled: true,
+    mailer_otp_exp: 600, mailer_otp_length: 10, jwt_exp: 3600, refresh_token_rotation_enabled: true, security_refresh_token_reuse_interval: 10, rate_limit_token_refresh: 150,
+    smtp_max_frequency: 60, rate_limit_email_sent: 100, hook_send_email_enabled: true, hook_send_email_uri: `https://${ref}.supabase.co/functions/v1/stuur-code`,
+    security_captcha_enabled: true, security_captcha_provider: 'turnstile' };
+  const vault = { thuisplanner_wachtrij_url: { waarde: `https://${ref}.supabase.co/functions/v1/stuur-uitnodiging` }, thuisplanner_wachtrij_geheim: { waarde: geheim } };
+  const api = (o = {}) => async (m, pad) => {
+    assert.equal(m, 'GET');
+    return { '/functions': FUNCTIES.map(slug => ({ slug, status: 'ACTIVE', verify_jwt: false })), '/secrets': ALLE_GEHEIMEN.map(name => ({ name })), '/config/auth': auth, ...o }[pad];
+  };
+  assert.deepEqual(await herstel.configuratieFouten(api(), vault, app), []);
+  for (const [o, v, reden] of [[{ '/functions': [] }, vault, /functies/], [{ '/secrets': ALLE_GEHEIMEN.slice(1).map(name => ({ name })) }, vault, /K1_PEPPER staat er niet/],
+    [{ '/config/auth': { ...auth, security_captcha_enabled: false } }, vault, /security_captcha_enabled wijkt af/], [{ '/config/auth': null }, vault, /niet te lezen/],
+    [{}, {}, /wachtrijgeheim ontbreekt/], [{}, { ...vault, thuisplanner_wachtrij_geheim: { waarde: 'GEHEIM' } }, /onverwachte vorm/]]) {
+    const f = (await herstel.configuratieFouten(api(o), v, app)).join();
+    assert.match(f, reden);
+    assert.ok(!f.includes('GEHEIM') && !f.includes(geheim));
+  }
+  const bron = readFileSync(path.join(STAGINGMAP, 'beta-herstel.mjs'), 'utf8');
+  assert.ok(!/api\('(POST|PATCH|PUT|DELETE)'/.test(bron) && !/zetVault|\b(grant|create policy)\b/i.test(bron), 'geen instelling, geheim of recht wijzigen');
+});
+
+test('herstelscript: twee verborgen geheimen, niets in argumenten of bestanden, alles gewist, en nooit vanzelf stoppen', () => {
+  const s = readFileSync(path.join(STAGINGMAP, 'beta-herstel.ps1'), 'utf8');
+  for (const g of ['KG_IN_TOKEN', 'PGPASSWORD']) assert.match(s, new RegExp(`\\$env:${g} = Read-Regel '[^']+' -Geheim`));
+  for (const m of s.matchAll(/\$env:(\w+) =/g)) assert.match(s.split('\n').find(r => r.startsWith('$namen')), new RegExp(`'${m[1]}'`), m[1]);
+  assert.deepEqual([...s.matchAll(/^\s*node (.+?)\s*$/gm)].map(m => m[1]), ['$programma vooraf', '$programma uitvoeren']);
+  assert.ok(!/Set-Content|Out-File|Add-Content|Start-Transcript|Read-Host|foreach \(\$poging/.test(s));
+  assert.match(s, /TreatControlCAsInput = \$true/);
+  assert.ok(/^[\x00-\x7F]*$/.test(s), 'alleen ASCII (Windows PowerShell 5.1 zonder BOM)');
 });
 
 test('e-mailadressen komen nooit volledig in de uitvoer, ook niet uit een foutmelding van een dienst', () => {
