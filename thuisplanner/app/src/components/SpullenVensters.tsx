@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { useApp } from '../lib/context';
 import { CONFLICT_IN_VENSTER } from '../lib/acties';
-import { useEenKeer } from '../lib/een-keer';
+import { OPSLAAN_MISLUKT, useEenKeer } from '../lib/een-keer';
 import { DEMO_AANKOOP, voorbeeldBestand } from '../data/spullen-demo';
 import { controleer, eersteBytes, sha256, typeUitBytes, verkleinFoto } from '../lib/spullen/bestand';
 import {
@@ -224,30 +224,34 @@ export function DocumentVenster({ bestaand, sluit, magZichtbaarheid }: { bestaan
   const [goedgekeurd, zetGoedgekeurd] = useState<string | null>(null);
   const [beginVersie] = useState(() => bestaand.versie);
   const [conflict, zetConflict] = useState(false);
+  const [fout, zetFout] = useState<string | null>(null);
   const { vandaag } = useApp();
-  if (!sp) return null;
-  const bij = spullenVan(sp.gegevens, bestaand.id);
+  const bij = sp ? spullenVan(sp.gegevens, bestaand.id) : [];
   // Een lege titel wordt een leesbare terugvalnaam (de soort met het spul, of met de datum); nooit een persoonlijk spul in een gedeeld document.
   const terugval = leesbareTitel('', { soort, spulNaam: spulNaamVoorTitel(bij, zicht), datum: datum || vandaag });
   const lek = verborgenSpulInTitel(titel, bij, zicht);
   const vraag = !!lek && goedgekeurd !== titel.trim();
+  const { bezig, bewaar } = useEenKeer(async () => {
+    if (!sp || vraag) return;
+    zetFout(null);
+    const u = await sp.documentBijwerken({ ...bestaand, titel: titel.trim() || terugval, soort, datum: datum || undefined, zichtbaarheid: zicht,
+      versie: conflict ? bestaand.versie : beginVersie });
+    if (u === 'conflict') { zetConflict(true); return; }
+    if (u !== 'ok') { zetFout(OPSLAAN_MISLUKT); return; }
+    sluit();
+  });
+  if (!sp) return null;
   return (
     <Venster titel="Document aanpassen" sluit={sluit}>
-      <form onSubmit={async e => {
-        e.preventDefault();
-        if (vraag) return;
-        const u = await sp.documentBijwerken({ ...bestaand, titel: titel.trim() || terugval, soort, datum: datum || undefined, zichtbaarheid: zicht,
-          versie: conflict ? bestaand.versie : beginVersie });
-        if (u === 'conflict') { zetConflict(true); return; }
-        sluit();
-      }} noValidate>
+      <form onSubmit={bewaar} noValidate>
+        {fout && <p className="veld-fout" role="alert">{fout}</p>}
         {conflict && <p className="veld-fout" role="alert">{CONFLICT_IN_VENSTER}</p>}
         <label className="veld"><span className="veld-label">Titel</span><input value={titel} onChange={e => zetTitel(e.target.value)} maxLength={120} placeholder={terugval} /></label>
         <SoortKeuze soort={soort} zet={zetSoort} />
         <label className="veld"><span className="veld-label">Datum <span className="optioneel">(optioneel)</span></span><input type="date" value={datum} onChange={e => zetDatum(e.target.value)} /></label>
         <Zichtbaarheidskeuze waarde={zicht} zet={zetZicht} mag={magZichtbaarheid} />
         {vraag && lek && <TitelVraag spul={lek} veilig={() => zetTitel(terugval)} toch={() => zetGoedgekeurd(titel.trim())} />}
-        <button type="submit" className="knop breed" disabled={vraag}>Opslaan</button>
+        <button type="submit" className="knop breed" disabled={vraag || bezig}>Opslaan</button>
       </form>
     </Venster>
   );
