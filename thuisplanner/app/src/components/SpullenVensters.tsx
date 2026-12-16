@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { useApp } from '../lib/context';
 import { CONFLICT_IN_VENSTER } from '../lib/acties';
+import { useEenKeer } from '../lib/een-keer';
 import { DEMO_AANKOOP, voorbeeldBestand } from '../data/spullen-demo';
 import { controleer, eersteBytes, sha256, typeUitBytes, verkleinFoto } from '../lib/spullen/bestand';
 import {
@@ -150,9 +151,8 @@ export function SpulVenster({ bestaand, sluit, opBewaard }: { bestaand?: Spul; s
   const ingevuld = DETAILS.filter(k => v.velden[k]?.trim()).length;
   const [details, zetDetails] = useState(() => ingevuld > 0);
   const detailsId = useId();
-  if (!sp) return null;
-  const bewaar = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const { bezig, bewaar } = useEenKeer(async () => {
+    if (!sp) return;
     const r = spulUit(v.velden, v.status);
     if (!r.spul.naam) { zetFout('Geef het spul een naam.'); return; }
     // De prijs staat onder "Meer details": klap het open, zodat het veld met de fout te zien is.
@@ -167,7 +167,8 @@ export function SpulVenster({ bestaand, sluit, opBewaard }: { bestaand?: Spul; s
     }
     sluit();
     opBewaard?.(id);
-  };
+  });
+  if (!sp) return null;
   const p = { velden: v.velden, status: v.status, zet: v.zet, bevestig: v.bevestig };
   // Wordt een gedeeld spul persoonlijk, dan blijven gedeelde documenten zichtbaar; hun titel kan het spul nog noemen.
   const wordtPersoonlijk = bestaand?.zichtbaarheid === 'gedeeld' && zicht === 'persoonlijk';
@@ -206,7 +207,7 @@ export function SpulVenster({ bestaand, sluit, opBewaard }: { bestaand?: Spul; s
           <Veld veld="extraGarantieTot" type="date" {...p} />
           <Veld veld="extraGarantieAanbieder" {...p} />
         </div>
-        <button type="submit" className="knop breed">{bestaand ? 'Opslaan' : 'Bewaren'}</button>
+        <button type="submit" className="knop breed" disabled={bezig}>{bestaand ? 'Opslaan' : 'Bewaren'}</button>
       </form>
     </Venster>
   );
