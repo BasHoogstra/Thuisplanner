@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useApp } from '../lib/context';
 import { CONFLICT_IN_VENSTER } from '../lib/acties';
 import { isGeldigeDatum } from '../lib/datum';
+import { OPSLAAN_MISLUKT, useEenKeer } from '../lib/een-keer';
 import { onderdelenVan, takenVan } from '../lib/plan';
 import type { LidId, Plan, PlanOnderdeel } from '../lib/types';
 import { WieKeuze } from './Keuzepanelen';
@@ -26,8 +27,7 @@ export function PlanVenster({ bestaand, sluit }: { bestaand?: Plan; sluit: () =>
   const [beginVersie] = useState(() => bestaand?.versie);
   const [conflict, zetConflict] = useState(false);
 
-  async function bewaar(e: { preventDefault(): void }) {
-    e.preventDefault();
+  const { bezig, bewaar } = useEenKeer(async () => {
     const n = naam.trim().replace(/\s+/g, ' ');
     if (!n) { zetFout('Geef het plan een naam.'); return; }
     if (einddatum && !isGeldigeDatum(einddatum)) { zetFout('Kies een geldige einddatum.'); return; }
@@ -35,12 +35,15 @@ export function PlanVenster({ bestaand, sluit }: { bestaand?: Plan; sluit: () =>
     if (bestaand) {
       const u = await app.planBijwerken({ ...bestaand, ...velden, versie: conflict ? bestaand.versie : beginVersie }, `${n} aangepast`);
       if (u === 'conflict') { zetConflict(true); return; }
+      if (u !== 'ok') { zetFout(OPSLAAN_MISLUKT); return; }
       sluit();
       return;
     }
+    const id = await app.planToevoegen(velden);
+    if (!id) { zetFout(OPSLAAN_MISLUKT); return; }
     sluit();
-    void app.planToevoegen(velden).then(id => { if (id) app.openPlan(id); });
-  }
+    app.openPlan(id);
+  });
   function weg(metTaken: boolean) {
     app.planVerwijderen(bestaand!, metTaken);
     sluit();
@@ -77,7 +80,7 @@ export function PlanVenster({ bestaand, sluit }: { bestaand?: Plan; sluit: () =>
         <p className="stil-tekst plan-gedeeld">Iedereen in het huishouden ziet dit plan.</p>
         {fout && <p className="veld-fout" role="alert">{fout}</p>}
         {conflict && <p className="veld-fout" role="alert">{CONFLICT_IN_VENSTER}</p>}
-        <button type="submit" className="knop breed" onClick={bewaar}>{bestaand ? 'Opslaan' : 'Plan maken'}</button>
+        <button type="submit" className="knop breed" onClick={bewaar} disabled={bezig}>{bestaand ? 'Opslaan' : 'Plan maken'}</button>
       </form>
       {bestaand && !verwijderen && (
         <button type="button" className="tekstknop vak-verwijder" onClick={() => zetVerwijderen(true)}>Plan verwijderen</button>
@@ -114,8 +117,7 @@ export function OnderdeelVenster({ planId, bestaand, sluit, gemaakt }: { planId:
   const [beginVersie] = useState(() => bestaand?.versie);
   const [conflict, zetConflict] = useState(false);
 
-  async function bewaar(e: { preventDefault(): void }) {
-    e.preventDefault();
+  const { bezig, bewaar } = useEenKeer(async () => {
     const n = naam.trim().replace(/\s+/g, ' ');
     if (!n) { zetFout('Geef het onderdeel een naam.'); return; }
     if (alle.some(o => o.id !== bestaand?.id && o.naam.toLocaleLowerCase('nl') === n.toLocaleLowerCase('nl'))) { zetFout('Dit plan heeft al een onderdeel met deze naam.'); return; }
@@ -123,10 +125,16 @@ export function OnderdeelVenster({ planId, bestaand, sluit, gemaakt }: { planId:
       if (n !== bestaand.naam) {
         const u = await app.onderdeelHernoemen({ ...bestaand, versie: conflict ? bestaand.versie : beginVersie }, n);
         if (u === 'conflict') { zetConflict(true); return; }
+        if (u !== 'ok') { zetFout(OPSLAAN_MISLUKT); return; }
       }
-    } else void app.onderdeelToevoegen(planId, n).then(id => { if (id) gemaakt?.(id); });
+      sluit();
+      return;
+    }
+    const id = await app.onderdeelToevoegen(planId, n);
+    if (!id) { zetFout(OPSLAAN_MISLUKT); return; }
     sluit();
-  }
+    gemaakt?.(id);
+  });
 
   return (
     <Venster titel={bestaand ? 'Onderdeel aanpassen' : 'Nieuw onderdeel'} sluit={sluit}>
@@ -137,7 +145,7 @@ export function OnderdeelVenster({ planId, bestaand, sluit, gemaakt }: { planId:
         </label>
         {fout && <p className="veld-fout" role="alert">{fout}</p>}
         {conflict && <p className="veld-fout" role="alert">{CONFLICT_IN_VENSTER}</p>}
-        <button type="submit" className="knop breed" onClick={bewaar}>{bestaand ? 'Opslaan' : 'Onderdeel toevoegen'}</button>
+        <button type="submit" className="knop breed" onClick={bewaar} disabled={bezig}>{bestaand ? 'Opslaan' : 'Onderdeel toevoegen'}</button>
       </form>
       {bestaand && alle.length > 1 && (
         <div className="keuzes plan-volgorde" role="group" aria-label="Volgorde">
