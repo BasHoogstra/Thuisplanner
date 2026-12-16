@@ -49,7 +49,8 @@ branches zelf zijn niet gewijzigd. Krijgt een ervan nog een commit, dan moet die
 
 **Alleen hier hersteld.** Een toevoeging waarvan de rij intussen door een ander is verwijderd, telt niet meer als geslaagd.
 Voor Evenementen en Notities staat dat herstel alleen in deze branch, omdat het op #131 bouwt. Merge #103 en #112 daarom
-niet los.
+niet los. Ook alleen hier: een mislukt item in een evenement blijft bewaard als je verder typt, de vensters van Evenementen slaan
+één keer tegelijk op, en een notitieregel is niet aan te tikken zolang hij synchroniseert.
 
 **Opgeloste conflicten** (overal bleven beide kanten behouden, behalve bij tellingen):
 

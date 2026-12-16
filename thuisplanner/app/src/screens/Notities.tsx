@@ -195,7 +195,7 @@ function useAutoBewaren(n: Notitie) {
   };
 }
 
-function RegelRij({ r }: { r: NotitieRegel }) {
+export function RegelRij({ r }: { r: NotitieRegel }) {
   const app = useApp();
   const [bewerk, zetBewerk] = useState<string | null>(null);
   const klaar = () => {
@@ -205,7 +205,8 @@ function RegelRij({ r }: { r: NotitieRegel }) {
   };
   return (
     <li className={'rij' + (r.afgevinkt ? ' klaar' : '')}>
-      <button type="button" className="vink-knop" onClick={() => app.notitieRegelWissel(r)} aria-pressed={r.afgevinkt}
+      {/* Uit zolang de regel synchroniseert (review PR #127): zo kunnen afvinken en heropenen elkaar niet inhalen. */}
+      <button type="button" className="vink-knop" onClick={() => app.notitieRegelWissel(r)} aria-pressed={r.afgevinkt} disabled={!!r.sync}
         aria-label={r.afgevinkt ? `${r.naam} weer openzetten` : `${r.naam} afvinken`}>
         <Vinkje aan={r.afgevinkt} />
       </button>
