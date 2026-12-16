@@ -11,6 +11,7 @@ import { useLokaleStaat } from './lib/lokaal/staat';
 import { naarHuishouden } from './lib/lokaal/omzetten';
 import { Navigatie } from './components/Navigatie';
 import { Foutgrens } from './components/Foutgrens';
+import { Laadpoort } from './components/Laadpoort';
 import { ItemVenster, type VensterOpdracht } from './components/ItemVenster';
 import { DemoBalk } from './components/DemoBalk';
 import { Inloggen, KeuzeVenster, LokaleBalk, Wachten } from './components/Lokaal';
@@ -415,6 +416,7 @@ function Schil({ klok, data, demo, huishouden: hh, voorkeuren, meldingen = null,
         <main ref={hoofd} tabIndex={-1} className="hoofd" aria-label={TITELS[scherm]}>
           {/* N2: loopt een scherm vast, dan een rustige melding; de navigatie blijft werken en een ander scherm begint opnieuw. */}
           <Foutgrens key={scherm} plek={TITELS[scherm]} omgeving={lokaal?.omgeving ?? 'demo'}>
+            <Laadpoort scherm={scherm} titel={TITELS[scherm]}>
             {scherm === 'vandaag' && <Vandaag />}
             {scherm === 'agenda' && <Agenda />}
             {scherm === 'boodschappen' && <Boodschappen />}
@@ -423,6 +425,7 @@ function Schil({ klok, data, demo, huishouden: hh, voorkeuren, meldingen = null,
             {scherm === 'spullen' && <Spullen />}
             {scherm === 'plannen' && <Plannen />}
             {scherm === 'instellingen' && <Instellingen />}
+            </Laadpoort>
           </Foutgrens>
         </main>
         {venster && (

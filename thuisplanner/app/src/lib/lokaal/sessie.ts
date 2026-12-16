@@ -301,8 +301,8 @@ export class Sessie {
   }
 
   /** Eerst laten nakijken (P2): opnieuw ophalen, zodat wat de server al heeft, bevestigd wordt. */
-  nakijken(): void {
-    void this.sync?.vernieuw();
+  async nakijken(): Promise<void> {
+    await this.sync?.vernieuw();
   }
 
   /** Alleen na de keuze "wissen" bij uitloggen (P2): alle onbevestigde opdrachten van dit account van dit toestel. */
