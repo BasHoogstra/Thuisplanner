@@ -241,6 +241,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\thuisplanner\supabase\stag
 - Volgorde: back-up met bestanden, huishoudens en bestanden weg, per adres de bestaande verwijderprocedure
   (`verwijderen.mjs`) met haar controle, technische tellers weg, leegcontrole, de back-up als proef terugzetten
   (teruggedraaid) en de nacontrole.
+- **Gaat er iets mis,** dan blijft het venster wachten met alle waarden: `1` t/m `4` = die waarde opnieuw, `C` = opnieuw
+  controleren en verder, `STOP` = stoppen. Ctrl+C sluit het niet. De bevestiging is elke keer opnieuw nodig. Een back-up wordt
+  nooit overschreven; een volgende poging krijgt een eigen map.
 - **Herstelproef:** het bestaande `hersteltoets.sh` volstaat. Het script toont aan het eind het volledige commando. Verwijder
   de back-up daarna zelf; er staan alleen testgegevens in.
 
@@ -257,7 +260,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\thuisplanner\supabase\stag
 - **Staging wordt alleen gelezen:** alleen GET, en databasetransacties die op alleen-lezen staan.
 - Volgorde: export, proef (teruggedraaid), rijen, bestanden, alles vergelijken, nacontrole. Het weigert bij wachtende
   uitnodigingsmails op staging, want de bèta zou die nog eens versturen.
-- **Stopt het halverwege,** dan blijft de export staan. Na overleg: hetzelfde commando met `-ExportMap <map van de eerste
+- **Gaat er iets mis,** dan blijft het venster wachten, zoals bij 4c. Met `C` gaat het verder met dezelfde export. Is staging
+  sinds die export gewijzigd en is de bèta nog leeg, dan maakt het vanzelf een verse. Staan de rijen er al, dan meldt het de
+  wijziging alleen. Een achtergebleven oudere export noemt het aan het eind; verwijder die map zelf.
+- **Is het venster toch gesloten,** dan blijft de export staan. Na overleg: hetzelfde commando met `-ExportMap <map van de eerste
   poging>`. Staan de rijen er al gelijk in, dan gaat het verder met de bestanden. Een gewijzigde bèta wordt nooit overschreven.
 - **De tijdelijke export verwijderen** kan pas na een geslaagde vergelijking, en nadat de versleutelde kopie veilig staat:
 

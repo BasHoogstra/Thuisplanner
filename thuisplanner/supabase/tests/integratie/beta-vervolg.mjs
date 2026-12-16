@@ -158,11 +158,13 @@ test('afronden: halverwege gestopt (opruimen van bestanden lukt niet), daarna op
   const fout = await draai(afronden.uitvoeren, i, { ctx: { wachtMs: 2000 } });
   assert.match(fout, /nog 2 bestand/);
   assert.match(fout, /WEL gedaan: back-up.*\n- NIET of maar deels gedaan: testaccounts.*\n- NIET gedaan: de bèta is leeg/);
+  assert.match(fout, /hersteltoets\.sh "[^"]+" [0-9a-f]{64}/, 'het commando voor de herstelproef, ook bij een stop');
   assert.ok(existsSync(path.join(i.map, 'manifest.json')), 'de back-up blijft staan');
   assert.equal(await accounts(), 2, 'de accounts staan er nog');
   await db.query('select vault.update_secret($1, $2)', [v.id, v.w]);
   writeFileSync(map('backup.txt'), `${i.map}\n${createHash('sha256').update(readFileSync(path.join(i.map, 'manifest.json'))).digest('hex')}\n`);
 
+  assert.match(await draai(afronden.uitvoeren, i), /niet leeg/, 'een back-up wordt nooit overschreven');
   assert.equal(await draai(afronden.uitvoeren, af()), null);
   assert.match(regels.join('\n'), /klaar voor de verhuizing[\s\S]*hersteltoets\.sh/);
   assert.equal(await accounts(), 0);
@@ -206,6 +208,16 @@ test('verhuizen: een verschil in de proef wordt teruggedraaid', async () => {
   assert.throws(() => verhuizen.verwijderExport(maakCtx(), { map: i.map, bevestiging: `verwijder export ${path.basename(i.map)}` }), /geen geslaagde vergelijking/);
   assert.ok(existsSync(i.map));
   await db.query('drop trigger proefstoring on public.tasks; drop schema proefstoring cascade');
+
+  // Dezelfde export nog eens: mag, tenzij er op staging intussen iets is veranderd (uitgang 3: het script maakt een verse).
+  assert.equal(await draai(verhuizen.maakPlan, i), null);
+  assert.match(regels.join('\n'), /bestaande export hergebruikt/);
+  await kopie.query(`update public.tasks set title = 'na de export'`);
+  const ctx = maakCtx();
+  await assert.rejects(verhuizen.uitvoeren(ctx, i), e => e instanceof Stop && e.uitgang === 3 && /staging is gewijzigd sinds deze export[\s\S]*public\.tasks/.test(e.message));
+  for (const p of ctx.projecten) await p.db.end();
+  await kopie.query(`update public.tasks set title = 'Verzonnen taak ☀'`);
+  assert.deepEqual(await leegFoutenVanProject(db), []);
 });
 
 test('verhuizen: halverwege gestopt, hervat met dezelfde export, gelijk; dan pas mag de export weg; staging ongewijzigd', async () => {
@@ -220,6 +232,12 @@ test('verhuizen: halverwege gestopt, hervat met dezelfde export, gelijk; dan pas
   const anders = await draai(verhuizen.uitvoeren, i, { kapot: (m, u) => (m === 'GET' && u.includes(`${BETA}.supabase.co/storage/`) && ++gelezen > 2 ? new Response('iets anders') : null) });
   assert.match(anders, /bestanden zijn niet gelijk/);
   assert.ok(!existsSync(i.map + '.vergeleken.json'));
+
+  // Staan de rijen er al, dan wordt een latere wijziging op staging gemeld; de bèta wordt niet overschreven.
+  await kopie.query(`update public.tasks set title = 'na de export'`);
+  assert.equal(await draai(verhuizen.maakPlan, i), null);
+  assert.match(regels.join('\n'), /LET OP: staging is gewijzigd sinds deze export, en dat gaat niet mee: public\.tasks/);
+  await kopie.query(`update public.tasks set title = 'Verzonnen taak ☀'`);
 
   assert.equal(await draai(verhuizen.uitvoeren, i), null);
   assert.match(regels.join('\n'), /bestaande export hergebruikt[\s\S]*VERHUISD en gelijk/);
