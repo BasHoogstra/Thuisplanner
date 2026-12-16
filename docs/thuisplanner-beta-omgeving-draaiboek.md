@@ -204,6 +204,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\thuisplanner\supabase\stag
   hetzelfde overzicht, en wordt er pas na de getypte bevestiging `inrichten beta <kenmerk>` geschreven.
 - **Invoer (zes waarden, de geheime verborgen):** tijdelijk Supabase-token, databasewachtwoord, Turnstile-sitekey en
   -geheim, Lettermint-token en webhookgeheim. De overige geheimen maakt het script zelf.
+- **Rechten van het token** (alleen dit project): *Read and write* voor **Project settings**, **Auth config** en **Edge function
+  secrets**; *Read only* voor **Edge Functions**, **API keys**, **API key secrets** en **Connection pooling**. Het script toetst ze
+  allemaal vooraf, ook het schrijven (met een lege opdracht, die niets verandert), en noemt alles wat ontbreekt in één keer.
 - **`K1_PEPPER`** komt eenmalig op het klembord. Bewaar hem in de wachtwoordmanager: `verwijderen.ps1` heeft hem nodig en
   hij is later niet op te vragen. Het script laat hem terugplakken voordat het iets schrijft. Ging het kopiëren of plakken mis,
   kies dan `K`: dezelfde waarde komt opnieuw op het klembord, zonder de andere waarden opnieuw in te voeren.
@@ -211,7 +214,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\thuisplanner\supabase\stag
   je opnieuw met `C`. Ook de getypte bevestiging mag over. Alle waarden blijven alleen in het geheugen van het script.
 - **Volgorde:** Vault, de elf geheimen, inloginstellingen met hook en captcha, de functies met de nieuwe geheimen (zonder
   mail), nacontrole, proefverhuizing (teruggedraaid), scheiding met tegenproef, en de controle dat het project leeg is.
-- **Stopt het halverwege,** dan meldt het wat wel en niet is gedaan. Opnieuw draaien mag: `K1_PEPPER`, `K1_SLEUTEL` en
+- **Mislukt er iets halverwege,** dan meldt het wat wel en niet is gedaan en blijft het wachten met alle waarden in het geheugen.
+  Overleg eerst; kies daarna `C` om verder te gaan. Een al bewaarde `K1_PEPPER` mag opnieuw gebruikt worden. Opnieuw draaien mag: `K1_PEPPER`, `K1_SLEUTEL` en
   het wachtrijgeheim uit Vault blijven staan. Alleen het geheim van de mail-hook wordt elke keer op beide plekken nieuw.
 - **Staan er al testaccounts?** Gebruik `-NietLeeg`; de proefverhuizing en de leegcontrole vervallen dan.
 - `LETTERMINT_IDEMPOTENT_BEWEZEN` wordt niet gezet (pas na de bewezen proefmail).

@@ -12,7 +12,8 @@
 #   proces: niet op het scherm, niet in argumenten, niet in een bestand. Aan het eind worden ze gewist, ook bij een fout.
 # - Eerst alleen lezen en tonen wat er verandert; pas na de getypte bevestiging wordt er geschreven.
 # - Een verkeerde invoer kost je niet alles: na een mislukte controle voer je alleen die ene waarde opnieuw in, en ook het
-#   bewaren van K1_PEPPER en de bevestiging kun je herhalen. Pas als het uitvoeren zelf faalt, stopt het script.
+#   bewaren van K1_PEPPER en de bevestiging kun je herhalen. Faalt het uitvoeren zelf, dan
+#   wacht het script: na overleg gaat het met dezelfde waarden verder, en wat er al goed staat, blijft staan.
 # - K1_PEPPER bewaar je in je wachtwoordmanager (nodig voor verwijderen.ps1, later niet meer op te vragen). Je plakt hem een
 #   keer terug als bewijs dat hij bewaard is, voordat er iets online verandert. Klembord kwijt of verkeerd geplakt: kies K.
 param([Parameter(Mandatory = $true)][string]$Ref, [switch]$Uitvoeren, [switch]$NietLeeg)
@@ -83,9 +84,9 @@ function Read-Waarde([int]$nummer) {
     6 { $env:KG_IN_WEBHOOK = Read-Geheim '6/6 Webhookgeheim van de beta (whsec_...)' }
   }
 }
-# Na een mislukte controle vooraf (die alleen leest): een waarde opnieuw, alleen opnieuw controleren, of stoppen.
-function Read-Herstel {
-  Write-Host "`nDe controle vooraf slaagde niet. Er is niets gewijzigd; je andere waarden blijven staan." -ForegroundColor Yellow
+# Na een fout: een waarde opnieuw, alleen opnieuw controleren, of stoppen. De andere waarden blijven in het geheugen.
+function Read-Herstel([string]$melding, [string]$reden) {
+  Write-Host "`n$melding" -ForegroundColor Yellow
   Write-Host '1 Supabase-token, 2 databasewachtwoord, 3 sitekey, 4 geheime Turnstile-sleutel, 5 Lettermint-token, 6 webhookgeheim'
   foreach ($poging in 1..10) {
     $keuze = Read-Tekst 'Typ 1 t/m 6 = die waarde opnieuw invoeren, C = opnieuw controleren, S = stoppen'
@@ -93,7 +94,7 @@ function Read-Herstel {
     if ($keuze -eq 'C') { return }
     if ($keuze -match '^[1-6]$') { Read-Waarde ([int]$keuze); Write-Host 'Nog een waarde? Typ het nummer. Anders: C.' }
   }
-  Stop-Hier 'gestopt na de controle vooraf. Er is niets gewijzigd.'
+  Stop-Hier $reden
 }
 # K1_PEPPER laten bewaren en terugplakken. Ging het mis (klembord overschreven, verkeerd geplakt), dan kan dezelfde waarde
 # nog eens naar het klembord, zonder de zes andere waarden opnieuw in te voeren. Alles blijft in het geheugen van dit proces.
@@ -115,6 +116,19 @@ function Confirm-Bewaard([string]$waarde) {
     Write-Host 'Dezelfde waarde komt nu opnieuw op je klembord. Vervang wat je bewaarde en probeer het nog eens.' -ForegroundColor Yellow
   }
   Stop-Hier 'K1_PEPPER is na tien keer niet goed bewaard. Er is niets gewijzigd.'
+}
+# Een eerder bewaarde K1_PEPPER die nog niet online staat, mag opnieuw gebruikt worden; terugplakken is meteen het bewijs.
+function Read-Pepper {
+  foreach ($poging in 1..10) {
+    $keuze = Read-Tekst 'Heb je K1_PEPPER al bewaard bij een eerdere poging? J = ja, die gebruiken, N = nee, een nieuwe maken, S = stoppen'
+    if ($keuze -eq 'S') { break }
+    if ($keuze -eq 'N') { return '' }
+    if ($keuze -ne 'J') { continue }
+    try { $terug = Read-Geheim 'Kopieer K1_PEPPER uit je wachtwoordmanager en plak hem hier' } finally { Clear-Klembord }
+    if ($terug -cmatch '^[A-Za-z0-9+/]{43}=$') { return $terug }
+    Write-Host "Dit is geen K1_PEPPER: je plakte $($terug.Length) tekens, het moeten er 44 zijn. Er is niets gewijzigd." -ForegroundColor Yellow
+  }
+  Stop-Hier 'gestopt bij K1_PEPPER. Er is in deze stap niets gewijzigd.'
 }
 # De getypte bevestiging. Een typefout mag over; zonder precies deze tekst wordt er niets uitgevoerd.
 function Confirm-Uitvoeren([string]$tekst) {
@@ -142,31 +156,43 @@ try {
   foreach ($nummer in 1..6) { Read-Waarde $nummer }
   if ($NietLeeg) { $env:KG_IN_NIET_LEEG = '1' }
 
-  Write-Host "`n== 2. Alleen lezen: de stand en wat er verandert" -ForegroundColor Cyan
+  $pepper = ''
   while ($true) {
+    Write-Host "`n== 2. Controle vooraf: rechten, de stand en wat er verandert" -ForegroundColor Cyan
+    Remove-Item Env:KG_IN_PEPPER -ErrorAction SilentlyContinue
     node $programma vooraf
     $code = $LASTEXITCODE
-    if ($code -eq 0 -or $code -eq 10) { break }
-    Read-Herstel
-  }
-  if (-not $Uitvoeren) {
-    Write-Host "`nPROEFSTAND: alleen gecontroleerd, er is niets gewijzigd. Uitvoeren: hetzelfde commando met -Uitvoeren." -ForegroundColor Green
-    throw 'thuisplanner-gestopt'   # naar het opruimen, met uitkomst 0
-  }
+    if ($code -ne 0 -and $code -ne 10) {
+      Read-Herstel 'De controle vooraf slaagde niet. De controle zelf wijzigt niets; je andere waarden blijven staan.' 'gestopt na de controle vooraf.'
+      continue
+    }
+    if (-not $Uitvoeren) {
+      Write-Host "`nPROEFSTAND: alleen gecontroleerd, er is niets gewijzigd. Uitvoeren: hetzelfde commando met -Uitvoeren." -ForegroundColor Green
+      throw 'thuisplanner-gestopt'   # naar het opruimen, met uitkomst 0
+    }
 
-  if ($code -eq 10) {
-    Write-Host "`n== 3. K1_PEPPER bewaren" -ForegroundColor Yellow
-    $bytes = New-Object byte[] 32
-    [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
-    $env:KG_IN_PEPPER = [Convert]::ToBase64String($bytes)
-    Confirm-Bewaard $env:KG_IN_PEPPER
-    Write-Host 'Goed bewaard.' -ForegroundColor Green
-  }
+    # 10 = K1_PEPPER staat nog niet online. Staat hij er wel, dan blijft hij staan en gaat er geen waarde mee.
+    if ($code -eq 10) {
+      if (-not $pepper) {
+        Write-Host "`n== 3. K1_PEPPER bewaren" -ForegroundColor Yellow
+        $pepper = Read-Pepper
+        if (-not $pepper) {
+          $bytes = New-Object byte[] 32
+          [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+          $pepper = [Convert]::ToBase64String($bytes)
+          Confirm-Bewaard $pepper
+        }
+        Write-Host 'Goed bewaard.' -ForegroundColor Green
+      }
+      $env:KG_IN_PEPPER = $pepper
+    }
 
-  Confirm-Uitvoeren "inrichten beta $Ref"
-  Write-Host "`n== 4. Uitvoeren en controleren (laat dit venster open)" -ForegroundColor Yellow
-  node $programma uitvoeren
-  if ($LASTEXITCODE -ne 0) { Stop-Hier 'niet alles is gelukt (zie hierboven). Er is geen tweede poging gedaan. Eerst overleggen.' }
+    Confirm-Uitvoeren "inrichten beta $Ref"
+    Write-Host "`n== 4. Uitvoeren en controleren (laat dit venster open)" -ForegroundColor Yellow
+    node $programma uitvoeren
+    if ($LASTEXITCODE -eq 0) { break }
+    Read-Herstel 'Niet alles is gelukt (zie hierboven). LAAT DIT VENSTER OPEN en overleg eerst: je waarden blijven staan, en C gaat straks verder.' 'gestopt nadat het uitvoeren niet lukte (zie hierboven wat wel en niet is gedaan).'
+  }
   Write-Host "`nKlaar. Trek het token nu in (Supabase: Account -> Access Tokens)." -ForegroundColor Green
 }
 catch {
@@ -174,7 +200,7 @@ catch {
 }
 finally {
   foreach ($n in $namen) { Remove-Item "Env:$n" -ErrorAction SilentlyContinue }
-  Remove-Variable bytes -ErrorAction SilentlyContinue
+  Remove-Variable bytes, pepper -ErrorAction SilentlyContinue
   Write-Host "`nAlle ingevoerde waarden gewist uit dit proces." -ForegroundColor Green
 }
 exit $script:uitkomst

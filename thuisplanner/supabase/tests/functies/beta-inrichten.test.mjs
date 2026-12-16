@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { ALLE_GEHEIMEN, authVerschil, functieUrl, invoerFouten, leesInvoer, maakApi, maakPlan, maakUit, nieuweWaarde, Stop, uitvoeren, zetVault } from '../../staging/beta-inrichten.mjs';
+import { ALLE_GEHEIMEN, authVerschil, controleerRechten, functieUrl, invoerFouten, leesInvoer, maakApi, maakPlan, maakUit, nieuweWaarde, RECHTEN, Stop, uitvoeren, zetVault } from '../../staging/beta-inrichten.mjs';
 import { FUNCTIES } from '../../staging/functies.mjs';
 
 const HIER = path.dirname(fileURLToPath(import.meta.url));
@@ -103,7 +103,7 @@ function wereld({ invoer = nieuweInvoer(), kapot = () => null, leeg = [] } = {})
     api: maakApi({ ref: i.ref, token: i.token, haal: w.haal, schoon: u.schoon }), wacht: async () => {}, verbind: async () => { w.verbonden = true; return w.db; },
     leeg: async () => w.leeg, proef: async () => { w.stappen.push('proef'); return []; }, nacontrole: async () => { w.stappen.push('nacontrole'); },
     scheiding: async (_, args) => { w.stappen.push(['scheiding', ...args].join(' ')); } });
-  w.schrijvend = () => w.verzoeken.filter(v => v.url.includes('api.supabase.com') && v.methode !== 'GET').length + w.sql.filter(s => !/^select (version|id, name)|^select 1/.test(s)).length;
+  w.schrijvend = () => w.verzoeken.filter(v => v.url.includes('api.supabase.com') && v.methode !== 'GET' && !['[]', '{}'].includes(v.body)).length + w.sql.filter(s => !/^select (version|id, name)|^select 1/.test(s)).length;
   w.invoer = invoer;
   return w;
 }
@@ -197,13 +197,43 @@ test('opnieuw draaien: pepper, sleutel en wachtrijgeheim blijven staan; de hook 
   assert.equal(w.auth.hook_send_email_secrets, w.secrets.get('K1_HOOK_SECRET'));
 });
 
+test('tokenrechten: alles wat ontbreekt in één keer gemeld, vóór de database en zonder iets te wijzigen', async () => {
+  const geweigerd = (m, u) => (m !== 'GET' && u.includes('api.supabase.com') ? new Response('{"message":"Missing required permission"}', { status: 403 }) : null);
+  const w = wereld({ kapot: geweigerd });
+  const e = await maakPlan(w.ctx()).then(() => null, x => x);
+  assert.ok(e instanceof Stop);
+  assert.match(e.message, /Edge function secrets: Read and write {3}\(geweigerd: POST \/secrets\)/);
+  assert.match(e.message, /Auth config: Read and write, en Project settings: Read and write {3}\(geweigerd: PATCH \/config\/auth\)/);
+  assert.ok(!w.verbonden);
+  assert.equal(w.schrijvend(), 0);
+  geenGeheim(w, e.message);
+  await assert.rejects(maakPlan(wereld({ kapot: (m, u) => (u.includes('api.supabase.com') ? new Response('{}', { status: 401 }) : null) }).ctx()), /herkent het token niet/);
+  await assert.rejects(maakPlan(wereld({ kapot: (m, u) => (m === 'POST' && u.endsWith('/secrets') ? new Response('{}', { status: 500 }) : null) }).ctx()), /met 500/);
+  const o = wereld({ kapot: (m, u) => (m === 'POST' && u.endsWith('/secrets') ? new Response('{}', { status: 400 }) : null) });
+  await controleerRechten(o.ctx().api, o.ctx().uit);
+  assert.match(o.regels.join('\n'), /niet helemaal zeker: Edge function secrets/);
+});
+
+test('tokenrechten: de toets zelf verandert niets, en dekt elk verzoek van het programma', async () => {
+  const w = wereld();
+  const voor = JSON.stringify(w.auth);
+  await maakPlan(w.ctx());
+  assert.equal(JSON.stringify(w.auth), voor);
+  assert.equal(w.secrets.size, 0);
+  assert.equal(w.schrijvend(), 0);
+  await uitvoeren(w.ctx());
+  const basis = `https://api.supabase.com/v1/projects/${BETA}`;
+  const gedekt = new Set(RECHTEN.map(([m, p]) => `${m} ${p}`));
+  for (const v of w.verzoeken.filter(x => x.url.startsWith(basis))) assert.ok(gedekt.has(`${v.methode} ${v.url.slice(basis.length)}`), v.url);
+});
+
 test('halverwege gestopt: zegt wat wel en niet is gedaan; daarna opnieuw draaien maakt het af', async () => {
   for (const [naam, raak, wel] of [
-    ['geheimen van de functies', (m, u) => m === 'POST' && u.endsWith('/secrets'), /WEL gedaan: Vault/],
-    ['inloginstellingen', (m, u) => m === 'PATCH', /WEL gedaan: Vault.*geheimen van de functies/],
+    ['geheimen van de functies', (m, u, b) => m === 'POST' && u.endsWith('/secrets') && b !== '[]', /WEL gedaan: Vault/],
+    ['inloginstellingen', (m, u, b) => m === 'PATCH' && b !== '{}', /WEL gedaan: Vault.*geheimen van de functies/],
   ]) {
     let stuk = true;
-    const w = wereld({ kapot: (m, u, init, x) => (stuk && raak(m, u) ? new Response(`storing met ${x.invoer.token} en ${init.body}`, { status: 500 }) : null) });
+    const w = wereld({ kapot: (m, u, init, x) => (stuk && raak(m, u, init.body) ? new Response(`storing met ${x.invoer.token} en ${init.body}`, { status: 500 }) : null) });
     const e = await uitvoeren(w.ctx()).then(() => null, x => x);
     assert.ok(e instanceof Stop, naam);
     assert.match(e.message, wel);
@@ -319,8 +349,19 @@ test('K1_PEPPER bewaren: dezelfde waarde opnieuw kopiëren, verkeerd plakken en 
   assert.match(speel(bewaar, Array(10).fill('B'), Array(10).fill(''))[0], /^GESTOPT .*na tien keer/);
 });
 
+test('een bewaarde K1_PEPPER opnieuw gebruiken: alleen een waarde met de juiste vorm', { skip }, () => {
+  const p = nieuweWaarde();
+  assert.equal(speel('Read-Pepper', ['J'], [p])[0], p + '/goed');
+  assert.equal(speel('Read-Pepper', ['N'])[0], '/goed', 'leeg = een nieuwe maken');
+  const [uit, log, scherm] = speel('Read-Pepper', ['', 'J', 'j'], ['verkeerd', p]);
+  assert.equal(uit, p + '/goed');
+  assert.match(log, /^vraag:Kop,wis,vraag:Kop,wis$/, 'het klembord wordt na elke keer plakken gewist');
+  assert.match(scherm, /je plakte 8 tekens, het moeten er 44 zijn/);
+  assert.match(speel('Read-Pepper', ['S'])[0], /^GESTOPT/);
+});
+
 test('na een mislukte controle: één waarde opnieuw, de andere blijven staan', { skip }, () => {
-  const herstel = 'Read-Herstel; "$env:KG_IN_TOKEN+$env:KG_IN_WEBHOOK"';
+  const herstel = 'Read-Herstel "melding" "gestopt, niets gewijzigd"; "$env:KG_IN_TOKEN+$env:KG_IN_WEBHOOK"';
   assert.deepEqual(speel(herstel, ['1', 'C'], ['nieuw']).slice(0, 2), ['nieuw+oud/goed', 'vraag:1/6']);
   assert.equal(speel(herstel, ['9', '6', 'c'], ['nieuw'])[0], 'oud+nieuw/goed');
   assert.match(speel(herstel, ['S'])[0], /^GESTOPT .*niets gewijzigd/);

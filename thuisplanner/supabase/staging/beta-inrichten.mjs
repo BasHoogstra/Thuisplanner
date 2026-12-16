@@ -40,7 +40,9 @@ export const ALLE_GEHEIMEN = Object.freeze(['K1_PEPPER', 'K1_SLEUTEL', 'WACHTRIJ
 const POGINGEN_S = [0, 3, 5, 10, 15, 30];
 
 /** Een verwachte stop: de melding is voor het scherm. */
-export class Stop extends Error {}
+export class Stop extends Error {
+  constructor(melding, status = null) { super(melding); this.status = status; }
+}
 
 // ---- Invoer ----------------------------------------------------------------------------------------
 
@@ -100,9 +102,43 @@ export function maakApi({ ref, token, haal = fetch, schoon = String }) {
       });
       tekst = await r.text();
     } catch (e) { throw new Stop(`Supabase (${methode} ${pad || '/'}) gaf geen antwoord: ${schoon(e?.message ?? e).slice(0, 120)}`); }
-    if (!r.ok) throw new Stop(`Supabase weigerde ${methode} ${pad || '/'} met ${r.status}: ${schoon(tekst).slice(0, 300)}`);
+    if (!r.ok) throw new Stop(`Supabase weigerde ${methode} ${pad || '/'} met ${r.status}: ${schoon(tekst).slice(0, 300)}`, r.status);
     try { return tekst ? JSON.parse(tekst) : null; } catch { return null; }
   };
+}
+
+/**
+ * Alle toegang die het token nodig heeft: [methode, pad, body, recht zoals Supabase het bij het token noemt]. Uit de officiële
+ * API-beschrijving (x-fga-permissions). Een test eist dat elk verzoek van dit programma hier in staat.
+ * Het schrijfrecht wordt getoetst met een lege opdracht: nul geheimen, nul instellingen. Die verandert dus niets.
+ */
+export const RECHTEN = Object.freeze([
+  ['GET', '', null, 'Project settings: Read and write'],
+  ['GET', '/functions', null, 'Edge Functions: Read only'],
+  ['GET', '/api-keys?reveal=true', null, 'API keys: Read only, en API key secrets: Read only'],
+  ['GET', '/config/database/pooler', null, 'Connection pooling: Read only'],
+  ['GET', '/config/auth', null, 'Auth config: Read and write'],
+  ['GET', '/secrets', null, 'Edge function secrets: Read and write'],
+  ['POST', '/secrets', [], 'Edge function secrets: Read and write'],
+  ['PATCH', '/config/auth', {}, 'Auth config: Read and write, en Project settings: Read and write'],
+]);
+
+/** Toetst alle rechten in één keer en noemt alles wat ontbreekt. Wijzigt niets. */
+export async function controleerRechten(api, uit) {
+  const mist = new Map(), onzeker = [];
+  for (const [methode, pad, body, recht] of RECHTEN) {
+    try { await api(methode, pad, body); } catch (e) {
+      if (e?.status === 401) throw new Stop('Supabase herkent het token niet (verlopen, ingetrokken of verkeerd geplakt)');
+      if (e?.status === 403) mist.set(recht, [...(mist.get(recht) ?? []), `${methode} ${pad || '/'}`]);
+      // Supabase keurt de lege opdracht zelf af: de toegang is dan al gecontroleerd, maar zeker is dat niet.
+      else if (body && [400, 422].includes(e?.status)) onzeker.push(recht);
+      else throw e;
+    }
+  }
+  if (mist.size) {
+    throw new Stop(['het Supabase-token mist rechten op dit project. Zet bij het token:', ...[...mist].map(([k, v]) => `${k}   (geweigerd: ${v.join(', ')})`)].join('\n- '));
+  }
+  uit(`tokenrechten: alle ${RECHTEN.length} verzoeken toegestaan${onzeker.length ? '; LET OP, niet helemaal zeker: ' + onzeker.join('; ') : ', ook schrijven'}`);
 }
 
 // ---- De gewenste stand ---------------------------------------------------------------------------------
@@ -178,7 +214,7 @@ async function turnstileFouten(geheim, haal) {
   return codes.includes('invalid-input-response') ? [] : ['Cloudflare gaf een onverwacht antwoord op de controle van de Turnstile-sleutel'];
 }
 
-/** Leest alles en geeft het plan; gooit Stop bij alles wat niet klopt. Schrijft niets. */
+/** Leest alles en geeft het plan; gooit Stop bij alles wat niet klopt. Wijzigt niets. */
 export async function maakPlan(ctx) {
   const { invoer, api, uit, geheim } = ctx;
   const { ref } = invoer;
@@ -187,6 +223,7 @@ export async function maakPlan(ctx) {
   const tf = await turnstileFouten(invoer.turnstile, ctx.haal);
   if (tf.length) throw new Stop(tf.join('\n- '));
 
+  await controleerRechten(api, uit);
   const project = await api('GET', '');
   if ((project?.ref ?? project?.id) !== ref) throw new Stop('Supabase gaf een ander project terug dan het bètakenmerk');
   if (project.region !== 'eu-central-1') throw new Stop(`het project staat in ${project.region} in plaats van eu-central-1`);
@@ -358,7 +395,7 @@ export async function uitvoeren(ctx) {
     uit(`\n== ${n + 1}/${stappen.length} ${naam}`);
     try { await doe(); } catch (e) {
       throw new Stop([`bij "${naam}": ${e?.message ?? e}`, `WEL gedaan: ${gedaan.join('; ') || 'niets'}`, `NIET of maar deels gedaan: ${naam}`,
-        `NIET gedaan: ${stappen.slice(n + 1).map(s => s[0]).join('; ') || 'niets'}`, 'Opnieuw draaien mag, na overleg: wat er al goed staat, blijft staan.'].join('\n- '));
+        `NIET gedaan: ${stappen.slice(n + 1).map(s => s[0]).join('; ') || 'niets'}`, 'Opnieuw proberen mag, na overleg: K1_PEPPER, K1_SLEUTEL en het wachtrijgeheim blijven staan als ze er al zijn.'].join('\n- '));
     }
     gedaan.push(naam);
     uit('   in orde');
