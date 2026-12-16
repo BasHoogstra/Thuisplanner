@@ -217,6 +217,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\thuisplanner\supabase\stag
 - **Mislukt er iets halverwege,** dan meldt het wat wel en niet is gedaan en blijft het wachten met alle waarden in het geheugen.
   Overleg eerst; kies daarna `C` om verder te gaan. Een al bewaarde `K1_PEPPER` mag opnieuw gebruikt worden. Opnieuw draaien mag: `K1_PEPPER`, `K1_SLEUTEL` en
   het wachtrijgeheim uit Vault blijven staan. Alleen het geheim van de mail-hook wordt elke keer op beide plekken nieuw.
+- **Breekt de scheidingsproef af,** dan kunnen verzonnen accounts en huishoudens achterblijven. De volgende controle vooraf
+  herkent ze en ruimt ze na de getypte bevestiging op. Dat gebeurt alleen als élk account en huishouden van de proef is en het
+  project daarna helemaal leeg is; anders blijft alles staan. De beheersleutel heeft op de bèta geen tabelrechten; dat hoort zo.
 - **Staan er al testaccounts?** Gebruik `-NietLeeg`; de proefverhuizing en de leegcontrole vervallen dan.
 - `LETTERMINT_IDEMPOTENT_BEWEZEN` wordt niet gezet (pas na de bewezen proefmail).
 

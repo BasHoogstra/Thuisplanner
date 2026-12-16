@@ -10,6 +10,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { ALLE_GEHEIMEN, authVerschil, controleerRechten, functieUrl, invoerFouten, leesInvoer, maakApi, maakPlan, maakUit, nieuweWaarde, RECHTEN, Stop, uitvoeren, zetVault } from '../../staging/beta-inrichten.mjs';
 import { FUNCTIES } from '../../staging/functies.mjs';
+import { leesRestanten, ruimRestantenOp } from '../../staging/scheiding.mjs';
 
 const HIER = path.dirname(fileURLToPath(import.meta.url));
 const O = JSON.parse(readFileSync(path.join(HIER, '../../../omgevingen.json'), 'utf8'));
@@ -101,7 +102,7 @@ function wereld({ invoer = nieuweInvoer(), kapot = () => null, leeg = [] } = {})
   u.geheim(invoer.token, invoer.wachtwoord, invoer.turnstile, invoer.lettermint, invoer.webhook, invoer.pepper);
   w.ctx = (i = invoer) => ({ invoer: i, omgevingen: OMGEVINGEN, ...u, haal: w.haal, versies: ['1'], appUrl: APP, afzender: O.beta.mailAfzender, db: null,
     api: maakApi({ ref: i.ref, token: i.token, haal: w.haal, schoon: u.schoon }), wacht: async () => {}, verbind: async () => { w.verbonden = true; return w.db; },
-    leeg: async () => w.leeg, proef: async () => { w.stappen.push('proef'); return []; }, nacontrole: async () => { w.stappen.push('nacontrole'); },
+    leeg: async () => w.leeg, restanten: async () => null, ruimOp: async () => { throw new Error('niet verwacht'); }, proef: async () => { w.stappen.push('proef'); return []; }, nacontrole: async () => { w.stappen.push('nacontrole'); },
     scheiding: async (_, args) => { w.stappen.push(['scheiding', ...args].join(' ')); } });
   w.schrijvend = () => w.verzoeken.filter(v => v.url.includes('api.supabase.com') && v.methode !== 'GET' && !['[]', '{}'].includes(v.body)).length + w.sql.filter(s => !/^select (version|id, name)|^select 1/.test(s)).length;
   w.invoer = invoer;
@@ -225,6 +226,53 @@ test('tokenrechten: de toets zelf verandert niets, en dekt elk verzoek van het p
   const basis = `https://api.supabase.com/v1/projects/${BETA}`;
   const gedekt = new Set(RECHTEN.map(([m, p]) => `${m} ${p}`));
   for (const v of w.verzoeken.filter(x => x.url.startsWith(basis))) assert.ok(gedekt.has(`${v.methode} ${v.url.slice(basis.length)}`), v.url);
+});
+
+test('restanten van een afgebroken scheidingsproef: vooraf alleen bewezen, na de bevestiging opgeruimd, dan alles', async () => {
+  const restanten = { runs: ['21f51f4e84'], accounts: ['a', 'b'], huishoudens: ['h1', 'h2'] };
+  const w = wereld({ leeg: ['auth.users: 2 rij(en)'] });
+  const ctx = (over = []) => ({ ...w.ctx(), restanten: async () => restanten, ruimOp: async (_, r, __, o = {}) => {
+    assert.equal(r, restanten);
+    w.stappen.push(o.definitief ? 'opgeruimd' : 'proef-opruimen');
+    if (o.definitief && !over.length) w.leeg = [];
+    return over;
+  } });
+  await assert.rejects(maakPlan(ctx(['public.tasks: 1 rij(en)'])), /nog iets anders in het project; er wordt niets opgeruimd:\n- public\.tasks/);
+  w.stappen.length = 0;
+  assert.equal((await maakPlan(ctx())).isLeeg, true);
+  assert.deepEqual(w.stappen, ['proef-opruimen']);
+  assert.match(w.regels.join('\n'), /2 testaccount\(s\) en 2 testhuishouden\(s\) van run 21f51f4e84/);
+  w.stappen.length = 0;
+  await uitvoeren(ctx());
+  assert.deepEqual(w.stappen.slice(0, 2), ['proef-opruimen', 'opgeruimd']);
+  assert.equal(w.stappen.at(-1), 'scheiding --tegenproef sessie');
+});
+
+test('restanten: alleen als elk account en elk huishouden van de scheidingsproef is', async () => {
+  const db = (mails, namen) => ({ query: async sql => ({ rows: /auth\.users/.test(sql) ? mails.map((email, i) => ({ id: 'u' + i, email })) : namen.map((name, i) => ({ id: 'h' + i, name })) }) });
+  const m = 'scheiding-a1-21f51f4e84@test.invalid', n = 'Scheiding A 21f51f4e84';
+  assert.deepEqual(await leesRestanten(db([m], [n])), { runs: ['21f51f4e84'], accounts: ['u0'], huishoudens: ['h0'] });
+  for (const [a, h] of [[[], []], [[m, 'iemand@voorbeeld.nl'], [n]], [[m], [n, 'Ons gezin']], [[m, null], [n]], [['x' + m], []], [[m + '.nl'], []], [[m], [n + ' '], []]]) {
+    assert.equal(await leesRestanten(db(a, h)), null, JSON.stringify([a, h]));
+  }
+});
+
+test('restanten opruimen: pas definitief als het project daarna leeg is, anders alles terug', async () => {
+  const speelOp = async (over, opties, stuk) => {
+    const sql = [];
+    const db = { query: async s => { sql.push(s); if (stuk && /auth\.users/.test(s)) throw new Error('stuk'); return { rows: [] }; } };
+    const uit = await ruimRestantenOp(db, { accounts: ['u'], huishoudens: ['h'] }, async () => over, opties).catch(e => e.message);
+    return [uit, sql[0], sql.at(-1)];
+  };
+  assert.deepEqual(await speelOp([], { definitief: true }), [[], 'begin', 'commit']);
+  assert.deepEqual(await speelOp([]), [[], 'begin', 'rollback'], 'zonder definitief altijd terug');
+  assert.deepEqual(await speelOp(['x'], { definitief: true }), [['x'], 'begin', 'rollback']);
+  assert.deepEqual(await speelOp([], { definitief: true }, true), ['stuk', 'begin', 'rollback']);
+});
+
+test('het scheidingsscript leest en wijzigt geen tabellen met de beheersleutel', () => {
+  const s = readFileSync(path.join(HIER, '../../staging/scheiding.mjs'), 'utf8');
+  assert.ok(!/admin\s*\.(from|rpc)\(/.test(s), 'een nieuw Supabase-project geeft de service-rol geen tabelrechten');
 });
 
 test('halverwege gestopt: zegt wat wel en niet is gedaan; daarna opnieuw draaien maakt het af', async () => {

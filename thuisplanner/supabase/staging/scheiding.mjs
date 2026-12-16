@@ -13,7 +13,9 @@
 // en controleert daarna dat er niets van is achtergebleven. De sessies zijn echte codesessies (amr "otp", een bestaande
 // session_id), gemaakt met een eenmalige inloglink van Supabase Auth (generateLink). Daarbij gaat er geen mail uit. Elke
 // sessie moet eerst door de toegangspoort (mijn_toegang = ok), anders stopt het script. B's gegevens worden vóór en na
-// alle pogingen van A vergeleken (met de service-rol, buiten RLS): er mag niets veranderd zijn.
+// alle pogingen van A vergeleken (over de databaseverbinding, buiten RLS): er mag niets veranderd zijn.
+// De beheersleutel leest of wijzigt geen tabellen: op een nieuw Supabase-project heeft de service-rol daar geen rechten op,
+// en Thuisplanner heeft ze niet nodig. Dat blijft zo; zij dient hier alleen voor Auth en Storage.
 //
 // Omgevingen (thuisplanner/omgevingen.json). Alles wat niet precies klopt, wordt geweigerd vóór er verbinding is:
 //   lokaal  een eigen lokale stack (supabase start); de waarden uit `supabase status -o env`:
@@ -214,6 +216,40 @@ const TABELLEN = [
 const huishoudKolom = t => (t === 'households' ? 'id' : 'household_id');
 
 // ---------------------------------------------------------------------------------------------
+// Restanten van een afgebroken proef
+// ---------------------------------------------------------------------------------------------
+const RESTANT_ACCOUNT = /^scheiding-(?:a1|a2|b1|b2)-([0-9a-f]{10})@test\.invalid$/;
+const RESTANT_HUISHOUDEN = /^Scheiding [AB] ([0-9a-f]{10})$/;
+
+/**
+ * Staan er in dit project alleen accounts en huishoudens van dit script? Dan { runs, accounts, huishoudens } met hun id's.
+ * Eén onbekend account of huishouden, of niets: null. test.invalid bestaat niet, dus het zijn nooit echte mensen.
+ */
+export async function leesRestanten(db) {
+  const accounts = (await db.query('select id, email from auth.users')).rows;
+  const huishoudens = (await db.query('select id, name from public.households')).rows;
+  const runs = [...accounts.map(a => RESTANT_ACCOUNT.exec(a.email ?? '')?.[1]), ...huishoudens.map(h => RESTANT_HUISHOUDEN.exec(h.name ?? '')?.[1])];
+  if (!runs.length || runs.includes(undefined)) return null;
+  return { runs: [...new Set(runs)], accounts: accounts.map(a => a.id), huishoudens: huishoudens.map(h => h.id) };
+}
+
+/**
+ * Ruimt precies die restanten op, in één transactie. Daarna moet het project volgens `leeg` helemaal leeg zijn; anders wordt
+ * alles teruggedraaid. Met definitief = false wordt het altijd teruggedraaid (de proef vooraf). Geeft wat er nog zou staan.
+ */
+export async function ruimRestantenOp(db, restanten, leeg, { definitief = false } = {}) {
+  let over = ['niet afgemaakt'];
+  await db.query('begin');
+  try {
+    await db.query('delete from public.households where id = any($1::uuid[])', [restanten.huishoudens]);
+    await db.query('delete from auth.users where id = any($1::uuid[])', [restanten.accounts]);
+    await db.query('set constraints all immediate');
+    over = await leeg(db);
+  } finally { await db.query(definitief && !over.length ? 'commit' : 'rollback'); }
+  return over;
+}
+
+// ---------------------------------------------------------------------------------------------
 // 4. De proef
 // ---------------------------------------------------------------------------------------------
 async function hoofd() {
@@ -372,11 +408,11 @@ async function hoofd() {
     controle('opzet: elk account heeft eigen persoonlijke instellingen', (await voorkeurenVan(Object.keys(VOORKEUREN))).length === 4, 'niet vier rijen');
     const zelfde = (a, b) => JSON.stringify(Object.entries(a ?? {}).sort()) === JSON.stringify(Object.entries(b ?? {}).sort());
 
-    // Alle id's van B per tabel (met de service-rol, buiten RLS): wat A straks gericht probeert.
+    // Alle id's van B per tabel (over de databaseverbinding, buiten RLS): wat A straks gericht probeert.
     const idsVan = async (h) => {
       const r = {};
       for (const [t, idk] of TABELLEN) {
-        const d = ok(await admin.from(t).select(idk).eq(huishoudKolom(t), h), `ids ${t}`);
+        const d = await q(`select ${idk} from public.${t} where ${huishoudKolom(t)} = $1`, [h]);
         r[t] = [...new Set(d.map(x => x[idk]))];
       }
       return r;
@@ -388,10 +424,10 @@ async function hoofd() {
     // Momentopname van alles van B (inclusief bestanden), om na de pogingen van A te vergelijken.
     async function opname() {
       const o = {};
-      for (const [t, idk] of TABELLEN) {
+      for (const [t] of TABELLEN) {
         if (t === 'event_overview') continue;   // view op events
-        const d = ok(await admin.from(t).select('*').eq(huishoudKolom(t), B.h).order(idk), `opname ${t}`);
-        o[t] = d.map(r => JSON.stringify(r)).sort();
+        const d = await q(`select to_jsonb(r)::text as rij from public.${t} r where ${huishoudKolom(t)} = $1`, [B.h]);
+        o[t] = d.map(r => r.rij).sort();
       }
       o.bestanden = (ok(await admin.storage.from(BUCKET).list(B.h), 'opname bestanden') ?? []).map(m => m.name).sort();
       o.voorkeuren = await voorkeurenVan(['b1', 'b2']);
@@ -702,7 +738,7 @@ async function hoofd() {
         const paden = (mappen ?? []).map(m => `${h}/${m.name}/origineel`);
         if (paden.length) { const r = await admin.storage.from(BUCKET).remove(paden); if (r.error) opruimFouten.push('bestanden: ' + r.error.message); }
       }
-      if (huishoudens.length) { const r = await admin.from('households').delete().in('id', huishoudens); if (r.error) opruimFouten.push('huishoudens: ' + r.error.message); }
+      if (huishoudens.length) await q('delete from public.households where id = any($1::uuid[])', [huishoudens]);
       for (const a of Object.values(accounts)) {
         try { await a.c?.realtime.disconnect(); } catch { /* al dicht */ }
         const r = await admin.auth.admin.deleteUser(a.id);
@@ -733,6 +769,10 @@ async function hoofd() {
   for (const u of fout) console.log(`  NIET IN ORDE: ${u.id}${u.uitleg ? ' — ' + u.uitleg : ''}`);
   const opgeruimd = uitslagen.find(u => u.id.startsWith('opgeruimd'))?.ok;
   if (!tegenproef) {
+    if (uitslagen.some(u => !u.ok && u.id === 'de proef liep tot het eind')) {
+      console.log('\nNIET VOLLEDIG: de proef stopte door een fout. Dit zegt nog niets over de scheiding, ook niet dat die niet klopt.');
+      process.exit(1);
+    }
     console.log(fout.length ? '\nGEFAALD: gezin A kon iets van gezin B zien of wijzigen, of de proef was niet volledig.' : '\nGESLAAGD: gezin A ziet en wijzigt niets van gezin B; seintjes zonder inhoud; alles opgeruimd.');
     process.exit(fout.length ? 1 : 0);
   }

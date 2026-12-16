@@ -27,6 +27,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { herstelExport, leegFoutenVanProject, leesProefExport, onlineDoelControle, PROEF, schrijfExport } from './export.mjs';
 import { FUNCTIES, kenmerkFouten, lijstFouten } from './functies.mjs';
+import { leesRestanten, ruimRestantenOp } from './scheiding.mjs';
 import { leesOmgevingen, repoVersies, supabaseRoots, verbindingFouten } from './verbinding-controle.mjs';
 
 const HIER = path.dirname(fileURLToPath(import.meta.url));
@@ -252,10 +253,24 @@ export async function maakPlan(ctx) {
   const versies = (await ctx.db.query('select version from supabase_migrations.schema_migrations order by version')).rows.map(r => r.version);
   if (JSON.stringify(versies) !== JSON.stringify(ctx.versies ?? repoVersies())) throw new Stop(`online staan ${versies.length} migraties, en dat zijn niet precies die van deze repository`);
   const nietLeeg = await ctx.leeg(ctx.db);
+  // Alleen restanten van een afgebroken scheidingsproef? Dan eerst bewijzen (teruggedraaid) dat het project daarna leeg is.
+  let restanten = null;
   if (nietLeeg.length && !invoer.nietLeeg) {
+    restanten = await ctx.restanten(ctx.db);
+    if (restanten) {
+      const over = await ctx.ruimOp(ctx.db, restanten, ctx.leeg);
+      if (over.length) throw new Stop(`naast de verzonnen testgegevens staat er nog iets anders in het project; er wordt niets opgeruimd:\n- ${over.join('\n- ')}`);
+    }
+  }
+  if (nietLeeg.length && !invoer.nietLeeg && !restanten) {
     throw new Stop(`het project is niet leeg. Staan er alleen testaccounts in, gebruik dan -NietLeeg (zonder proefverhuizing):\n- ${nietLeeg.join('\n- ')}`);
   }
-  uit(`database: ${versies.length} migraties, ${nietLeeg.length ? 'NIET leeg (toegestaan met -NietLeeg)' : 'leeg'}`);
+  uit(`database: ${versies.length} migraties, ${restanten ? 'leeg, op verzonnen testgegevens na'
+    : nietLeeg.length ? 'NIET leeg (toegestaan met -NietLeeg)' : 'leeg'}`);
+  if (restanten) {
+    uit(`  na je bevestiging eerst opgeruimd: ${restanten.accounts.length} testaccount(s) en ${restanten.huishoudens.length} testhuishouden(s) van run ${restanten.runs.join(', ')}`);
+    uit('  proef vooraf (teruggedraaid): daarna is het project helemaal leeg');
+  }
 
   const auth = await api('GET', '/config/auth');
   if (!auth || typeof auth.jwt_exp !== 'number') throw new Stop('de inloginstellingen zijn niet te lezen');
@@ -278,7 +293,7 @@ export async function maakPlan(ctx) {
     '  K1_HOOK_SECRET en de mail-hook: samen een nieuwe waarde',
     `  ${eigen.join(', ')}: ${eigen.some(er) ? 'worden VERVANGEN door jouw invoer' : 'jouw invoer'}`,
     `  K1_CAPTCHA=aan, MAIL_ADAPTER=lettermint, MAIL_AFZENDER=${ctx.afzender}, APP_URL=${ctx.appUrl}`].join('\n'));
-  return { publiek, beheer, dbUrl, verschil, namen, vaultGeheim, pepperNodig: !er('K1_PEPPER'), isLeeg: !nietLeeg.length };
+  return { publiek, beheer, dbUrl, verschil, namen, vaultGeheim, pepperNodig: !er('K1_PEPPER'), isLeeg: !nietLeeg.length || !!restanten, restanten };
 }
 
 // ---- Uitvoeren -------------------------------------------------------------------------------------------
@@ -361,6 +376,10 @@ export async function uitvoeren(ctx) {
 
   const alsLeeg = doe => (plan.isLeeg ? doe : null);
   const stappen = [
+    ...(plan.restanten ? [['verzonnen testgegevens van de vorige poging opruimen', async () => {
+      const over = await ctx.ruimOp(ctx.db, plan.restanten, ctx.leeg, { definitief: true });
+      if (over.length) throw new Stop('er is niets opgeruimd, want er staat nog iets anders: ' + over.join('; '));
+    }]] : []),
     ['Vault (wachtrij)', () => zetVault(ctx.db, { [VAULT.url]: functieUrl(ref, 'stuur-uitnodiging'), [VAULT.geheim]: g.WACHTRIJ_GEHEIM })],
     ['geheimen van de functies', async () => {
       await api('POST', '/secrets', Object.entries(g).map(([name, value]) => ({ name, value })));
@@ -441,7 +460,7 @@ async function hoofd() {
       try { await c.connect(); } catch (e) { throw new Stop('verbinden met de database lukte niet (klopt het wachtwoord?): ' + schoon(e.message).slice(0, 160)); }
       return c;
     },
-    leeg: leegFoutenVanProject, proef: proefverhuizing,
+    leeg: leegFoutenVanProject, proef: proefverhuizing, restanten: leesRestanten, ruimOp: ruimRestantenOp,
     nacontrole: plan => draai('verbinding-controle.mjs', ['na'], kindEnv(plan), uit),
     scheiding: (plan, args) => draai('scheiding.mjs', args, { ...kindEnv(plan), KG_GEHEIME_SLEUTEL: plan.beheer }, uit),
   };
