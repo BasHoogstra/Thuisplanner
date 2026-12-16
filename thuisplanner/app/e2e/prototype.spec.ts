@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openMaandDag, kiesWeergave } from './hulp-agenda';
 
 // Vaste demo-klok: zaterdag 10 oktober 2026, 11:20 (zie useKlok in App.tsx).
 const START = './?nu=2026-10-10T11:20';
@@ -155,7 +156,7 @@ test('privé: van een ander alleen "bezet"; eigen privé-afspraak met slotje', a
   await venster(page).getByRole('button', { name: 'Toevoegen' }).click();
   // Om 18:00 staat al Pizza bakken als derde afspraak; in de Dag van de Agenda staat de eigen privé-afspraak met slotje.
   await page.getByRole('navigation', { name: 'Hoofdnavigatie' }).getByRole('link', { name: 'Agenda' }).click();
-  await page.getByRole('tab', { name: 'Dag', exact: true }).click();
+  await kiesWeergave(page, 'Dag');
   await expect(page.locator('li', { hasText: 'Huisarts' })).toContainText('alleen voor jou');
 });
 
@@ -217,9 +218,9 @@ test('screenshots @screenshot', async ({ page }, info) => {
   await page.getByRole('checkbox', { name: 'Melk' }).click();
   await page.screenshot({ path: pad('8-boodschappen') });
   await page.getByRole('navigation').getByRole('link', { name: 'Agenda' }).click();
-  await page.getByRole('tab', { name: 'Maand', exact: true }).click();
+  await kiesWeergave(page, 'Maand');
   await page.screenshot({ path: pad('9-agenda-maand') });
-  await page.getByRole('cell').getByRole('button', { name: /^zaterdag 17 oktober/ }).click();
+  await openMaandDag(page, 'zaterdag 17 oktober');
   await naarFormulier(page);   // W1: eerst het overzicht; dit test het formulier (Alles bewerken)
   await page.screenshot({ path: pad('10-agenda-dag') });
   await page.getByRole('button', { name: /^Zwemles/ }).first().click();
@@ -249,7 +250,7 @@ test('los bestand werkt ook in een streng afgeschermd frame (zoals de gedeelde d
   const demo = page.frameLocator('#demo');
   await expect(demo.getByRole('heading', { level: 1 })).toContainText('Eva');
   await demo.getByRole('navigation', { name: 'Hoofdnavigatie' }).getByRole('link', { name: 'Agenda' }).click();
-  await demo.getByRole('tab', { name: 'Maand', exact: true }).click();
+  await kiesWeergave(demo, 'Maand');
   await expect(demo.getByRole('table', { name: 'Maandkalender' })).toBeVisible();
   // B2: de + opent de zin. Eerst de zin zelf in het frame, daarna het volledige formulier via "Alles invullen".
   await demo.locator('.nav-plus').click();

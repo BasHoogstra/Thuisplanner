@@ -388,47 +388,40 @@ a.rij-knop { text-decoration: none; }   /* Meer → Feedback of hulp: een link d
 .week-dag.verleden .week-dag-nr { color: var(--inkt-2); font-weight: 600; }
 .week-dag.leeg { padding: 4px 0; }
 .week-leeg { flex: 1 1 auto; min-width: 0; color: var(--inkt-2); font-size: 14px; }
-/* Agenda (stap 4, A2): de weekstrip op iPhone en tablet. Zeven dagen; vandaag een ring, de gekozen dag gevuld, per dag één
-   neutraal drukte-streepje. Blijft bovenaan staan tijdens het scrollen. */
-.weekstrip-houder {
-  position: sticky; top: 0; z-index: 5; margin: 8px -16px 0; padding: 6px 12px 8px;
-  background: var(--bg); border-bottom: 1px solid var(--lijn);
-}
-.weekstrip { display: grid; grid-template-columns: repeat(7, minmax(40px, 1fr)); gap: 2px; }
+/* Agenda 2.0 (variant B, K2): de weekstrip op iPhone en tablet, in de vaste kop. Vandaag een ring, de gekozen dag gevuld, en
+   per persoon met een afspraak een stip. */
+.weekstrip { display: grid; grid-template-columns: repeat(7, minmax(40px, 1fr)); margin: 0 -4px; }
 .strip-dag {
-  display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 64px; padding: 6px 0 4px;
-  border: 0; border-radius: 14px; background: none; color: inherit; font: inherit;
+  display: flex; flex-direction: column; align-items: center; min-height: 56px; padding: 0 0 2px;
+  border: 0; border-radius: 12px; background: none; color: inherit; font: inherit;
 }
 @media (hover: hover) { .strip-dag:hover { background: var(--vlak-2); } }
-.strip-naam { font-size: 12px; font-weight: 600; color: var(--inkt-2); }
+.strip-naam { font-size: 12px; line-height: 15px; font-weight: 600; color: var(--inkt-2); }
 .strip-nr {
-  width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%;
+  width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%;
   font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums;
 }
 .strip-dag.verleden .strip-nr { color: var(--inkt-2); font-weight: 600; }
 .strip-dag.vandaag .strip-nr { color: var(--accent); box-shadow: inset 0 0 0 1.5px var(--accent); }
 .strip-dag[aria-pressed="true"] .strip-nr { background: var(--accent); color: var(--accent-inkt); box-shadow: none; }
-.strip-drukte { display: block; height: 3px; width: 0; border-radius: 3px; background: var(--inkt-2); }
-.strip-drukte.n1 { width: 8px; }
-.strip-drukte.n2 { width: 16px; }
-.strip-drukte.n3 { width: 26px; }
-/* A3: de rest van de week, één regel per dag; een tik kiest die dag. */
-.rest-week .sectie-kop { margin-top: 24px; }
-.rest-lijst li + li { border-top: 1px solid var(--lijn); }
-.rest-dag {
-  display: grid; grid-template-columns: 104px minmax(0, 1fr) auto; gap: 10px; align-items: start; width: 100%;
-  min-height: 48px; padding: 12px 14px; border: 0; background: none; text-align: left; color: inherit; font: inherit; font-size: 15px;
-}
-@media (hover: hover) { .rest-dag:hover { background: color-mix(in srgb, var(--vlak-2) 55%, transparent); } }
-.rest-naam { font-weight: 650; }
-.rest-dag.vandaag .rest-naam { color: var(--accent); }
-.rest-dag.verleden .rest-naam { color: var(--inkt-2); font-weight: 600; }
-.rest-tekst {
-  color: var(--inkt-2); overflow-wrap: normal; text-overflow: ellipsis;
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
-}
-.rest-taken { color: var(--inkt-2); font-size: 14px; white-space: nowrap; padding-top: 1px; }
-@media (max-width: 359px) { .rest-dag { grid-template-columns: 92px minmax(0, 1fr) auto; padding: 12px 10px; } }
+.strip-stippen { display: flex; align-items: center; gap: 2px; height: 8px; font-size: 12px; line-height: 8px; font-weight: 700; color: var(--inkt-2); }
+.strip-stippen i { width: 5px; height: 5px; border-radius: 50%; }
+/* De doorlopende weeklijst: een lege dag is één regel, een taak heeft geen lege tijdkolom. */
+.week-doorlopend { margin-top: 0; }
+.week-doorlopend .week-dag { padding: 0 0 6px; }
+.week-doorlopend .week-dag-kop { min-height: 32px; }
+.week-doorlopend .week-dag-naam { width: auto; }
+.week-doorlopend .week-dag-kop h2, .week-doorlopend .week-dag.kort h2 { font-size: 16px; }
+.week-doorlopend .week-dag-kop .dag-knop { gap: 5px; margin: -6px; }
+.week-doorlopend .week-dag-naam, .week-doorlopend .week-dag-nr { font-weight: 700; color: var(--inkt); }
+.week-doorlopend .week-dag.vandaag .week-dag-naam, .week-doorlopend .week-dag.vandaag .week-dag-nr { color: var(--accent); }
+.week-doorlopend .week-dag.verleden .week-dag-naam, .week-doorlopend .week-dag.verleden .week-dag-nr { font-weight: 700; color: var(--inkt-2); }
+.week-doorlopend .week-dag-vandaag { margin-left: 4px; }
+.week-doorlopend .week-dag.kort { display: flex; align-items: center; gap: 5px; height: 32px; padding: 0 2px; }
+.week-doorlopend .week-dag.kort h2 { margin: 0; font-weight: 600; color: var(--inkt-2); }
+.week-doorlopend .week-rij.taak .vink-knop { width: 44px; }
+.week-doorlopend .week-rij.taak .week-inhoud { padding-left: 0; border-left: 0; }
+.week-doorlopend .week-afgerond .afgerond-knop { padding-left: 46px; }
 .icoonknop.stil-plus { border-color: transparent; background: none; color: var(--inkt-3); }
 @media (hover: hover) { .icoonknop.stil-plus:hover { color: var(--accent); background: var(--vlak-2); } }
 .week-lijst { background: none; border: 0; border-radius: 0; overflow: visible; }
@@ -456,7 +449,9 @@ a.rij-knop { text-decoration: none; }   /* Meer → Feedback of hulp: een link d
 .week-rij-titel svg { display: inline-block; vertical-align: -2px; margin-right: 5px; color: var(--inkt-2); }
 .week-rij-titel.bezet { color: var(--inkt-2); font-weight: 500; }
 .week-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; color: var(--inkt-2); font-size: 13px; }
-.week-wie { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.week-wie { display: inline-flex; align-items: center; gap: 5px; min-width: 0; max-width: 100%; white-space: nowrap; }
+/* Een lange naam wordt afgekort en schuift nooit over de titel; "+2" blijft staan. */
+.week-wie-naam { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .week-rij.voorbij .week-rij-titel, .week-rij.voorbij .week-tijd { color: var(--inkt-2); font-weight: 500; }
 .week-rij.voorbij .week-inhoud { border-left-color: color-mix(in srgb, var(--kleur) 40%, transparent); }
 .agenda .rij-titel { overflow-wrap: normal; overflow: hidden; }
@@ -466,17 +461,12 @@ a.rij-knop { text-decoration: none; }   /* Meer → Feedback of hulp: een link d
 
 /* ---------- KG-4: dag, maand, filter, herhaling ---------- */
 .agenda-kop h1 { margin-bottom: 12px; }
-/* Agenda (stap 4b, A6): op iPhone en tablet staat het gezinsfilter achter één knop naast de titel. */
 .agenda-titelrij { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .agenda-titelrij h1 { min-width: 0; }
-.keuze.klein.filter-knop { gap: 6px; min-height: 44px; margin-bottom: 12px; }
-.filter-pijl { transform: rotate(90deg); transition: transform .15s; color: var(--inkt-2); }
-.filter-knop[aria-expanded="true"] .filter-pijl { transform: rotate(-90deg); }
 .agenda-balk { display: flex; flex-direction: column; gap: 10px; }
 .segment.klein { max-width: 320px; }
 .segment.twee { grid-template-columns: repeat(2, 1fr); margin: 12px 0 4px; }
 .segment.klein .segment-knop { min-height: 36px; font-size: 14px; }
-/* Filter: op iPhone en tablet het uitgeklapte paneel onder de knop, alle leden zichtbaar (geen schuiven opzij). */
 .filter-rij { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 2px 0; }
 .filter-rij .keuze.klein { min-height: 40px; }
 .keuze.klein { flex: 0 0 auto; min-height: 34px; padding: 0 12px; font-size: 14px; }
@@ -528,7 +518,7 @@ a.rij-knop { text-decoration: none; }   /* Meer → Feedback of hulp: een link d
 .maand-koppen span { text-align: center; font-size: 12px; font-weight: 700; color: var(--inkt-2); text-transform: uppercase; letter-spacing: .04em; padding-bottom: 6px; }
 .maand-raster { display: flex; flex-direction: column; gap: 4px; }
 .maand-dag { min-width: 0; }
-/* Agenda (stap 1, A5): mobiel geen vakjes, alleen het getal en één neutraal streepje; desktop houdt de vakjes. */
+/* Agenda (stap 1, A5): mobiel geen vakjes, alleen het getal en een balkje per afspraak; desktop houdt de vakjes. */
 .maand-knop {
   width: 100%; min-height: 50px; display: flex; flex-direction: column; align-items: center; gap: 7px;
   padding: 8px 2px 6px; border: 1px solid transparent; border-radius: 12px; background: transparent; color: inherit; font: inherit;
@@ -539,11 +529,23 @@ a.rij-knop { text-decoration: none; }   /* Meer → Feedback of hulp: een link d
 .maand-dag.vandaag .maand-nr { color: var(--accent); font-weight: 800; }
 @media (hover: hover) { .maand-knop:hover { border-color: var(--lijn-sterk); } }
 .maand-nr { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1; }
-.maand-drukte { display: block; height: 3px; width: 0; border-radius: 3px; background: var(--inkt-2); }
-.maand-drukte.n1 { width: 8px; }
-.maand-drukte.n2 { width: 16px; }
-.maand-drukte.n3 { width: 26px; }
 .maand-titels { display: none; }
+@media (max-width: 959px) {
+  .maand { margin-top: 6px; }
+  .maand-koppen, .maand-week { gap: 0; }
+  .maand-raster { gap: 0; }
+  .maand-koppen span { padding-bottom: 2px; text-transform: none; letter-spacing: 0; font-weight: 600; }
+  .maand-knop { position: relative; min-height: 50px; gap: 2px; padding: 2px 4px 4px; }
+  .maand-nr { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; font-size: 16px; }
+  .maand-dag.vandaag .maand-knop { border-color: transparent; box-shadow: none; }
+  .maand-dag.vandaag .maand-nr { box-shadow: inset 0 0 0 1.5px var(--accent); }
+  .maand-dag.gekozen .maand-nr, .maand-dag.verleden.gekozen:not(.vandaag) .maand-nr { background: var(--accent); color: var(--accent-inkt); font-weight: 700; box-shadow: none; }
+  .maand-balkjes { display: flex; flex-direction: column; gap: 2px; width: 100%; max-width: 40px; }
+  .maand-balkjes i { height: 3px; border-radius: 2px; }
+  .maand-dag.buiten .maand-balkjes, .maand-dag.verleden .maand-balkjes { opacity: .55; }
+  .maand-vakantie { position: absolute; left: -1px; right: -1px; bottom: 0; height: 2px; background: color-mix(in srgb, var(--accent) 55%, transparent); }
+  .week.maand-gekozen { margin-top: 8px; border-top: 1px solid var(--lijn); padding-top: 6px; }
+}
 
 /* ---------- Melding ---------- */
 /* Een open venster gaat voor: de melding bedekt geen knoppen. Hij wordt nog wel voorgelezen en komt terug als het venster sluit. */
@@ -601,10 +603,9 @@ body.geen-scroll .melding-plek { opacity: 0; clip-path: inset(50%); }
   .agenda-balk { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 12px 20px; }
   .filter-rij { margin: 0; padding: 2px 0; overflow: visible; flex-wrap: wrap; gap: 6px; }
   .filter-rij .keuze.klein { min-height: 34px; }
-  .dag-weergave { max-width: 680px; }
+  .dag-weergave, .taken-weergave { max-width: 680px; }
   .maand-knop { min-height: 104px; align-items: stretch; padding: 8px; gap: 6px; border-color: var(--lijn); background: var(--vlak); }
   .maand-nr { align-self: flex-start; }
-  .maand-drukte { display: none; }
   .maand-titels { display: flex; flex-direction: column; gap: 2px; min-width: 0; text-align: left; font-size: 12px; line-height: 1.3; }
   .maand-titels span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-left: 6px; border-left: 2px solid var(--kleur); }
   .maand-titels .nog { color: var(--inkt-2); }
@@ -1015,7 +1016,7 @@ body.geen-scroll .melding-plek { opacity: 0; clip-path: inset(50%); }
 .verder .vooruit-wat { display: block; color: var(--inkt-2); }
 .verder .vakantie-kaart { margin-top: 24px; }
 
-/* Agenda: de periode met pijlen en het filter in één rij; de vier weergaven op één regel, met "Vandaag" ernaast. */
+/* Agenda: de periode met pijlen en de weergaveknop in één rij (laptop: de vier weergaven op een eigen regel). */
 .agenda-kop { padding-top: 12px; }
 .agenda-titelrij { align-items: center; gap: 8px; }
 .agenda-titelrij > .week-titel, .agenda-titelrij .week-balk { flex: 1 1 auto; min-width: 0; }
@@ -1024,15 +1025,53 @@ body.geen-scroll .melding-plek { opacity: 0; clip-path: inset(50%); }
 .agenda-titelrij .week-titel span { font-family: var(--font-kop); font-size: 21px; font-weight: 700; letter-spacing: -.015em; line-height: 1.2; }
 .agenda-titelrij .week-titel small { line-height: 1.3; font-size: 13px; }
 .agenda-titelrij .icoonknop { flex: 0 0 auto; width: 44px; height: 44px; }
-.keuze.klein.filter-knop { margin-bottom: 0; min-height: 44px; padding: 0 10px; }
-.filter-stippen { display: inline-flex; }
-.filter-stippen .stip { width: 11px; height: 11px; margin-left: -3px; box-shadow: 0 0 0 2px var(--vlak); }
-.filter-stippen .stip:first-child { margin-left: 0; }
 .agenda-balk { margin-top: 10px; }
 .agenda-weergaven { display: flex; align-items: center; gap: 8px; }
 .segment.klein.vier { grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: none; flex: 1 1 auto; gap: 2px; }
 .segment.klein.vier .segment-knop { min-height: 36px; padding: 0 2px; }
 .keuze.klein.naar-vandaag { min-height: 44px; color: var(--accent); font-weight: 600; }
+
+/* Agenda 2.0 (variant B) op iPhone en tablet: de kop op één regel, het filter met één tik en "Vandaag" binnen duimbereik. */
+.weergave-knop {
+  flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 12px; border: 0;
+  border-radius: 99px; background: var(--vlak-2); color: var(--inkt); font: inherit; font-size: 16px; font-weight: 600;
+}
+.weergave-pijl { transform: rotate(90deg); color: var(--inkt-2); }
+.weergave-keuze { align-items: center; min-height: 56px; }
+.weergave-gekozen { flex: 0 0 auto; color: var(--accent); }
+.vandaag-zwevend {
+  position: fixed; right: 16px; bottom: calc(var(--nav-hoogte) + env(safe-area-inset-bottom) + 12px); z-index: 15;
+  min-height: 44px; padding: 0 16px; border: 1px solid var(--lijn); border-radius: 99px; background: var(--vlak);
+  color: var(--accent); font: inherit; font-weight: 700; box-shadow: var(--schaduw);
+}
+/* De melding ("Ongedaan maken") gaat voor: dan wijkt de knop. */
+body:has(.melding) .vandaag-zwevend { visibility: hidden; }
+@media (max-width: 959px) {
+  .agenda .agenda-kop { padding: 4px 0 0; }
+  .agenda-titelrij .week-balk { gap: 0; }
+  /* Week: de kop met de strip blijft staan. In een laag scherm (telefoon dwars) scrolt hij mee. */
+  .agenda .agenda-kop.met-strip { margin: 0 -16px; padding: 4px 16px 0; background: var(--bg); border-bottom: 1px solid var(--lijn); }
+  .agenda-titelrij .week-titel span, .agenda-titelrij .week-titel small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .agenda-balk { margin-top: 2px; }
+  /* Eén rij, opzij te schuiven bij een groot gezin. Het knopje is 34 px, het tikvlak 44. */
+  .filter-rij { flex-wrap: nowrap; gap: 6px; margin: 0 -16px; padding: 5px 16px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .filter-rij::-webkit-scrollbar { display: none; }
+  .filter-rij .keuze.klein { position: relative; min-height: 34px; padding: 0 11px; }
+  .filter-rij .keuze.klein::after { content: ""; position: absolute; inset: -5px -3px; }
+  /* Hoogstens vier lettergroottes onder de titel: 16, 14 en 12. */
+  .agenda-titelrij .week-titel small, .agenda .week-sub { font-size: 14px; }
+  .agenda .icoonknop.klein { width: 44px; height: 44px; margin: -6px -6px -6px 0; }
+  .agenda .afgerond-knop { min-height: 44px; }
+  .agenda .dag-knop { min-height: 44px; align-items: center; }
+  /* Een taak met een plan of vakantie: naam en label op één eigen regel onder de titel. */
+  .week-rij.taak .week-inhoud:has(.vakantie-label) { flex-wrap: wrap; }
+  .week-rij.taak .week-inhoud:has(.vakantie-label) .week-rij-titel { flex-basis: 100%; }
+  .week-rij.taak .week-inhoud:has(.vakantie-label) .week-sub { flex: 1 1 100%; min-width: 0; max-width: 100%; flex-wrap: nowrap; justify-content: flex-start; padding-top: 0; }
+  .week-rij.taak .week-sub:has(.vakantie-label) .week-wie { flex: 0 1 auto; max-width: 50%; }
+  .week-rij.taak .vakantie-label { display: block; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .week-rij.taak .vakantie-label svg { display: inline-block; vertical-align: -2px; }
+}
+@media (max-width: 959px) and (min-height: 500px) { .agenda .agenda-kop.met-strip { position: sticky; top: 0; z-index: 12; } }
 
 /* Detailvenster: "Alles bewerken" en "Verwijderen" altijd onderaan in beeld, even groot. */
 .detail-tweede { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -1047,7 +1086,6 @@ body.geen-scroll .melding-plek { opacity: 0; clip-path: inset(50%); }
 @media (max-width: 359px) {
   .agenda-titelrij { gap: 4px; }
   .agenda-titelrij .week-titel span { font-size: 19px; }
-  .filter-knop:not(.aan) .filter-pijl { display: none; }
 }
 
 /* ---------- Overzicht (besluit 19): afspraken met de dag erbij, de hele-dagregel en de telregels ---------- */

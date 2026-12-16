@@ -165,12 +165,20 @@ export const PROEF = 'proef';
  * Een export met alleen verzonnen gegevens, uit een LOKALE database met alle migraties. In één transactie die altijd wordt
  * teruggedraaid: eerst alle tabellen leeg (dus niets van wat er lokaal stond gaat mee), dan een paar verzonnen rijen, dan
  * lezen. De instellingentabellen krijgen de standaardwaarden van de migraties. Zonder bestanden.
+ *
+ * eisLeeg (beta-inrichten.mjs, op het nog lege bètaproject zelf): eerst alle tabellen vergrendelen, en weigeren als er ook
+ * maar één rij met gegevens staat. Zo wordt er nooit iets van een gebruiker verwijderd, ook niet binnen de transactie.
  */
-export async function leesProefExport(client) {
+export async function leesProefExport(client, { eisLeeg = false } = {}) {
   await client.query('begin');
   try {
     await client.query('set local session_replication_role = replica');
     await client.query("set local lock_timeout = '10s'");
+    if (eisLeeg) {
+      await client.query(`lock table ${(await tabellen(client)).map(t => `only ${tabelNaam(t.schema, t.tabel)}`).join(', ')} in exclusive mode`);
+      const f = await leegFoutenVanProject(client);
+      if (f.length) throw new Error('het project is niet leeg, er is niets geschreven: ' + f.join('; '));
+    }
     for (const { schema, tabel } of await tabellen(client)) await client.query(`delete from only ${tabelNaam(schema, tabel)}`);
     for (const naam of SEED_TABELLEN) await client.query(`insert into ${tabelNaam(...naam.split('.'))} (id) values (1)`);
     for (const sql of PROEF_RIJEN) await client.query(sql);
@@ -356,6 +364,12 @@ export const ONLINE_DOEL = 'beta';
  * schakelaars; zie het draaiboek. Een test houdt deze lijst gelijk aan de migraties.
  */
 export const SEED_TABELLEN = Object.freeze(['private.instellingen', 'private.k1_grenzen', 'private.k1_verzending', 'private.uitnodigingsmail_grenzen']);
+/**
+ * Bezorgmeldingen van Lettermint over een onbekende mail: alleen bericht-id, uitkomst en tijdstip, hoogstens een dag
+ * bewaard. Staging en de bèta delen één Lettermint-project, dus een melding van staging kan hier op elk moment bijkomen.
+ * Zulke rijen zijn geen gegevens van een gebruiker: ze maken een doel niet "vol" en mogen bij het terugzetten weg.
+ */
+export const VROEGE_MELDINGEN = 'private.uitnodigingsmail_vroege_meldingen';
 
 /** Het projectkenmerk uit DB_URL: directe host db.<kenmerk>.supabase.co (gebruiker postgres) of de pooler-gebruiker postgres.<kenmerk>. Anders null. */
 export function kenmerkUitDbUrl(url) {
@@ -422,6 +436,7 @@ export function doelLeegFouten(tellingen, manifest) {
   for (const naam of namen) {
     const n = tellingen?.[naam];
     if (typeof n !== 'number') f.push(`${naam}: niet geteld in het doel`);
+    else if (naam === VROEGE_MELDINGEN) continue;
     else if (SEED_TABELLEN.includes(naam) ? n > 1 : n > 0) f.push(`${naam}: ${n} rij(en) in het doel; het doel moet leeg zijn`);
   }
   if (tellingen?.['storage.objects'] !== 0) f.push(`storage.objects: ${tellingen?.['storage.objects'] ?? 'niet geteld'} bestand(en) in de bucket ${BUCKET}; die moet leeg zijn`);
@@ -453,6 +468,12 @@ export async function doelTellingen(client, manifest) {
   t['storage.objects'] = (await client.query(`select to_regclass('storage.objects') is not null as er`)).rows[0].er
     ? (await client.query('select count(*)::int as n from storage.objects where bucket_id = $1', [BUCKET])).rows[0].n : 0;
   return t;
+}
+
+/** Staan er nog geen gegevens in dit project? Over alle tabellen die een export zou bevatten. Leeg = in orde. */
+export async function leegFoutenVanProject(client) {
+  const lijst = { tabellen: (await tabellen(client)).map(t => ({ naam: `${t.schema}.${t.tabel}` })) };
+  return doelLeegFouten(await doelTellingen(client, lijst), lijst);
 }
 
 /** Alle controles op het doel (2 en 3): migraties, schemavorm en leeg. Vóór de bevestiging én in de schrijftransactie. */

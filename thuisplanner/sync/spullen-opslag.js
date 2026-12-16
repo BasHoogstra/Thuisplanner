@@ -146,7 +146,8 @@ export function maakSpullenOpslag({ supabase, sync, huishoudenId, nieuweId }) {
         const s = await sync.acties.spulToevoegen(nieuwSpul.id, nieuwSpul.velden);
         // Bij elke fout eerst ophalen: zo kent de app daarna de echte versies (ook van een rij waarvan het antwoord
         // verloren ging), en geeft de volgende poging geen vals conflict.
-        if (!s.ok) { await sync.vernieuw(); return { ok: false, fase: 'spul', opnieuw: true, tekst: s.melding?.tekst ?? MELDING.fout }; }
+        // Intussen verwijderd: het afstemmen hieronder meldt dat (opnieuw: false, dan begint de app met een nieuw spul).
+        if (!s.ok && !s.verwijderd) { await sync.vernieuw(); return { ok: false, fase: 'spul', opnieuw: true, tekst: s.melding?.tekst ?? MELDING.fout }; }
         const sa = await afstemmen('possessions', nieuwSpul.id, nieuwSpul.velden, sync.acties.spulBijwerken, nieuwSpul.versie, nieuwSpul.eigen ?? []);
         if (!sa.ok) { await sync.vernieuw(); return { fase: 'spul', ...sa }; }
       }

@@ -106,6 +106,10 @@ test('weigering: een doel dat niet leeg is (alleen de instellingenrij van de mig
     assert.match(doelLeegFouten({ ...leeg, [naam]: n }, MANIFEST).join(), tekst, `${naam}=${n}`);
   }
   // Zonder auth-tabellen in de export kan de controle niet volledig zijn: geweigerd.
+  // Een bezorgmelding van staging (één gedeeld Lettermint-project) telt niet; niet geteld of een andere tabel wel.
+  const vroeg = 'private.uitnodigingsmail_vroege_meldingen', met = { tabellen: [...MANIFEST.tabellen.filter(t => t.naam !== vroeg), { naam: vroeg }] };
+  assert.deepEqual(doelLeegFouten({ ...leeg, [vroeg]: 3 }, met), []);
+  assert.match(doelLeegFouten({ ...leeg, [vroeg]: undefined }, met).join(), /vroege_meldingen: niet geteld/);
   assert.match(doelLeegFouten(leeg, { tabellen: MANIFEST.tabellen.filter(t => t.naam !== 'auth.users') }).join(), /auth\.users staat niet in de export/);
 });
 
