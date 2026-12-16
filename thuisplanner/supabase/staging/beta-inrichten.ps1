@@ -12,7 +12,7 @@
 #   proces: niet op het scherm, niet in argumenten, niet in een bestand. Aan het eind worden ze gewist, ook bij een fout.
 # - Eerst alleen lezen en tonen wat er verandert; pas na de getypte bevestiging wordt er geschreven.
 # - K1_PEPPER bewaar je in je wachtwoordmanager (nodig voor verwijderen.ps1, later niet meer op te vragen). Je plakt hem een
-#   keer terug als bewijs dat hij bewaard is, voordat er iets online verandert.
+#   keer terug als bewijs dat hij bewaard is, voordat er iets online verandert. Klembord kwijt of verkeerd geplakt: kies K.
 param([Parameter(Mandatory = $true)][string]$Ref, [switch]$Uitvoeren, [switch]$NietLeeg)
 $ErrorActionPreference = 'Stop'
 $hier = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -43,7 +43,28 @@ function Set-KlembordGeheim([string]$waarde) {
 }
 function Clear-Klembord {
   Add-Type -AssemblyName System.Windows.Forms
-  [System.Windows.Forms.Clipboard]::Clear()
+  try { [System.Windows.Forms.Clipboard]::Clear() }
+  catch { Write-Host 'LET OP: het klembord is niet gewist (in gebruik door een ander programma).' -ForegroundColor Yellow }
+}
+# K1_PEPPER laten bewaren en terugplakken. Ging het mis (klembord overschreven, verkeerd geplakt), dan kan dezelfde waarde
+# nog eens naar het klembord, zonder de zes andere waarden opnieuw in te voeren. Alles blijft in het geheugen van dit proces.
+function Confirm-Bewaard([string]$waarde) {
+  foreach ($poging in 1..10) {
+    try {
+      try {
+        Set-KlembordGeheim $waarde
+        Write-Host "`nK1_PEPPER staat op je klembord. Bewaar hem in je wachtwoordmanager als: Thuisplanner beta K1_PEPPER"
+        Write-Host '(staat die naam er al van een eerdere, afgebroken poging, overschrijf hem dan).'
+      } catch { Write-Host 'Het klembord is nu niet te gebruiken. Kies K om het nog eens te proberen.' -ForegroundColor Yellow }
+      $keuze = ([string](Read-Host 'Enter = bewaard, K = zet dezelfde waarde opnieuw op het klembord, S = stoppen')).Trim()
+    } finally { Clear-Klembord }
+    if ($keuze -eq 'S') { Stop-Hier 'gestopt op jouw verzoek. Er is niets gewijzigd.' }
+    if ($keuze -ne '') { continue }
+    try { $terug = Read-Geheim 'Kopieer hem nu uit je wachtwoordmanager en plak hem hier' } finally { Clear-Klembord }
+    if ($terug -ceq $waarde) { return }
+    Write-Host 'Dit is niet dezelfde waarde; hij is dus niet goed bewaard. Er is niets gewijzigd. Probeer het nog eens.' -ForegroundColor Yellow
+  }
+  Stop-Hier 'K1_PEPPER is na tien keer niet goed bewaard. Er is niets gewijzigd.'
 }
 
 try {
@@ -80,14 +101,7 @@ try {
     $bytes = New-Object byte[] 32
     [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
     $env:KG_IN_PEPPER = [Convert]::ToBase64String($bytes)
-    try {
-      Set-KlembordGeheim $env:KG_IN_PEPPER
-      Write-Host 'Er staat nu een nieuwe waarde op je klembord. Bewaar die in je wachtwoordmanager als: Thuisplanner beta K1_PEPPER'
-      Write-Host '(staat die naam er al van een eerdere, afgebroken poging, overschrijf hem dan).'
-      Read-Host 'Bewaard? Druk op Enter; daarna wis ik het klembord' | Out-Null
-    } finally { Clear-Klembord }
-    try { $terug = Read-Geheim 'Kopieer hem nu uit je wachtwoordmanager en plak hem hier' } finally { Clear-Klembord }
-    if ($terug -cne $env:KG_IN_PEPPER) { Stop-Hier 'dit is niet dezelfde waarde; hij is dus niet goed bewaard. Er is niets gewijzigd.' }
+    Confirm-Bewaard $env:KG_IN_PEPPER
     Write-Host 'Goed bewaard.' -ForegroundColor Green
   }
 
@@ -103,7 +117,7 @@ catch {
 }
 finally {
   foreach ($n in $namen) { Remove-Item "Env:$n" -ErrorAction SilentlyContinue }
-  Remove-Variable bytes, terug -ErrorAction SilentlyContinue
+  Remove-Variable bytes -ErrorAction SilentlyContinue
   Write-Host "`nAlle ingevoerde waarden gewist uit dit proces." -ForegroundColor Green
 }
 exit $script:uitkomst

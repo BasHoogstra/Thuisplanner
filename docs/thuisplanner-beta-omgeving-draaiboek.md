@@ -205,7 +205,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\thuisplanner\supabase\stag
 - **Invoer (zes waarden, de geheime verborgen):** tijdelijk Supabase-token, databasewachtwoord, Turnstile-sitekey en
   -geheim, Lettermint-token en webhookgeheim. De overige geheimen maakt het script zelf.
 - **`K1_PEPPER`** komt eenmalig op het klembord. Bewaar hem in de wachtwoordmanager: `verwijderen.ps1` heeft hem nodig en
-  hij is later niet op te vragen. Het script laat hem terugplakken voordat het iets schrijft.
+  hij is later niet op te vragen. Het script laat hem terugplakken voordat het iets schrijft. Ging het kopiëren of plakken mis,
+  kies dan `K`: dezelfde waarde komt opnieuw op het klembord, zonder de andere waarden opnieuw in te voeren.
 - **Volgorde:** Vault, de elf geheimen, inloginstellingen met hook en captcha, de functies met de nieuwe geheimen (zonder
   mail), nacontrole, proefverhuizing (teruggedraaid), scheiding met tegenproef, en de controle dat het project leeg is.
 - **Stopt het halverwege,** dan meldt het wat wel en niet is gedaan. Opnieuw draaien mag: `K1_PEPPER`, `K1_SLEUTEL` en

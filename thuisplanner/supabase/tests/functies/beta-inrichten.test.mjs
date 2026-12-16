@@ -277,3 +277,35 @@ test('het script: elk geheim verborgen gevraagd, niets in argumenten of bestande
   for (const m of s.matchAll(/\$env:(\w+) =/g)) assert.match(s.split('\n').find(r => r.startsWith('$namen')), new RegExp(`'${m[1]}'`), m[1]);
   assert.ok(/^[\x00-\x7F]*$/.test(s), 'alleen ASCII (Windows PowerShell 5.1 zonder BOM)');
 });
+
+const PWSH = ['pwsh', 'powershell'].find(p => spawnSync(p, ['-NoProfile', '-Command', 'exit 0']).status === 0);
+test('K1_PEPPER bewaren: dezelfde waarde opnieuw kopieren, verkeerd plakken en stoppen', { skip: PWSH ? false : 'geen PowerShell' }, () => {
+  const pad = path.join(HIER, '../../staging/beta-inrichten.ps1').replace(/'/g, "''");
+  // De echte functie uit het script, met nagebootste vragen en een nagebootst klembord. Geeft de uitkomst en het klembord.
+  const speel = (keuzes, plakken, stuk = 0) => {
+    const lijst = x => `[Collections.Queue]@(${x.map(w => `'${w}'`).join(',')})`;
+    const r = spawnSync(PWSH, ['-NoProfile', '-NonInteractive', '-Command', `$ErrorActionPreference = 'Stop'
+      $ast = [Management.Automation.Language.Parser]::ParseFile('${pad}', [ref]$null, [ref]$null)
+      $f = $ast.Find({ param($a) $a -is [Management.Automation.Language.FunctionDefinitionAst] -and $a.Name -eq 'Confirm-Bewaard' }, $true)
+      . ([scriptblock]::Create($f.Extent.Text))
+      $script:keuzes = ${lijst(keuzes)}; $script:plakken = ${lijst(plakken)}; $script:log = @(); $script:stuk = ${stuk}
+      function Set-KlembordGeheim($w) { if ($script:stuk-- -gt 0) { throw 'bezet' }; $script:log += "zet:$w" }
+      function Clear-Klembord { $script:log += 'wis' }
+      function Read-Host { if (-not $script:keuzes.Count) { throw 'te veel vragen' }; $script:keuzes.Dequeue() }
+      function Read-Geheim { if (-not $script:plakken.Count) { throw 'te veel vragen' }; $script:plakken.Dequeue() }
+      function Stop-Hier($reden) { throw "GESTOPT $reden" }
+      $uit = try { Confirm-Bewaard 'WaardeA'; 'goed' } catch { "$_" }
+      'RESULTAAT ' + (@($uit) -join '/') + ' | ' + ($script:log -join ',')`], { encoding: 'utf8' });
+    const regels = r.stdout.split(/\r?\n/);
+    const uit = regels.find(x => x.startsWith('RESULTAAT '));
+    assert.ok(uit, r.stdout + r.stderr);
+    assert.ok(!regels.filter(x => x !== uit).join('\n').includes('WaardeA'), 'de waarde staat op het scherm');
+    return uit.slice('RESULTAAT '.length).split(' | ');
+  };
+  assert.deepEqual(speel([''], ['WaardeA']), ['goed', 'zet:WaardeA,wis,wis']);
+  assert.deepEqual(speel(['K', 'k', ''], ['WaardeA']), ['goed', 'zet:WaardeA,wis,zet:WaardeA,wis,zet:WaardeA,wis,wis'], 'K geeft dezelfde waarde');
+  assert.deepEqual(speel(['', ''], ['iets anders', 'WaardeA'])[0], 'goed', 'verkeerd plakken stopt niet meer');
+  assert.match(speel(['', 'S'], ['waardea'])[0], /^GESTOPT gestopt op jouw verzoek/, 'hoofdletters tellen');
+  assert.equal(speel(['K', ''], ['WaardeA'], 1)[0], 'goed', 'een bezet klembord is te herhalen');
+  assert.match(speel(Array(10).fill(''), Array(10).fill(''))[0], /^GESTOPT .*na tien keer/);
+});
