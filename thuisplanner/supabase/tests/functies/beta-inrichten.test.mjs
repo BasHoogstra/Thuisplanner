@@ -258,13 +258,15 @@ test('restanten: alleen als elk account en elk huishouden van de scheidingsproef
 });
 
 test('restanten opruimen: pas definitief als het project daarna leeg is, anders alles terug', async () => {
+  let testers = null;
   const speelOp = async (over, opties, stuk) => {
     const sql = [];
-    const db = { query: async s => { sql.push(s); if (stuk && /auth\.users/.test(s)) throw new Error('stuk'); return { rows: [] }; } };
-    const uit = await ruimRestantenOp(db, { accounts: ['u'], huishoudens: ['h'] }, async () => over, opties).catch(e => e.message);
+    const db = { query: async (s, p) => { sql.push(s); if (/private\.testers/.test(s)) testers = p[0]; if (stuk && /auth\.users/.test(s)) throw new Error('stuk'); return { rows: [] }; } };
+    const uit = await ruimRestantenOp(db, { runs: ['21f51f4e84'], accounts: ['u'], huishoudens: ['h'] }, async () => over, opties).catch(e => e.message);
     return [uit, sql[0], sql.at(-1)];
   };
   assert.deepEqual(await speelOp([], { definitief: true }), [[], 'begin', 'commit']);
+  assert.deepEqual(testers, ['a1', 'a2', 'b1', 'b2'].map(n => `scheiding-${n}-21f51f4e84@test.invalid`), 'ook de testpoort, alleen van deze run');
   assert.deepEqual(await speelOp([]), [[], 'begin', 'rollback'], 'zonder definitief altijd terug');
   assert.deepEqual(await speelOp(['x'], { definitief: true }), [['x'], 'begin', 'rollback']);
   assert.deepEqual(await speelOp([], { definitief: true }, true), ['stuk', 'begin', 'rollback']);

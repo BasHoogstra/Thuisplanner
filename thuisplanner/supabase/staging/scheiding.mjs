@@ -243,6 +243,9 @@ export async function ruimRestantenOp(db, restanten, leeg, { definitief = false 
   try {
     await db.query('delete from public.households where id = any($1::uuid[])', [restanten.huishoudens]);
     await db.query('delete from auth.users where id = any($1::uuid[])', [restanten.accounts]);
+    // De testpoort heeft geen koppeling met accounts: de regels van precies deze runs apart.
+    await db.query('delete from private.testers where email = any($1::text[])',
+      [restanten.runs.flatMap(run => ['a1', 'a2', 'b1', 'b2'].map(n => `scheiding-${n}-${run}@test.invalid`))]);
     await db.query('set constraints all immediate');
     over = await leeg(db);
   } finally { await db.query(definitief && !over.length ? 'commit' : 'rollback'); }
