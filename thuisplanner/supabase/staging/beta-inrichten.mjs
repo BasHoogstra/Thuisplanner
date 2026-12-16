@@ -27,7 +27,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { herstelExport, leegFoutenVanProject, leesProefExport, onlineDoelControle, PROEF, schrijfExport } from './export.mjs';
 import { FUNCTIES, kenmerkFouten, lijstFouten } from './functies.mjs';
-import { leesRestanten, ruimRestantenOp } from './scheiding.mjs';
+import { leesRestanten, ruimRestantenOp, wisBestanden } from './scheiding.mjs';
 import { leesOmgevingen, repoVersies, supabaseRoots, verbindingFouten } from './verbinding-controle.mjs';
 
 const HIER = path.dirname(fileURLToPath(import.meta.url));
@@ -377,7 +377,8 @@ export async function uitvoeren(ctx) {
   const alsLeeg = doe => (plan.isLeeg ? doe : null);
   const stappen = [
     ...(plan.restanten ? [['verzonnen testgegevens van de vorige poging opruimen', async () => {
-      const over = await ctx.ruimOp(ctx.db, plan.restanten, ctx.leeg, { definitief: true });
+      const over = await ctx.ruimOp(ctx.db, plan.restanten, ctx.leeg, { definitief: true,
+        wis: paden => wisBestanden(paden, { url: `https://${ref}.supabase.co`, sleutel: plan.beheer, haal: ctx.haal }) });
       if (over.length) throw new Stop('er is niets opgeruimd, want er staat nog iets anders: ' + over.join('; '));
     }]] : []),
     ['Vault (wachtrij)', () => zetVault(ctx.db, { [VAULT.url]: functieUrl(ref, 'stuur-uitnodiging'), [VAULT.geheim]: g.WACHTRIJ_GEHEIM })],

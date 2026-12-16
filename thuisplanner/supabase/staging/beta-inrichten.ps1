@@ -88,13 +88,12 @@ function Read-Waarde([int]$nummer) {
 function Read-Herstel([string]$melding, [string]$reden) {
   Write-Host "`n$melding" -ForegroundColor Yellow
   Write-Host '1 Supabase-token, 2 databasewachtwoord, 3 sitekey, 4 geheime Turnstile-sleutel, 5 Lettermint-token, 6 webhookgeheim'
-  foreach ($poging in 1..10) {
+  while ($true) {   # wacht zo lang als nodig: stoppen wist alle waarden, dus alleen met S
     $keuze = Read-Tekst 'Typ 1 t/m 6 = die waarde opnieuw invoeren, C = opnieuw controleren, S = stoppen'
-    if ($keuze -eq 'S') { break }
+    if ($keuze -eq 'S') { Stop-Hier $reden }
     if ($keuze -eq 'C') { return }
     if ($keuze -match '^[1-6]$') { Read-Waarde ([int]$keuze); Write-Host 'Nog een waarde? Typ het nummer. Anders: C.' }
   }
-  Stop-Hier $reden
 }
 # K1_PEPPER laten bewaren en terugplakken. Ging het mis (klembord overschreven, verkeerd geplakt), dan kan dezelfde waarde
 # nog eens naar het klembord, zonder de zes andere waarden opnieuw in te voeren. Alles blijft in het geheugen van dit proces.

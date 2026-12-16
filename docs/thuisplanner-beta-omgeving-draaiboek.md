@@ -220,6 +220,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\thuisplanner\supabase\stag
 - **Breekt de scheidingsproef af,** dan kunnen verzonnen accounts en huishoudens achterblijven. De volgende controle vooraf
   herkent ze en ruimt ze na de getypte bevestiging op. Dat gebeurt alleen als élk account en huishouden van de proef is en het
   project daarna helemaal leeg is; anders blijft alles staan. De beheersleutel heeft op de bèta geen tabelrechten; dat hoort zo.
+- **Alleen de laatste stappen over?** `beta-herstel.ps1 -Ref <kenmerk>` vraagt twee geheimen (Supabase-token en databasewachtwoord).
+  Het controleert dat de eerdere stappen goed staan, ruimt na de bevestiging `herstel beta <kenmerk>` de verzonnen testgegevens op
+  en draait de scheiding, de tegenproef en de leegcontrole. Het wijzigt geen geheim, instelling of recht. Ctrl+C sluit het niet.
 - **Staan er al testaccounts?** Gebruik `-NietLeeg`; de proefverhuizing en de leegcontrole vervallen dan.
 - `LETTERMINT_IDEMPOTENT_BEWEZEN` wordt niet gezet (pas na de bewezen proefmail).
 

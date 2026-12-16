@@ -222,22 +222,38 @@ const RESTANT_ACCOUNT = /^scheiding-(?:a1|a2|b1|b2)-([0-9a-f]{10})@test\.invalid
 const RESTANT_HUISHOUDEN = /^Scheiding [AB] ([0-9a-f]{10})$/;
 
 /**
- * Staan er in dit project alleen accounts en huishoudens van dit script? Dan { runs, accounts, huishoudens } met hun id's.
- * Eén onbekend account of huishouden, of niets: null. test.invalid bestaat niet, dus het zijn nooit echte mensen.
+ * Staan er in dit project alleen accounts, huishoudens, testpoortregels en bestanden van dit script? Dan { runs, accounts,
+ * huishoudens, bestanden }. Eén onbekende, of helemaal niets: null. test.invalid bestaat niet, dus het zijn nooit echte mensen.
  */
 export async function leesRestanten(db) {
   const accounts = (await db.query('select id, email from auth.users')).rows;
   const huishoudens = (await db.query('select id, name from public.households')).rows;
-  const runs = [...accounts.map(a => RESTANT_ACCOUNT.exec(a.email ?? '')?.[1]), ...huishoudens.map(h => RESTANT_HUISHOUDEN.exec(h.name ?? '')?.[1])];
+  const testers = (await db.query('select email from private.testers')).rows;
+  const bestanden = (await db.query('select name from storage.objects where bucket_id = $1', [BUCKET])).rows.map(b => b.name);
+  const runs = [...[...accounts, ...testers].map(a => RESTANT_ACCOUNT.exec(a.email ?? '')?.[1]), ...huishoudens.map(h => RESTANT_HUISHOUDEN.exec(h.name ?? '')?.[1])];
   if (!runs.length || runs.includes(undefined)) return null;
-  return { runs: [...new Set(runs)], accounts: accounts.map(a => a.id), huishoudens: huishoudens.map(h => h.id) };
+  if (bestanden.some(b => !huishoudens.some(h => b.startsWith(`${h.id}/`)))) return null;
+  return { runs: [...new Set(runs)], accounts: accounts.map(a => a.id), huishoudens: huishoudens.map(h => h.id), bestanden };
+}
+
+/** Wist precies deze bestanden via de opslag, met de beheersleutel. */
+export async function wisBestanden(paden, { url, sleutel, haal = fetch }) {
+  const r = await haal(`${url}/storage/v1/object/${BUCKET}`, { method: 'DELETE', redirect: 'error', signal: AbortSignal.timeout(30000),
+    headers: { apikey: sleutel, Authorization: `Bearer ${sleutel}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ prefixes: paden }) });
+  if (!r.ok) throw new Error(`de testbestanden konden niet worden gewist (status ${r.status})`);
 }
 
 /**
  * Ruimt precies die restanten op, in één transactie. Daarna moet het project volgens `leeg` helemaal leeg zijn; anders wordt
  * alles teruggedraaid. Met definitief = false wordt het altijd teruggedraaid (de proef vooraf). Geeft wat er nog zou staan.
+ * Bestanden kunnen alleen via de opslag zelf weg (`wis`), niet in een transactie: pas als de proef laat zien dat de rest klopt.
  */
-export async function ruimRestantenOp(db, restanten, leeg, { definitief = false } = {}) {
+export async function ruimRestantenOp(db, restanten, leeg, { definitief = false, wis } = {}) {
+  if (definitief && restanten.bestanden.length) {
+    const proef = await ruimRestantenOp(db, restanten, leeg);
+    if (proef.length) return proef;
+    await wis(restanten.bestanden);
+  }
   let over = ['niet afgemaakt'];
   await db.query('begin');
   try {
@@ -248,6 +264,8 @@ export async function ruimRestantenOp(db, restanten, leeg, { definitief = false 
       [restanten.runs.flatMap(run => ['a1', 'a2', 'b1', 'b2'].map(n => `scheiding-${n}-${run}@test.invalid`))]);
     await db.query('set constraints all immediate');
     over = await leeg(db);
+    // In de proef staan de herkende bestanden er nog; leesRestanten keurde elk bestand in de bucket al.
+    if (!definitief && restanten.bestanden.length) over = over.filter(x => !x.startsWith('storage.objects:'));
   } finally { await db.query(definitief && !over.length ? 'commit' : 'rollback'); }
   return over;
 }

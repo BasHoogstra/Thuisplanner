@@ -249,20 +249,25 @@ test('restanten van een afgebroken scheidingsproef: vooraf alleen bewezen, na de
 });
 
 test('restanten: alleen als elk account en elk huishouden van de scheidingsproef is', async () => {
-  const db = (mails, namen) => ({ query: async sql => ({ rows: /auth\.users/.test(sql) ? mails.map((email, i) => ({ id: 'u' + i, email })) : namen.map((name, i) => ({ id: 'h' + i, name })) }) });
+  const db = (mails, namen, testers = [], bestanden = []) => ({ query: async sql => ({ rows: /private\.testers/.test(sql) ? testers.map(email => ({ email }))
+    : /storage\.objects/.test(sql) ? bestanden.map(name => ({ name })) : /auth\.users/.test(sql) ? mails.map((email, i) => ({ id: 'u' + i, email })) : namen.map((name, i) => ({ id: 'h' + i, name })) }) });
   const m = 'scheiding-a1-21f51f4e84@test.invalid', n = 'Scheiding A 21f51f4e84';
-  assert.deepEqual(await leesRestanten(db([m], [n])), { runs: ['21f51f4e84'], accounts: ['u0'], huishoudens: ['h0'] });
+  assert.deepEqual(await leesRestanten(db([m], [n])), { runs: ['21f51f4e84'], accounts: ['u0'], huishoudens: ['h0'], bestanden: [] });
+  assert.deepEqual((await leesRestanten(db([], [], [m]))).runs, ['21f51f4e84'], 'alleen een achtergebleven testpoortregel');
+  assert.deepEqual((await leesRestanten(db([m], [n], [], ['h0/x/origineel']))).bestanden, ['h0/x/origineel']);
+  assert.equal(await leesRestanten(db([m], [n], ['iemand@voorbeeld.nl'])), null);
+  assert.equal(await leesRestanten(db([m], [n], [], ['h0/x/origineel', 'ander/x/origineel'])), null, 'een bestand van een ander huishouden');
   for (const [a, h] of [[[], []], [[m, 'iemand@voorbeeld.nl'], [n]], [[m], [n, 'Ons gezin']], [[m, null], [n]], [['x' + m], []], [[m + '.nl'], []], [[m], [n + ' '], []]]) {
     assert.equal(await leesRestanten(db(a, h)), null, JSON.stringify([a, h]));
   }
 });
 
 test('restanten opruimen: pas definitief als het project daarna leeg is, anders alles terug', async () => {
-  let testers = null;
+  let testers = null, bestanden = [];
   const speelOp = async (over, opties, stuk) => {
     const sql = [];
     const db = { query: async (s, p) => { sql.push(s); if (/private\.testers/.test(s)) testers = p[0]; if (stuk && /auth\.users/.test(s)) throw new Error('stuk'); return { rows: [] }; } };
-    const uit = await ruimRestantenOp(db, { runs: ['21f51f4e84'], accounts: ['u'], huishoudens: ['h'] }, async () => over, opties).catch(e => e.message);
+    const uit = await ruimRestantenOp(db, { runs: ['21f51f4e84'], accounts: ['u'], huishoudens: ['h'], bestanden }, async () => (typeof over === 'function' ? over() : over), opties).catch(e => e.message);
     return [uit, sql[0], sql.at(-1)];
   };
   assert.deepEqual(await speelOp([], { definitief: true }), [[], 'begin', 'commit']);
@@ -270,6 +275,17 @@ test('restanten opruimen: pas definitief als het project daarna leeg is, anders 
   assert.deepEqual(await speelOp([]), [[], 'begin', 'rollback'], 'zonder definitief altijd terug');
   assert.deepEqual(await speelOp(['x'], { definitief: true }), [['x'], 'begin', 'rollback']);
   assert.deepEqual(await speelOp([], { definitief: true }, true), ['stuk', 'begin', 'rollback']);
+  // Met bestanden: eerst de proef, dan pas de bestanden, dan definitief.
+  bestanden = ['h/x/origineel'];
+  let gewist = [];
+  const wis = async p => { gewist = p; };
+  const opslag = () => (gewist.length ? [] : ['storage.objects: 1 bestand(en)']);
+  assert.deepEqual((await speelOp(opslag))[0], [], 'de proef rekent de herkende bestanden niet mee');
+  assert.deepEqual(gewist, []);
+  assert.deepEqual((await speelOp(() => ['public.tasks: 1', ...opslag()], { definitief: true, wis }))[0], ['public.tasks: 1']);
+  assert.deepEqual(gewist, [], 'staat er iets anders, dan gaat er ook geen bestand weg');
+  assert.deepEqual(await speelOp(opslag, { definitief: true, wis }), [[], 'begin', 'commit']);
+  assert.deepEqual(gewist, bestanden);
 });
 
 test('het scheidingsscript leest en wijzigt geen tabellen met de beheersleutel', () => {
@@ -414,6 +430,7 @@ test('na een mislukte controle: één waarde opnieuw, de andere blijven staan', 
   const herstel = 'Read-Herstel "melding" "gestopt, niets gewijzigd"; "$env:KG_IN_TOKEN+$env:KG_IN_WEBHOOK"';
   assert.deepEqual(speel(herstel, ['1', 'C'], ['nieuw']).slice(0, 2), ['nieuw+oud/goed', 'vraag:1/6']);
   assert.equal(speel(herstel, ['9', '6', 'c'], ['nieuw'])[0], 'oud+nieuw/goed');
+  assert.equal(speel(herstel, [...Array(12).fill('x'), 'C'])[0], 'oud+oud/goed', 'veel andere antwoorden sluiten het script niet');
   assert.match(speel(herstel, ['S'])[0], /^GESTOPT .*niets gewijzigd/);
 });
 
