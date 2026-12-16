@@ -10,7 +10,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { ALLE_GEHEIMEN, authVerschil, controleerRechten, functieUrl, invoerFouten, leesInvoer, maakApi, maakPlan, maakUit, nieuweWaarde, RECHTEN, Stop, uitvoeren, zetVault } from '../../staging/beta-inrichten.mjs';
 import { FUNCTIES } from '../../staging/functies.mjs';
-import { leesRestanten, ruimRestantenOp } from '../../staging/scheiding.mjs';
+import { kanaalGeweigerd, openKanaal, leesRestanten, ruimRestantenOp } from '../../staging/scheiding.mjs';
 
 const HIER = path.dirname(fileURLToPath(import.meta.url));
 const O = JSON.parse(readFileSync(path.join(HIER, '../../../omgevingen.json'), 'utf8'));
@@ -439,4 +439,24 @@ test('de bevestiging: een typefout mag over, zonder de precieze tekst wordt er n
   assert.equal(speel(bevestig, ['Inrichten beta x', '', 'inrichten beta x'])[0], 'goed');
   assert.match(speel(bevestig, ['S'])[0], /^GESTOPT geen bevestiging/);
   assert.match(speel(bevestig, Array(5).fill('ja'))[0], /^GESTOPT geen bevestiging/);
+});
+
+test('scheiding: een opstartend Realtime mag opnieuw, een weigering telt meteen en een storing is geen bewijs', async () => {
+  const fout = m => ['CHANNEL_ERROR', new Error(m)];
+  const weigering = fout('Unauthorized: You do not have permissions to read from this Channel topic: household:x:0');
+  const partitie = fout('MissingPartition: Realtime was unable to find the expected messages partition');
+  const speel = async (antwoorden, o) => {
+    let n = 0, weg = 0;
+    const r = await openKanaal(() => ({ subscribe: cb => cb(...antwoorden[Math.min(n++, antwoorden.length - 1)]) }), async () => { weg++; }, { pauze: 0, ...o });
+    return [r, n, weg];
+  };
+  let [r, n, weg] = await speel([partitie, fout('InitializingProjectConnection: Connecting to the project database'), ['TIMED_OUT'], ['SUBSCRIBED']]);
+  assert.deepEqual([r.status, n, weg], ['SUBSCRIBED', 4, 3]);
+  [r, n] = await speel([weigering, ['SUBSCRIBED']]);
+  assert.deepEqual([r.status, n, kanaalGeweigerd(r)], ['CHANNEL_ERROR', 1, true], 'een weigering wordt nooit opnieuw geprobeerd');
+  [r, n] = await speel([fout('iets anders'), ['SUBSCRIBED']]);
+  assert.deepEqual([r.status, n, kanaalGeweigerd(r)], ['CHANNEL_ERROR', 1, false]);
+  [r, n] = await speel([partitie], { ms: 0 });
+  assert.deepEqual([r.status, n, kanaalGeweigerd(r)], ['CHANNEL_ERROR', 1, false], 'blijft het zo, dan faalt de controle');
+  for (const s of ['SUBSCRIBED', 'TIMED_OUT', 'GEEN_ANTWOORD', 'CLOSED']) assert.equal(kanaalGeweigerd({ status: s }), false);
 });

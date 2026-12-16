@@ -203,6 +203,31 @@ function abonneer(kanaal, ms = 10000) {
   });
 }
 
+/** De reden die Realtime bij een geweigerd kanaal gaf, voor de uitvoer. */
+export const kanaalReden = r => `status ${r.status}${r.err ? ` (${String(r.err?.message ?? r.err).slice(0, 160)})` : ''}`;
+
+/**
+ * Realtime meldt zijn databaseverbinding al als beschikbaar vóór zijn dagtabellen (partities van realtime.messages) er zijn.
+ * Het allereerste privékanaal van een nieuw project krijgt dan CHANNEL_ERROR met MissingPartition: geen oordeel over toegang.
+ * Alleen zo'n opstartmelding (of geen antwoord) mag opnieuw. Elke andere reden, zoals Unauthorized, telt meteen.
+ */
+export const realtimeStartNog = r => ['GEEN_ANTWOORD', 'TIMED_OUT'].includes(r.status)
+  || (r.status === 'CHANNEL_ERROR' && /MissingPartition|expected messages partition|InitializingProjectConnection|initializing the project connection|connecting to the project database/i.test(String(r.err?.message ?? r.err ?? '')));
+/** Alleen een uitdrukkelijke weigering op rechten bewijst dat een kanaal dicht is; een storing bewijst niets. */
+export const kanaalGeweigerd = r => r.status === 'CHANNEL_ERROR' && /Unauthorized|do not have permissions/i.test(String(r.err?.message ?? r.err ?? ''));
+
+/** Opent een kanaal; zolang Realtime nog opstart opnieuw, hoogstens `ms` lang. `maak` geeft elke keer een nieuw kanaal. */
+export async function openKanaal(maak, weg, { ms = 60000, pauze = 2000, wachtOp = 20000, meld = () => {} } = {}) {
+  for (const tot = Date.now() + ms; ;) {
+    const kanaal = maak();
+    const r = await abonneer(kanaal, wachtOp);
+    if (!realtimeStartNog(r) || Date.now() >= tot) return { ...r, kanaal };
+    meld(`Realtime start nog op: ${kanaalReden(r)}; opnieuw`);
+    await weg(kanaal);
+    await new Promise(k => setTimeout(k, pauze));
+  }
+}
+
 // De tabellen (en views) met huishoudgegevens: [naam, idkolom, kolom om te wijzigen of null].
 const TABELLEN = [
   ['households', 'id', 'name'], ['household_members', 'id', 'display_name'], ['household_invites', 'id', null],
@@ -594,10 +619,13 @@ async function hoofd() {
       // Eerst het eigen kanaal: open, en aantoonbaar live (seintjes van de eigen database komen aan). Pas daarna het
       // kanaal van B, zodat een trage start van Realtime geen time-out geeft die niets bewijst.
       const ontvangen = [];
-      const ka = c.channel(kanaalA, { config: { private: true } }).on('broadcast', { event: 'wijziging' }, m => ontvangen.push(m.payload));
-      kanalen.push([c, ka]);
-      const ra = await abonneer(ka);
-      controle('realtime: het eigen kanaal gaat open (tegencontrole)', ra.status === 'SUBSCRIBED', `status ${ra.status}`);
+      const open = async (naam, luister) => {
+        const r = await openKanaal(() => luister(c.channel(naam, { config: { private: true } })), k => c.removeChannel(k), { meld: m => console.log(m) });
+        kanalen.push([c, r.kanaal]);
+        return r;
+      };
+      const ra = await open(kanaalA, k => k.on('broadcast', { event: 'wijziging' }, m => ontvangen.push(m.payload)));
+      controle('realtime: het eigen kanaal gaat open (tegencontrole)', ra.status === 'SUBSCRIBED', kanaalReden(ra));
       let live = false;
       if (ra.status === 'SUBSCRIBED') {
         // Realtime bouwt de stroom pas op bij het eerste privékanaal: tot 2 minuten proeven tot 3 seintjes op rij aankomen.
@@ -612,14 +640,9 @@ async function hoofd() {
         live = ontvangen.length > 0;
       }
       controle('realtime: het eigen kanaal ontvangt seintjes (tegencontrole)', live, 'geen seintjes: de realtimecontroles meten niets');
-      // Het kanaal van B: alleen een expliciete weigering telt (een time-out bewijst niets; dan nog eens proberen).
-      let rb = { status: 'NIET_GEPROBEERD' };
-      for (let i = 0; i < 3 && !['CHANNEL_ERROR', 'SUBSCRIBED'].includes(rb.status); i++) {
-        const kb = c.channel(kanaalB, { config: { private: true } });
-        kanalen.push([c, kb]);
-        rb = await abonneer(kb, 20000);
-      }
-      controle('realtime: het kanaal van B gaat voor A niet open', rb.status === 'CHANNEL_ERROR', `status ${rb.status}`);
+      // Het kanaal van B: alleen een weigering op rechten telt; een storing of time-out bewijst niets.
+      const rb = await open(kanaalB, k => k);
+      controle('realtime: het kanaal van B gaat voor A niet open', kanaalGeweigerd(rb), kanaalReden(rb));
       if (live) {
         await wacht(1500);
         ontvangen.length = 0;
