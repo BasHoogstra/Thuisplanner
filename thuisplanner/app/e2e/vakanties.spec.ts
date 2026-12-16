@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 // F8 Vakanties (V1.3) in de demo, op 360 px, 390 px en desktop (de projecten), plus 320 px: het overzicht, de
 // vakantiepagina, de persoonskeuze op smalle schermen, inpakken (ook vegen), en de koppelingen met Vandaag, Agenda en
@@ -16,21 +16,30 @@ async function naarVakantie(p: Page, naam: string) {
   await p.getByRole('button', { name: new RegExp(`^${naam},`) }).click();
   await expect(p.getByRole('heading', { level: 1, name: naam })).toBeVisible();
 }
-/** De persoonskeuze: alle groepen zichtbaar binnen het scherm (geen schuiven), elke knop minstens 44 px hoog. */
+/**
+ * De persoonskeuze (U4): op de telefoon één rij die zelf schuift, met de gekozen knop helemaal in beeld; op desktop alles in
+ * beeld. Elke knop minstens 44 px hoog. Dat de pagina zelf niet schuift, controleert geenHorizontaleScroll.
+ */
 async function persoonskeuzeGoed(p: Page, aantal = 6) {
   const groep = p.getByRole('radiogroup', { name: 'Paklijst van' });
   const knoppen = groep.getByRole('radio');
   await expect(knoppen).toHaveCount(aantal);   // vier leden, Gezamenlijk en de extra lijst Oma (demo)
   const breedte = p.viewportSize()!.width;
+  const telefoon = breedte < 960;
+  const inBeeld = async (b: Locator, wat: string) => {
+    const box = (await b.boundingBox())!;
+    expect(box.x, `${wat} links buiten beeld`).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width, `${wat} rechts buiten beeld`).toBeLessThanOrEqual(breedte);
+  };
+  const regels = new Set<number>();
   for (const b of await knoppen.all()) {
-    await expect(b).toBeVisible();
     const box = (await b.boundingBox())!;
     expect(box.height, 'knop lager dan 44 px').toBeGreaterThanOrEqual(44);
-    expect(box.x, 'knop links buiten beeld').toBeGreaterThanOrEqual(0);
-    expect(box.x + box.width, 'knop rechts buiten beeld').toBeLessThanOrEqual(breedte);
+    regels.add(Math.round(box.y));
+    if (!telefoon) await inBeeld(b, 'knop');
   }
-  const overloop = await groep.evaluate(e => e.scrollWidth > e.clientWidth);
-  expect(overloop, 'persoonskeuze schuift horizontaal').toBe(false);
+  if (telefoon) expect(regels.size, 'persoonskeuze staat niet op één rij').toBe(1);
+  await inBeeld(groep.getByRole('radio', { checked: true }), 'gekozen knop');
 }
 
 test.beforeEach(async ({ page }) => {
@@ -71,6 +80,31 @@ test('persoonskeuze: alle personen zichtbaar en makkelijk te raken (en op 320 px
     await page.emulateMedia({ colorScheme: 'dark' });
     await persoonskeuzeGoed(page);
   }
+});
+
+test('U4: in de laatste week opent de kaart op het Overzicht Inpakken, daarvoor niet', async ({ page }) => {
+  const viaKaart = async (deel: string) => {
+    await page.getByRole('navigation', { name: 'Hoofdnavigatie' }).getByRole('link', { name: 'Overzicht' }).click();
+    await page.getByRole('region', { name: 'Vakantie', exact: true }).getByRole('button').click();
+    await expect(page.getByRole('tab', { name: deel })).toHaveAttribute('aria-selected', 'true');
+  };
+  await page.goto(START);
+  await viaKaart('Regelen');   // nog negen dagen
+  // De demo schuift mee met de klok, dus het vertrek zelf naar over zeven dagen.
+  await page.getByRole('button', { name: 'Frankrijk aanpassen' }).click();
+  const v = page.getByRole('dialog', { name: 'Vakantie aanpassen' });
+  await v.locator('input[type="date"]').first().fill('2026-10-28');
+  await v.getByRole('button', { name: 'Opslaan' }).click();
+  await viaKaart('Inpakken');
+});
+
+test('U4: de laatste persoon in de rij is te bereiken en staat na kiezen helemaal in beeld', async ({ page }) => {
+  await page.goto(START + '#/vakanties/v-frankrijk');
+  await page.getByRole('tab', { name: 'Inpakken' }).click();
+  await page.getByRole('radio', { name: /^Oma,/ }).click();
+  await expect(page.getByRole('radio', { name: /^Oma,/ })).toHaveAttribute('aria-checked', 'true');
+  await persoonskeuzeGoed(page);
+  await geenHorizontaleScroll(page, 'persoonsrij');
 });
 
 test('inpakken: toevoegen, afvinken, dubbel, en de gekozen persoon staat in kop en invoerveld', async ({ page }) => {

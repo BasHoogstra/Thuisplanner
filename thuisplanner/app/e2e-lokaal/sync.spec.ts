@@ -197,7 +197,8 @@ test('onbevestigd: niet aangekomen → "niet bevestigd" op de rij, herstelkeuze 
   await nav(eva, 'Meer');
   await expect(eva.getByRole('region', { name: 'Niet bevestigd' })).toContainText('Regenjassen opruimen');
   await eva.getByRole('button', { name: 'Opnieuw proberen' }).click();
-  await expect(eva.getByText('Alles is door de server bevestigd.')).toBeVisible(SYNC);
+  await expect(eva.getByRole('heading', { level: 1, name: 'Meer' })).toBeVisible();
+  await expect(eva.getByRole('region', { name: 'Niet bevestigd' })).toHaveCount(0, SYNC);
   await expect(thomas.getByRole('checkbox', { name: 'Regenjassen opruimen' })).toHaveCount(1, SYNC);
 });
 
@@ -227,7 +228,8 @@ test('onbevestigd + herladen (P1): alleen de identiteit op het toestel; daarna o
   await expect(venster(eva).getByRole('heading', { name: 'Taak opnieuw invoeren' })).toBeVisible();
   await venster(eva).locator('#item-titel').fill('Fietsverlichting kopen');
   await venster(eva).getByRole('button', { name: 'Opslaan' }).click();
-  await expect(eva.getByText('Alles is door de server bevestigd.')).toBeVisible(SYNC);
+  await expect(eva.getByRole('heading', { level: 1, name: 'Meer' })).toBeVisible();
+  await expect(eva.getByRole('region', { name: 'Niet bevestigd' })).toHaveCount(0, SYNC);
   await expect.poll(bewaard, SYNC).toBe(0);
   await expect(thomas.getByRole('checkbox', { name: 'Fietsverlichting kopen' })).toHaveCount(1, SYNC);
   // Dezelfde opdracht-ID als vóór het herladen: nooit een tweede taak.
@@ -264,7 +266,8 @@ test('onbevestigd: "Vergeten op dit toestel" haalt hem alleen hier weg', async (
   await nav(eva, 'Meer');
   await expect(eva.getByRole('region', { name: 'Niet bevestigd' })).toContainText('Koffiefilters', SYNC);
   await eva.getByRole('button', { name: 'Vergeten op dit toestel' }).click();
-  await expect(eva.getByText('Alles is door de server bevestigd.')).toBeVisible();
+  await expect(eva.getByRole('heading', { level: 1, name: 'Meer' })).toBeVisible();
+  await expect(eva.getByRole('region', { name: 'Niet bevestigd' })).toHaveCount(0);
   await nav(eva, 'Boodschappen');
   await expect(eva.getByText('Koffiefilters')).toHaveCount(0);
 });

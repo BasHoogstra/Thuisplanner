@@ -42,7 +42,7 @@ export function Instellingen() {
     ? <button type="button" className="terug-link" onClick={() => gaNaar('meer')}><IcLinks width={18} height={18} /> Meer</button>
     : meldingDeel
       ? <button type="button" className="terug-link" onClick={() => openInstellingen('meldingen')}><IcLinks width={18} height={18} /> Meldingen</button>
-      : <button type="button" className="terug-link" onClick={() => openInstellingen('')}><IcLinks width={18} height={18} /> Persoonlijk</button>;
+      : <button type="button" className="terug-link" onClick={() => openInstellingen('')}><IcLinks width={18} height={18} /> Persoonlijke instellingen</button>;
   return (
     <div className="scherm instellingen">
       <header className="kop">{terug}</header>
@@ -75,7 +75,7 @@ function Hub() {
   if (meldingen?.zichtbaar) regels.push({ pad: 'meldingen', naam: 'Meldingen', sub: standTekst(meldingen), waarde: '' });
   return (
     <>
-      <h1>Persoonlijk</h1>
+      <h1>Persoonlijke instellingen</h1>
       <p className="kop-samenvatting">Dit verandert alleen jouw weergave. De rest van het gezin merkt er niets van.</p>
       <section className="blok" aria-label="Instellingen">
         <ul className="lijst">
@@ -106,12 +106,13 @@ function Herstellen() {
   return (
     <section className="blok" aria-labelledby="h-herstel">
       <h2 id="h-herstel" className="sectie-kop">Standaard</h2>
-      <button type="button" className="knop stil" disabled={standaard || !vk.kanWijzigen}
+      {/* Alleen als er iets te herstellen is (K-8). */}
+      {!standaard && <button type="button" className="knop stil" disabled={!vk.kanWijzigen}
         onClick={async () => {
           if (await vk.herstel()) { zetAgenda({ weergave: 'week', filter: null }); meld('Standaardinstellingen hersteld'); }
         }}>
         Standaardinstellingen herstellen
-      </button>
+      </button>}
       <p className="stil-tekst instellingen-voet">
         {standaard ? 'Je gebruikt de standaardinstellingen.' : 'Zet startscherm en weergave terug.'}
       </p>

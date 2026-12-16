@@ -49,7 +49,7 @@ function Teller({ v }: { v: Vakantie }) {
   const f = fase(v, vandaag);
   if (!v.vertrek) return <span className="vak-teller-tekst stil">geen datum</span>;
   const n = verschilInDagen(vandaag, v.vertrek);
-  if (f === 'komend' && n > 1) return <span className="vak-teller" aria-hidden="true"><strong>{n}</strong><small>dagen</small></span>;
+  if (f === 'komend' && n > 1) return <span className="vak-teller" aria-hidden="true"><small>nog</small><strong>{n}</strong><small>dagen</small></span>;
   const a = aftelling(v, vandaag)!;
   return <span className={'vak-teller-tekst' + (f === 'nu' ? ' nu' : '')}>{a.charAt(0).toLowerCase() + a.slice(1)}</span>;
 }
@@ -454,6 +454,16 @@ function Inpakken({ v }: { v: Vakantie }) {
   const groepInfo = lijstGroepen.find(g => g.sleutel === gekozen) ?? lijstGroepen.find(g => zelfdeDoel(g.doel, standaard()))!;
   const groep = groepInfo.doel;
   const kiesGroep = (d: PakDoel) => { zetGekozen(doelSleutel(d)); zetVoorkeur(`persoon:${v.id}`, doelSleutel(d)); };
+  // De persoonsknoppen staan op de telefoon op één rij die schuift (U4): de gekozen knop staat altijd in beeld. Alleen de rij
+  // zelf schuift, niet de pagina.
+  const personen = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const r = personen.current, k = r?.querySelector<HTMLElement>('[aria-checked="true"]');
+    if (!r || !k) return;
+    const links = k.offsetLeft - r.offsetLeft;
+    if (links < r.scrollLeft) r.scrollLeft = links - 16;
+    else if (links + k.offsetWidth > r.scrollLeft + r.clientWidth) r.scrollLeft = links + k.offsetWidth - r.clientWidth + 16;
+  }, [groepInfo.sleutel, lijstGroepen.length]);
   const [tekst, zetTekst] = useState('');
   const [open, zetOpen] = useState<Pakitem | null>(null);
   const [venster, zetVenster] = useState<'overnemen' | 'opnieuw' | 'nieuweLijst' | 'lijst' | null>(null);
@@ -490,7 +500,7 @@ function Inpakken({ v }: { v: Vakantie }) {
 
   return (
     <>
-      <div className="pak-personen" role="radiogroup" aria-label="Paklijst van">
+      <div className="pak-personen" ref={personen} role="radiogroup" aria-label="Paklijst van">
         {lijstGroepen.map(g => {
           const lijst = van(g.doel);
           const klaar = lijst.filter(p => p.ingepakt).length;
@@ -548,8 +558,8 @@ function Inpakken({ v }: { v: Vakantie }) {
       </section>
 
       <div className="pak-meer">
-        <button type="button" className="tekstknop" onClick={() => zetVenster('overnemen')}>Overnemen van een eerdere vakantie</button>
-        <button type="button" className="tekstknop" onClick={() => zetVenster('opnieuw')}>Afvinken opnieuw beginnen</button>
+        <button type="button" className="knop stil" onClick={() => zetVenster('overnemen')}>Overnemen van een eerdere vakantie</button>
+        <button type="button" className="knop stil" onClick={() => zetVenster('opnieuw')}>Afvinken opnieuw beginnen</button>
       </div>
 
       {open && <PakitemVenster p={open} sluit={() => zetOpen(null)} />}

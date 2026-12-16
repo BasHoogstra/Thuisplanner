@@ -11,7 +11,7 @@ import { IcPijl } from '../components/Iconen';
 import { UitnodigingMelding } from '../components/Onboarding';
 import { nieuwId } from '../lib/store';
 import { isTaak } from '../lib/vandaag';
-import { TAAKWEERGAVE_STANDAARD, vakantieVoorVandaag, wanneerKort } from '../lib/vakantie';
+import { kaartOnderdeel, TAAKWEERGAVE_STANDAARD, vakantieVoorVandaag, wanneerKort } from '../lib/vakantie';
 import { IcKoffer } from '../components/Iconen';
 import type { AgendaStand } from '../lib/context';
 import type { Datum } from '../lib/types';
@@ -239,7 +239,7 @@ function VakantieKaart({ id }: { id: string }) {
   const sub = delen.filter(Boolean).join(' · ');
   return (
     <section className="vakantie-kaart" aria-label="Vakantie">
-      <button type="button" className="vakantie-kaart-knop" onClick={() => openVakantie(v.id)}
+      <button type="button" className="vakantie-kaart-knop" onClick={() => { kaartOnderdeel(v, vandaag); openVakantie(v.id); }}
         aria-label={`${v.naam}, ${wanneer}${sub ? `, ${sub}` : ''}. Openen`}>
         <span className="vakantie-kaart-titel"><IcKoffer width={18} height={18} /> {v.naam} · {wanneer}</span>
         {sub && <span className="vakantie-kaart-sub">{sub}</span>}

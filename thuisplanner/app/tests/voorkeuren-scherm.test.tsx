@@ -22,12 +22,14 @@ describe('demo: persoonlijke instellingen', () => {
     const user = userEvent.setup();
     render(<App />);
     await naarInstellingen(user);
-    expect(screen.getByRole('heading', { level: 1, name: 'Persoonlijk' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Persoonlijke instellingen' })).toBeInTheDocument();
     expect(window.location.hash).toBe('#/instellingen');
     expect(screen.getByRole('button', { name: 'Startscherm: Overzicht' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Overzicht: 4 van 4' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Agenda en taken: Week' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Standaardinstellingen herstellen' })).toBeDisabled();
+    // Niets aangepast: dan ook geen herstelknop (K-8).
+    expect(screen.queryByRole('button', { name: 'Standaardinstellingen herstellen' })).not.toBeInTheDocument();
+    expect(screen.getByText('Je gebruikt de standaardinstellingen.')).toBeInTheDocument();
     // Nog geen meldingen: die komen met de pushmeldingen (P1).
     expect(screen.queryByText(/Meldingen/)).not.toBeInTheDocument();
   });
@@ -83,7 +85,7 @@ describe('demo: persoonlijke instellingen', () => {
     unmount();
     window.history.replaceState(null, '', '/?nu=2026-10-10T11:20#/instellingen/geheim');
     render(<App />);
-    expect(screen.getByRole('heading', { level: 1, name: 'Persoonlijk' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Persoonlijke instellingen' })).toBeInTheDocument();
   });
 });
 
