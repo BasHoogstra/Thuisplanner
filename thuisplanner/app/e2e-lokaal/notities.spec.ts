@@ -83,24 +83,30 @@ test('regel toevoegen mislukt terwijl je al verder typt: die nieuwe tekst blijft
   await expect(invoer).toHaveValue('');
   await invoer.fill('tweede');
   vrij();
-  await expect(invoer).toHaveValue(/eerste/, SYNC);
-  await expect(invoer).toHaveValue(/tweede/);
+  await expect(eva.p.getByText('Niet opgeslagen: eerste')).toBeVisible(SYNC);
+  await expect(invoer).toHaveValue('tweede');
+  await eva.p.unroute('**/rest/v1/note_items*');
+  await eva.p.getByRole('button', { name: 'Opnieuw proberen' }).click();
+  await expect(eva.p.getByRole('button', { name: 'eerste afvinken' })).toHaveCount(1, SYNC);
+  await expect(eva.p.getByText(/^Niet opgeslagen/)).toHaveCount(0);
+  await expect(invoer).toHaveValue('tweede');
   await eva.ctx.close();
 });
 
 test('regel toevoegen: het antwoord komt niet aan maar de server bewaarde ze: opnieuw proberen maakt niets dubbel', async ({ browser }) => {
   const eva = await eigenNotitie(browser, `Dubbel ${Date.now().toString(36)}`);
-  let eerste = true;
+  let eerste = true, pogingen = 0;
   await eva.p.route('**/rest/v1/note_items*', async r => {
+    if (r.request().method() === 'POST') pogingen++;
     if (r.request().method() === 'POST' && eerste) { eerste = false; await r.fetch(); await r.abort(); } else await r.continue();
   });
   const invoer = eva.p.getByRole('textbox', { name: 'Regel toevoegen' });
   await invoer.fill('verf, kwast');
   await invoer.press('Enter');
-  await expect(invoer).toHaveValue('verf, kwast', SYNC);
-  await invoer.press('Enter');
-  const toch = eva.p.getByRole('button', { name: 'Toch toevoegen' });
-  if (await toch.isVisible().catch(() => false)) await toch.click();
+  await expect(eva.p.getByText('Niet opgeslagen: verf, kwast')).toBeVisible(SYNC);
+  await eva.p.getByRole('button', { name: 'Opnieuw proberen' }).click();
+  await expect(eva.p.getByText(/^Niet opgeslagen/)).toHaveCount(0, SYNC);
+  await expect.poll(() => pogingen, SYNC).toBeGreaterThan(1);
   await expect(eva.p.getByRole('button', { name: 'kwast afvinken' })).toHaveCount(1, SYNC);
   await eva.p.waitForTimeout(1500);
   await expect(eva.p.getByRole('button', { name: 'kwast afvinken' })).toHaveCount(1);
