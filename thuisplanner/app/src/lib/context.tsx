@@ -119,7 +119,7 @@ export interface LokaalContext {
   /** Onbevestigde opdrachten van dit account op dit toestel (alle huishoudens), voor de waarschuwing bij uitloggen (P2). */
   onbevestigdOpToestel: () => number;
   /** Eerst laten nakijken: opnieuw ophalen, zodat wat de server al heeft, bevestigd wordt. */
-  nakijken: () => void;
+  nakijken: () => void | Promise<void>;
   uitloggen: (opties?: { wissen?: boolean }) => void;
 }
 
