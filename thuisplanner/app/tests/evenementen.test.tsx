@@ -6,6 +6,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App } from '../src/App';
 import { EvenementItemVenster, EvenementVenster, LijstVenster } from '../src/components/EvenementVensters';
+import { geheugenVoor } from '../src/lib/notitie';
 import { Ctx, type AppContext } from '../src/lib/context';
 import { beginStaat, reducer } from '../src/lib/store';
 import {
@@ -304,18 +305,20 @@ describe('items: tweede review PR #103', () => {
   const leden = [{ id: 'm-eva', naam: 'Eva', soort: 'volwassene', kleur: 'red', heeftAccount: true }];
   const ctx = (extra: Record<string, unknown>) => ({
     staat: { items: [], evenementen: [ev()], evenementLijsten: [lijst()], evenementItems: [item()], melding: null },
-    huishouden: { naam: 'Gezin', ik: 'm-eva', leden }, vandaag: V, lid: (id: string) => leden.find(l => l.id === id), meld: vi.fn(), ...extra,
+    huishouden: { naam: 'Gezin', ik: 'm-eva', leden }, vandaag: V, lid: (id: string) => leden.find(l => l.id === id), meld: vi.fn(), notitieGeheugen: geheugenVoor(null, 'm-eva'), ...extra,
   }) as unknown as AppContext;
 
-  it('mislukt toevoegen: de tekst komt terug in het veld; gelukt: het veld blijft leeg', async () => {
+  it('mislukt toevoegen: het item staat klaar om opnieuw te proberen; gelukt: het is weg', async () => {
     const evenementItemToevoegen = vi.fn().mockResolvedValueOnce('fout').mockResolvedValueOnce('ok');
     render(<Ctx.Provider value={ctx({ evenementItemToevoegen })}><ItemInvoer l={lijst()} /></Ctx.Provider>);
     const user = userEvent.setup();
     const veld = screen.getByLabelText('Item toevoegen aan Lijst');
     await user.type(veld, 'Slingers{Enter}');
     expect(evenementItemToevoegen).toHaveBeenCalledWith(expect.objectContaining({ id: 'l1' }), 'Slingers');
-    expect(veld).toHaveValue('Slingers');
-    await user.type(veld, '{Enter}');
+    expect(screen.getByRole('alert')).toHaveTextContent('Niet opgeslagen: Slingers');
+    await user.click(screen.getByRole('button', { name: 'Opnieuw proberen' }));
+    expect(evenementItemToevoegen).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('alert')).toBeNull();
     expect(veld).toHaveValue('');
   });
 

@@ -1,4 +1,5 @@
 // Notities (besluit 22): pure hulpfuncties voor de schermen, de demo en de online opslag.
+import { MislukteInvoer } from './mislukte-invoer';
 import type { Notitie, NotitieDoel, NotitieKoppeling, NotitieRegel } from './types';
 
 export const MAX_TITEL = 100;
@@ -83,10 +84,11 @@ export function overnemen(concept: Pick<Notitie, 'titel' | 'tekst' | 'zichtbaarh
 export interface NotitieGeheugen {
   van: string;
   concepten: Map<string, { concept: { titel: string; tekst: string; zichtbaarheid: Notitie['zichtbaarheid'] }; versie: number | undefined; status: 'conflict' | 'fout' }>;
-  regels: Map<string, string>;
+  /** Ook voor items van Evenementen: de plek zegt van welke notitie of lijst (lib/mislukte-invoer.ts). */
+  mislukt: MislukteInvoer;
   /** Editors met een opslagactie onderweg: een nieuwe pagina voor dezelfde notitie sluit daarop aan (lib/notitie-editor.ts). */
   editors: Map<string, unknown>;
 }
 export function geheugenVoor(huidig: NotitieGeheugen | null, van: string): NotitieGeheugen {
-  return huidig && huidig.van === van ? huidig : { van, concepten: new Map(), regels: new Map(), editors: new Map() };
+  return huidig && huidig.van === van ? huidig : { van, concepten: new Map(), mislukt: new MislukteInvoer(), editors: new Map() };
 }

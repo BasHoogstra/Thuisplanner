@@ -5,12 +5,13 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { EvenementItemVenster, EvenementVenster, LijstVenster } from '../src/components/EvenementVensters';
 import { Ctx, type AppContext } from '../src/lib/context';
+import { geheugenVoor } from '../src/lib/notitie';
 import type { Evenement, EvenementItem, EvenementLijst, NotitieRegel } from '../src/lib/types';
 import { ItemInvoer } from '../src/screens/Evenementen';
 import { RegelRij } from '../src/screens/Notities';
 
 const ctx = (extra: object) => ({
-  staat: { evenementen: [], evenementLijsten: [], evenementItems: [], melding: null }, openEvenement: vi.fn(), lid: () => undefined, sluitMelding: vi.fn(), meld: vi.fn(), ...extra,
+  staat: { evenementen: [], evenementLijsten: [], evenementItems: [], melding: null }, openEvenement: vi.fn(), lid: () => undefined, sluitMelding: vi.fn(), meld: vi.fn(), notitieGeheugen: geheugenVoor(null, 'm1'), ...extra,
 }) as unknown as AppContext;
 const LIJST: EvenementLijst = { id: 'l1', evenementId: 'e1', naam: 'Boodschappen', deadline: null, volgorde: 1 };
 /** Een actie waarvan elk antwoord pas komt als de test het geeft. */
@@ -42,8 +43,7 @@ describe('een item toevoegen en intussen verder typen', () => {
     const o = opzet();
     await o.user.type(o.veld(), 'Slingers{Enter}Taart{Enter}');
     await act(async () => { await Promise.all([o.antwoord(0, 'fout'), o.antwoord(1, 'fout')]); });
-    expect(o.veld()).toHaveValue('Slingers');
-    expect(screen.getByRole('alert')).toHaveTextContent('Taart');
+    expect(screen.getByRole('alert')).toHaveTextContent('Niet opgeslagen: Slingers, Taart');
   });
   it('een mislukt item kun je ook laten vallen', async () => {
     const o = opzet();

@@ -2,6 +2,7 @@
 // schermen. Een notitie is overal dezelfde: koppelen maakt nooit een kopie, en een regel wordt nooit een taak of boodschap.
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useApp } from '../lib/context';
+import { NietOpgeslagen, useInvoerRij } from '../components/NietOpgeslagen';
 import { IcLinks, IcNotitie, IcPijl, IcPin, IcPlus, IcPunten, IcSlot, IcSluit } from '../components/Iconen';
 import { Vinkje } from '../components/Rijen';
 import { Venster } from '../components/Venster';
@@ -226,31 +227,22 @@ export function RegelRij({ r }: { r: NotitieRegel }) {
   );
 }
 
-function Regels({ n }: { n: Notitie }) {
+export function Regels({ n }: { n: Notitie }) {
   const app = useApp();
   const regels = regelsVan(app.staat.notitieRegels, n.id);
   const open = regels.filter(r => !r.afgevinkt);
   const klaar = regels.filter(r => r.afgevinkt);
-  // Regels die niet zijn toegevoegd terwijl je wegging, komen terug in het invoerveld.
-  const [tekst, zetTekst] = useState(() => app.notitieGeheugen.regels.get(n.id) ?? '');
-  const aan = useRef(true);
-  useEffect(() => {
-    app.notitieGeheugen.regels.delete(n.id);
-    return () => { aan.current = false; };
-  }, [app.notitieGeheugen, n.id]);
+  const [tekst, zetTekst] = useState('');
+  const invoer = useInvoerRij(`notitie:${n.id}`, namen => app.notitieRegelsToevoegen(n.id, namen));
   const [dubbel, zetDubbel] = useState<string[] | null>(null);
   const [toonKlaar, zetToonKlaar] = useState(false);
   const veld = useRef<HTMLInputElement>(null);
 
-  async function voeg(namen: string[]) {
-    const stond = tekst;
+  function voeg(namen: string[]) {
     zetDubbel(null);
     zetTekst('');
     veld.current?.focus();
-    if (await app.notitieRegelsToevoegen(n.id, namen)) return;
-    // Mislukt: de invoer komt terug, vóór wat je intussen typte (dat blijft staan). Je bent al weg? Dan bewaart het geheugen haar.
-    if (aan.current) zetTekst(nu => (nu.trim() ? `${stond}, ${nu}` : stond));
-    else app.notitieGeheugen.regels.set(n.id, stond);
+    invoer.bewaar(namen);
   }
   function indienen(e: FormEvent | { preventDefault(): void }) {
     e.preventDefault();
@@ -260,7 +252,7 @@ function Regels({ n }: { n: Notitie }) {
     const al = new Set(regels.map(r => sleutel(r.naam)));
     const dubbelen = namen.filter(x => al.has(sleutel(x)));
     if (dubbelen.length) { zetDubbel(namen); return; }
-    void voeg(namen);
+    voeg(namen);
   }
   const al = new Set(regels.map(r => sleutel(r.naam)));
 
@@ -279,10 +271,11 @@ function Regels({ n }: { n: Notitie }) {
           placeholder="Regel toevoegen…" autoComplete="off" maxLength={2000} />
         <button className="knop" type="submit" onClick={indienen} aria-label="Regel toevoegen"><IcPlus width={20} height={20} /></button>
       </form>
+      <NietOpgeslagen invoer={invoer} />
       {dubbel && (
         <div className="notitie-dubbel" role="alert">
           <p>‘{dubbel.find(x => al.has(sleutel(x)))}’ staat er al. Toch toevoegen?</p>
-          <button type="button" className="knop klein" onClick={() => void voeg(dubbel)}>Toch toevoegen</button>
+          <button type="button" className="knop klein" onClick={() => voeg(dubbel)}>Toch toevoegen</button>
           <button type="button" className="knop klein stil" onClick={() => { zetDubbel(null); veld.current?.focus(); }}>Niet</button>
         </div>
       )}

@@ -6,6 +6,7 @@ import { useApp } from '../lib/context';
 import { dagLabel } from '../lib/datum';
 import { aftelTekst, deadlineTekst, itemsVan, lijstenVan, telItems, verdeelEvenementen, voortgangEvenement } from '../lib/evenement';
 import type { Evenement, EvenementItem, EvenementLijst } from '../lib/types';
+import { NietOpgeslagen, useInvoerRij } from '../components/NietOpgeslagen';
 import { Vinkje } from '../components/Rijen';
 import { SyncLabel } from '../components/Lokaal';
 import { IcFeest, IcLinks, IcPijl, IcPlus, IcPunten } from '../components/Iconen';
@@ -111,11 +112,8 @@ export function ItemRij({ i, openen }: { i: EvenementItem; openen: () => void })
 /** De regel om een item toe te voegen: Enter, en meteen de volgende typen. */
 export function ItemInvoer({ l }: { l: EvenementLijst }) {
   const app = useApp();
-  const [naam, toonNaam] = useState('');
-  const inVeld = useRef('');
-  const zetNaam = (n: string) => { inVeld.current = n; toonNaam(n); };
-  // Niet opgeslagen terwijl je al iets anders typte: die items staan apart, zodat er niets verloren gaat (review PR #127).
-  const [mislukt, zetMislukt] = useState<string[]>([]);
+  const [naam, zetNaam] = useState('');
+  const invoer = useInvoerRij(`lijst:${l.id}`, async ([n]) => await app.evenementItemToevoegen(l, n) === 'ok');
   const veld = useRef<HTMLInputElement>(null);
   const id = `ev-item-${l.id}`;
   function voegToe(e: { preventDefault(): void }) {
@@ -124,17 +122,7 @@ export function ItemInvoer({ l }: { l: EvenementLijst }) {
     if (!n) return;
     zetNaam('');
     veld.current?.focus();
-    void bewaar(n);
-  }
-  /** Het veld is meteen leeg voor het volgende item; mislukt het opslaan, dan komt je tekst terug (review PR #103). */
-  async function bewaar(n: string) {
-    if (await app.evenementItemToevoegen(l, n) === 'ok') return;
-    if (!inVeld.current) zetNaam(n);
-    else zetMislukt(m => [...m, n]);
-  }
-  function opnieuw() {
-    zetMislukt([]);
-    for (const n of mislukt) void bewaar(n);
+    invoer.bewaar([n]);
   }
   return (
     <>
@@ -143,13 +131,7 @@ export function ItemInvoer({ l }: { l: EvenementLijst }) {
       <input id={id} ref={veld} value={naam} onChange={e => zetNaam(e.target.value)} placeholder="Item toevoegen…" autoComplete="off" maxLength={200} />
       <button className="knop" type="submit" onClick={voegToe} aria-label={`Toevoegen aan ${l.naam}`}><IcPlus width={20} height={20} /></button>
     </form>
-    {mislukt.length > 0 && (
-      <div className="notitie-dubbel" role="alert">
-        <p>Niet opgeslagen: {mislukt.join(', ')}</p>
-        <button type="button" className="knop klein" onClick={opnieuw}>Opnieuw proberen</button>
-        <button type="button" className="knop klein stil" onClick={() => zetMislukt([])}>Niet toevoegen</button>
-      </div>
-    )}
+    <NietOpgeslagen invoer={invoer} />
     </>
   );
 }

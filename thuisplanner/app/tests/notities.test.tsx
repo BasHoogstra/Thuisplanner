@@ -140,11 +140,11 @@ describe('geheugen voor niet-opgeslagen invoer', () => {
   it('blijft bij hetzelfde lid en is leeg bij een ander lid of huishouden (geen privénotitie voor een volgend account)', () => {
     const a = geheugenVoor(null, 'lid-eva');
     a.concepten.set('n1', { concept: { titel: 'Cadeau', tekst: 'geheim', zichtbaarheid: 'prive' }, versie: 2, status: 'fout' });
-    a.regels.set('n1', 'zaad');
+    a.mislukt.voeg('notitie:n1', { nr: 1, namen: ['zaad'] });
     expect(geheugenVoor(a, 'lid-eva')).toBe(a);
     const ander = geheugenVoor(a, 'lid-thomas');
     expect(ander).not.toBe(a);
     expect(ander.concepten.size).toBe(0);
-    expect(ander.regels.size).toBe(0);
+    expect(ander.mislukt.van('notitie:n1')).toEqual([]);
   });
 });
