@@ -160,6 +160,101 @@ Nooit een wachtwoord of sleutel.
 Daarna komen de handelingen 6–12 uit §2.5: de app uitrollen, de Access-poort (V7), back-ups en herstel (V9), de
 verhuizing van Bas en Sanne, en de korte reeks van "Eén keer inloggen".
 
+### 4a. De verhuizing: online terugzetten in de bèta (F-2)
+
+`staging/herstel-online.ps1 -Ref <bèta-kenmerk> -ExportMap <map> [-MetBestanden] [-Vergelijk]` zet een export uit
+`verbinding.ps1 -Export` terug in het bètaproject (`export.mjs herstel-online`, met dezelfde terugzetlogica als het
+lokale herstel). Vóór er iets geschreven wordt, weigert het:
+- elk ander project dan `beta.supabaseRef` (staging, productie, Huisplan, een onbekend kenmerk; nu dus alles, want het
+  kenmerk staat op `null`);
+- andere migraties of een andere schemavorm dan in het manifest;
+- een doel dat niet leeg is: alle tabellen uit de export, `auth.users`, `auth.identities` en de bucket `documenten`. Alleen
+  de vier instellingentabellen die de migraties zelf vullen (`private.instellingen`, `k1_grenzen`, `k1_verzending`,
+  `uitnodigingsmail_grenzen`) mogen hun ene rij hebben. Die rij wordt vervangen door die van de export, dus ná het
+  terugzetten staan de schakelaars en grenzen van staging in de bèta: controleer ze met de nacontrole (B7/B8);
+- zonder de getypte bevestiging `herstel beta <kenmerk>`.
+
+Het wachtwoord en de service-rolsleutel gaan alleen via een verborgen prompt; sessies en verversingstokens gaan bewust
+niet mee.
+
+- **Bundel V (proef):** eerst `DB_URL=<lokale stack> node export.mjs proefexport <map>`: een export met alleen verzonnen
+  gegevens (de lokale database verandert niet). Dan `herstel-online.ps1 -Ref <kenmerk> -ExportMap <map> -Proef`, met de
+  bevestiging `proef beta <kenmerk>`: dezelfde controles, hetzelfde schrijven en dezelfde vergelijking als bundel VI, in één
+  transactie die altijd wordt teruggedraaid. Er hoeft dus niets te worden gewist. `-Proef` weigert een echte export en
+  bundel VI weigert een proefexport. Niet gedekt: inloggen met een overgezet account, en bestanden.
+- **Bundel VI (echt):** de verse export van staging (`verbinding.ps1 -Ref <staging> -Export -ExportMap …`, met
+  `-MetBestanden` als er bestanden zijn), daarna hetzelfde commando met `-MetBestanden` als de export bestanden bevat,
+  en dan `-Vergelijk` en de nacontrole. Verwijder de exportmap daarna.
+
+Open punten voor bundel V:
+- Mag `postgres` op het gehoste project `session_replication_role = replica` zetten, en in `auth.users` en
+  `auth.identities` schrijven?
+- Werkt TLS met `supabase-root-ca.crt` ook op de directe host `db.<kenmerk>.supabase.co`?
+
+### 4b. B4, B6 en de controles in één keer (`beta-inrichten.ps1`)
+
+Dit vervangt het handwerk van B4 (§5) en B6, de nacontrole van B8 en de proef van bundel V. Eerst moeten de widget van
+Turnstile, het Lettermint-token en de Lettermint-webhook (§5) bestaan.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\thuisplanner\supabase\staging\beta-inrichten.ps1 -Ref <kenmerk> -Uitvoeren
+```
+
+- **Zonder `-Uitvoeren` is het de proefstand:** alleen lezen en tonen wat er zou veranderen. Met `-Uitvoeren` komt eerst
+  hetzelfde overzicht, en wordt er pas na de getypte bevestiging `inrichten beta <kenmerk>` geschreven.
+- **Invoer (zes waarden, de geheime verborgen):** tijdelijk Supabase-token, databasewachtwoord, Turnstile-sitekey en
+  -geheim, Lettermint-token en webhookgeheim. De overige geheimen maakt het script zelf.
+- **`K1_PEPPER`** komt eenmalig op het klembord. Bewaar hem in de wachtwoordmanager: `verwijderen.ps1` heeft hem nodig en
+  hij is later niet op te vragen. Het script laat hem terugplakken voordat het iets schrijft.
+- **Volgorde:** Vault, de elf geheimen, inloginstellingen met hook en captcha, de functies met de nieuwe geheimen (zonder
+  mail), nacontrole, proefverhuizing (teruggedraaid), scheiding met tegenproef, en de controle dat het project leeg is.
+- **Stopt het halverwege,** dan meldt het wat wel en niet is gedaan. Opnieuw draaien mag: `K1_PEPPER`, `K1_SLEUTEL` en
+  het wachtrijgeheim uit Vault blijven staan. Alleen het geheim van de mail-hook wordt elke keer op beide plekken nieuw.
+- **Staan er al testaccounts?** Gebruik `-NietLeeg`; de proefverhuizing en de leegcontrole vervallen dan.
+- `LETTERMINT_IDEMPOTENT_BEWEZEN` wordt niet gezet (pas na de bewezen proefmail).
+
+Aan het eind toont het de drie openbare waarden voor Cloudflare Pages. Trek daarna het token in.
+
+### 4c. Na het testen: back-up, testaccounts weg, leeg (`beta-afronden.ps1`)
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\thuisplanner\supabase\staging\beta-afronden.ps1 -Ref <kenmerk> -Uitvoeren
+```
+
+- Zonder `-Uitvoeren` is het de proefstand. Invoer: tijdelijk Supabase-token, databasewachtwoord, `K1_PEPPER` en **alle**
+  testadressen, ook genodigden en adressen op de testerslijst. Bevestiging: `verwijder testaccounts beta <kenmerk>`.
+- **Er verdwijnt niets** als er een account, tester of uitnodiging in staat die niet is genoemd, of een account dat ouder is
+  dan het bètaproject. Dat laatste zijn verhuisde, echte gegevens, ook als het adres wel is genoemd.
+- Volgorde: back-up met bestanden, huishoudens en bestanden weg, per adres de bestaande verwijderprocedure
+  (`verwijderen.mjs`) met haar controle, technische tellers weg, leegcontrole, de back-up als proef terugzetten
+  (teruggedraaid) en de nacontrole.
+- **Herstelproef:** het bestaande `hersteltoets.sh` volstaat. Het script toont aan het eind het volledige commando. Verwijder
+  de back-up daarna zelf; er staan alleen testgegevens in.
+
+### 4d. De verhuizing in één script (`beta-verhuizen.ps1`)
+
+Dit bundelt de export van staging en bundel VI (§4a). Vanaf de start voert niemand meer iets in op staging.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\thuisplanner\supabase\staging\beta-verhuizen.ps1 -Ref <kenmerk> -Uitvoeren
+```
+
+- Zonder `-Uitvoeren` is het de proefstand. Invoer: tijdelijk Supabase-token en de databasewachtwoorden van staging en de
+  bèta. Bevestiging: `verhuis staging naar beta <kenmerk>`.
+- **Staging wordt alleen gelezen:** alleen GET, en databasetransacties die op alleen-lezen staan.
+- Volgorde: export, proef (teruggedraaid), rijen, bestanden, alles vergelijken, nacontrole. Het weigert bij wachtende
+  uitnodigingsmails op staging, want de bèta zou die nog eens versturen.
+- **Stopt het halverwege,** dan blijft de export staan. Na overleg: hetzelfde commando met `-ExportMap <map van de eerste
+  poging>`. Staan de rijen er al gelijk in, dan gaat het verder met de bestanden. Een gewijzigde bèta wordt nooit overschreven.
+- **De tijdelijke export verwijderen** kan pas na een geslaagde vergelijking, en nadat de versleutelde kopie veilig staat:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\thuisplanner\supabase\staging\beta-verhuizen.ps1 -Ref <kenmerk> -VerwijderExport -ExportMap <map>
+```
+
+Beide scripts zijn van begin tot eind te toetsen met `thuisplanner/supabase/tests/integratie/beta-vervolg.sh` (eigen stack,
+verzonnen gegevens).
+
 ## 5. Checklist B4: geheimen voor de bèta
 
 Elke waarde is **nieuw en anders dan op staging**. Je maakt elke willekeurige waarde met het commando uit

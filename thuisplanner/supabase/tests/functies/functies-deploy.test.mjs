@@ -25,13 +25,19 @@ test('kenmerk: alleen het vastgelegde stagingproject; nooit Huisplan, een ander 
   for (const r of ['', undefined, 'KORT', STAGING.toUpperCase(), STAGING + 'x']) assert.ok(kenmerkFouten(r).length, String(r));
 });
 
+/** Het verzonnen bètakenmerk geweigerd: er staat nog geen bètaproject in omgevingen.json, of een ander. */
+const GEEN_BETA = /Voor beta staat nog geen projectkenmerk|wijkt af/;
+
 test('bèta (-Omgeving beta): alleen het vastgelegde bètaproject; zolang dat ontbreekt, geweigerd', () => {
   const O = JSON.parse(readFileSync(path.join(HIER, '../../../omgevingen.json'), 'utf8'));
-  assert.equal(O.beta.supabaseRef, null);
-  // Nu: geen bètaproject vastgelegd, dus elk kenmerk geweigerd (ook het verzonnen bètakenmerk hieronder).
-  assert.match(kenmerkFouten(BETA, 'beta').join(), /Voor beta staat nog geen projectkenmerk/);
+  // Zonder vastgelegd bètaproject: elk kenmerk geweigerd (ook het verzonnen bètakenmerk hieronder).
+  const ZONDER = { ...O, beta: { ...O.beta, supabaseRef: null } };
+  assert.match(kenmerkFouten(BETA, 'beta', ZONDER).join(), /Voor beta staat nog geen projectkenmerk/);
+  assert.match(kenmerkFouten(STAGING, 'beta', ZONDER).join(), /hoort bij de omgeving staging/);
+  // Zoals het bestand nu is, met of zonder vastgelegd kenmerk: het verzonnen kenmerk en staging nooit.
+  assert.match(kenmerkFouten(BETA, 'beta').join(), GEEN_BETA);
   assert.match(kenmerkFouten(STAGING, 'beta').join(), /hoort bij de omgeving staging/);
-  // Straks (zoals na stap C3), met een verzonnen bètakenmerk: alleen dat project, staging en bèta nooit door elkaar.
+  // Met vastgelegd project (zoals na stap C3), met een verzonnen bètakenmerk: alleen dat project, staging en bèta nooit door elkaar.
   const MET_BETA = { ...O, beta: { ...O.beta, supabaseRef: BETA } };
   assert.deepEqual(kenmerkFouten(BETA, 'beta', MET_BETA), []);
   assert.match(kenmerkFouten(STAGING, 'beta', MET_BETA).join(), /hoort bij de omgeving staging/);
@@ -46,8 +52,8 @@ test('bèta (-Omgeving beta): alleen het vastgelegde bètaproject; zolang dat on
 
 test('de opdracht zelf: geweigerd vóór er iets gebeurt (bèta zonder kenmerk, productie, een Huisplan-project)', () => {
   const draai = (...a) => spawnSync(process.execPath, [path.join(HIER, '../../staging/functies.mjs'), ...a], { encoding: 'utf8' });
-  for (const [args, tekst] of [[['vooraf', BETA, 'beta'], /Voor beta staat nog geen projectkenmerk/], [['vooraf', STAGING, 'beta'], /hoort bij de omgeving staging/],
-    [['vooraf', STAGING, 'productie'], /omgeving moet staging of beta zijn/], [['na', BETA, 'beta'], /Voor beta staat nog geen projectkenmerk/],
+  for (const [args, tekst] of [[['vooraf', BETA, 'beta'], GEEN_BETA], [['vooraf', STAGING, 'beta'], /hoort bij de omgeving staging/],
+    [['vooraf', STAGING, 'productie'], /omgeving moet staging of beta zijn/], [['na', BETA, 'beta'], GEEN_BETA],
     ...HUISPLAN.map(r => [['vooraf', r, 'beta'], /Huisplan/])]) {
     const r = draai(...args);
     assert.equal(r.status, 2, args.join(' '));

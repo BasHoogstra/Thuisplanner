@@ -3,7 +3,7 @@
 // het document moet zichtbaar zijn en op 'wacht' staan. Pas daarna, met de service-rol, het object lezen: bestaat het,
 // klopt de grootte, en zeggen de eerste bytes hetzelfde type als de rij? Dan 'klaar' (documenten_klaar controleert de
 // grootte en het object nog eens in de database). Anders 'mislukt' en het object weg. Geeft nooit inhoud terug.
-import { instelling, json, log, opslagObject, rpc } from '../_gedeeld/k1.ts';
+import { instelling, json, log, opslagObject, publiekeSleutel, rpc } from '../_gedeeld/k1.ts';
 import { typeUitBytes } from '../_gedeeld/bestandstype.ts';
 
 type Rij = { id: string; upload_status: string; mime: string; size_bytes: number; storage_path: string };
@@ -20,7 +20,7 @@ async function eigenRij(req: Request, id: string): Promise<Rij | null> {
   const auth = req.headers.get('Authorization') ?? '';
   if (!/^Bearer \S+$/.test(auth)) return null;
   const r = await fetch(`${instelling('SUPABASE_URL')}/rest/v1/documents?id=eq.${id}&select=id,upload_status,mime,size_bytes,storage_path`, {
-    headers: { apikey: instelling('SUPABASE_ANON_KEY'), Authorization: auth },
+    headers: { apikey: publiekeSleutel(), Authorization: auth },
   });
   if (!r.ok) return null;
   const rijen = (await r.json()) as Rij[];

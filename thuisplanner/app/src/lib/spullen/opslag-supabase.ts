@@ -2,12 +2,13 @@
 // (SpullenOpslag in opslag.ts). Lezen komt uit de sync (wat RLS teruggeeft); schrijven gaat via de acties van de sync,
 // en bestanden via sync/spullen-opslag.js (uploaden in twee fasen, ondertekende links, no-store). Alleen actief met
 // VITE_SPULLEN=aan (LokaleConfig.spullen); de rest van de app merkt er dan niets van.
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { CONFLICT_IN_VENSTER, type Opgeslagen } from '../acties';
 import { maakSpullenOpslag } from '../../../../sync/spullen-opslag.js';
 import type { DocumentKoppelingRij, DocumentRij, SpulRij, Toestand } from '../../../../sync/thuisplanner-sync.js';
 import type { Sessie } from '../lokaal/sessie';
 import { uuidV4 } from '../../../../sync/thuisplanner-sync.js';
+import { maakVasteIds } from '../vaste-id';
 import type { SpullenOpslag } from './opslag';
 import type { BestandType, Document, DocumentKoppeling, Spul, SpulVeld, SpullenGegevens } from './types';
 
@@ -86,6 +87,8 @@ export function useSupabaseSpullen(sessie: Sessie, toestand: Toestand | null, me
   // Per invoer (poging) dezelfde UUID's, ook bij opnieuw bewaren na een fout of verloren antwoord (P2, review PR #54).
   // Met de versies die de app na de vorige poging van het spul en het document kende (P1-b, tweede review).
   const pogingen = useRef(new Map<string, Poging>());
+  // Een nieuw spul zonder document: dezelfde invoer houdt haar UUID tot de opslag bevestigd is.
+  const [vasteIds] = useState(maakVasteIds);
   const { gegevens, onvoltooid } = useMemo(() => gegevensUit(toestand), [toestand]);
   return useMemo(() => {
     const sync = sessie.syncObject;
@@ -116,14 +119,16 @@ export function useSupabaseSpullen(sessie: Sessie, toestand: Toestand | null, me
           if (u !== 'ok') throw new Error(u === 'conflict' ? 'conflict' : 'niet bewaard');
           return bestaand.id;
         }
-        const id = uuidV4();
-        if (!(await ok(a()?.spulToevoegen(id, { ...spulKolommen(s), owner_member_id: ik }), `${s.naam} bewaard`))) throw new Error('niet bewaard');
+        const velden = { ...spulKolommen(s), owner_member_id: ik };
+        const { id, r } = await vasteIds.met([huishouden, velden], vast => a()?.spulToevoegen(vast, velden));
+        if (!r?.ok) throw new Error('niet bewaard');
+        meld(`${s.naam} bewaard`);
         return id;
       },
       spulVerwijderen: (id, metDocumenten = false) => {
         const r = spulRij(id);
         if (!r) return;
-        void ok(a()?.spulVerwijderen(r), `${r.name} staat in de prullenbak`);
+        void ok(a()?.spulVerwijderen(r), `${r.name} staat in de prullenbak`).then(gelukt => { if (gelukt) vasteIds.vergeet(id); });
         if (metDocumenten) {
           for (const k of t()?.documentKoppelingen ?? []) {
             const d = k.possession_id === id ? docRij(k.document_id) : undefined;
@@ -205,5 +210,5 @@ export function useSupabaseSpullen(sessie: Sessie, toestand: Toestand | null, me
         return r.blob;
       },
     };
-  }, [sessie, huishouden, ik, gegevens, onvoltooid, meld]);
+  }, [sessie, huishouden, ik, gegevens, onvoltooid, meld, vasteIds]);
 }

@@ -118,7 +118,8 @@ export async function leesStand(client) {
     const privaat = (await een(`select to_regnamespace('private') is not null as er`)).er;
     const gebruikers = (await een(`select to_regclass('auth.users') is not null as er`)).er
       ? Number((await een('select count(*) as n from auth.users')).n) : 0;
-    return { wie, migratieschema, migraties, versies, publiek, privaat, gebruikers, pgCron, extensies, vingerafdruk };
+    const publiekeFuncties = (await alle(`select distinct proname from pg_proc where pronamespace = 'public'::regnamespace order by 1`)).map(r => r.proname);
+    return { wie, migratieschema, migraties, versies, publiek, publiekeFuncties, privaat, gebruikers, pgCron, extensies, vingerafdruk };
   } finally {
     await client.query('rollback');
   }
@@ -146,6 +147,12 @@ export function leegFouten(s) {
   if (s.migraties > 0) f.push(`er staan al ${s.migraties} migraties in de geschiedenis`);
   if (s.publiek > 0) f.push(`er staan al ${s.publiek} tabellen of views in public`);
   if (s.privaat) f.push('het schema private bestaat al');
+  // De optie "automatische RLS" van Supabase zet een eigen functie (rls_auto_enable, security definer) in public. Die hoort
+  // niet bij onze migraties: de nacontrole en herstel-online zouden daarna allebei op de schemavorm stoppen.
+  if (s.publiekeFuncties?.length) {
+    f.push(`er staan al functies in public: ${s.publiekeFuncties.join(', ')}`
+      + (s.publiekeFuncties.includes('rls_auto_enable') ? ' (de automatische RLS van Supabase; zet die eerst uit, onze migraties zetten RLS zelf aan)' : ''));
+  }
   if (!s.pgCron.beschikbaar) f.push('pg_cron is niet beschikbaar');
   if (s.wie.alleen_lezen !== 'on') f.push('de controle liep niet alleen-lezend');
   return f;

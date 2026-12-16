@@ -5,7 +5,8 @@
 // Wat het aantoont: met twee testhuishoudens (gezin A en gezin B, elk een eigenaar en een partner, verzonnen accounts op
 // @test.invalid) ziet of wijzigt gezin A via directe API-verzoeken met een eigen sessie niets van gezin B: afspraken (en
 // een privé-afspraak blijft "Bezet" voor de partner), taken, boodschappen, vakanties en paklijsten, leden,
-// uitnodigingen, Mijn spullen en documenten (ook via een bekend pad, id of verlopen link) en Plannen. Realtime-seintjes
+// uitnodigingen, Mijn spullen en documenten (ook via een bekend pad, id of verlopen link), Plannen en de persoonlijke
+// instellingen (account_preferences: alleen de eigen, ook binnen het gezin). Realtime-seintjes
 // bevatten geen inhoud, en het kanaal van B gaat voor A niet open.
 //
 // Hoe: het script maakt zijn eigen accounts en huishoudens aan en ruimt ze aan het eind altijd weer op (ook na een fout),
@@ -365,6 +366,20 @@ async function hoofd() {
     const B = await gezin('b');
     console.log('twee gezinnen aangemaakt, elk met inhoud in elk domein');
 
+    // Persoonlijke instellingen (account_preferences, per account en niet per huishouden; E-1): elk account een eigen,
+    // herkenbare combinatie, via de functie zoals de app het doet. Ook de partner in hetzelfde gezin ziet ze niet.
+    const VOORKEUREN = {
+      a1: { startscherm: 'agenda', 'agenda.weergave': 'dag' }, a2: { startscherm: 'taken', 'agenda.weergave': 'week' },
+      b1: { startscherm: 'boodschappen', 'agenda.weergave': 'maand' }, b2: { startscherm: 'vandaag', 'agenda.weergave': 'taken' },
+    };
+    for (const [n, v] of Object.entries(VOORKEUREN)) {
+      for (const [k, w] of Object.entries(v)) await rpc(accounts[n].c, 'set_preference', { p_key: k, p_value: w });
+    }
+    const voorkeurenVan = async (namen) => (await q('select user_id, prefs, version from public.account_preferences where user_id = any($1::uuid[]) order by user_id',
+      [namen.map(n => accounts[n].id)])).map(r => JSON.stringify(r));
+    controle('opzet: elk account heeft eigen persoonlijke instellingen', (await voorkeurenVan(Object.keys(VOORKEUREN))).length === 4, 'niet vier rijen');
+    const zelfde = (a, b) => JSON.stringify(Object.entries(a ?? {}).sort()) === JSON.stringify(Object.entries(b ?? {}).sort());
+
     // Alle id's van B per tabel (met de service-rol, buiten RLS): wat A straks gericht probeert.
     const idsVan = async (h) => {
       const r = {};
@@ -387,6 +402,7 @@ async function hoofd() {
         o[t] = d.map(r => JSON.stringify(r)).sort();
       }
       o.bestanden = (ok(await admin.storage.from(BUCKET).list(B.h), 'opname bestanden') ?? []).map(m => m.name).sort();
+      o.voorkeuren = await voorkeurenVan(['b1', 'b2']);
       o.uitnodigingen_privaat = (await q('select id, invited_email, accepted_at, revoked_at, declined_at from public.household_invites where household_id = $1 order by id', [B.h])).map(r => JSON.stringify(r));
       return createHash('sha256').update(JSON.stringify(o)).digest('hex');
     }
@@ -395,9 +411,10 @@ async function hoofd() {
     // sessie: de "partner van A" is opzettelijk de partner van B. beleid: een te ruime leesregel (alleen lokaal).
     const sessies = { a1: accounts.a1.c, a2: tegenproef === 'sessie' ? accounts.b2.c : accounts.a2.c };
     if (tegenproef === 'beleid') {
-      tegenproefRegels = [`p5_tegenproef_taken_${run}`, `p5_tegenproef_bestanden_${run}`];
+      tegenproefRegels = [`p5_tegenproef_taken_${run}`, `p5_tegenproef_bestanden_${run}`, `p5_tegenproef_voorkeuren_${run}`];
       await q(`create policy ${tegenproefRegels[0]} on public.tasks for select to authenticated using (true)`);
       await q(`create policy ${tegenproefRegels[1]} on storage.objects for select to authenticated using (bucket_id = '${BUCKET}')`);
+      await q(`create policy ${tegenproefRegels[2]} on public.account_preferences for select to authenticated using (true)`);
     }
 
     // ---------- Lezen: niets van B, op geen enkele manier ----------
@@ -431,6 +448,12 @@ async function hoofd() {
           if (r.data.length) gevonden.push(t);
         }
         return gevonden.length === 0 || 'gevonden in ' + gevonden.join(', ');
+      });
+      // Persoonlijke instellingen: precies één rij, de eigen (dus ook niet die van de partner in hetzelfde gezin).
+      await probeer(`${wie} persoonlijke instellingen: alleen de eigen`, async () => {
+        const r = await c.from('account_preferences').select('prefs');
+        if (r.error) return `fout bij lezen (de controle meet dan niets): ${r.error.message}`;
+        return (r.data.length === 1 && zelfde(r.data[0].prefs, VOORKEUREN[wie])) || `${r.data.length} rij(en), niet (alleen) de eigen`;
       });
       // Leden en uitnodigingen via de functies.
       await probeer(`${wie} my_memberships zonder B`, async () => {
@@ -574,7 +597,23 @@ async function hoofd() {
     // ---------- Wijzigen: niets van B, op geen enkele manier ----------
     // Als laatste: een geslaagde poging (zoals in de tegenproef leave_household) mag de controles hierboven niet beïnvloeden.
     const voor = await opname();
+    const voorkeurenPartnerVoor = await voorkeurenVan(['a2']);
     for (const [wie, c] of Object.entries(sessies)) {
+      // Persoonlijke instellingen: rechtstreeks schrijven mag niemand (alleen via set_preference, en dan alleen de eigen).
+      await probeer(`${wie} persoonlijke instellingen: rechtstreeks wijzigen geweigerd`, async () => {
+        const r = await c.from('account_preferences').update({ prefs: {} }).neq('version', -1).select('version');
+        return !!r.error || r.data.length === 0 || `${r.data.length} rij(en) gewijzigd`;
+      });
+      await probeer(`${wie} persoonlijke instellingen: rij voor een ander account aanmaken geweigerd`, async () => {
+        // Alleen een weigering op rechten telt (42501): b1 heeft al een rij, dus zonder die eis zou een dubbele sleutel (23505)
+        // een open deur verbergen (review Codex #119).
+        const r = await c.from('account_preferences').insert({ user_id: accounts.b1.id, prefs: {} });
+        return r.error?.code === '42501' || (r.error ? `andere fout dan geen recht: ${r.error.code}` : 'aangenomen');
+      });
+      await probeer(`${wie} persoonlijke instellingen: verwijderen geweigerd`, async () => {
+        const r = await c.from('account_preferences').delete().neq('version', -1).select('version');
+        return !!r.error || r.data.length === 0 || `${r.data.length} rij(en) verwijderd`;
+      });
       for (const [t, idk, kol] of TABELLEN) {
         if (!kol) continue;
         await probeer(`${wie} wijzigen ${t} van B`, async () => {
@@ -659,14 +698,17 @@ async function hoofd() {
       }
 
     }
-    controle('gegevens van B na alle pogingen van A ongewijzigd (ook de bestanden)', (await opname()) === voor, 'B is veranderd');
+    controle('gegevens van B na alle pogingen van A ongewijzigd (ook de bestanden en de persoonlijke instellingen)', (await opname()) === voor, 'B is veranderd');
+    if (tegenproef !== 'sessie') {
+      controle('persoonlijke instellingen van de partner van A ongewijzigd na de pogingen van de eigenaar', JSON.stringify(await voorkeurenVan(['a2'])) === JSON.stringify(voorkeurenPartnerVoor), 'veranderd');
+    }
   } catch (e) {
     controle('de proef liep tot het eind', false, String(e?.message || e).slice(0, 300));
   } finally {
     // ---------- Opruimen (altijd) en nagaan dat er niets achterblijft ----------
     for (const [c, k] of kanalen) { try { await c.removeChannel(k); } catch { /* al dicht */ } }
     for (const r of tegenproefRegels) {
-      try { await q(`drop policy if exists ${r} on ${r.includes('taken') ? 'public.tasks' : 'storage.objects'}`); } catch (e) { controle(`tegenproefregel ${r} weg`, false, e.message); }
+      try { await q(`drop policy if exists ${r} on ${r.includes('taken') ? 'public.tasks' : r.includes('voorkeuren') ? 'public.account_preferences' : 'storage.objects'}`); } catch (e) { controle(`tegenproefregel ${r} weg`, false, e.message); }
     }
     const opruimFouten = [];
     try {
@@ -711,8 +753,9 @@ async function hoofd() {
   }
   // Tegenproef: de controles moeten de fout zien. Precies de verwachte soort moet falen, en de opruiming moet lukken.
   const verwacht = tegenproef === 'sessie'
-    ? [/^a2 lezen tasks: alles$/, /^a2 lezen household_members: gericht/, /^a2 lezen documents: /, /^a2 bestand \(household\) van B: geen link/, /^realtime: het kanaal van B gaat voor A niet open$/]
-    : [/^a\d lezen tasks: /, /^a\d bestand \(household\) van B: geen link/];
+    ? [/^a2 lezen tasks: alles$/, /^a2 lezen household_members: gericht/, /^a2 lezen documents: /, /^a2 bestand \(household\) van B: geen link/, /^realtime: het kanaal van B gaat voor A niet open$/,
+      /^a2 persoonlijke instellingen: alleen de eigen$/]
+    : [/^a\d lezen tasks: /, /^a\d bestand \(household\) van B: geen link/, /^a\d persoonlijke instellingen: alleen de eigen$/];
   const gezien = verwacht.filter(p => fout.some(u => p.test(u.id)));
   if (gezien.length === verwacht.length && opgeruimd) {
     console.log(`\nTEGENPROEF GESLAAGD: het script faalde zoals bedoeld (${fout.length} controles niet in orde, waaronder alle ${verwacht.length} verwachte), en alles is opgeruimd.`);

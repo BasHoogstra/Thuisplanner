@@ -17,6 +17,7 @@ import type { Groep, Melding } from '../store';
 import type { Afspraak, Boodschap, Datum, Huishouden, Item, NieuweNotitie, Notitie, NotitieDoel, NotitieKoppeling, NotitieRegel, PakDoel, Pakitem, Paklijst, Plan, PlanOnderdeel, Taak, TaakMoment, Vakantie, VakantieKoppeling } from '../types';
 import { doelVan, doelVelden, groepNaam, paklijstNaamFout, zelfdeDoel } from '../vakantie';
 import { uuidV4 } from '../../../../sync/thuisplanner-sync.js';
+import { maakVasteIds } from '../vaste-id';
 import { naarItems, naarNieuweAfspraak, naarNotities, naarOnderdeel, naarPaklijst, naarPlan, naarPlanVelden, naarTaakVelden, naarVakantieGegevens, VAN_MOMENT } from './omzetten';
 import type { Momentopname, Sessie } from './sessie';
 
@@ -49,6 +50,8 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
   // Losse regels die niet zeker zijn opgeslagen: dezelfde invoer opnieuw gebruikt dezelfde UUID's, tot de uitkomst bevestigd is.
   const onafRegels = useRef(new Map<string, string[]>());
   const onafNotitie = useRef(new Map<string, { id: string; regels: string[]; koppeling: string }>());
+  // Een plan of onderdeel waarvan niet zeker is of het is opgeslagen, houdt bij opnieuw proberen zijn UUID (lib/vaste-id.ts).
+  const [vasteIds] = useState(maakVasteIds);
   hhRef.current = huishouden;
   const [weggeklikt, zetWeggeklikt] = useState<Set<string>>(new Set());
   const [melding, zetMelding] = useState<Melding | null>(null);
@@ -422,12 +425,11 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
       // ---- Plannen (besluit 18): de acties van de sync-module (optie plannen). De taken van een plan zijn gewone taken
       // (toevoegen, bijwerken, wissel); alleen het plan en zijn onderdelen hebben eigen handelingen. ----
       planToevoegen: async (p: Omit<Plan, 'id'>): Promise<string | null> => {
-        const id = uuidV4();
-        const r = await a()?.planToevoegen(id, naarPlanVelden(p));
-        if (!r) return null;
-        if (r.ok) meld(`${p.titel} toegevoegd`);
-        // Ook onzeker: het plan staat (niet bevestigd) in de lijst, onder deze UUID.
-        return r.ok || r.onzeker ? id : null;
+        const velden = naarPlanVelden(p);
+        const { id, r } = await vasteIds.met([hh().ik, 'plan', velden], vast => a()?.planToevoegen(vast, velden));
+        if (!r?.ok) return null;
+        meld(`${p.titel} toegevoegd`);
+        return id;
       },
       planBijwerken: async (p: Plan, melding?: string): Promise<Opgeslagen> => {
         const r = rij<PlanRij>(t()?.plannen, p.id);
@@ -441,6 +443,7 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
         const los = metTaken ? [] : (t()?.taken ?? []).filter(x => x.plan_id === p.id).map(x => ({ id: x.id, sectie: x.plan_section_id ?? null }));
         void (async () => {
           const u = await a()?.planVerwijderen(r, metTaken);
+          if (u?.ok) vasteIds.vergeet(p.id);
           const versie = (u?.data as { version: number }[] | undefined)?.[0]?.version;
           if (u?.ok && versie != null) meldMetTerug(`${p.titel} verwijderd`, () => {
             void (async () => {
@@ -457,12 +460,12 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
         })();
       },
       onderdeelToevoegen: async (planId: string, naam: string): Promise<string | null> => {
-        const id = uuidV4();
         const position = Math.max(0, ...(t()?.planOnderdelen ?? []).filter(o => o.plan_id === planId).map(o => o.position)) + 1;
-        const r = await a()?.onderdeelToevoegen(id, { plan_id: planId, name: naam, position });
-        if (!r) return null;
-        if (r.ok) meld(`${naam} toegevoegd`);
-        return r.ok || r.onzeker ? id : null;
+        const velden = { plan_id: planId, name: naam };   // zonder de plek: die kan intussen schuiven
+        const { id, r } = await vasteIds.met([hh().ik, 'onderdeel', velden], vast => a()?.onderdeelToevoegen(vast, { ...velden, position }));
+        if (!r?.ok) return null;
+        meld(`${naam} toegevoegd`);
+        return id;
       },
       onderdeelHernoemen: async (o: PlanOnderdeel, naam: string): Promise<Opgeslagen> => {
         const r = rij<PlanOnderdeelRij>(t()?.planOnderdelen, o.id);
@@ -481,7 +484,7 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
       },
       onderdeelVerwijderen: (o: PlanOnderdeel) => {
         const r = rij<PlanOnderdeelRij>(t()?.planOnderdelen, o.id);
-        if (r) void na(a()?.onderdeelVerwijderen(r), `${o.naam} verwijderd`);
+        if (r) void na(a()?.onderdeelVerwijderen(r), `${o.naam} verwijderd`).then(u => { if (u === 'ok') vasteIds.vergeet(o.id); });
       },
       // ---- Notities (besluit 22): de acties van de sync-module (optie notities). ----
       notitieToevoegen: async (n: NieuweNotitie): Promise<string | null> => {
@@ -491,9 +494,16 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
           poging = { id: uuidV4(), regels: (n.regels ?? []).slice(0, MAX_REGELS).map(() => uuidV4()), koppeling: uuidV4() };
           onafNotitie.current.set(sleutel, poging);
         }
-        const id = poging.id;
-        const r = await a()?.notitieToevoegen(id, { title: n.titel, body: n.tekst?.trim() ? n.tekst : null,
+        const maak = (id: string) => a()?.notitieToevoegen(id, { title: n.titel, body: n.tekst?.trim() ? n.tekst : null,
           visibility: n.zichtbaarheid === 'prive' ? 'private' : 'household', owner_member_id: hhRef.current?.ik });
+        let r = await maak(poging.id);
+        // Intussen door iemand verwijderd: dezelfde invoer is dan echt nieuw (zoals bij plannen en spullen, review #131).
+        if (r?.verwijderd) {
+          poging = { id: uuidV4(), regels: poging.regels.map(() => uuidV4()), koppeling: uuidV4() };
+          onafNotitie.current.set(sleutel, poging);
+          r = await maak(poging.id);
+        }
+        const id = poging.id;
         if (!r?.ok) return null;
         // Eerst ophalen: dan kent de app de versie en de regels tellen op de goede plek.
         await sessie.syncObject?.vernieuw();
@@ -551,7 +561,7 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
       },
       notitiePinnen: (n: Notitie, vast: boolean) => { void na(a()?.notitiePinnen(n.id, hhRef.current?.ik ?? '', vast, uuidV4())); },
     };
-  }, [sessie, na, meld, meldMetTerug, rij]);
+  }, [sessie, na, meld, meldMetTerug, rij, vasteIds]);
 
   // Plannen alleen met de optie (anders leeg; de schermen tonen Plannen dan niet). Bijlagen zijn er in v1 niet.
   const plannen = useMemo(() => (toestand?.plannen ?? []).map(naarPlan), [toestand]);

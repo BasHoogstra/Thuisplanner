@@ -160,6 +160,19 @@ test('prullenbak: verwijderen en terugzetten, ook zichtbaar bij de ander', async
   assert.equal(sTim.toestand.spullen.find(x => x.id === id).deleted_at, null);
 });
 
+test('opnieuw toevoegen van een spul dat de partner intussen verwijderde telt niet als geslaagd, ook niet met een document (Codex-review #131)', async () => {
+  const id = randomUUID(), doc = randomUUID(), velden = { name: 'Ladder ' + run, owner_member_id: mSara };
+  assert.ok((await sSara.acties.spulToevoegen(id, velden)).ok);
+  await sTim.vernieuw();
+  assert.ok((await sTim.acties.spulVerwijderen(sTim.toestand.spullen.find(x => x.id === id))).ok);
+  assert.deepEqual(await sSara.acties.spulToevoegen(id, velden), { ok: false, verwijderd: true });
+  // Met een document: de app begint opnieuw (opnieuw: false), en er is geen document aangemaakt.
+  const o = maakSpullenOpslag({ supabase: personen.sara.c, sync: sSara, huishoudenId: ha, nieuweId: randomUUID });
+  const r = await o.bewaarDocument({ documentId: doc, velden: docVelden(mSara), bytes: PDF, nieuwSpul: { id, velden } });
+  assert.deepEqual([r.ok, r.fase, r.opnieuw], [false, 'spul', false]);
+  assert.equal(ok(await admin.from('documents').select('id').eq('id', doc)).length, 0);
+});
+
 test('realtime bewijst de sync: Tim ziet een gedeeld spul en document zonder zelf op te halen; persoonlijk geeft hem geen seintje', async () => {
   // Het vangnet staat op 60 s: wat Tim binnen 15 s ziet, kwam via een seintje en de ophaalronde die daarop volgt.
   const rondes = sTim.statistiek.rondes;

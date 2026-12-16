@@ -120,3 +120,28 @@ test('verwijderen en terugzetten komt overal aan', async () => {
   assert.equal((await sTim.acties.notitieBijwerken(van(sTim, id), { deleted_at: null })).ok, true);
   await totdat(() => van(sSara, id) && !van(sSara, id).deleted_at, 'terug bij Sara');
 });
+
+test('opnieuw toevoegen: wat er al is blijft één keer, een verwijderde rij telt niet als geslaagd', async () => {
+  const id = randomUUID(), r1 = randomUUID(), r2 = randomUUID();
+  const notitie = { title: 'Opnieuw', owner_member_id: mSara };
+  const regels = [{ id: r1, name: 'Een', position: 1 }, { id: r2, name: 'Twee', position: 2 }];
+  assert.equal((await sSara.acties.notitieToevoegen(id, notitie)).ok, true);
+  assert.equal((await sSara.acties.regelsToevoegen(id, regels)).ok, true);
+  assert.equal((await sSara.acties.notitieToevoegen(id, notitie)).ok, true);
+  assert.equal((await sSara.acties.regelsToevoegen(id, regels)).ok, true);
+  await sSara.vernieuw();
+  assert.equal(regelsVan(sSara, id).length, 2);
+  // Een regel verwijderd: dezelfde invoer opnieuw geeft haar weer, onder een nieuwe UUID, zonder de andere te verdubbelen.
+  await totdat(() => regelsVan(sTim, id).length === 2, 'regels bij Tim');
+  assert.equal((await sTim.acties.regelVerwijderen(regelsVan(sTim, id).find(r => r.id === r2))).ok, true);
+  assert.equal((await sSara.acties.regelsToevoegen(id, regels)).ok, true);
+  await sSara.vernieuw();
+  assert.deepEqual(regelsVan(sSara, id).map(r => r.name).sort(), ['Een', 'Twee']);
+  assert.notEqual(regelsVan(sSara, id).find(r => r.name === 'Twee').id, r2);
+  // De notitie verwijderd: toevoegen met dezelfde UUID meldt dat.
+  await totdat(() => van(sTim, id), 'notitie bij Tim');
+  assert.equal((await sTim.acties.notitieBijwerken(van(sTim, id), { deleted_at: new Date().toISOString() })).ok, true);
+  const u = await sSara.acties.notitieToevoegen(id, notitie);
+  assert.equal(u.ok, false);
+  assert.equal(u.verwijderd, true);
+});

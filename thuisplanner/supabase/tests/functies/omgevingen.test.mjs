@@ -30,7 +30,13 @@ test('omgevingen.json: drie app-omgevingen en de website, elk met een eigen doel
 
 test('het vastgelegde stagingproject: precies één kenmerk, geen Huisplan-project, alleen bij staging', () => {
   assert.match(O.staging.supabaseRef, /^[a-z]{20}$/);
-  assert.equal(O.beta.supabaseRef, null);
+  // De bèta: nog geen project (null), of een eigen project dat niet dat van staging is.
+  if (O.beta.supabaseRef !== null) {
+    assert.match(O.beta.supabaseRef, /^[a-z]{20}$/);
+    assert.notEqual(O.beta.supabaseRef, O.staging.supabaseRef);
+    assert.deepEqual(omgevingFouten('beta', O.beta.supabaseRef), []);
+    assert.match(omgevingFouten('staging', O.beta.supabaseRef).join(), /hoort bij de omgeving beta/);
+  }
   assert.equal(O.productie.supabaseRef, null);
   assert.deepEqual(omgevingFouten('staging', O.staging.supabaseRef), []);
   assert.match(omgevingFouten('beta', O.staging.supabaseRef).join(), /hoort bij de omgeving staging/);
