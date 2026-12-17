@@ -9,25 +9,23 @@
 #   -VerwijderExport -ExportMap <map>   de tijdelijke export verwijderen; kan alleen na een geslaagde vergelijking
 #
 # - Geheimen typ of plak je bij een verborgen vraag. Ze staan alleen tijdens dit script in de omgeving van dit proces en worden
-#   aan het eind gewist, ook bij een fout. De export bevat persoonsgegevens en blijft alleen op deze computer.
+#   aan het eind gewist. De export bevat persoonsgegevens en blijft alleen op deze computer.
+# - Een fout, een verkeerd antwoord of Ctrl+C sluit het script niet: je waarden blijven staan en met C ga je verder, met dezelfde
+#   export. Is staging sinds die export gewijzigd en is de beta nog leeg, dan komt er vanzelf een verse. Typ STOP om te stoppen.
 param([Parameter(Mandatory = $true)][string]$Ref, [switch]$Uitvoeren, [string]$ExportMap, [switch]$VerwijderExport)
 $ErrorActionPreference = 'Stop'
 $hier = Split-Path -Parent $MyInvocation.MyCommand.Path
 $programma = Join-Path $hier 'beta-verhuizen.mjs'
 $script:uitkomst = 0
+$oud = @()
 $namen = @('KG_REF', 'KG_IN_TOKEN', 'KG_IN_WW_STAGING', 'KG_IN_WW_BETA', 'KG_IN_MAP', 'KG_BEVESTIGING')
 
-function Stop-Hier([string]$reden) {
-  Write-Host "GESTOPT: $reden" -ForegroundColor Red
-  $script:uitkomst = 1
-  throw 'thuisplanner-gestopt'
-}
-function Read-Geheim([string]$vraag) {
-  $s = Read-Host $vraag -AsSecureString
-  $b = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($s)
-  try { return [Runtime.InteropServices.Marshal]::PtrToStringBSTR($b).Trim() }
-  finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($b) }
-}
+. (Join-Path $hier 'beta-vragen.ps1')
+$vragen = @(
+  @{ naam = 'KG_IN_TOKEN'; vraag = 'Tijdelijk Supabase-token (sbp_...)'; kort = 'token' },
+  @{ naam = 'KG_IN_WW_STAGING'; vraag = 'Databasewachtwoord van STAGING'; kort = 'wachtwoord STAGING' },
+  @{ naam = 'KG_IN_WW_BETA'; vraag = 'Databasewachtwoord van de BETA'; kort = 'wachtwoord BETA' }
+)
 
 try {
   foreach ($n in $namen) { Remove-Item "Env:$n" -ErrorAction SilentlyContinue }
@@ -35,8 +33,8 @@ try {
     if ($Uitvoeren -or -not $ExportMap) { Stop-Hier '-VerwijderExport gaat alleen samen met -ExportMap. Er is niets verwijderd.' }
     $env:KG_IN_MAP = $ExportMap
     $zin = 'verwijder export ' + (Split-Path -Leaf $ExportMap)
-    $env:KG_BEVESTIGING = Read-Host "Staat de versleutelde kopie veilig? Typ precies '$zin' (iets anders stopt)"
-    if ($env:KG_BEVESTIGING -cne $zin) { Stop-Hier 'geen bevestiging gegeven. Er is niets verwijderd.' }
+    [Console]::TreatControlCAsInput = $true
+    $env:KG_BEVESTIGING = Read-Bevestiging $zin 'Staat de versleutelde kopie veilig? Om de export te verwijderen'
     node $programma verwijder-export
     if ($LASTEXITCODE -ne 0) { Stop-Hier 'de export is niet verwijderd (zie hierboven).' }
     throw 'thuisplanner-gestopt'   # naar het opruimen, met uitkomst 0
@@ -49,30 +47,40 @@ try {
     try { npm ci --no-audit --no-fund } finally { Pop-Location }
     if ($LASTEXITCODE -ne 0) { Stop-Hier 'de hulppakketten zijn niet geinstalleerd. Er is niets online gedaan.' }
   }
-  if (-not $ExportMap) { $ExportMap = Join-Path $env:USERPROFILE ('Thuisplanner-export\staging-' + (Get-Date -Format 'yyyyMMdd-HHmmss')) }
+  if (-not $ExportMap) { $ExportMap = New-Exportmap 'staging' }
+  [Console]::TreatControlCAsInput = $true
 
-  Write-Host "`n== 1. Drie geheime waarden (plakken mag; je ziet ze niet)" -ForegroundColor Cyan
+  Write-Host "`n== 1. Drie geheime waarden (plakken mag; je ziet alleen sterretjes)" -ForegroundColor Cyan
   $env:KG_REF = $Ref
-  $env:KG_IN_MAP = $ExportMap
-  $env:KG_IN_TOKEN = Read-Geheim '1/3 Tijdelijk Supabase-token (sbp_...)'
-  $env:KG_IN_WW_STAGING = Read-Geheim '2/3 Databasewachtwoord van STAGING'
-  $env:KG_IN_WW_BETA = Read-Geheim '3/3 Databasewachtwoord van de BETA'
+  foreach ($nr in 1..$vragen.Count) { Read-Waarde $vragen $nr }
 
-  Write-Host "`n== 2. Alleen lezen: staging en de beta" -ForegroundColor Cyan
-  node $programma vooraf
-  if ($LASTEXITCODE -ne 0) { Stop-Hier 'de controle vooraf slaagde niet. Er is niets gewijzigd.' }
-  if (-not $Uitvoeren) {
-    Write-Host "`nPROEFSTAND: alleen gecontroleerd, er is niets gewijzigd. Uitvoeren: hetzelfde commando met -Uitvoeren." -ForegroundColor Green
-    throw 'thuisplanner-gestopt'   # naar het opruimen, met uitkomst 0
+  while ($true) {
+    Write-Host "`n== 2. Alleen lezen: staging en de beta" -ForegroundColor Cyan
+    $env:KG_IN_MAP = $ExportMap
+    Remove-Item Env:KG_BEVESTIGING -ErrorAction SilentlyContinue
+    node $programma vooraf
+    $code = $LASTEXITCODE
+    if ($code -eq 0) {
+      if (-not $Uitvoeren) {
+        Write-Host "`nPROEFSTAND: alleen gecontroleerd, er is niets gewijzigd. Uitvoeren: hetzelfde commando met -Uitvoeren." -ForegroundColor Green
+        throw 'thuisplanner-gestopt'   # naar het opruimen, met uitkomst 0
+      }
+      Write-Host "`nVanaf nu voert niemand meer iets in op staging." -ForegroundColor Yellow
+      $env:KG_BEVESTIGING = Read-Bevestiging "verhuis staging naar beta $Ref" 'Om te verhuizen'
+      Write-Host "`n== 3. Verhuizen en vergelijken (laat dit venster open)" -ForegroundColor Yellow
+      node $programma uitvoeren
+      $code = $LASTEXITCODE
+      if ($code -eq 0) { break }
+    }
+    # 3 = de beta is nog leeg en de export is niet meer actueel: een verse export, zonder vraag.
+    if ($code -ne 3) { Read-Herstel $vragen }
+    $half = (Test-Gevuld $ExportMap) -and -not (Test-Path (Join-Path $ExportMap 'manifest.json'))
+    if ($Uitvoeren -and ($code -eq 3 -or $half)) {
+      $oud += $ExportMap
+      $ExportMap = New-Exportmap 'staging'
+      Write-Host "Er komt een verse export in $ExportMap" -ForegroundColor Yellow
+    } elseif ($code -eq 3) { Stop-Hier 'deze export is niet meer actueel. Begin opnieuw zonder -ExportMap. Er is niets gewijzigd.' }
   }
-
-  Write-Host "`nVanaf nu voert niemand meer iets in op staging." -ForegroundColor Yellow
-  $zin = "verhuis staging naar beta $Ref"
-  $env:KG_BEVESTIGING = Read-Host "Typ precies '$zin' (iets anders stopt)"
-  if ($env:KG_BEVESTIGING -cne $zin) { Stop-Hier 'geen bevestiging gegeven. Er is niets gewijzigd.' }
-  Write-Host "`n== 3. Verhuizen en vergelijken (laat dit venster open)" -ForegroundColor Yellow
-  node $programma uitvoeren
-  if ($LASTEXITCODE -ne 0) { Stop-Hier 'niet alles is gelukt (zie hierboven). Er is geen tweede poging gedaan. Eerst overleggen.' }
   Write-Host "`nKlaar. Trek het token nu in (Supabase: Account -> Access Tokens)." -ForegroundColor Green
 }
 catch {
@@ -80,6 +88,8 @@ catch {
 }
 finally {
   foreach ($n in $namen) { Remove-Item "Env:$n" -ErrorAction SilentlyContinue }
+  try { [Console]::TreatControlCAsInput = $false } catch { }
+  foreach ($o in $oud) { Write-Host "`nLET OP: in $o staat nog een oudere export met persoonsgegevens. Verwijder die map zelf." -ForegroundColor Yellow }
   Write-Host "`nAlle ingevoerde waarden gewist uit dit proces." -ForegroundColor Green
 }
 exit $script:uitkomst

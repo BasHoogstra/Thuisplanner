@@ -26,6 +26,8 @@ export const leesInvoer = env => ({
 
 const merkteken = map => path.resolve(map) + '.vergeleken.json';
 const manifestSom = map => createHash('sha256').update(readFileSync(path.join(map, 'manifest.json'))).digest('hex');
+/** Deze export niet meer gebruiken, en er is nog niets gewijzigd: beta-verhuizen.ps1 maakt dan vanzelf een verse (uitgang 3). */
+const verouderd = reden => Object.assign(new Stop(reden), { uitgang: 3 });
 const DAG_MS = 24 * 3600 * 1000;
 
 /** Is dit een hele export van staging? Geeft het manifest, of gooit Stop. */
@@ -74,10 +76,17 @@ export async function maakPlan(ctx, invoer) {
     const verschil = await rijenVerschil(ctx, beta.db, invoer.map, manifest);
     if (verschil.length) throw new Stop('de bèta is niet leeg en niet gelijk aan deze export. Er is niets gewijzigd:\n- ' + verschil.join('\n- '));
     rijenStaanEr = true;
+    const later = await rijenVerschil(ctx, staging.db, invoer.map, manifest);
+    if (later.length) ctx.uit('  LET OP: staging is gewijzigd sinds deze export, en dat gaat niet mee: ' + later.join('; '));
     ctx.uit('bèta: de rijen van deze export staan er al; alleen de bestanden en de controles volgen nog');
   } else {
     ctx.uit('bèta: leeg');
-    if (manifest && Date.now() - Date.parse(manifest.gemaakt) > DAG_MS) throw new Stop('deze export is ouder dan een dag; maak een verse (nieuwe map)');
+    if (manifest && Date.now() - Date.parse(manifest.gemaakt) > DAG_MS) throw verouderd('deze export is ouder dan een dag; maak een verse (nieuwe map)');
+    // Wat na de export nog op staging is ingevoerd, zou anders stil achterblijven.
+    if (manifest) {
+      const verschil = await rijenVerschil(ctx, staging.db, invoer.map, manifest);
+      if (verschil.length) throw verouderd('staging is gewijzigd sinds deze export. Er is niets gewijzigd; maak een verse (nieuwe map):\n- ' + verschil.join('\n- '));
+    }
   }
   return { beta, staging, manifest, rijenStaanEr };
 }
