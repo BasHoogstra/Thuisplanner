@@ -98,7 +98,7 @@ export function AgendaA() {
       )}
       {venster === 'weergave' && (
         <KeuzeVenster titel="Weergave" sluit={() => zetVenster(null)}
-          keuzes={WEERGAVEN.map(w => ({ ...w, aan: w.id === weergave, kies: () => { zetAgenda({ weergave: w.id }); window.scrollTo({ top: 0 }); } }))} />
+          keuzes={WEERGAVEN.map(w => ({ ...w, aan: w.id === weergave, kies: () => zetAgenda({ weergave: w.id }) }))} />
       )}
       {venster === 'filter' && <FilterVenster sluit={() => zetVenster(null)} />}
     </div>

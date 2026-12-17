@@ -29,7 +29,8 @@ export function useVensterGedrag(venster: RefObject<HTMLElement | null>, sluit: 
     return () => {
       document.removeEventListener('keydown', opToets);
       document.body.classList.remove('geen-scroll');
-      if (vorige?.isConnected) vorige.focus();
+      // Zonder scrollen: de pagina stond stil achter het venster, of de keuze heeft haar net bovenaan gezet.
+      if (vorige?.isConnected) vorige.focus({ preventScroll: true });
     };
   }, [venster]);
 }
