@@ -198,3 +198,39 @@ test('wie in de huidige maand blijft, houdt de gekozen dag; een tik op een dag i
   await expect(page.locator('.dag-regel')).toContainText('Zaterdag 14');
   await expect(page.getByRole('button', { name: 'Terug naar de maand November' })).toBeVisible();
 });
+
+test('een tablet draaien houdt de bekeken maand, ook van en naar "Met de dag eronder"', async ({ page }) => {
+  const staand = { width: 834, height: 1112 }, liggend = { width: 1112, height: 834 };
+  const toont = async (maand: string) => {
+    await expect(maandKop(page)).toContainText(maand);
+    const blok = page.getByRole('region', { name: maand });
+    if (await blok.count()) {
+      await expect.poll(async () => Math.abs((await blok.boundingBox())!.y - await page.locator('.agenda-kop').evaluate(e => e.getBoundingClientRect().bottom))).toBeLessThanOrEqual(2);
+    }
+    await expect(maandKop(page)).toContainText(maand);
+  };
+  const scrolNaar = (id: string) => page.locator(id).evaluate(el => window.scrollBy({ top: el.getBoundingClientRect().top - document.querySelector('.agenda-kop')!.getBoundingClientRect().bottom }));
+  await page.setViewportSize(staand);
+  await toont('Oktober 2026');
+  await scrolNaar('#maand-2026-12-01');
+  await toont('December 2026');
+  await page.setViewportSize(liggend);
+  await expect(page.locator('.maand-doorlopend.details')).toBeVisible();
+  await toont('December 2026');
+  await page.setViewportSize(staand);
+  await expect(page.locator('.maand-doorlopend.compact')).toBeVisible();
+  await toont('December 2026');
+
+  await page.getByRole('button', { name: /^Weergave: / }).click();
+  await page.getByRole('dialog', { name: 'Weergave' }).getByRole('button', { name: /^Met de dag eronder/ }).click();
+  await page.getByRole('button', { name: 'Vorige maand' }).click();
+  await toont('November 2026');
+  await page.setViewportSize(liggend);
+  await expect(page.locator('.maand-doorlopend.details')).toBeVisible();
+  await toont('November 2026');
+  await scrolNaar('#maand-2027-01-01');
+  await toont('Januari 2027');
+  await page.setViewportSize(staand);
+  await expect(page.locator('.maand-gekozen')).toBeVisible();
+  await toont('Januari 2027');
+});

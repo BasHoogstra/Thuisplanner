@@ -49,6 +49,9 @@ export function AgendaA() {
   const [doel, zetDoel] = useState<MaandDoel>(() => ({ maand: maandBegin(datum) }));
   const [zicht, zetZicht] = useState(() => maandBegin(datum));
   const maandNu = doorlopend ? zicht : maandBegin(datum);
+  // Buiten de doorlopende maand volgt die de datum. Zo klopt ze ook als ze vanzelf verschijnt, zonder keuze in het venster:
+  // "Met de dag eronder" wordt Details als je een tablet draait.
+  if (!doorlopend && zicht !== maandNu) { zetZicht(maandNu); zetDoel({ maand: maandNu }); }
   const maandTitel = periode('maand', maandNu, vandaag).titel;
   const naarMaand = (m: string) => { if (doorlopend) zetDoel({ maand: m }); else zetAgenda({ datum: m }); };
   // De datum die hoort bij de bekeken maand: de gekozen dag als die erin valt, anders vandaag of de eerste van de maand. De
@@ -56,7 +59,8 @@ export function AgendaA() {
   const bekeken = !doorlopend || zicht === maandBegin(datum) ? datum : zicht === maandBegin(vandaag) ? vandaag : zicht;
   const laatste = useRef(bekeken);
   useEffect(() => { laatste.current = bekeken; }, [bekeken]);
-  useEffect(() => () => zetAgenda({ datum: laatste.current }), [zetAgenda]);   // naar een ander hoofdscherm
+  // Naar een ander hoofdscherm, of een tablet draaien (breed wisselt dan van maandscherm).
+  useEffect(() => () => zetAgenda({ datum: laatste.current }), [zetAgenda, breed]);
   const openMaand = (m: MaandModus) => { zetDoel({ maand: maandBegin(bekeken) }); zetAgenda({ weergave: 'maand', maandModus: m, datum: bekeken }); };
   const maand = vanDatum(datum), maandNaam = MAANDEN[maand.getMonth()] + (maand.getFullYear() === vanDatum(vandaag).getFullYear() ? '' : ` ${maand.getFullYear()}`);
   const naarVandaag = weergave !== 'taken' && (doorlopend ? zicht !== maandBegin(vandaag) : datum !== vandaag);

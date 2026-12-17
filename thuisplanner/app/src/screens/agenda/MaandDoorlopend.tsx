@@ -14,6 +14,11 @@ export type Dichtheid = Exclude<MaandModus, 'dag'>;
 const EERDER = 3, LATER = 6;
 const rond = (m: Datum) => ({ van: plusMaanden(m, -EERDER), tot: plusMaanden(m, LATER) });
 const vasteKop = () => document.querySelector<HTMLElement>('.agenda-kop')?.offsetHeight ?? 0;
+const paginaBreedte = () => document.documentElement.clientWidth;
+function toonMaand(maand: Datum) {
+  const el = document.getElementById(`maand-${maand}`);
+  if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - vasteKop() });
+}
 
 /**
  * De doorlopende maand (Agenda 2.0, variant A): de maanden onder elkaar. Onderaan komen er vanzelf maanden bij; eerdere
@@ -29,11 +34,12 @@ export const MaandDoorlopend = memo(function MaandDoorlopend({ doel, modus, zich
   const eind = useRef<HTMLDivElement>(null);
   const hoogte = useRef<number | null>(null);
 
-  useLayoutEffect(() => {
-    const el = document.getElementById(`maand-${doel.maand}`);
-    if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - vasteKop() });
-    // De dichtheid hoort erbij: de maanden worden hoger of lager en de gekozen maand blijft bovenin.
-  }, [doel, modus]);
+  // De maand die nu bovenin staat. Anders dan doel volgt die ook het scrollen.
+  const bekeken = useRef(doel.maand);
+  const breedte = useRef(paginaBreedte());
+  useLayoutEffect(() => { bekeken.current = doel.maand; toonMaand(doel.maand); }, [doel]);
+  // Een andere dichtheid maakt de maanden hoger of lager; dat gebeurt ook vanzelf als je een tablet draait.
+  useLayoutEffect(() => toonMaand(bekeken.current), [modus]);
 
   // Eerdere maanden komen erboven: wat je zag, blijft op zijn plek.
   useLayoutEffect(() => {
@@ -45,16 +51,19 @@ export const MaandDoorlopend = memo(function MaandDoorlopend({ doel, modus, zich
     let wacht = 0;
     const kijk = () => {
       wacht = 0;
+      // Een andere breedte verschuift alles: eerst de bekeken maand terugzetten, niet de maand lezen die er toevallig staat.
+      if (breedte.current !== paginaBreedte()) { breedte.current = paginaBreedte(); toonMaand(bekeken.current); }
       const rand = vasteKop() + 60;
       let nu: Element | undefined;
       for (const s of lijst.current?.querySelectorAll('.maand-blok') ?? []) if (!nu || s.getBoundingClientRect().top <= rand) nu = s;
-      if (nu) zicht(nu.id.slice('maand-'.length));
+      if (nu) zicht(bekeken.current = nu.id.slice('maand-'.length));
       if (eind.current && eind.current.getBoundingClientRect().top < window.innerHeight * 2) zetBereik(b => ({ ...b, tot: plusMaanden(b.tot, LATER) }));
     };
     const opScroll = () => { wacht ||= requestAnimationFrame(kijk); };
     kijk();
     window.addEventListener('scroll', opScroll, { passive: true });
-    return () => { window.removeEventListener('scroll', opScroll); cancelAnimationFrame(wacht); };
+    window.addEventListener('resize', opScroll);
+    return () => { window.removeEventListener('scroll', opScroll); window.removeEventListener('resize', opScroll); cancelAnimationFrame(wacht); };
   }, [zicht, doel]);
 
   return (
