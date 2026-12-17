@@ -265,6 +265,14 @@ export const SCHEMA_PER_STAND = Object.freeze({
     Object.freeze({ schema: 'private', relaties: 14, functies: 147, policies: 0 }),
     Object.freeze({ schema: 'public', relaties: 21, functies: 55, policies: 46 }),
   ]),
+  // Plus herhalende taken (migratie 20261216120000, besluit 15; alleen lokaal): public +1 relatie (task_occurrences), +1 policy
+  // (alleen lezen) en +2 functies (de wrappers set_task_occurrence en edit_task_occurrence); private +11 functies (de vijf van
+  // de herhaalregel uit PR #50, drie triggerfuncties, lock_task_series en de twee uitvoerende functies). Gemeten op een lege
+  // geïsoleerde lokale database met de nabootsing en alle 30 migraties (16 december 2026).
+  '20261216120000': Object.freeze([
+    Object.freeze({ schema: 'private', relaties: 14, functies: 158, policies: 0 }),
+    Object.freeze({ schema: 'public', relaties: 22, functies: 57, policies: 47 }),
+  ]),
 });
 
 // De opslag (Storage) per stand: tot en met migratie 27 niets; vanaf migratie 29 precies de privé-bucket "documenten" en

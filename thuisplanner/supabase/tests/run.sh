@@ -5,7 +5,7 @@
 # thuisplanner/supabase/migrations/*.sql uit. Raakt geen enkel Supabase-project en maakt geen netwerkverbinding.
 # Met --db: gebruikt een al draaiende LOKALE Supabase-stack (supabase start), waarop de migraties al staan.
 #
-#   thuisplanner/supabase/tests/run.sh                          # matrix op de nabootsing (verwacht: 101 van 101)
+#   thuisplanner/supabase/tests/run.sh                          # matrix op de nabootsing (verwacht: 103 van 103)
 #   thuisplanner/supabase/tests/run.sh --tegenproef             # daarna: elke sabotage moet het juiste scenario laten falen
 #   thuisplanner/supabase/tests/run.sh --db postgresql://postgres:postgres@127.0.0.1:55322/postgres [--tegenproef]
 #   ... --gelijktijdig   daarna ook de gelijktijdigheidstests (tests/integratie/gelijktijdig.test.mjs, met
@@ -17,7 +17,7 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 KG="$(cd "$HERE/.." && pwd)"
 PGBIN="${PGBIN:-/usr/lib/postgresql/16/bin}"
-VERWACHT="KG-RLS-tests geslaagd: 101 van 101"
+VERWACHT="KG-RLS-tests geslaagd: 103 van 103"
 
 DB_URL=""; TEGENPROEF=0; GELIJKTIJDIG=0
 while [ $# -gt 0 ]; do
@@ -101,6 +101,13 @@ BEZORG_VERWACHT="herstel_bezorgmeldingen: 7 van 7 scenario's geslaagd"
 uit="$(psqlq -t -A -f "$HERE/herstel_bezorgmeldingen.sql" 2>&1 | grep -E "herstel_bezorgmeldingen|MISLUKT|ERROR" || true)"
 echo "$uit"
 echo "$uit" | grep -qF "$BEZORG_VERWACHT" || { echo "BEZORGMELDINGEN MISLUKT"; exit 1; }
+
+# De herhaalregel in SQL (migratie 20261216120000) tegen dezelfde vectoren als de app (tests/herhaalregel/vectoren.json).
+# Vraagt node; zonder node kan VECTOREN_SQL naar een vooraf gemaakt bestand wijzen. Eén transactie met rollback.
+if [ -n "${VECTOREN_SQL:-}" ]; then vectoren="$(cat "$VECTOREN_SQL")"; else vectoren="$(node "$HERE/herhaalregel/maak-sql-tests.mjs")"; fi
+uit="$(printf '%s\n' "$vectoren" | psqlq -t -A -f - 2>&1 || true)"
+echo "$uit"
+echo "$uit" | grep -q "^vectoren: .* geslaagd$" || { echo "HERHAALREGEL MISLUKT"; exit 1; }
 
 if [ "$GELIJKTIJDIG" = "1" ]; then
   INT="$HERE/integratie"

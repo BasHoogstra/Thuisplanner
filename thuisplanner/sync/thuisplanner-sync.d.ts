@@ -40,6 +40,14 @@ export interface TaakRij extends VoorlopigeVelden {
   plan_id?: string | null;
   plan_section_id?: string | null;
   started_on?: string | null;
+  /** Herhalende taken (besluit 15), alleen met de optie herhaaltaken. Leeg: een gewone taak; due_date is de eerste keer. */
+  recurrence_freq?: 'daily' | 'weekly' | 'monthly' | 'yearly' | null;
+  recurrence_interval?: number | null;
+  recurrence_byday?: string[] | null;
+  recurrence_until?: string | null;
+  /** Alleen bij een losgemaakte keer ("alleen deze" gewijzigd): de reeks en de dag waar hij bij hoorde. */
+  series_task_id?: string | null;
+  original_date?: string | null;
 }
 /** Plannen (besluit 18, migratie 20261111120000): gedeeld binnen het huishouden. */
 export interface PlanRij {
@@ -61,6 +69,11 @@ export interface AfspraakRij extends VoorlopigeVelden {
 export interface LidRij {
   id: string; household_id: string; display_name: string; kind: 'adult' | 'child'; role: string;
   status: 'active' | 'archived'; color: string | null; has_account: boolean; sort: number; created_at: string;
+}
+/** Wat er met één keer van een herhalende taak is gebeurd (alleen met de optie herhaaltaken). Geen rij betekent: open. */
+export interface TaakKeerRij extends VoorlopigeVelden {
+  id: string; household_id?: string; task_id: string; occurrence_date: string; state: 'open' | 'done' | 'skipped' | 'detached';
+  done_on: string | null; done_by_member_id: string | null; version: number; created_at?: string; updated_at?: string;
 }
 export interface Uitzondering { series_id: string; occurrence_date: string }
 
@@ -139,6 +152,8 @@ export interface Toestand {
   /** Alleen met de optie plannen: niet verwijderde plannen en onderdelen. */
   plannen: PlanRij[];
   planOnderdelen: PlanOnderdeelRij[];
+  /** Alleen met de optie herhaaltaken: de vastgelegde keren van herhalende taken. */
+  taakKeren: TaakKeerRij[];
 }
 
 export interface Resultaat {
@@ -243,6 +258,9 @@ export interface Acties {
   documentTerugzetten(d: DocumentRij, versie?: number): Promise<Resultaat>;
   documentKoppelen(documentId: string, spulId: string, id: string): Promise<Resultaat>;
   documentOntkoppelen(k: DocumentKoppelingRij): Promise<Resultaat>;
+  // Herhalende taken (alleen met de optie herhaaltaken): één keer zetten, of "alleen deze" wijzigen met een vast id van de app.
+  taakKeerZetten(taakId: string, datum: string, staat: 'open' | 'done' | 'skipped', vandaag?: string): Promise<Resultaat>;
+  taakKeerWijzigen(taakId: string, datum: string, id: string, velden: { title: string; due_date: string | null; assignee_member_id: string | null }): Promise<Resultaat>;
   // Plannen (alleen met de optie plannen). Toevoegen met een vaste UUID van de app.
   planToevoegen(id: string, velden: Record<string, unknown>): Promise<Resultaat>;
   planBijwerken(p: PlanRij, velden: Record<string, unknown>, versie?: number): Promise<Resultaat>;
@@ -288,6 +306,7 @@ export declare function maakSync(o: {
   spullen?: boolean;
   /** Ook Plannen (migratie 20261111120000). Standaard uit: dan precies de zoekopdrachten van daarvoor. */
   plannen?: boolean;
+  herhaaltaken?: boolean;
 }): Sync;
 
 /** De laatste dag van een vakantie: einddatum, of vertrek + 13 dagen; zonder datum null. */

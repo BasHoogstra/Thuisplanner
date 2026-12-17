@@ -3426,6 +3426,101 @@ set local role authenticated;
 -- "bewijs dat de poort gebruikt wordt". Een nieuwe functie, policy of view die dat niet aantoonbaar doet, laat de matrix
 -- falen totdat iemand bewust kiest (een regel in de uitzonderingslijst, met een reden).
 --
+-- KG-T102 (herhalende taken, besluit 15; gate 9 voor deze uitbreiding van het takendomein) task_occurrences en de herhaalvelden:
+-- ieder actief lid leest en werkt per keer; een buitenstaander, een gearchiveerd lid en anon lezen en schrijven niets, en de
+-- functies geven voor een taak van een ander huishouden dezelfde fout als voor een onbekende taak; niemand schrijft
+-- rechtstreeks in de tabel of in series_task_id en original_date; seintjes alleen {t, id, v, op}.
+do $$ declare h uuid := current_setting('test.hv')::uuid; rk uuid := gen_random_uuid(); o uuid; wie text; m record; f1 text; f2 text; begin
+  perform pg_temp.als('vera');
+  insert into public.tasks (id, household_id, title, due_date, recurrence_freq) values (rk, h, 'Stofzuigen', '2026-12-04', 'weekly');
+  perform pg_temp.als('wout');
+  if public.set_task_occurrence(rk, '2026-12-04', 'done', null, '2026-12-05') <> 1 then raise exception 'KG-T102: lid kan een keer niet afvinken'; end if;
+  perform pg_temp.als('vera');
+  o := (select id from public.task_occurrences where task_id = rk and occurrence_date = '2026-12-04' and state = 'done' and done_on = '2026-12-05' and done_by_member_id is not null);
+  if o is null then raise exception 'KG-T102: ander lid leest het vinkje niet'; end if;
+  -- Rechtstreeks schrijven kan niemand, ook een lid niet.
+  if not pg_temp.faalt(format($q$ insert into public.task_occurrences (household_id, task_id, occurrence_date, state) values (%L, %L, '2026-12-11', 'skipped') $q$, h, rk))
+     or not pg_temp.faalt(format($q$ update public.task_occurrences set state = 'open', done_on = null, done_by_member_id = null where id = %L $q$, o))
+     or not pg_temp.faalt(format('delete from public.task_occurrences where id = %L', o)) then raise exception 'KG-T102: lid schrijft rechtstreeks in task_occurrences'; end if;
+  if not pg_temp.faalt(format($q$ insert into public.tasks (household_id, title, series_task_id, original_date) values (%L, 'X', %L, '2026-12-11') $q$, h, rk)) then raise exception 'KG-T102: lid zet zelf een losgemaakte keer'; end if;
+  -- Otto (ander huishouden) en Xan (gearchiveerd).
+  foreach wie in array array['otto', 'xan'] loop
+    perform pg_temp.als(wie);
+    if pg_temp.aantal(format('select 1 from public.task_occurrences where task_id = %L', rk)) <> 0 then raise exception 'KG-T102: % leest de keren', wie; end if;
+    f1 := null; f2 := null;
+    begin perform public.set_task_occurrence(rk, '2026-12-11', 'done'); exception when others then f1 := sqlstate || sqlerrm; end;
+    begin perform public.set_task_occurrence(gen_random_uuid(), '2026-12-11', 'done'); exception when others then f2 := sqlstate || sqlerrm; end;
+    if f1 is null or f1 is distinct from f2 then raise exception 'KG-T102: % krijgt voor andermans taak % in plaats van %', wie, f1, f2; end if;
+    if not pg_temp.faalt(format($q$ select public.edit_task_occurrence(%L, '2026-12-11', gen_random_uuid(), null, 'Inbraak', null, null) $q$, rk)) then raise exception 'KG-T102: % wijzigt een keer', wie; end if;
+  end loop;
+  reset role;
+  set local role anon;
+  if not pg_temp.faalt('select 1 from public.task_occurrences') then raise exception 'KG-T102: anon leest de keren'; end if;
+  if not pg_temp.faalt(format($q$ select public.set_task_occurrence(%L, '2026-12-11', 'done') $q$, rk)) then raise exception 'KG-T102: anon vinkt af'; end if;
+  reset role;
+  if (select count(*) from public.task_occurrences where task_id = rk) <> 1 then raise exception 'KG-T102: er is toch iets geschreven'; end if;
+  if not exists (select 1 from realtime.messages where payload->>'t' = 'task_occurrences' and payload->>'id' = o::text) then raise exception 'KG-T102: geen seintje over het vinkje'; end if;
+  for m in select payload from realtime.messages where payload->>'t' = 'task_occurrences' loop
+    if exists (select 1 from jsonb_object_keys(m.payload) k where k not in ('t', 'id', 'v', 'op')) then raise exception 'KG-T102: seintje bevat meer dan t/id/v/op'; end if;
+  end loop;
+  set local role authenticated;
+  perform pg_temp.ok('KG-T102');
+end $$;
+
+-- KG-T103 (herhalende taken, besluit 15) De regels van een reeks en de handelingen per keer: een ongeldige regel, een eigen vinkje op de
+-- reeks en een reeks bij een vakantie worden geweigerd; twee keer hetzelfde afvinken geeft geen fout, een verouderde versie
+-- wel; een dag buiten de reeks wordt geweigerd; "alleen deze" maakt precies één losse taak, ook bij een herhaalde opdracht;
+-- de hele reeks verwijderen neemt de losse keren mee en terugzetten brengt precies die terug; een gewone taak verandert niet.
+do $$ declare h uuid := current_setting('test.hv')::uuid; rk uuid := gen_random_uuid(); g uuid := gen_random_uuid(); vt uuid := gen_random_uuid();
+  l1 uuid := gen_random_uuid(); l2 uuid := gen_random_uuid(); v integer; begin
+  perform pg_temp.als('vera');
+  insert into public.trips (id, household_id, name) values (vt, h, 'Reeksvakantie');
+  insert into public.tasks (id, household_id, title, due_date) values (g, h, 'Gewone taak', '2026-12-04');
+  if (select recurrence_interval is not null or recurrence_freq is not null from public.tasks where id = g) then raise exception 'KG-T103: een gewone taak krijgt herhaalvelden'; end if;
+  if pg_temp.faalt(format($q$ update public.tasks set done_on = '2026-12-04' where id = %L $q$, g)) then raise exception 'KG-T103: een gewone taak is niet meer af te vinken'; end if;
+  if not pg_temp.faalt(format($q$ update public.tasks set recurrence_freq = 'weekly' where id = %L $q$, g)) then raise exception 'KG-T103: een afgevinkte taak wordt een reeks'; end if;
+  if not pg_temp.faalt(format($q$ select public.set_task_occurrence(%L, '2026-12-04', 'done') $q$, g)) then raise exception 'KG-T103: een gewone taak krijgt keren'; end if;
+  -- Regels: maandag en donderdag met een eerste keer op vrijdag kan niet; zonder datum kan niet; einde vóór het begin kan niet.
+  if not pg_temp.faalt(format($q$ insert into public.tasks (household_id, title, due_date, recurrence_freq, recurrence_byday) values (%L, 'X', '2026-12-04', 'weekly', '{MO,TH}') $q$, h)) then raise exception 'KG-T103: eerste keer past niet bij de regel'; end if;
+  if not pg_temp.faalt(format($q$ insert into public.tasks (household_id, title, recurrence_freq) values (%L, 'X', 'weekly') $q$, h)) then raise exception 'KG-T103: reeks zonder eerste keer'; end if;
+  if not pg_temp.faalt(format($q$ insert into public.tasks (household_id, title, due_date, recurrence_freq, recurrence_until) values (%L, 'X', '2026-12-04', 'weekly', '2026-12-03') $q$, h)) then raise exception 'KG-T103: einde vóór het begin'; end if;
+  if not pg_temp.faalt(format($q$ insert into public.tasks (household_id, title, due_date, recurrence_freq, trip_id) values (%L, 'X', '2026-12-04', 'weekly', %L) $q$, h, vt)) then raise exception 'KG-T103: reeks bij een vakantie'; end if;
+  -- Om de twee weken op vrijdag.
+  insert into public.tasks (id, household_id, title, due_date, recurrence_freq, recurrence_interval, recurrence_byday) values (rk, h, 'Bedden verschonen', '2026-12-04', 'weekly', 2, '{FR}');
+  if not pg_temp.faalt(format($q$ update public.tasks set done_on = '2026-12-04' where id = %L $q$, rk)) then raise exception 'KG-T103: de reeks zelf is af te vinken'; end if;
+  if not pg_temp.faalt(format($q$ select public.set_task_occurrence(%L, '2026-12-11', 'done') $q$, rk)) then raise exception 'KG-T103: een dag buiten de reeks is af te vinken'; end if;
+  if not pg_temp.faalt(format($q$ select public.set_task_occurrence(%L, '2026-12-04', 'detached') $q$, rk)) then raise exception 'KG-T103: losmaken zonder losse taak'; end if;
+  if public.set_task_occurrence(rk, '2026-12-04', 'open') <> 0 then raise exception 'KG-T103: openzetten zonder rij maakt iets aan'; end if;
+  v := public.set_task_occurrence(rk, '2026-12-04', 'done');
+  perform pg_temp.als('wout');
+  -- Tegelijk afvinken: ook Wout dacht dat er nog niets stond.
+  if public.set_task_occurrence(rk, '2026-12-04', 'done') <> v then raise exception 'KG-T103: tegelijk afvinken is niet hetzelfde vinkje'; end if;
+  if not pg_temp.faalt(format($q$ select public.set_task_occurrence(%L, '2026-12-04', 'open', %s) $q$, rk, v + 5)) then raise exception 'KG-T103: verouderde versie wijzigt toch'; end if;
+  if public.set_task_occurrence(rk, '2026-12-04', 'open', v) <> v + 1 then raise exception 'KG-T103: weer openzetten lukt niet'; end if;
+  if (select done_on is not null or done_by_member_id is not null from public.task_occurrences where task_id = rk and occurrence_date = '2026-12-04') then raise exception 'KG-T103: open met een vinkdatum'; end if;
+  -- Alleen deze verwijderen, en alleen deze wijzigen.
+  perform public.set_task_occurrence(rk, '2026-12-18', 'skipped');
+  if not pg_temp.faalt(format($q$ select public.edit_task_occurrence(%L, '2026-12-18', gen_random_uuid(), 1, 'Y', null, null) $q$, rk)) then raise exception 'KG-T103: een verwijderde keer is te wijzigen'; end if;
+  if public.edit_task_occurrence(rk, '2027-01-01', l1, null, 'Bedden, een dag later', '2027-01-02', null) <> 1 then raise exception 'KG-T103: alleen deze wijzigen lukt niet'; end if;
+  if public.edit_task_occurrence(rk, '2027-01-01', l1, null, 'Bedden, een dag later', '2027-01-02', null) <> 1 then raise exception 'KG-T103: herhaalde opdracht geeft geen gelijk antwoord'; end if;
+  if not pg_temp.faalt(format($q$ select public.edit_task_occurrence(%L, '2027-01-01', gen_random_uuid(), null, 'Z', null, null) $q$, rk)) then raise exception 'KG-T103: dezelfde keer twee keer losgemaakt'; end if;
+  if not pg_temp.faalt(format($q$ select public.set_task_occurrence(%L, '2027-01-01', 'done', 1) $q$, rk)) then raise exception 'KG-T103: een losgemaakte keer is in de reeks af te vinken'; end if;
+  if pg_temp.aantal(format($q$ select 1 from public.tasks where series_task_id = %L and original_date = '2027-01-01' and due_date = '2027-01-02' and recurrence_freq is null $q$, rk)) <> 1 then raise exception 'KG-T103: niet precies één losse taak'; end if;
+  if pg_temp.faalt(format($q$ update public.tasks set done_on = '2027-01-02' where id = %L $q$, l1)) then raise exception 'KG-T103: de losse taak is niet af te vinken'; end if;
+  -- Een vinkje gaat mee naar de losse taak.
+  v := public.set_task_occurrence(rk, '2027-01-15', 'done', null, '2027-01-15');
+  perform public.edit_task_occurrence(rk, '2027-01-15', l2, v, 'Bedden, al gedaan', '2027-01-15', null);
+  if (select done_on from public.tasks where id = l2) is distinct from '2027-01-15'::date then raise exception 'KG-T103: het vinkje gaat niet mee'; end if;
+  -- Hele reeks: l2 is al eerder los verwijderd en komt niet terug.
+  update public.tasks set deleted_at = now() - interval '1 hour' where id = l2;
+  update public.tasks set deleted_at = now() where id = rk;
+  if pg_temp.aantal(format('select 1 from public.tasks where (id = %L or series_task_id = %1$L) and deleted_at is null', rk)) <> 0 then raise exception 'KG-T103: de losse keren blijven staan'; end if;
+  if not pg_temp.faalt(format($q$ select public.set_task_occurrence(%L, '2027-01-29', 'done') $q$, rk)) then raise exception 'KG-T103: een verwijderde reeks is af te vinken'; end if;
+  update public.tasks set deleted_at = null where id = rk;
+  if (select deleted_at from public.tasks where id = l1) is not null or (select deleted_at from public.tasks where id = l2) is null then raise exception 'KG-T103: terugzetten brengt niet precies de meeverwijderde keren terug'; end if;
+  perform pg_temp.ok('KG-T103');
+end $$;
+
 -- De poortfuncties: private.uid en private.require_uid, en (transitief) elke functie in private die er een aanroept.
 reset role;
 create temp table kg_poort (naam name primary key);
@@ -3499,6 +3594,6 @@ do $$ declare r record; begin
 end $$;
 set local role authenticated;
 
-select 'KG-RLS-tests geslaagd: ' || current_setting('test.aantal') || ' van 101' as resultaat;
+select 'KG-RLS-tests geslaagd: ' || current_setting('test.aantal') || ' van 103' as resultaat;
 
 rollback;
