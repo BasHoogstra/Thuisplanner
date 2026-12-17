@@ -93,7 +93,7 @@ function MaandDag({ datum, modus }: { datum: Datum; modus: Dichtheid }) {
   const { agenda, zetAgenda, staat, vandaag, nu, lid, huishouden } = useApp();
   const beeld = dagBeeld(staat, datum, agenda.filter, { vandaag, nu });
   const { afspraken, open, vakanties, isVandaag, verleden } = beeld;
-  const openDag = () => { window.scrollTo({ top: 0 }); zetAgenda({ weergave: 'dag', datum }); };
+  const openDag = () => zetAgenda({ weergave: 'dag', datum });
   const kleur = (wie: string[]) => lidKleur(wie, lid) ?? 'var(--inkt-2)';
   return (
     <button type="button" className={'maand-vak' + (isVandaag ? ' vandaag' : '') + (verleden ? ' verleden' : '')} onClick={openDag}

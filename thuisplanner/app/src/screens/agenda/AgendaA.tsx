@@ -129,7 +129,7 @@ export function AgendaA() {
         <KeuzeVenster titel="Weergave" sluit={() => zetVenster(null)}
           groepen={[
             { kop: 'Maand', keuzes: MAAND.filter(m => !breed || m.id !== 'dag').map(m => ({ ...m, aan: weergave === 'maand' && m.id === modus, kies: () => openMaand(m.id) })) },
-            { kop: 'Dagen en taken', keuzes: WEERGAVEN.map(w => ({ ...w, aan: w.id === weergave, kies: () => { window.scrollTo({ top: 0 }); zetAgenda({ weergave: w.id, datum: bekeken }); } })) },
+            { kop: 'Dagen en taken', keuzes: WEERGAVEN.map(w => ({ ...w, aan: w.id === weergave, kies: () => zetAgenda({ weergave: w.id, datum: bekeken }) })) },
           ]} />
       )}
       {venster === 'filter' && <FilterVenster sluit={() => zetVenster(null)} />}

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { IcLinks, IcPijl, IcVink } from '../components/Iconen';
 import { Venster } from '../components/Venster';
 import { Weekstrip } from '../components/Weekstrip';
@@ -24,7 +24,16 @@ const WEERGAVEN: { id: AgendaWeergave; label: string; sub: string }[] = [
 ];
 
 export function Agenda() {
-  return useApp().agendaStijl === 'a' ? <AgendaA /> : <AgendaB />;
+  const { agenda, agendaStijl } = useApp();
+  // NaarBoven staat bewust vóór de weergave: de weeklijst en de doorlopende maand zoeken daarna zelf hun plek op.
+  // "Met de dag eronder" is een ander scherm dan de doorlopende maand, al heten ze allebei Maand.
+  return <><NaarBoven bij={agenda.weergave + (agenda.maandModus === 'dag' ? '-dag' : '')} />{agendaStijl === 'a' ? <AgendaA /> : <AgendaB />}</>;
+}
+
+/** Elke andere weergave begint bovenaan, langs welke knop je ook komt. Een andere dag binnen dezelfde weergave scrolt niet. */
+function NaarBoven({ bij }: { bij: string }) {
+  useLayoutEffect(() => window.scrollTo({ top: 0 }), [bij]);
+  return null;
 }
 
 function AgendaB() {
@@ -102,7 +111,7 @@ function AgendaB() {
             {WEERGAVEN.map(w => (
               <li key={w.id} className="rij">
                 <button type="button" className="rij-knop weergave-keuze" aria-pressed={w.id === weergave}
-                  onClick={() => { zetAgenda({ weergave: w.id }); zetKiest(false); window.scrollTo({ top: 0 }); }}>
+                  onClick={() => { zetAgenda({ weergave: w.id }); zetKiest(false); }}>
                   <span className="rij-inhoud"><span className="rij-titel">{w.label}</span><span className="rij-sub">{w.sub}</span></span>
                   {w.id === weergave && <IcVink className="weergave-gekozen" />}
                 </button>
