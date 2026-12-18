@@ -52,11 +52,15 @@ const VELDEN_DOCKOPPELING = 'id,household_id,document_id,possession_id,version,c
 const VELDEN_PLAN = 'id,household_id,title,description,due_date,member_ids,closed_on,version,created_at,updated_at';
 const VELDEN_ONDERDEEL = 'id,household_id,plan_id,name,position,version,created_at,updated_at';
 const VELDEN_TAAK_PLAN = ',plan_id,plan_section_id,started_on';
+// Herhalende taken (besluit 15, migratie 20261216120000). Alleen met de optie herhaaltaken: true. De keren worden in de app
+// berekend (lib/taakreeks.ts); de server bewaart alleen wat er met een keer is gebeurd.
+const VELDEN_TAAK_HERHAAL = ',recurrence_freq,recurrence_interval,recurrence_byday,recurrence_until,series_task_id,original_date';
+const VELDEN_KEER = 'id,household_id,task_id,occurrence_date,state,done_on,done_by_member_id,version,created_at,updated_at';
 // De prullenbak: verwijderde spullen en documenten blijven 30 dagen zichtbaar om terug te zetten.
 const PRULLENBAK_MS = 30 * 86400000;
 // Tabellen waarvan een seintje met een al bekende versie niets hoeft te doen.
 const MET_VERSIE = new Set(['shopping_items', 'tasks', 'events', 'trips', 'trip_packing_items', 'trip_shopping_links', 'trip_packing_lists',
-  'possessions', 'documents', 'document_links', 'plans', 'plan_sections']);
+  'possessions', 'documents', 'document_links', 'plans', 'plan_sections', 'task_occurrences']);
 const VELDEN_LID = 'id,household_id,display_name,kind,role,status,color,has_account,sort,created_at';
 const VELDEN_AFSPRAAK = 'id,household_id,owner_member_id,visibility,start_date,start_time,end_date,end_time,recurrence_freq,' +
   'recurrence_until,series_id,original_date,version,is_busy,title,location,notes,preparation,participant_ids';
@@ -131,7 +135,7 @@ export function meldingVoor(fout) {
 const foutVan = r => (r?.error ? { ...r.error, status: r.status } : null);
 const leeg = () => ({ lid: null, leden: [], boodschappen: [], taken: [], afspraken: [], uitzonderingen: [],
   vakanties: [], pakitems: [], paklijsten: [], vakantieKoppelingen: [], spullen: [], documenten: [], documentKoppelingen: [],
-  plannen: [], planOnderdelen: [] });
+  plannen: [], planOnderdelen: [], taakKeren: [] });
 // Lijsten met toevoegingen als opdracht (zie OPDRACHTEN).
 const OPDRACHT_LIJSTEN = ['boodschappen', 'taken', 'afspraken', 'vakanties', 'pakitems', 'paklijsten'];
 
@@ -204,6 +208,7 @@ const SORTEER = {
   documentKoppelingen: volgorde('created_at', 'id'),
   plannen: volgorde('created_at', 'id'),
   planOnderdelen: volgorde('position', 'created_at', 'id'),
+  taakKeren: volgorde('task_id', 'occurrence_date'),
 };
 
 // Opdrachten per account en huishouden in het geheugen van de pagina: ze overleven stop()/start() en een
@@ -289,10 +294,12 @@ const OPDRACHTEN = {
  *   zoekopdrachten precies die van vóór deze functie, ook op een database zonder de spullentabellen.
  * @param {boolean} [o.plannen]  ook Plannen ophalen (besluit 18, migratie 20261111120000): plannen, onderdelen en de
  *   planvelden van taken. Standaard uit: dan precies de zoekopdrachten van daarvoor, ook zonder die migratie.
+ * @param {boolean} [o.herhaaltaken]  ook herhalende taken ophalen (besluit 15, migratie 20261216120000): de herhaalvelden van
+ *   taken en de vastgelegde keren. Standaard uit: dan precies de zoekopdrachten van daarvoor, ook zonder die migratie.
  */
 export function maakSync({ supabase, huishoudenId, opWijziging = () => {}, vangnetMs = 30000, debounceMs = 150,
   paginaGrootte = 1000, opslag = null, bewaarInhoud = false, geheugen = PAGINAGEHEUGEN, spoor = () => {},
-  vandaag = () => lokaleDatum(), spullen = false, plannen = false }) {
+  vandaag = () => lokaleDatum(), spullen = false, plannen = false, herhaaltaken = false }) {
   let toestand = { status: STATUS.LADEN, melding: null, laatstOpgehaald: null, opslagDuurzaam: null, ...leeg() };
   let generatie = 0;         // elke start() en elke beëindiging begint een nieuwe generatie
   let levend = false;        // tussen start() en stop()/verlies van toegang
@@ -503,7 +510,7 @@ export function maakSync({ supabase, huishoudenId, opWijziging = () => {}, vangn
     const [kn, b, t, a, l, u, v] = await Promise.all([
       supabase.rpc('household_channel', { p_household: huishoudenId }),
       allePaginas(() => supabase.from('shopping_items').select(VELDEN_BOODSCHAP).eq('household_id', huishoudenId).is('deleted_at', null), g),
-      allePaginas(() => supabase.from('tasks').select(VELDEN_TAAK + (spullen ? ',possession_id' : '') + (plannen ? VELDEN_TAAK_PLAN : '')).eq('household_id', huishoudenId).is('deleted_at', null), g),
+      allePaginas(() => supabase.from('tasks').select(VELDEN_TAAK + (spullen ? ',possession_id' : '') + (plannen ? VELDEN_TAAK_PLAN : '') + (herhaaltaken ? VELDEN_TAAK_HERHAAL : '')).eq('household_id', huishoudenId).is('deleted_at', null), g),
       allePaginas(() => supabase.from('event_overview').select(VELDEN_AFSPRAAK).eq('household_id', huishoudenId).is('deleted_at', null), g),
       allePaginas(() => supabase.from('household_members').select(VELDEN_LID).eq('household_id', huishoudenId), g),
       alleUitzonderingen(g),
@@ -550,7 +557,12 @@ export function maakSync({ supabase, huishoudenId, opWijziging = () => {}, vangn
       ]);
       if (!geldig(g)) throw VERVALLEN;
     }
-    return { plannen: pn.sort(SORTEER.plannen), planOnderdelen: po.sort(SORTEER.planOnderdelen), spullen: sp.sort(SORTEER.spullen), documenten: dc.sort(SORTEER.documenten), documentKoppelingen: dk.sort(SORTEER.documentKoppelingen),
+    // 6. Herhalende taken (alleen met de optie): wat er per keer is vastgelegd.
+    let tk = [];
+    if (herhaaltaken) {
+      tk = await allePaginas(() => supabase.from('task_occurrences').select(VELDEN_KEER).eq('household_id', huishoudenId), g);
+    }
+    return { taakKeren: tk.sort(SORTEER.taakKeren), plannen: pn.sort(SORTEER.plannen), planOnderdelen: po.sort(SORTEER.planOnderdelen), spullen: sp.sort(SORTEER.spullen), documenten: dc.sort(SORTEER.documenten), documentKoppelingen: dk.sort(SORTEER.documentKoppelingen),
       lid: mijn, kanaalNaam: kn.data, boodschappen: b, taken: t, afspraken: a, leden: l.sort(SORTEER.leden), uitzonderingen: u,
       vakanties: v, pakitems: p, paklijsten: pl, vakantieKoppelingen: k.sort(SORTEER.vakantieKoppelingen), bevestigd: new Set([...cv, ...cp, ...cl].map(x => x.id)) };
   }
@@ -592,6 +604,7 @@ export function maakSync({ supabase, huishoudenId, opWijziging = () => {}, vangn
         for (const x of r.documentKoppelingen) bekend.set(`document_links:${x.id}`, x.version);
         for (const x of r.plannen) bekend.set(`plans:${x.id}`, x.version);
         for (const x of r.planOnderdelen) bekend.set(`plan_sections:${x.id}`, x.version);
+        for (const x of r.taakKeren) bekend.set(`task_occurrences:${x.id}`, x.version);
         const lijsten = samenvoegen({ boodschappen: r.boodschappen, taken: r.taken, afspraken: r.afspraken,
           vakanties: r.vakanties, pakitems: r.pakitems, paklijsten: r.paklijsten }, r.bevestigd);
         // Verbonden = gegevens actueel én het kanaal luistert. Kanaal nog niet open: bij de eerste ronde
@@ -599,7 +612,8 @@ export function maakSync({ supabase, huishoudenId, opWijziging = () => {}, vangn
         // Eigen wijzigingen die deze ronde mogelijk nog niet zag, gaan er weer overheen (zie lagen).
         zet({ ...metLagen({ lid: r.lid, leden: r.leden, uitzonderingen: r.uitzonderingen, vakantieKoppelingen: r.vakantieKoppelingen, ...lijsten,
               ...(spullen ? { spullen: r.spullen, documenten: r.documenten, documentKoppelingen: r.documentKoppelingen } : {}),
-              ...(plannen ? { plannen: r.plannen, planOnderdelen: r.planOnderdelen } : {}) }, start),
+              ...(plannen ? { plannen: r.plannen, planOnderdelen: r.planOnderdelen } : {}),
+              ...(herhaaltaken ? { taakKeren: r.taakKeren } : {}) }, start),
               status: kanaalOpen() ? STATUS.VERBONDEN : (kanaal ? STATUS.OFFLINE : STATUS.LADEN),
               // De database is bij (de migratie staat er nu): de melding "wordt bijgewerkt" verdwijnt vanzelf.
               ...(toestand.melding?.soort === 'bijwerken' ? { melding: null } : {}),
@@ -1085,6 +1099,30 @@ export function maakSync({ supabase, huishoudenId, opWijziging = () => {}, vangn
         optimistisch: t => ({ taken: t.taken.filter(x => x.id !== taak.id) }),
         terugdraaien: t => ({ taken: terugZetten(t.taken, taak, 'taken') }),
       });
+    },
+    // ---- Herhalende taken (alleen met de optie herhaaltaken; besluit 15, migratie 20261216120000) ----
+    // Eén keer van een reeks: 'done' (afvinken), 'open' (weer openzetten) of 'skipped' (alleen deze verwijderen). De versie
+    // is die van de keer zoals hij nu op het scherm staat; staat de keer op de server al zo, dan is dat geen conflict.
+    taakKeerZetten(taakId, datum, staat, vandaag) {
+      if (!herhaaltaken) return Promise.resolve({ ok: false, melding: { soort: 'fout', tekst: MELDINGEN.fout } });
+      const zelfde = x => x.task_id === taakId && x.occurrence_date === datum;
+      const oud = toestand.taakKeren.find(zelfde) ?? null;
+      const done_on = staat === 'done' ? vandaag ?? lokaleDatum() : null;
+      const nieuw = { ...(oud ?? { id: nieuweId(), household_id: huishoudenId, task_id: taakId, occurrence_date: datum, version: 0 }),
+        state: staat, done_on, done_by_member_id: done_on ? toestand.lid?.member_id ?? null : null, wachtend: true };
+      return schrijf(() => supabase.rpc('set_task_occurrence', { p_task: taakId, p_date: datum, p_state: staat,
+        p_version: oud?.version || null, p_done_on: done_on }), {
+        optimistisch: t => ({ taakKeren: [...t.taakKeren.filter(x => !zelfde(x)), nieuw].sort(SORTEER.taakKeren) }),
+        terugdraaien: t => ({ taakKeren: [...t.taakKeren.filter(x => !zelfde(x)), ...(oud ? [oud] : [])].sort(SORTEER.taakKeren) }),
+      });
+    },
+    // Alleen deze keer wijzigen: de server maakt er een gewone taak van met dit id. De app geeft het id mee en gebruikt bij
+    // opnieuw proberen hetzelfde: dan komt er nooit een tweede. velden: { title, due_date, assignee_member_id }.
+    taakKeerWijzigen(taakId, datum, id, velden) {
+      if (!herhaaltaken) return Promise.resolve({ ok: false, melding: { soort: 'fout', tekst: MELDINGEN.fout } });
+      const oud = toestand.taakKeren.find(x => x.task_id === taakId && x.occurrence_date === datum);
+      return schrijf(() => supabase.rpc('edit_task_occurrence', { p_task: taakId, p_date: datum, p_id: id, p_version: oud?.version || null,
+        p_title: velden.title, p_due_date: velden.due_date ?? null, p_assignee: velden.assignee_member_id ?? null }));
     },
     // Afspraak maken (zonder versie: een toevoeging met vaste UUID) of bijwerken (met de versie
     // waarmee de gebruiker begon).

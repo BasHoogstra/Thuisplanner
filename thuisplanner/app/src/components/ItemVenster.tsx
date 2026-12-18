@@ -5,12 +5,15 @@ import { CONFLICT_IN_VENSTER, type Opgeslagen } from '../lib/acties';
 import { dagLabel, isGeldigeDatum, langeDatum, langeDatumHoofdletter, plusDagen, verschilInDagen } from '../lib/datum';
 import { FREQUENTIES, herhalingTekst, vindAfspraak, wordtDubbel } from '../lib/herhaling';
 import { splitsBoodschappen } from '../lib/boodschappen';
+import { regelTekst, regelUitFrequentie } from '../lib/herhaalregel';
+import { GEEN_HERHALING, herhaalFout, herhaalTakenAan, keuzeVan, nieuwRitme, regelUitKeuze, staatErAl, vindReeks, vindTaak, type HerhaalKeuze } from '../lib/taakreeks';
 import { isBezetVanAnder, magZichtbaarheidKiezen } from '../lib/rechten';
 import { nieuwId } from '../lib/store';
 import { kiesbareVakanties } from '../lib/vakantie';
-import type { Afspraak, Datum, Frequentie, Herhaling, Item, LidId } from '../lib/types';
+import type { Afspraak, Boodschap, Datum, Frequentie, HerhaalTaak, Herhaling, LidId, Taak } from '../lib/types';
 import { tijdTekst, Wie } from './Rijen';
 import { IcHerhaal, IcSlot } from './Iconen';
+import { TaakHerhaling } from './TaakHerhaling';
 import { Venster } from './Venster';
 import { OnbevestigdVenster } from './Lokaal';
 import { SnelInvoer, type Voorinvulling } from './SnelInvoer';
@@ -36,7 +39,7 @@ export type VensterOpdracht =
 
 /** Kiest het juiste venster: nieuw, bewerken, of alleen-lezen voor een privé-afspraak van een ander. */
 export function ItemVenster({ opdracht, sluit }: { opdracht: VensterOpdracht; sluit: () => void }) {
-  const { staat, huishouden } = useApp();
+  const { staat, huishouden, vandaag } = useApp();
   // Nieuw: eerst de zin (B2, besluit V4/K1); "Alles invullen" opent het formulier met wat er al herkend is.
   const [vul, zetVul] = useState<Voorinvulling | null>(null);
   // Bestaand: eerst het rustige overzicht (W1); "Alles bewerken" opent het volledige formulier.
@@ -47,8 +50,9 @@ export function ItemVenster({ opdracht, sluit }: { opdracht: VensterOpdracht; sl
     if (!vul) return <SnelInvoer standaard={{ soort: opdracht.soort, datum: opdracht.datum }} sluit={sluit} allesInvullen={zetVul} terugNaar={opener.current} />;
     return <Formulier soortBegin={vul.soort} datumBegin={vul.datum ?? opdracht.datum} voorinvulling={vul} sluit={sluit} terugNaar={opener.current} />;
   }
-  // Een voorkomen van een herhalende afspraak heeft een berekend id ("reeks@datum").
-  const item = staat.items.find(i => i.id === opdracht.id && i.soort !== 'afspraak') ?? vindAfspraak(staat.items, opdracht.id);
+  // Een voorkomen van een herhalende afspraak of taak heeft een berekend id ("reeks@datum").
+  const item = staat.items.find((i): i is Boodschap => i.id === opdracht.id && i.soort === 'boodschap')
+    ?? vindTaak(staat.items, opdracht.id, vandaag) ?? vindAfspraak(staat.items, opdracht.id);
   if (!item) return null;
   // Lokale modus: wat de server nog niet heeft bevestigd, kun je niet aanpassen; wel opnieuw proberen of vergeten.
   // Een opdracht waarvan de inhoud bewust niet op dit toestel bewaard is (P1, zie de sync-module): opnieuw
@@ -63,13 +67,13 @@ export function ItemVenster({ opdracht, sluit }: { opdracht: VensterOpdracht; sl
   const bijwerkenBezig = item.sync === 'wachtend' && (item.versie ?? 0) > 0;
   if (item.sync && !bijwerkenBezig) {
     const naam = item.soort === 'boodschap' ? item.naam : item.titel ?? '';
-    return <OnbevestigdVenster id={item.soort === 'afspraak' ? item.voorkomenVan ?? item.id : item.id} naam={naam} sync={item.sync} sluit={sluit} />;
+    return <OnbevestigdVenster id={item.soort === 'boodschap' ? item.id : item.voorkomenVan ?? item.id} naam={naam} sync={item.sync} sluit={sluit} />;
   }
   if (item.soort === 'afspraak' && isBezetVanAnder(item, huishouden.ik)) return <BezetVenster a={item} sluit={sluit} />;
   if (item.soort !== 'boodschap' && !alles) {
     const reeks = item.soort === 'afspraak' && item.voorkomenVan
       ? staat.items.find((i): i is Afspraak => i.id === item.voorkomenVan && i.soort === 'afspraak') : undefined;
-    return <DetailVenster key={item.id} item={item} reeks={reeks} sluit={sluit} allesBewerken={() => zetAlles(true)} terugNaar={opener.current} />;
+    return <DetailVenster key={item.id} item={item} reeks={reeks} taakReeks={item.soort === 'taak' ? vindReeks(staat.items, item.voorkomenVan) : undefined} sluit={sluit} allesBewerken={() => zetAlles(true)} terugNaar={opener.current} />;
   }
   return <Formulier key="bewerk" bestaand={item} sluit={sluit} terugNaar={opener.current} />;
 }
@@ -91,7 +95,7 @@ function BezetVenster({ a, sluit }: { a: Afspraak; sluit: () => void }) {
 }
 
 function Formulier({ bestaand, soortBegin, datumBegin, herinvoerId, herinvoerPrive = false, voorinvulling: vi, sluit, terugNaar }: {
-  bestaand?: Item; soortBegin?: Soort; datumBegin?: Datum;
+  bestaand?: Afspraak | Taak | Boodschap; soortBegin?: Soort; datumBegin?: Datum;
   /** Uit de zin (Alles invullen): wat er al herkend is. */
   voorinvulling?: Voorinvulling;
   terugNaar?: HTMLElement | null;
@@ -126,16 +130,22 @@ function Formulier({ bestaand, soortBegin, datumBegin, herinvoerId, herinvoerPri
   const reeks = voorkomen?.voorkomenVan
     ? staat.items.find((i): i is Afspraak => i.id === voorkomen.voorkomenVan && i.soort === 'afspraak') : undefined;
   const losgemaakt = !!voorkomen?.reeksId;
+  // Herhalende taken (besluit 15): dezelfde keuze bij een keer van een reeks.
+  const taakNu = bestaand?.soort === 'taak' ? bestaand : undefined;
+  const taakReeks = vindReeks(staat.items, taakNu?.voorkomenVan);
+  const inReeks = !!reeks || !!taakReeks;
+  const [taakHerhaal, zetTaakHerhaal] = useState<HerhaalKeuze>(() => (taakReeks ? keuzeVan(taakReeks.regel)
+    : vi?.soort === 'taak' && vi.herhaling ? keuzeVan(regelUitFrequentie(vi.herhaling.freq, vi.herhaling.tot)) : GEEN_HERHALING));
   const [bereik, zetBereik] = useState<'deze' | 'reeks'>('deze');
   // De versie bij het openen. Wijzigt iemand anders het intussen, dan weigert de server het opslaan
   // (versieconflict) in plaats van diens wijziging stil te overschrijven. In de demo-modus ongebruikt.
   const [beginVersie] = useState(() => bestaand?.versie);
-  const [reeksVersie] = useState(() => reeks?.versie);
+  const [reeksVersie] = useState(() => (reeks ?? taakReeks)?.versie);
   // Na een versieconflict blijft het venster open met je invoer; opnieuw opslaan zet dan bewust jouw waarden door, met de
   // versie die nu bekend is (P1, review PR #54).
   const [conflict, zetConflict] = useState(false);
   const versieNu = conflict ? bestaand?.versie : beginVersie;
-  const reeksVersieNu = conflict ? reeks?.versie : reeksVersie;
+  const reeksVersieNu = conflict ? (reeks ?? taakReeks)?.versie : reeksVersie;
   const [freq, zetFreq] = useState<Frequentie | 'geen'>(voorkomen?.herhaling?.freq ?? vi?.herhaling?.freq ?? 'geen');
   const [herhaalTot, zetHerhaalTot] = useState(voorkomen?.herhaling?.tot ?? vi?.herhaling?.tot ?? '');
   const [fout, zetFout] = useState<{ veld: 'titel' | 'tijd' | 'dag' | 'herhaling'; tekst: string } | null>(null);
@@ -166,12 +176,17 @@ function Formulier({ bestaand, soortBegin, datumBegin, herinvoerId, herinvoerPri
     && magZichtbaarheidKiezen(bestaand?.soort === 'afspraak' ? bestaand : null, huishouden.ik);
   const toonHerhaling = soort === 'afspraak' && !losgemaakt && (!reeks || bereik === 'reeks');
 
+  // Een losgemaakte of afgeronde taak, of een taak bij een vakantie of plan, kan in v1 niet herhalen (tasks_recurrence_check).
+  const toonTaakHerhaling = soort === 'taak' && herhaalTakenAan() && !herinvoerId && !(metVakantie && vakantieKeuze)
+    && (taakReeks ? bereik === 'reeks' : !taakNu || (!taakNu.klaar && !taakNu.reeksId && !taakNu.vakantieId && !taakNu.planId));
+
   function kiesBereik(b: 'deze' | 'reeks') {
-    if (!reeks || !voorkomen) return;
+    const r = reeks ?? taakReeks, deze = voorkomen ?? taakNu;
+    if (!r || !deze) return;
     zetBereik(b);
     zetFout(null);
     // De hele reeks begint op de eerste keer; één voorkomen staat op zijn eigen dag.
-    zetDag(b === 'reeks' ? reeks.datum : voorkomen.datum);
+    zetDag(b === 'reeks' ? r.datum : deze.datum ?? 'ooit');
     zetToonDatum(false);
   }
 
@@ -238,7 +253,14 @@ function Formulier({ bestaand, soortBegin, datumBegin, herinvoerId, herinvoerPri
           : `${t} staat in de agenda (${wanneer})`);
       }
     } else if (soort === 'taak') {
-      const vorig = bestaand?.soort === 'taak' ? bestaand : undefined;
+      const vorig = taakNu;
+      const herhaald = toonTaakHerhaling && taakHerhaal.soort !== 'geen' ? regelUitKeuze(taakHerhaal, dag === 'ooit' ? vandaag : dag) : null;
+      const herhaalProbleem = herhaald && herhaalFout(herhaald.datum, herhaald.regel);
+      if (herhaalProbleem) return;   // de uitleg staat bij de keuze
+      if (taakReeks && vorig?.datum && bereik === 'deze' && dag !== 'ooit' && staatErAl(taakReeks, vorig.datum, dag)) {
+        zetFout({ veld: 'dag', tekst: 'Op die dag staat deze herhalende taak al. Kies een andere dag.' });
+        return;
+      }
       // De oude taak gaat mee: wat dit formulier niet toont (plan, onderdeel, Bezig), blijft staan.
       const taak = {
         ...(vorig ?? {}),
@@ -248,6 +270,21 @@ function Formulier({ bestaand, soortBegin, datumBegin, herinvoerId, herinvoerPri
         vakantieId: vorig ? vorig.vakantieId : metVakantie && vakantieKeuze ? vakantieKeuze : undefined,
       };
       if (herinvoerId && app.lokaal) app.lokaal.herinvoeren(herinvoerId, { ...taak, id: herinvoerId }, `${t} staat op de takenlijst`);
+      else if (herhaald) {
+        const { datum, regel } = taakReeks ? nieuwRitme(taakReeks, herhaald.datum, herhaald.regel, vandaag) : herhaald;
+        const r: HerhaalTaak = {
+          id: taakReeks?.id ?? taak.id, soort: 'taakreeks', titel: t, datum, regel, ...metMensen(vorig, wie), afwijkingen: taakReeks?.afwijkingen ?? [],
+          ...(vorig?.spulId !== undefined ? { spulId: vorig.spulId } : {}), versie: taakReeks ? reeksVersieNu : versieNu,
+        };
+        if (vorig) uitkomst = await app.bijwerken(r, taakReeks ? `Hele reeks ${t} aangepast` : `${t} herhaalt nu (${regelTekst(datum, regel).toLowerCase()})`);
+        else app.toevoegen([r], `${t} staat op de takenlijst (${regelTekst(datum, regel).toLowerCase()})`);
+      } else if (taakReeks && bereik === 'reeks') {
+        // Herhaalt niet meer: de reeks wordt een gewone taak, op de dag van de keer die je open had.
+        const { voorkomenVan: _, ...los } = taak;
+        uitkomst = await app.bijwerken({ ...los, id: taakReeks.id, datum: dag === taakReeks.datum ? vorig?.datum ?? dag : taak.datum, klaar: false, klaarOp: null, versie: reeksVersieNu }, `${t} herhaalt niet meer`);
+      } else if (taakReeks && vorig?.datum) {
+        uitkomst = await app.wijzigTaakKeer(taakReeks.id, vorig.datum, taak, `${t} aangepast`);
+      }
       else if (vorig) uitkomst = await app.bijwerken(taak, `${t} aangepast`);
       else {
         const v = taak.vakantieId ? staat.vakanties?.find(x => x.id === taak.vakantieId) : undefined;
@@ -273,6 +310,10 @@ function Formulier({ bestaand, soortBegin, datumBegin, herinvoerId, herinvoerPri
     const naam = bestaand.soort === 'boodschap' ? bestaand.naam : bestaand.titel ?? 'Afspraak';
     if (reeks && voorkomen && bereik === 'deze') {
       app.verwijderVoorkomen(reeks.id, voorkomen.datum, `${naam} op ${langeDatum(voorkomen.datum)} verwijderd`);
+    } else if (taakReeks && taakNu?.datum && bereik === 'deze') {
+      app.verwijderTaakKeer(taakReeks.id, taakNu.datum, `${naam} op ${langeDatum(taakNu.datum)} verwijderd`);
+    } else if (taakReeks) {
+      app.verwijder([taakReeks.id], `Hele reeks ${naam} verwijderd`);
     } else if (reeks) {
       app.verwijderReeks(reeks.id, `Hele reeks ${naam} verwijderd`);
     } else {
@@ -295,7 +336,7 @@ function Formulier({ bestaand, soortBegin, datumBegin, herinvoerId, herinvoerPri
     </div>
   );
 
-  const kies = (d: Datum | 'ooit') => { zetDag(d); zetToonDatum(false); setFoutWeg(); };
+  const kies = (d: Datum | 'ooit') => { zetDag(d); if (d === 'ooit') zetTaakHerhaal(GEEN_HERHALING); zetToonDatum(false); setFoutWeg(); };
   const setFoutWeg = () => zetFout(null);
   /** Een snelle tijd of de hele dag; de hele dag heeft geen eindtijd. */
   function kiesTijd(t: string) {
@@ -357,9 +398,9 @@ function Formulier({ bestaand, soortBegin, datumBegin, herinvoerId, herinvoerPri
       )}
 
       <form onSubmit={bewaar} noValidate>
-        {reeks?.herhaling && (
+        {inReeks && (
           <div className="reeks-info">
-            <p className="reeks-regel"><IcHerhaal /> {herhalingTekst(reeks.datum, reeks.herhaling)}</p>
+            <p className="reeks-regel"><IcHerhaal /> {taakReeks ? regelTekst(taakReeks.datum, taakReeks.regel) : reeks?.herhaling && herhalingTekst(reeks.datum, reeks.herhaling)}</p>
             <div className="segment klein" role="radiogroup" aria-label="Wat wil je wijzigen?">
               {(['deze', 'reeks'] as const).map(b => (
                 <button key={b} type="button" role="radio" aria-checked={bereik === b}
@@ -383,7 +424,7 @@ function Formulier({ bestaand, soortBegin, datumBegin, herinvoerId, herinvoerPri
 
         {soort !== 'boodschap' && (
           <div className="veld">
-            <span className="veld-label" id="wanneer-label">{reeks && bereik === 'reeks' ? 'Eerste keer' : 'Wanneer?'}</span>
+            <span className="veld-label" id="wanneer-label">{inReeks && bereik === 'reeks' ? 'Eerste keer' : 'Wanneer?'}</span>
             <div className="keuzes" role="group" aria-labelledby="wanneer-label">
               {snelDagen.map(d => (
                 <button type="button" key={d} className={'keuze' + (dag === d && !toonDatum ? ' aan' : '')}
@@ -393,7 +434,7 @@ function Formulier({ bestaand, soortBegin, datumBegin, herinvoerId, herinvoerPri
                 onClick={() => { zetToonDatum(true); if (dag === 'ooit') zetDag(plusDagen(vandaag, 3)); }}>
                 {andereDag && !toonDatum ? dagLabel(dag as Datum, vandaag) : 'Andere dag'}
               </button>
-              {soort === 'taak' && (
+              {soort === 'taak' && !(taakReeks && bereik === 'reeks') && (
                 <button type="button" className={'keuze' + (dag === 'ooit' ? ' aan' : '')} aria-pressed={dag === 'ooit'}
                   onClick={() => kies('ooit')}>Ooit</button>
               )}
@@ -453,6 +494,11 @@ function Formulier({ bestaand, soortBegin, datumBegin, herinvoerId, herinvoerPri
           </div>
         )}
 
+        {toonTaakHerhaling && (
+          <TaakHerhaling keuze={taakHerhaal} dag={dag === 'ooit' ? null : dag} vandaag={vandaag}
+            kies={k => { zetTaakHerhaal(k); if (k.soort !== 'geen' && dag === 'ooit') zetDag(vandaag); setFoutWeg(); }} />
+        )}
+
         {soort === 'afspraak' && !meerOpen && (
           <button type="button" className="meer-knop" aria-expanded={false}
             onClick={() => { zetMeerOpen(true); focusNa.current = plekVeld; }}>
@@ -495,7 +541,7 @@ function Formulier({ bestaand, soortBegin, datumBegin, herinvoerId, herinvoerPri
         )}
 
         <button type="submit" className="knop breed" onClick={bewaar}>
-          {herinvoerId ? 'Opslaan' : !bestaand ? 'Toevoegen' : reeks ? (bereik === 'reeks' ? 'Hele reeks opslaan' : 'Alleen deze opslaan') : 'Opslaan'}
+          {herinvoerId ? 'Opslaan' : !bestaand ? 'Toevoegen' : inReeks ? (bereik === 'reeks' ? 'Hele reeks opslaan' : 'Alleen deze opslaan') : 'Opslaan'}
         </button>
         {bestaand?.soort === 'boodschap' && !bestaand.afgevinkt && (
           // Dezelfde boodschap, alleen een andere lijst ("Later nodig" of "Nu te kopen").
@@ -506,7 +552,7 @@ function Formulier({ bestaand, soortBegin, datumBegin, herinvoerId, herinvoerPri
         )}
         {bestaand && (
           <button type="button" className="knop breed gevaar" onClick={verwijder}>
-            {reeks ? (bereik === 'reeks' ? 'Hele reeks verwijderen' : 'Alleen deze verwijderen') : 'Verwijderen'}
+            {inReeks ? (bereik === 'reeks' ? 'Hele reeks verwijderen' : 'Alleen deze verwijderen') : 'Verwijderen'}
           </button>
         )}
       </form>

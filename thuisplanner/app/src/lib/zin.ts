@@ -22,6 +22,8 @@ export interface Context {
   standaard?: { soort?: Soort; datum?: Datum };
   /** Vakanties die je kunt kiezen (lopend en komend; zie kiesbareVakanties). Alleen "voor <volledige naam>" telt. */
   vakanties?: { id: string; naam: string }[];
+  /** Herhalende taken aan (VITE_HERHAALTAKEN): een herhaling zonder tijd of plek is dan een taak ("elke vrijdag stofzuigen"). */
+  herhaalTaken?: boolean;
 }
 
 export interface Opties {
@@ -412,12 +414,13 @@ export function begrijp(tekst: string, ctx: Context, opties: Opties = {}): Voors
   let soort: Soort;
   if (opties.soort) soort = opties.soort;
   else if (soortwoord) soort = 'boodschap';
-  else if (start || plek || herhaling || jarigWoord) soort = 'afspraak';
+  else if (start || plek || jarigWoord || (herhaling && !ctx.herhaalTaken)) soort = 'afspraak';
   else if (ctx.standaard?.soort) { soort = ctx.standaard.soort; aangenomen.push('soort'); }
   else if (titelVan(new Set()) && bekend.has(norm(titelVan(new Set())))) soort = 'boodschap';
   // Elk deel is een herkend product ("melk, bananen, luiers en brood"), zonder lid erbij: boodschappen.
   else if (!heeftLid && !datum && splitsBoodschappen(titelVan(new Set())).length > 0 && splitsBoodschappen(titelVan(new Set())).every(isProduct)) soort = 'boodschap';
   else soort = 'taak';
+  if (herhaling && ctx.herhaalTaken && !opties.soort && !soortwoord && soort === 'boodschap') soort = 'taak';   // een boodschap herhaalt niet
   if (soortwoord && soort === 'boodschap') herkend.add('soortwoord');
 
   // Gevolgen per soort, altijd zichtbaar.
@@ -426,10 +429,10 @@ export function begrijp(tekst: string, ctx: Context, opties: Opties = {}): Voors
     if (soort === 'taak') meld({ soort: 'plek-geen-afspraak', tekst: `"${tokens[plekVanaf].ruw} ${plek}" blijft in de titel: een plek hoort bij een afspraak.` });
     plek = undefined;
   }
-  if (herhaling && soort === 'afspraak' && !start && !opties.soort && !plek && !jarig) {
+  if (herhaling && soort === 'afspraak' && !start && !opties.soort && !plek && !jarig && !ctx.herhaalTaken) {
     meld({ soort: 'herhalende-taak', tekst: 'Herhalende taken kunnen nog niet; dit wordt een afspraak voor de hele dag.' });
   }
-  if (herhaling && soort !== 'afspraak') { herhaling = undefined; herkend.delete('herhaling'); }
+  if (herhaling && soort !== 'afspraak' && !(soort === 'taak' && ctx.herhaalTaken)) { herhaling = undefined; herkend.delete('herhaling'); }
   if (prive && soort !== 'afspraak') { meld({ soort: 'prive-geen-afspraak', tekst: 'Privé kan alleen bij een afspraak.' }); prive = false; }
   if (soort === 'boodschap' && datum) {
     meld({ soort: 'boodschap-dag', tekst: 'Een dag bij een boodschap kan nog niet: hij komt op de lijst, zonder dag.' });
@@ -447,15 +450,16 @@ export function begrijp(tekst: string, ctx: Context, opties: Opties = {}): Voors
     wieUit = []; herkend.delete('wie');
   }
   if (soort === 'boodschap') { wieUit = []; herkend.delete('wie'); }
-  if (soort === 'afspraak' && vakIdx.length) {
-    // Een afspraak koppelen aan een vakantie kan nog niet (V2, privacy): de woorden blijven in de titel.
+  if ((soort === 'afspraak' || (soort === 'taak' && herhaling)) && vakIdx.length) {
+    // Een afspraak koppelen aan een vakantie kan nog niet (V2, privacy), een herhalende taak ook niet: de woorden blijven in de titel.
     for (const i of vakIdx) tokens[i].gebruikt = false;
     vakantie = null; vakantieKeuze = []; herkend.delete('vakantie');
     const zonderTwijfel = meldingen.filter(m => m.soort !== 'vakantie-twijfel');
     meldingen.splice(0, meldingen.length, ...zonderTwijfel);
-    meld({ soort: 'vakantie-afspraak', tekst: 'Een afspraak koppelen aan een vakantie kan nog niet: de vakantie blijft in de titel.' });
+    meld({ soort: 'vakantie-afspraak', tekst: soort === 'taak' ? 'Een herhalende taak hoort niet bij een vakantie: de vakantie blijft in de titel.' : 'Een afspraak koppelen aan een vakantie kan nog niet: de vakantie blijft in de titel.' });
   }
   if (soort === 'afspraak' && !datum) { datum = ctx.standaard?.datum ?? ctx.vandaag; aangenomen.push('datum'); }
+  if (soort === 'taak' && herhaling && !datum) { datum = ctx.standaard?.datum ?? ctx.vandaag; aangenomen.push('datum'); }
   if (soort === 'taak' && !datum && ctx.standaard?.datum) { datum = ctx.standaard.datum; aangenomen.push('datum'); }
 
   const titel = titelVan(uit);

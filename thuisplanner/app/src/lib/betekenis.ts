@@ -59,7 +59,8 @@ export function betekenis(x: BetekenisInvoer): Betekenis {
     if (x.wie.length) delen.push(`met ${opsomming(x.wie)}`);
     if (x.plek) delen.push(x.plek);
   } else {
-    if (x.datum) delen.push(dagLabel(x.datum, x.vandaag));
+    if (x.herhaling) delen.push(herhalingTekst(x.datum ?? x.vandaag, { freq: x.herhaling.freq, tot: x.herhaling.tot }));
+    else if (x.datum) delen.push(dagLabel(x.datum, x.vandaag));
     if (x.wie.length) delen.push(`voor ${x.wie[0]}`);
     if (x.vakantie) delen.push(`voorbereiding voor ${x.vakantie}`);
     if (!delen.length) delen.push('Zonder datum');

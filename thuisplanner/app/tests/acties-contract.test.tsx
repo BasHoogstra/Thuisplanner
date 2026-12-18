@@ -18,7 +18,7 @@ import type { Afspraak, Boodschap, Huishouden, Item, Taak } from '../src/lib/typ
 /** Het contract, als lijst: elke handeling uit acties.ts. Een nieuwe handeling hoort hier en aan beide kanten. */
 const ACTIES: (keyof Acties)[] = [
   'toevoegen', 'bijwerken', 'wissel', 'verwijder', 'voegBoodschappenToe', 'boodschapLater', 'wijzigVoorkomen', 'verwijderVoorkomen',
-  'verwijderReeks', 'ongedaan', 'wegklikken', 'meld', 'meldingWeg', 'vakantieToevoegen', 'vakantieBijwerken', 'vakantieVerwijderen',
+  'verwijderReeks', 'wijzigTaakKeer', 'verwijderTaakKeer', 'ongedaan', 'wegklikken', 'meld', 'meldingWeg', 'vakantieToevoegen', 'vakantieBijwerken', 'vakantieVerwijderen',
   'pakitemToevoegen', 'pakitemWissel', 'pakitemBijwerken', 'pakitemVerwijderen', 'paklijstOvernemen', 'paklijstToevoegen',
   'paklijstHernoemen', 'paklijstVerwijderen', 'vinkjesOpnieuw', 'boodschapOntkoppelen', 'vakantieOpenen', 'vakantieSluiten',
   'vakantieStandaardZetten', 'takenOpStandaardZetten',

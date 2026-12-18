@@ -111,7 +111,7 @@ function DemoApp() {
   items.current = demo.staat.items;
   const { bijwerken } = demo;
   const takenLos = useCallback((spulId: string) => {
-    for (const t of items.current) if (t.soort === 'taak' && t.spulId === spulId) bijwerken({ ...t, spulId: null });
+    for (const t of items.current) if ((t.soort === 'taakreeks' || (t.soort === 'taak' && !t.voorkomenVan)) && t.spulId === spulId) bijwerken({ ...t, spulId: null });
   }, [bijwerken]);
   const opslag = useDemoSpullen(vandaag, huishouden.ik, demo.meld, takenLos);
   const { invoer, startInvoer, sluitInvoer } = useSpullenInvoer();

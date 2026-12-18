@@ -5,11 +5,12 @@ import { demoItems, demoVakanties, huishouden, type Scenario } from '../data/dem
 import { demoPlannen } from '../data/plannen-demo';
 import { zichtbaarVoor } from './rechten';
 import { boodschappenMelding, voegBoodschappenToe } from './boodschappen';
-import { verwijderReeks, verwijderVoorkomen, wijzigVoorkomen } from './herhaling';
+import { metKeren, vindTaak } from './taakreeks';
+import { leesVoorkomenId, verwijderReeks, verwijderVoorkomen, wijzigVoorkomen } from './herhaling';
 import { alOpPaklijst, doelVan, doelVelden, groepNaam, inDoel, MOMENT_NIEUWE_VAKANTIE, pakSleutel, paklijstNaamFout, zelfdeDoel } from './vakantie';
 import type { Acties, DemoExtra, Opgeslagen, Staat as AppStaat } from './acties';
 import { zonderPlan, zonderTaken } from './plan-bijlagen';
-import type { Afspraak, Boodschap, Datum, Item, LidId, PakDoel, Pakitem, Paklijst, Plan, PlanKoppeling, PlanOnderdeel, Taak, TaakMoment, Vakantie, VakantieKoppeling } from './types';
+import type { Afspraak, Boodschap, Datum, Item, KeerAfwijking, LidId, PakDoel, Pakitem, Paklijst, Plan, PlanKoppeling, PlanOnderdeel, Taak, TaakMoment, Vakantie, VakantieKoppeling } from './types';
 
 export interface Melding {
   id: number;
@@ -65,6 +66,7 @@ type Actie =
   | ({ type: 'voorkomenWijzigen'; reeksId: string; datum: Datum; afspraak: Afspraak } & Wijziging)
   | ({ type: 'voorkomenVerwijderen'; reeksId: string; datum: Datum } & Wijziging)
   | ({ type: 'reeksVerwijderen'; reeksId: string } & Wijziging)
+  | ({ type: 'keerZetten'; reeksId: string; datum: Datum; staat: KeerAfwijking['staat']; klaarOp?: Datum | null; los?: Taak } & Wijziging)
   | { type: 'ongedaan' }
   | { type: 'wegklikken'; id: string }
   | { type: 'meld'; tekst: string }
@@ -124,6 +126,9 @@ export function reducer(s: Staat, a: Actie): Staat {
       return wijzigAlles(s, { items, plannen: heropendPlan(s, a.item.id, items) }, a.melding);
     }
     case 'wissel': {
+      // Een keer van een herhalende taak: het vinkje hoort bij die keer, niet bij de reeks.
+      const keer = leesVoorkomenId(a.id), taak = keer ? vindTaak(s.items, a.id, a.vandaag) : undefined;
+      if (keer && taak) return reducer(s, { type: 'keerZetten', ...keer, staat: taak.klaar ? 'open' : 'gedaan', klaarOp: taak.klaar ? null : a.vandaag, melding: a.melding });
       const items = s.items.map(i => {
         if (i.id !== a.id) return i;
         // Afvinken is af: een stand "Bezig" blijft niet achter (ook niet bij weer openzetten).
@@ -134,7 +139,7 @@ export function reducer(s: Staat, a: Actie): Staat {
       return wijzigAlles(s, { items, plannen: heropendPlan(s, a.id, items) }, a.melding);
     }
     case 'verwijder':
-      return wijzigAlles(s, { items: s.items.filter(i => !a.ids.includes(i.id)), planKoppelingen: zonderTaken(s.planKoppelingen, a.ids) }, a.melding);
+      return wijzigAlles(s, { items: s.items.filter(i => !a.ids.includes(i.id) && !(i.soort === 'taak' && i.reeksId && a.ids.includes(i.reeksId))), planKoppelingen: zonderTaken(s.planKoppelingen, a.ids) }, a.melding);
     case 'boodschappen': {
       // Vanuit een vakantie: standaard bij "Later nodig" (zelfde regels als add_shopping_items met p_later).
       const later = a.later ?? !!a.vakantieId;
@@ -166,6 +171,11 @@ export function reducer(s: Staat, a: Actie): Staat {
       return wijzig(s, verwijderVoorkomen(s.items, a.reeksId, a.datum), a.melding);
     case 'reeksVerwijderen':
       return wijzig(s, verwijderReeks(s.items, a.reeksId), a.melding);
+    case 'keerZetten': {
+      const items = s.items.map((i): Item => (i.id === a.reeksId && i.soort === 'taakreeks'
+        ? { ...i, afwijkingen: [...i.afwijkingen.filter(x => x.datum !== a.datum), { datum: a.datum, staat: a.staat, klaarOp: a.klaarOp ?? null }] } : i));
+      return wijzig(s, a.los ? [...items, a.los] : items, a.melding);
+    }
     case 'ongedaan':
       return s.vorige ? { ...s, ...s.vorige, vorige: null, melding: melding('Teruggezet', false) } : s;
     case 'wegklikken':
@@ -339,7 +349,10 @@ let teller = 0;
 export const nieuwId = (prefix: string) => `${prefix}-nieuw-${Date.now().toString(36)}-${++teller}`;
 
 export function useDemoStaat(vandaag: Datum) {
-  const [staat, dispatch] = useReducer(reducer, undefined, () => beginStaat(vandaag));
+  const [kaal, dispatch] = useReducer(reducer, undefined, () => beginStaat(vandaag));
+  // Herhalende taken: de reducer bewaart alleen de reeks; de schermen krijgen ook haar keren (zoals online, lokaal/staat.ts).
+  const items = useMemo(() => metKeren(kaal.items, vandaag), [kaal.items, vandaag]);
+  const staat = items === kaal.items ? kaal : { ...kaal, items };
   // Hetzelfde contract als online (acties.ts), plus alleen de demo-extra's. Een handeling buiten het contract is een
   // typefout: geen verborgen demo-pad.
   const acties = useMemo((): Acties & Omit<DemoExtra, 'scenario'> & { ongedaan: () => void } => ({
@@ -359,6 +372,13 @@ export function useDemoStaat(vandaag: Datum) {
     verwijderVoorkomen: (reeksId: string, datum: Datum, melding?: string) =>
       dispatch({ type: 'voorkomenVerwijderen', reeksId, datum, melding }),
     verwijderReeks: (reeksId: string, melding?: string) => dispatch({ type: 'reeksVerwijderen', reeksId, melding }),
+    wijzigTaakKeer: async (reeksId: string, datum: Datum, taak: Taak, melding?: string): Promise<Opgeslagen> => {
+      const { voorkomenVan: _, ...los } = taak;
+      dispatch({ type: 'keerZetten', reeksId, datum, staat: 'losgemaakt', los: { ...los, id: nieuwId('t'), reeksId }, melding });
+      return 'ok';
+    },
+    verwijderTaakKeer: (reeksId: string, datum: Datum, melding?: string) =>
+      dispatch({ type: 'keerZetten', reeksId, datum, staat: 'overgeslagen', melding }),
     ongedaan: () => dispatch({ type: 'ongedaan' }),
     wegklikken: (id: string) => dispatch({ type: 'wegklikken', id }),
     meld: (tekst: string) => dispatch({ type: 'meld', tekst }),
