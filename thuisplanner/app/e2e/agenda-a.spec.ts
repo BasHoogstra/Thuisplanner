@@ -1,0 +1,105 @@
+import { expect, test, type Page } from '@playwright/test';
+
+// Agenda 2.0, variant A (besluit van 15 december 2026): nog niet zichtbaar als keuze, alleen in de demo met ?agenda=a.
+// Vaste demo-klok: zaterdag 10 oktober 2026, 11:20.
+const START = './?nu=2026-10-10T11:20&agenda=a';
+const isDesktop = (p: Page) => (p.viewportSize()?.width ?? 0) >= 960;
+
+async function kies(p: Page, naam: string) {
+  await p.getByRole('button', { name: /^Weergave: / }).click();
+  await p.getByRole('dialog', { name: 'Weergave' }).getByRole('button', { name: new RegExp(`^${naam}`) }).click();
+  await expect(p.getByRole('button', { name: `Weergave: ${naam}`, exact: true })).toBeVisible();
+}
+async function geenHorizontaleScroll(p: Page) {
+  expect(await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.goto(START);
+  await page.getByRole('navigation', { name: 'Hoofdnavigatie' }).getByRole('link', { name: 'Agenda' }).click();
+});
+
+test('A begint in de maand (A kent geen week); van de maand naar de dag en met één tik terug', async ({ page }) => {
+  await expect(page.getByRole('button', { name: 'Weergave: Maand' })).toBeVisible();
+  await kies(page, 'Dag');
+  await page.getByRole('button', { name: 'Terug naar de maand Oktober' }).click();
+  await expect(page.getByRole('button', { name: 'Weergave: Maand' })).toBeVisible();
+});
+
+test('Dag: taken bovenaan, afspraken op hun uur, een lijn op nu, en "Bezet" blijft "Bezet"', async ({ page }) => {
+  await kies(page, 'Dag');
+  await expect(page.getByRole('list', { name: 'Hele dag en taken' }).getByRole('checkbox', { name: 'Plantenbak water geven' })).toBeVisible();
+  const raster = page.getByRole('list', { name: 'Afspraken met een tijd, zaterdag 10 oktober' });
+  const y = async (naam: RegExp) => (await raster.getByRole('button', { name: naam }).boundingBox())!;
+  const zwem = await y(/^Zwemles, 09:15/), voetbal = await y(/^Voetbal, 13:00/);
+  expect(voetbal.y - zwem.y).toBeCloseTo(225, 0);   // 3 uur en 3 kwartier
+  await expect(raster.getByRole('button', { name: /^Bezet, 15:00/ })).toHaveText(/^Bezet/);
+  const nu = (await page.locator('.raster-nu').boundingBox())!;
+  expect(nu.y - zwem.y).toBeCloseTo(125, 0);
+  for (const b of await raster.getByRole('button').all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await raster.getByRole('button', { name: /^Voetbal/ }).click();
+  await expect(page.getByRole('dialog')).toContainText('13:00 – 14:30');
+  await page.keyboard.press('Escape');
+  await geenHorizontaleScroll(page);
+});
+
+test('Dag: een dag verder, via de strip, en terug naar vandaag', async ({ page }) => {
+  await kies(page, 'Dag');
+  await page.getByRole('button', { name: 'Volgende dag' }).click();
+  await expect(page.getByRole('list', { name: 'Afspraken met een tijd, zondag 11 oktober' }).getByRole('button', { name: /^Gym/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Volgende dag' }).click();   // maandag: de strip gaat mee naar de volgende week
+  await page.getByRole('group', { name: 'Kies een dag' }).getByRole('button', { name: /^zaterdag 17 oktober/ }).click();
+  await expect(page.locator('.raster-nu')).toHaveCount(0);
+  await page.getByRole('button', { name: /^Naar vandaag/ }).click();
+  await expect(page.locator('.raster-nu')).toHaveCount(1);
+});
+
+test('Meerdaags: dagen naast elkaar op dezelfde uren', async ({ page }) => {
+  await kies(page, 'Meerdaags');
+  await expect(page.locator('.raster-kolom')).toHaveCount(isDesktop(page) ? 4 : 2);
+  const zwem = (await page.getByRole('button', { name: /^Zwemles, 09:15/ }).boundingBox())!, gym = (await page.getByRole('button', { name: /^Gym, 08:30/ }).boundingBox())!;
+  expect(zwem.y - gym.y).toBeCloseTo(45, 0);
+  expect(gym.x).toBeGreaterThan(zwem.x + zwem.width);
+  // Ook in een smalle kolom staan de hele titel en de naam bij een taak er.
+  for (const t of await page.locator('.raster-boven :is(.week-rij-titel, .week-wie-naam)').all()) expect(await t.evaluate(e => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+  await geenHorizontaleScroll(page);
+});
+
+test('Lijst: alleen dagen met iets erop; een tik op de dagnaam opent de dag; verder kijken met één knop', async ({ page }) => {
+  await kies(page, 'Lijst');
+  await expect(page.getByRole('region', { name: 'zaterdag 17 oktober' })).toContainText('Zwemles');
+  await expect(page.getByRole('region', { name: 'vrijdag 16 oktober' })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'zaterdag 7 november' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Drie weken verder' }).click();
+  await expect(page.getByRole('region', { name: 'zaterdag 7 november' })).toContainText('Zwemles');
+  await page.getByRole('button', { name: 'Dagoverzicht zaterdag 17 oktober' }).click();
+  await expect(page.getByRole('button', { name: 'Weergave: Dag' })).toBeVisible();
+  await geenHorizontaleScroll(page);
+});
+
+test('het filter zit achter één knop, die de keuze noemt', async ({ page }) => {
+  await kies(page, 'Dag');
+  await page.getByRole('button', { name: 'Wiens agenda: Iedereen' }).click();
+  await page.getByRole('dialog', { name: 'Wiens agenda' }).getByRole('button', { name: 'Kinderen' }).click();
+  await expect(page.getByRole('button', { name: 'Wiens agenda: Kinderen' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Bezet, 15:00/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Voetbal, 13:00/ })).toBeVisible();
+});
+
+test('zonder ?agenda=a blijft B de Agenda', async ({ page }) => {
+  await page.goto('./?nu=2026-10-10T11:20');
+  await page.getByRole('navigation', { name: 'Hoofdnavigatie' }).getByRole('link', { name: 'Agenda' }).click();
+  await expect(page.getByRole('group', { name: 'Wiens agenda' })).toBeVisible();
+  await expect(page.locator('.agenda-a')).toHaveCount(0);
+});
+
+test('Lijst: een dag openen vanuit een gescrolde lijst begint bovenaan de dag', async ({ page }) => {
+  await kies(page, 'Lijst');
+  await page.getByRole('button', { name: 'Drie weken verder' }).click();
+  const dag = page.locator('.agenda-lijst .dag-knop').last();
+  await dag.scrollIntoViewIfNeeded();
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(300);
+  await dag.click();
+  await expect(page.getByRole('button', { name: 'Weergave: Dag', exact: true })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+});

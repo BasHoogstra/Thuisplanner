@@ -290,6 +290,8 @@ function Schil({ klok, data, demo, huishouden: hh, voorkeuren, meldingen = null,
     };
   });
   const zetAgenda = useCallback((s: Partial<AgendaStand>) => zetAgendaStand(a => ({ ...a, ...s })), []);
+  // Agenda 2.0, variant A: nog niet zichtbaar als keuze. In de demo te openen met ?agenda=a (tests en schermafbeeldingen).
+  const [agendaStijl] = useState<'a' | 'b'>(() => (demo && new URLSearchParams(window.location.search).get('agenda') === 'a' ? 'a' : 'b'));
   const hoofd = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -400,6 +402,7 @@ function Schil({ klok, data, demo, huishouden: hh, voorkeuren, meldingen = null,
     openPlan,
     agenda,
     zetAgenda,
+    agendaStijl,
     voorkeuren,
     instellingenPad,
     openInstellingen,

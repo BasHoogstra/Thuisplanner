@@ -1073,6 +1073,58 @@ body:has(.melding) .vandaag-zwevend { visibility: hidden; }
 }
 @media (max-width: 959px) and (min-height: 500px) { .agenda .agenda-kop.met-strip { position: sticky; top: 0; z-index: 12; } }
 
+/* Agenda 2.0, variant A: van de maand naar de dag met de uren. Eén minuut is één pixel (lib/tijdraster.ts). */
+.agenda-a .agenda-titelrij > :first-child { margin-right: auto; }
+.terug-maand { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; margin-left: -6px; padding: 0 8px 0 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: 16px; font-weight: 600; }
+.filter-knop.aan { background: var(--accent); color: var(--accent-inkt); }
+.weergave-keuze .stip { flex: 0 0 auto; width: 10px; height: 10px; }
+.dag-regel { display: flex; align-items: center; }
+.dag-regel p { flex: 1; margin: 0; text-align: center; font-size: 16px; font-weight: 700; white-space: nowrap; }
+.dag-regel .icoonknop { flex: 0 0 auto; width: 44px; height: 44px; color: var(--inkt-2); }
+.dag-regel .week-dag-vandaag { display: inline-block; margin-left: 8px; }
+.raster, .raster-dagen { --dagen: 1; }
+.raster { margin-top: 8px; }
+.raster-boven, .raster-kolommen, .raster-dagen { display: grid; grid-template-columns: repeat(var(--dagen), minmax(0, 1fr)); gap: 0 8px; }
+.raster.meer .raster-boven, .raster-dagen { padding-left: 48px; }
+.raster-dagen h2 { margin: 0 0 6px; font-size: 14px; }
+.raster-dagen .vandaag { color: var(--accent); }
+.raster.meer .raster-titel { white-space: normal; overflow-wrap: anywhere; }
+.raster-leeg { margin: 4px 0; }
+.raster-uren { position: relative; margin: 18px 0 24px; }
+.raster-uur { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid var(--lijn); font-size: 12px; line-height: 16px; color: var(--inkt-2); font-variant-numeric: tabular-nums; }
+.raster-kolommen { position: absolute; inset: 0 0 0 48px; }
+.raster-kolom { position: relative; margin: 0; padding: 0; list-style: none; }
+.raster-plek { position: absolute; padding-right: 2px; }
+.raster-blok {
+  display: flex; flex-direction: column; width: 100%; height: 100%; padding: 3px 7px; overflow: hidden; border: 0; border-left: 3px solid var(--kleur); border-radius: 7px;
+  background: color-mix(in srgb, var(--kleur) 18%, var(--vlak)); color: var(--inkt); font: inherit; line-height: 1.3; text-align: left;
+}
+.raster-blok.dicht { background: repeating-linear-gradient(-45deg, var(--vlak-2) 0 6px, var(--vlak) 6px 12px); }
+.raster-blok.voorbij { color: var(--inkt-2); background: color-mix(in srgb, var(--kleur) 9%, var(--vlak)); }
+.raster-titel, .raster-sub { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.raster-titel { font-size: 14px; font-weight: 600; }
+.raster-sub { flex-shrink: 0; }
+.raster-titel svg { display: inline-block; vertical-align: -2px; margin-right: 4px; }
+.raster-sub { font-size: 12px; color: var(--inkt-2); }
+.raster-nu { position: absolute; left: -4px; right: 0; z-index: 1; height: 2px; background: var(--fout); pointer-events: none; }
+.raster-nu::before { content: ""; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--fout); }
+.lijst-maand { margin: 12px 2px 4px; font-family: var(--font-kop); font-size: 21px; font-weight: 700; }
+.lijst-meer { width: 100%; margin: 16px 0; }
+/* Meerdaags op iPhone en tablet: een smalle kolom, dus de titel over de hele breedte en de naam eronder. */
+@media (max-width: 959px) {
+  .raster.meer .week-rij.taak .vink-knop { flex: 0 0 auto; width: 44px; margin-left: -8px; }
+  .raster.meer .week-rij-knop { flex-direction: column; gap: 0; }
+  .raster.meer .week-rij .week-inhoud { display: block; width: 100%; padding-left: 0; border-left: 0; }
+  .raster.meer .week-rij-titel { display: block; overflow: visible; font-size: 14px; line-height: 1.3; overflow-wrap: anywhere; }
+  .raster.meer .week-rij .week-sub { max-width: none; flex-wrap: wrap; justify-content: flex-start; padding-top: 0; font-size: 12px; }
+  .raster.meer .week-rij.taak .week-inhoud:has(.vakantie-label) .week-sub { flex-wrap: wrap; }
+  .raster.meer .week-rij.taak .week-sub .week-wie { flex: 0 0 auto; max-width: 100%; }
+}
+@media (min-width: 960px) {
+  .scherm.scherm-breed.agenda-a.smal { max-width: 680px; }
+  .agenda-a .agenda-lijst { display: block; }
+}
+
 /* Detailvenster: "Alles bewerken" en "Verwijderen" altijd onderaan in beeld, even groot. */
 .detail-tweede { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .detail-tweede .knop { min-height: 48px; padding: 0 10px; }

@@ -72,3 +72,7 @@ export const IcDocument = (p: SVGProps<SVGSVGElement>) => (
 export const IcBijlage = (p: SVGProps<SVGSVGElement>) => (
   <svg {...basis({ width: 22, height: 22, ...p })}><path d="M20 11.5 12.4 19a4.6 4.6 0 0 1-6.5-6.5l7.8-7.8a3.1 3.1 0 0 1 4.4 4.4l-7.8 7.7a1.5 1.5 0 0 1-2.2-2.1l7.2-7.2" /></svg>
 );
+/** Het gezin (het filter van de Agenda): twee mensen. */
+export const IcMensen = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...basis(p)}><circle cx="9" cy="8.5" r="3.2" /><path d="M3 19a6 6 0 0 1 12 0M15.5 5.6a3.2 3.2 0 0 1 0 5.8M17.5 14.2A6 6 0 0 1 21 19" /></svg>
+);
