@@ -27,6 +27,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { herstelExport, leegFoutenVanProject, leesProefExport, onlineDoelControle, PROEF, schrijfExport } from './export.mjs';
 import { FUNCTIES, kenmerkFouten, lijstFouten } from './functies.mjs';
+import { leesRestanten, ruimRestantenOp, wisBestanden } from './scheiding.mjs';
 import { leesOmgevingen, repoVersies, supabaseRoots, verbindingFouten } from './verbinding-controle.mjs';
 
 const HIER = path.dirname(fileURLToPath(import.meta.url));
@@ -40,7 +41,9 @@ export const ALLE_GEHEIMEN = Object.freeze(['K1_PEPPER', 'K1_SLEUTEL', 'WACHTRIJ
 const POGINGEN_S = [0, 3, 5, 10, 15, 30];
 
 /** Een verwachte stop: de melding is voor het scherm. */
-export class Stop extends Error {}
+export class Stop extends Error {
+  constructor(melding, status = null) { super(melding); this.status = status; }
+}
 
 // ---- Invoer ----------------------------------------------------------------------------------------
 
@@ -100,9 +103,43 @@ export function maakApi({ ref, token, haal = fetch, schoon = String }) {
       });
       tekst = await r.text();
     } catch (e) { throw new Stop(`Supabase (${methode} ${pad || '/'}) gaf geen antwoord: ${schoon(e?.message ?? e).slice(0, 120)}`); }
-    if (!r.ok) throw new Stop(`Supabase weigerde ${methode} ${pad || '/'} met ${r.status}: ${schoon(tekst).slice(0, 300)}`);
+    if (!r.ok) throw new Stop(`Supabase weigerde ${methode} ${pad || '/'} met ${r.status}: ${schoon(tekst).slice(0, 300)}`, r.status);
     try { return tekst ? JSON.parse(tekst) : null; } catch { return null; }
   };
+}
+
+/**
+ * Alle toegang die het token nodig heeft: [methode, pad, body, recht zoals Supabase het bij het token noemt]. Uit de officiële
+ * API-beschrijving (x-fga-permissions). Een test eist dat elk verzoek van dit programma hier in staat.
+ * Het schrijfrecht wordt getoetst met een lege opdracht: nul geheimen, nul instellingen. Die verandert dus niets.
+ */
+export const RECHTEN = Object.freeze([
+  ['GET', '', null, 'Project settings: Read and write'],
+  ['GET', '/functions', null, 'Edge Functions: Read only'],
+  ['GET', '/api-keys?reveal=true', null, 'API keys: Read only, en API key secrets: Read only'],
+  ['GET', '/config/database/pooler', null, 'Connection pooling: Read only'],
+  ['GET', '/config/auth', null, 'Auth config: Read and write'],
+  ['GET', '/secrets', null, 'Edge function secrets: Read and write'],
+  ['POST', '/secrets', [], 'Edge function secrets: Read and write'],
+  ['PATCH', '/config/auth', {}, 'Auth config: Read and write, en Project settings: Read and write'],
+]);
+
+/** Toetst alle rechten in één keer en noemt alles wat ontbreekt. Wijzigt niets. */
+export async function controleerRechten(api, uit) {
+  const mist = new Map(), onzeker = [];
+  for (const [methode, pad, body, recht] of RECHTEN) {
+    try { await api(methode, pad, body); } catch (e) {
+      if (e?.status === 401) throw new Stop('Supabase herkent het token niet (verlopen, ingetrokken of verkeerd geplakt)');
+      if (e?.status === 403) mist.set(recht, [...(mist.get(recht) ?? []), `${methode} ${pad || '/'}`]);
+      // Supabase keurt de lege opdracht zelf af: de toegang is dan al gecontroleerd, maar zeker is dat niet.
+      else if (body && [400, 422].includes(e?.status)) onzeker.push(recht);
+      else throw e;
+    }
+  }
+  if (mist.size) {
+    throw new Stop(['het Supabase-token mist rechten op dit project. Zet bij het token:', ...[...mist].map(([k, v]) => `${k}   (geweigerd: ${v.join(', ')})`)].join('\n- '));
+  }
+  uit(`tokenrechten: alle ${RECHTEN.length} verzoeken toegestaan${onzeker.length ? '; LET OP, niet helemaal zeker: ' + onzeker.join('; ') : ', ook schrijven'}`);
 }
 
 // ---- De gewenste stand ---------------------------------------------------------------------------------
@@ -178,7 +215,7 @@ async function turnstileFouten(geheim, haal) {
   return codes.includes('invalid-input-response') ? [] : ['Cloudflare gaf een onverwacht antwoord op de controle van de Turnstile-sleutel'];
 }
 
-/** Leest alles en geeft het plan; gooit Stop bij alles wat niet klopt. Schrijft niets. */
+/** Leest alles en geeft het plan; gooit Stop bij alles wat niet klopt. Wijzigt niets. */
 export async function maakPlan(ctx) {
   const { invoer, api, uit, geheim } = ctx;
   const { ref } = invoer;
@@ -187,6 +224,7 @@ export async function maakPlan(ctx) {
   const tf = await turnstileFouten(invoer.turnstile, ctx.haal);
   if (tf.length) throw new Stop(tf.join('\n- '));
 
+  await controleerRechten(api, uit);
   const project = await api('GET', '');
   if ((project?.ref ?? project?.id) !== ref) throw new Stop('Supabase gaf een ander project terug dan het bètakenmerk');
   if (project.region !== 'eu-central-1') throw new Stop(`het project staat in ${project.region} in plaats van eu-central-1`);
@@ -215,10 +253,24 @@ export async function maakPlan(ctx) {
   const versies = (await ctx.db.query('select version from supabase_migrations.schema_migrations order by version')).rows.map(r => r.version);
   if (JSON.stringify(versies) !== JSON.stringify(ctx.versies ?? repoVersies())) throw new Stop(`online staan ${versies.length} migraties, en dat zijn niet precies die van deze repository`);
   const nietLeeg = await ctx.leeg(ctx.db);
+  // Alleen restanten van een afgebroken scheidingsproef? Dan eerst bewijzen (teruggedraaid) dat het project daarna leeg is.
+  let restanten = null;
   if (nietLeeg.length && !invoer.nietLeeg) {
+    restanten = await ctx.restanten(ctx.db);
+    if (restanten) {
+      const over = await ctx.ruimOp(ctx.db, restanten, ctx.leeg);
+      if (over.length) throw new Stop(`naast de verzonnen testgegevens staat er nog iets anders in het project; er wordt niets opgeruimd:\n- ${over.join('\n- ')}`);
+    }
+  }
+  if (nietLeeg.length && !invoer.nietLeeg && !restanten) {
     throw new Stop(`het project is niet leeg. Staan er alleen testaccounts in, gebruik dan -NietLeeg (zonder proefverhuizing):\n- ${nietLeeg.join('\n- ')}`);
   }
-  uit(`database: ${versies.length} migraties, ${nietLeeg.length ? 'NIET leeg (toegestaan met -NietLeeg)' : 'leeg'}`);
+  uit(`database: ${versies.length} migraties, ${restanten ? 'leeg, op verzonnen testgegevens na'
+    : nietLeeg.length ? 'NIET leeg (toegestaan met -NietLeeg)' : 'leeg'}`);
+  if (restanten) {
+    uit(`  na je bevestiging eerst opgeruimd: ${restanten.accounts.length} testaccount(s) en ${restanten.huishoudens.length} testhuishouden(s) van run ${restanten.runs.join(', ')}`);
+    uit('  proef vooraf (teruggedraaid): daarna is het project helemaal leeg');
+  }
 
   const auth = await api('GET', '/config/auth');
   if (!auth || typeof auth.jwt_exp !== 'number') throw new Stop('de inloginstellingen zijn niet te lezen');
@@ -241,7 +293,7 @@ export async function maakPlan(ctx) {
     '  K1_HOOK_SECRET en de mail-hook: samen een nieuwe waarde',
     `  ${eigen.join(', ')}: ${eigen.some(er) ? 'worden VERVANGEN door jouw invoer' : 'jouw invoer'}`,
     `  K1_CAPTCHA=aan, MAIL_ADAPTER=lettermint, MAIL_AFZENDER=${ctx.afzender}, APP_URL=${ctx.appUrl}`].join('\n'));
-  return { publiek, beheer, dbUrl, verschil, namen, vaultGeheim, pepperNodig: !er('K1_PEPPER'), isLeeg: !nietLeeg.length };
+  return { publiek, beheer, dbUrl, verschil, namen, vaultGeheim, pepperNodig: !er('K1_PEPPER'), isLeeg: !nietLeeg.length || !!restanten, restanten };
 }
 
 // ---- Uitvoeren -------------------------------------------------------------------------------------------
@@ -324,6 +376,11 @@ export async function uitvoeren(ctx) {
 
   const alsLeeg = doe => (plan.isLeeg ? doe : null);
   const stappen = [
+    ...(plan.restanten ? [['verzonnen testgegevens van de vorige poging opruimen', async () => {
+      const over = await ctx.ruimOp(ctx.db, plan.restanten, ctx.leeg, { definitief: true,
+        wis: paden => wisBestanden(paden, { url: `https://${ref}.supabase.co`, sleutel: plan.beheer, haal: ctx.haal }) });
+      if (over.length) throw new Stop('er is niets opgeruimd, want er staat nog iets anders: ' + over.join('; '));
+    }]] : []),
     ['Vault (wachtrij)', () => zetVault(ctx.db, { [VAULT.url]: functieUrl(ref, 'stuur-uitnodiging'), [VAULT.geheim]: g.WACHTRIJ_GEHEIM })],
     ['geheimen van de functies', async () => {
       await api('POST', '/secrets', Object.entries(g).map(([name, value]) => ({ name, value })));
@@ -358,7 +415,7 @@ export async function uitvoeren(ctx) {
     uit(`\n== ${n + 1}/${stappen.length} ${naam}`);
     try { await doe(); } catch (e) {
       throw new Stop([`bij "${naam}": ${e?.message ?? e}`, `WEL gedaan: ${gedaan.join('; ') || 'niets'}`, `NIET of maar deels gedaan: ${naam}`,
-        `NIET gedaan: ${stappen.slice(n + 1).map(s => s[0]).join('; ') || 'niets'}`, 'Opnieuw draaien mag, na overleg: wat er al goed staat, blijft staan.'].join('\n- '));
+        `NIET gedaan: ${stappen.slice(n + 1).map(s => s[0]).join('; ') || 'niets'}`, 'Opnieuw proberen mag, na overleg: K1_PEPPER, K1_SLEUTEL en het wachtrijgeheim blijven staan als ze er al zijn.'].join('\n- '));
     }
     gedaan.push(naam);
     uit('   in orde');
@@ -404,7 +461,7 @@ async function hoofd() {
       try { await c.connect(); } catch (e) { throw new Stop('verbinden met de database lukte niet (klopt het wachtwoord?): ' + schoon(e.message).slice(0, 160)); }
       return c;
     },
-    leeg: leegFoutenVanProject, proef: proefverhuizing,
+    leeg: leegFoutenVanProject, proef: proefverhuizing, restanten: leesRestanten, ruimOp: ruimRestantenOp,
     nacontrole: plan => draai('verbinding-controle.mjs', ['na'], kindEnv(plan), uit),
     scheiding: (plan, args) => draai('scheiding.mjs', args, { ...kindEnv(plan), KG_GEHEIME_SLEUTEL: plan.beheer }, uit),
   };

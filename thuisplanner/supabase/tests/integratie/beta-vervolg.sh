@@ -22,6 +22,8 @@ grep -q "project_id = \"$ID\"" "$WERK/supabase/config.toml"
 eval "$(cd "$WERK" && $SUPA status --workdir . -o env 2>/dev/null | grep -E '^(API_URL|ANON_KEY|SERVICE_ROLE_KEY|DB_URL)=')"
 export API_URL ANON_KEY SERVICE_ROLE_KEY DB_URL EIGEN_STACK=1 DB_CONTAINER="supabase_db_$ID"
 WERKMAP="$(cd "$WERK/exports" && (pwd -W 2>/dev/null || pwd))"; export WERKMAP
+# Zoals een nieuw Supabase-project: de service-rol heeft geen rechten op de tabellen in public.
+docker exec "$DB_CONTAINER" psql -q -U postgres -d postgres -c 'revoke all on all tables in schema public from service_role'
 cd "$KG/supabase/tests/integratie"
 [ -d node_modules ] || npm ci --no-audit --no-fund >/dev/null
 node --test --test-concurrency=1 --test-force-exit beta-vervolg.mjs

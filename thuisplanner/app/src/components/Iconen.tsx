@@ -80,3 +80,7 @@ export const IcNotitie = (p: SVGProps<SVGSVGElement>) => (
 export const IcPin = (p: SVGProps<SVGSVGElement>) => (
   <svg {...basis(p)}><path d="M9 4h6l-.8 6 3.3 3.5H6.5L9.8 10 9 4ZM12 13.5V20" /></svg>
 );
+/** Het gezin (het filter van de Agenda): twee mensen. */
+export const IcMensen = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...basis(p)}><circle cx="9" cy="8.5" r="3.2" /><path d="M3 19a6 6 0 0 1 12 0M15.5 5.6a3.2 3.2 0 0 1 0 5.8M17.5 14.2A6 6 0 0 1 21 19" /></svg>
+);

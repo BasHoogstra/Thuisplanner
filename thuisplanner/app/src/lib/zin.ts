@@ -65,6 +65,8 @@ export interface Voorstel {
   vakantieKeuze: string[];
   /** Een woord na "voor" dat bijna een vakantienaam is: alleen een voorstel, nooit vanzelf. */
   vakantieSuggestie?: { woord: string; naam: string };
+  /** "Boodschappen halen" zonder te noemen wat (U2): de klus zelf, dus een taak. Het scherm biedt "Toch als boodschap". */
+  boodschappenklus: boolean;
 }
 
 const WEEKDAGEN: Record<string, number> = {
@@ -81,6 +83,8 @@ const FREQ_WOORD: Record<string, Frequentie> = { dagelijks: 'dagelijks', wekelij
 const VANDAAG_WOORDEN = new Set(['vandaag', 'vanochtend', 'vanmorgen', 'vanmiddag', 'vanavond', 'vannacht']);
 const MORGEN_WOORDEN = new Set(['morgen', 'morgenochtend', 'morgenvroeg', 'morgenmiddag', 'morgenavond']);
 const BOODSCHAP_WOORDEN = new Set(['boodschap', 'boodschappen', 'kopen', 'halen']);
+/** Na (of vóór) "boodschappen": samen een klus, geen ding om te kopen. */
+const KLUS_WERKWOORDEN = new Set(['halen', 'doen', 'kopen', 'ophalen']);
 const IEDEREEN = new Set(['iedereen', 'allemaal']);
 /** Woorden die aan het begin of eind van een titel niets betekenen als het herkende stuk eromheen weg is. */
 const LOS = new Set(['om', 'op', 'met', 'voor', 'en', 'van', 'tot', 'de', 'het', 'in', 'bij', 'aan']);
@@ -384,6 +388,13 @@ export function begrijp(tekst: string, ctx: Context, opties: Opties = {}): Voors
     // "Lotte halen" is geen boodschap: met een lid erbij telt het woord niet.
     soortwoord = soortwoordIdx.length > 0 && !heeftLid;
   }
+  // U2 (14 december 2026): "morgen boodschappen halen" noemt niets om te kopen. Dan is het de klus zelf: de woorden blijven
+  // in de titel en het wordt een taak (met een tijd of herhaling: een afspraak). "Boodschappen halen: melk" blijft een boodschap.
+  const klusIdx = tokens.findIndex((t, i) => vrij(i) && t.w === 'boodschappen' && !t.ruw.endsWith(':')
+    && vrij(i + 1) && KLUS_WERKWOORDEN.has(w(i + 1)) && !tokens[i + 1].ruw.endsWith(':'));
+  const boodschappenklus = soortwoord && klusIdx >= 0
+    && tokens.every((t, i) => t.gebruikt || i === klusIdx || i === klusIdx + 1 || LOS.has(t.w) || (!!plek && i >= plekVanaf));
+  if (boodschappenklus) soortwoord = false;
 
   // Wat overblijft, is de titel.
   const titelVan = (uitgezonderd: Set<number>) => {
@@ -412,6 +423,7 @@ export function begrijp(tekst: string, ctx: Context, opties: Opties = {}): Voors
   let soort: Soort;
   if (opties.soort) soort = opties.soort;
   else if (soortwoord) soort = 'boodschap';
+  else if (boodschappenklus && !start && !herhaling) soort = 'taak';
   else if (start || plek || herhaling || jarigWoord) soort = 'afspraak';
   else if (ctx.standaard?.soort) { soort = ctx.standaard.soort; aangenomen.push('soort'); }
   else if (titelVan(new Set()) && bekend.has(norm(titelVan(new Set())))) soort = 'boodschap';
@@ -464,7 +476,7 @@ export function begrijp(tekst: string, ctx: Context, opties: Opties = {}): Voors
 
   return {
     soort, titel, datum, start, eind, wie: wieUit, plek, herhaling, prive, boodschappen,
-    herkend: [...herkend], aangenomen, meldingen, suggesties, vakantie, vakantieKeuze, vakantieSuggestie,
+    herkend: [...herkend], aangenomen, meldingen, suggesties, vakantie, vakantieKeuze, vakantieSuggestie, boodschappenklus,
   };
 }
 

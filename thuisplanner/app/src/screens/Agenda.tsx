@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { IcLinks, IcPijl, IcVink } from '../components/Iconen';
 import { Venster } from '../components/Venster';
 import { Weekstrip } from '../components/Weekstrip';
@@ -8,6 +8,7 @@ import { useBreed } from '../lib/breedte';
 import { useApp, type AgendaWeergave } from '../lib/context';
 import { langeDatum, vanDatum, weekdagKort } from '../lib/datum';
 import { filterKeuzes, zelfdeFilter } from '../lib/filter';
+import { AgendaA } from './agenda/AgendaA';
 import { DagWeergave } from './agenda/DagWeergave';
 import { MaandWeergave } from './agenda/MaandWeergave';
 import { TakenWeergave } from './agenda/TakenWeergave';
@@ -23,8 +24,22 @@ const WEERGAVEN: { id: AgendaWeergave; label: string; sub: string }[] = [
 ];
 
 export function Agenda() {
+  const { agenda, agendaStijl } = useApp();
+  // NaarBoven staat bewust vóór de weergave: de weeklijst en de doorlopende maand zoeken daarna zelf hun plek op.
+  // "Met de dag eronder" is een ander scherm dan de doorlopende maand, al heten ze allebei Maand.
+  return <><NaarBoven bij={agenda.weergave + (agenda.maandModus === 'dag' ? '-dag' : '')} />{agendaStijl === 'a' ? <AgendaA /> : <AgendaB />}</>;
+}
+
+/** Elke andere weergave begint bovenaan, langs welke knop je ook komt. Een andere dag binnen dezelfde weergave scrolt niet. */
+function NaarBoven({ bij }: { bij: string }) {
+  useLayoutEffect(() => window.scrollTo({ top: 0 }), [bij]);
+  return null;
+}
+
+function AgendaB() {
   const { agenda, zetAgenda, vandaag } = useApp();
-  const { weergave, datum } = agenda;
+  const { datum } = agenda;
+  const weergave: AgendaWeergave = agenda.weergave === 'meerdaags' || agenda.weergave === 'lijst' ? 'dag' : agenda.weergave;   // alleen in A
   // Variant B (besluit van 13 december 2026, K1): op iPhone en tablet één regel met de periode en één weergaveknop, daaronder
   // het gezinsfilter met één tik. Op de laptop is er ruimte voor de vier weergaven naast elkaar.
   const breed = useBreed();
@@ -96,7 +111,7 @@ export function Agenda() {
             {WEERGAVEN.map(w => (
               <li key={w.id} className="rij">
                 <button type="button" className="rij-knop weergave-keuze" aria-pressed={w.id === weergave}
-                  onClick={() => { zetAgenda({ weergave: w.id }); zetKiest(false); window.scrollTo({ top: 0 }); }}>
+                  onClick={() => { zetAgenda({ weergave: w.id }); zetKiest(false); }}>
                   <span className="rij-inhoud"><span className="rij-titel">{w.label}</span><span className="rij-sub">{w.sub}</span></span>
                   {w.id === weergave && <IcVink className="weergave-gekozen" />}
                 </button>

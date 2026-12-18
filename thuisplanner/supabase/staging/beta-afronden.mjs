@@ -137,6 +137,8 @@ export async function uitvoeren(ctx, invoer) {
   if (invoer.bevestiging !== `verwijder testaccounts beta ${invoer.ref}`) throw new Stop('geen bevestiging gegeven. Er is niets gewijzigd');
   const { p, leeg } = await maakPlan(ctx, invoer);
   let backup = null;
+  // Ook bij een stop: een volgende poging op een lege bèta maakt geen nieuwe back-up.
+  const herstelproef = () => `Herstelproef van de back-up, lokaal (Docker, in Git Bash vanuit de projectmap):\n  bash thuisplanner/supabase/staging/hersteltoets.sh "${invoer.map.replace(/\\/g, '/')}" ${backup.sha256Manifest}`;
   const alsVol = doe => (leeg ? null : doe);
   await voerStappenUit(ctx, [
     ['back-up van de bèta (alleen lezen)', alsVol(async () => { backup = await maakExport(ctx, p, invoer.map); })],
@@ -144,11 +146,9 @@ export async function uitvoeren(ctx, invoer) {
     ['de bèta is leeg', () => bewijsLeeg(p)],
     ['een verhuizing kan erop (proef, teruggedraaid)', () => proef(ctx, p, backup && invoer.map)],
     ['nacontrole', () => ctx.nacontrole(p)],
-  ], () => [backup ? `de back-up staat in ${invoer.map}` : 'er is geen back-up gemaakt', 'Opnieuw draaien mag, na overleg (met een nieuwe map).']);
+  ], () => [backup ? `de back-up staat in ${invoer.map}. ${herstelproef()}` : 'er is geen back-up gemaakt', 'Opnieuw draaien mag, na overleg (met een nieuwe map).']);
   ctx.uit('\nALLES GESLAAGD: de bèta is leeg en klaar voor de verhuizing.');
-  if (backup) {
-    ctx.uit(`\nHerstelproef, lokaal (Docker, in Git Bash vanuit de projectmap):\n  bash thuisplanner/supabase/staging/hersteltoets.sh "${invoer.map.replace(/\\/g, '/')}" ${backup.sha256Manifest}`);
-  }
+  if (backup) ctx.uit('\n' + herstelproef());
   return backup;
 }
 

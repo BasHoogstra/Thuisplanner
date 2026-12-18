@@ -232,8 +232,9 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
         const r = await a()?.vakantieToevoegen({ name: v.naam, start_date: v.vertrek, end_date: v.terug, destination: v.bestemming ?? null, notes: v.notities ?? null });
         if (!r) return null;
         if (r.ok) meld(`${v.naam} toegevoegd`);
-        // Ook onzeker: de vakantie staat (niet bevestigd) in de lijst, onder deze UUID.
-        return r.ok || r.onzeker ? r.id ?? null : null;
+        // Ook onzeker of geweigerd: de vakantie staat (niet bevestigd) in de lijst, onder deze UUID. Stond dezelfde er al
+        // onbevestigd, dan die. Null = niets bewaard: het venster blijft open met je invoer.
+        return r.ok || r.onzeker || r.geweigerd ? r.id ?? null : r.mogelijkDubbel ?? null;
       },
       vakantieBijwerken: async (v: Vakantie, melding?: string): Promise<Opgeslagen> => {
         const r = rij<VakantieRij>(t()?.vakanties, v.id);
@@ -335,8 +336,8 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
         const fout = hh() ? paklijstNaamFout(schoon, hh()!, lijsten(), vakantieId) : null;
         if (fout) { meld(fout); return null; }
         const r = await a()?.paklijstToevoegen(vakantieId, schoon);
-        if (r?.ok || r?.onzeker) return r.id ?? null;
-        if (r?.mogelijkDubbel) { void na(Promise.resolve(r), undefined, () => void a()?.paklijstToevoegen(vakantieId, schoon, { bewustNieuw: true })); return null; }
+        if (r?.ok || r?.onzeker || r?.geweigerd) return r.id ?? null;
+        if (r?.mogelijkDubbel) { void na(Promise.resolve(r), undefined, () => void a()?.paklijstToevoegen(vakantieId, schoon, { bewustNieuw: true })); return r.mogelijkDubbel; }
         if (r?.melding?.soort === 'dubbel') { a()?.meldingWeg(); meld(`Er is al een lijst "${schoon}".`); }
         else if (r?.melding?.soort === 'ongeldig') { a()?.meldingWeg(); meld('Die naam hoort al bij iemand uit het huishouden of bij Gezamenlijk.'); }
         return null;

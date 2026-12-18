@@ -33,6 +33,36 @@ describe('de vijf voorbeelden van de producteigenaar', () => {
   });
 });
 
+describe('U2: "boodschappen halen" is de klus zelf, een taak', () => {
+  it.each([
+    ['morgen boodschappen halen', 'Boodschappen halen', '2026-10-21'],
+    ['Boodschappen doen', 'Boodschappen doen', null],
+    ['boodschappen halen bij de Jumbo', 'Boodschappen halen bij de Jumbo', null],
+  ])('%s', (zin, titel, datum) => {
+    expect(b(zin)).toMatchObject({ soort: 'taak', titel, datum, boodschappenklus: true });
+  });
+  it('ook vanuit Boodschappen geopend', () => {
+    expect(b('boodschappen halen', { standaard: { soort: 'boodschap' } })).toMatchObject({ soort: 'taak' });
+  });
+  it('met een tijd of herhaling is het een afspraak', () => {
+    expect(b('morgen om 10:00 boodschappen doen')).toMatchObject({ soort: 'afspraak', titel: 'Boodschappen doen', start: '10:00' });
+    expect(b('elke vrijdag boodschappen doen')).toMatchObject({ soort: 'afspraak', titel: 'Boodschappen doen' });
+  });
+  it('toch als boodschap: de woorden blijven staan, dus er is iets om toe te voegen', () => {
+    const v = b('morgen boodschappen halen', {}, { soort: 'boodschap' });
+    expect(v).toMatchObject({ soort: 'boodschap', boodschappen: ['Boodschappen halen'], datum: null });
+    expect(meldingen(v)).not.toContain('geen-titel');
+  });
+  it.each([
+    ['boodschappen halen: melk en kaas', ['Melk', 'Kaas']],
+    ['boodschappen: melk', ['Melk']],
+    ['melk halen', ['Melk']],
+    ['boodschappen melk en brood halen', ['Melk', 'Brood']],
+  ])('tegenproef, er staat wat er gekocht moet worden: %s', (zin, namen) => {
+    expect(b(zin)).toMatchObject({ soort: 'boodschap', boodschappen: namen, boodschappenklus: false });
+  });
+});
+
 describe('meerdere boodschappen', () => {
   it.each([
     ['melk, bananen, luiers en brood', ['Melk', 'Bananen', 'Luiers', 'Brood']],

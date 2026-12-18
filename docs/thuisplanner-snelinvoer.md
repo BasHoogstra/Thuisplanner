@@ -338,3 +338,12 @@ geen aparte knop of apart veld. Het ontwerp:
 
 Ontwerp, nulmeting en volgorde staan in `docs/thuisplanner-spullen-documenten.md` §13. Het aansluiten op
 `SnelInvoer.tsx` gebeurt pas na een afzonderlijk akkoord.
+
+## 12. Aanvulling: "boodschappen halen" en woorden bij de iconen (15 december 2026, lokaal)
+Volgens U2 en K-9 van de UX-audit (`docs/thuisplanner-ux-audit-2026-12.md`; besluit van de producteigenaar, 14 december):
+
+- Noemt de zin alleen de klus ("morgen boodschappen halen", "boodschappen doen"), dan wordt het een **taak** en blijven de
+  woorden in de titel. Op de kaart staat **Toch als boodschap**. Met een tijd of herhaling blijft het een afspraak.
+  Staat er wél wat er gekocht moet worden ("boodschappen halen: melk"), dan verandert er niets.
+- Onder de iconen in de balk staan de woorden **Formulier** en **Foto**. Onder 390 px breed alleen de iconen, zodat het veld
+  ruimte houdt.

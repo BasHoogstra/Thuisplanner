@@ -312,10 +312,16 @@ export function SnelInvoer({ standaard, sluit, allesInvullen, terugNaar }: {
         </div>
       )}
       {!geenTitel && (
-        <button type="button" className="tekstknop kaart-aanpassen" aria-expanded={aanpassen}
-          onClick={() => { const nu = !aanpassen; zetAanpassen(nu); zetPaneel(null); if (nu) veld.current?.blur(); }}>
-          {aanpassen ? 'Klaar' : 'Aanpassen'}
-        </button>
+        <div className="kaart-acties">
+          {/* U2: "boodschappen halen" is een taak; was het toch iets voor de lijst, dan is dat één tik. */}
+          {v.boodschappenklus && soort === 'taak' && keuze.soort === undefined && (
+            <button type="button" className="tekstknop kaart-aanpassen" onClick={() => kies({ soort: 'boodschap' })}>Toch als boodschap</button>
+          )}
+          <button type="button" className="tekstknop kaart-aanpassen" aria-expanded={aanpassen}
+            onClick={() => { const nu = !aanpassen; zetAanpassen(nu); zetPaneel(null); if (nu) veld.current?.blur(); }}>
+            {aanpassen ? 'Klaar' : 'Aanpassen'}
+          </button>
+        </div>
       )}
       {aanpassen && (
         <div className="kaart-rijen">
@@ -394,13 +400,13 @@ export function SnelInvoer({ standaard, sluit, allesInvullen, terugNaar }: {
           {/* Het formulier: klein en rustig links in de balk (zoals de knop naast het veld in Berichten). */}
           {!(notitie && !leeg) && (
             <button type="button" className="snel-formulier" aria-label="Formulier" title="Formulier" onClick={() => allesInvullen(voorinvulling())}>
-              <IcFormulier />
+              <IcFormulier /><span className="snel-knoptekst" aria-hidden="true">Formulier</span>
             </button>
           )}
           {sp && !notitie && (
             <button type="button" className="snel-bijlage" aria-label="Bijlage: foto of PDF" title="Foto of PDF" aria-expanded={bijlage}
               onClick={() => zetBijlage(x => !x)}>
-              <IcBijlage />
+              <IcBijlage /><span className="snel-knoptekst" aria-hidden="true">Foto</span>
             </button>
           )}
           <label className="sr-only" htmlFor="snel-zin">Wat wil je regelen?</label>

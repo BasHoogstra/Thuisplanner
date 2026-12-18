@@ -7,6 +7,7 @@ import type { GezinsFilter } from './filter';
 import type { OnlineOmgeving } from './omgeving';
 import type { NotitieGeheugen } from './notitie';
 import type { Datum, Huishouden, Item, Lid, LidId, Tijd } from './types';
+import type { AgendaStijl } from './voorkeuren';
 import type { VoorkeurenToegang } from './voorkeuren-opslag';
 import type { MeldingenToegang } from './meldingen/opslag';
 import type { InstellingenPad } from '../screens/Instellingen';
@@ -14,11 +15,19 @@ import type { InstellingenPad } from '../screens/Instellingen';
 /** taken: de takenweergave binnen de Agenda (besluit Bas, 10 november 2026), geen eigen hoofdknop. */
 export type AgendaWeergave = 'dag' | 'week' | 'maand' | 'taken';
 
+/** Wat de Agenda toont. Meerdaags en Lijst horen alleen bij variant A (Agenda 2.0) en zijn geen standaardweergave. */
+export type AgendaBeeld = AgendaWeergave | 'meerdaags' | 'lijst';
+
+/** Variant A: hoeveel de maand toont. compact: een stip, gestapeld: balkjes, details: titels, dag: de gekozen dag eronder. */
+export type MaandModus = 'compact' | 'gestapeld' | 'details' | 'dag';
+
 /** Waar je in de agenda bent; blijft staan als je even naar een ander scherm gaat. */
 export interface AgendaStand {
-  weergave: AgendaWeergave;
+  weergave: AgendaBeeld;
   datum: Datum;
   filter: GezinsFilter;
+  /** Alleen variant A; leeg is de standaard (compact, op de laptop details). */
+  maandModus?: MaandModus;
   /** Taken zonder datum uitgeklapt (A8); leeg of false is dicht. Blijft staan tijdens het navigeren, niet na herladen. */
   zonderDatumOpen?: boolean;
   /** De groep "Taken uit plannen" binnen Zonder datum uitgeklapt (besluit 18); dezelfde regels als hierboven. */
@@ -59,6 +68,8 @@ export interface AppContext extends Acties {
   openNotitie: (id: string | null) => void;
   agenda: AgendaStand;
   zetAgenda: (stand: Partial<AgendaStand>) => void;
+  /** Agenda 2.0: de gekozen indeling (voorkeur per account). undefined: er is geen keuze, dan geldt B. */
+  agendaStijl?: AgendaStijl;
   /** Besluit 20: de persoonlijke voorkeuren van dit account. null: online zonder de migratie (VITE_VOORKEUREN uit). */
   voorkeuren: VoorkeurenToegang | null;
   /** Waar je bent in Persoonlijke instellingen ("" is het overzicht). */
@@ -127,7 +138,7 @@ export interface LokaalContext {
   /** Onbevestigde opdrachten van dit account op dit toestel (alle huishoudens), voor de waarschuwing bij uitloggen (P2). */
   onbevestigdOpToestel: () => number;
   /** Eerst laten nakijken: opnieuw ophalen, zodat wat de server al heeft, bevestigd wordt. */
-  nakijken: () => void;
+  nakijken: () => void | Promise<void>;
   uitloggen: (opties?: { wissen?: boolean }) => void;
 }
 

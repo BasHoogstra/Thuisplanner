@@ -146,11 +146,10 @@ function MeerLokaal() {
 
       <FeedbackRij />
 
-      <section aria-labelledby="h-onbevestigd" className="blok">
-        <h2 id="h-onbevestigd" className="sectie-kop">Niet bevestigd</h2>
-        {onbevestigd.length === 0 && los.length === 0 && vakOnbevestigd.length === 0 ? (
-          <p className="stil-tekst">Alles is door de server bevestigd.</p>
-        ) : (
+      {/* Alleen als er iets openstaat (U1): "alles is goed" hoeft niemand te lezen. */}
+      {(onbevestigd.length > 0 || los.length > 0 || vakOnbevestigd.length > 0) && (
+        <section aria-labelledby="h-onbevestigd" className="blok">
+          <h2 id="h-onbevestigd" className="sectie-kop">Niet bevestigd</h2>
           <ul className="lijst">
             {onbevestigd.map(i => (
               <li key={i.id} className="rij herstel-rij">
@@ -178,8 +177,8 @@ function MeerLokaal() {
               </li>
             ))}
           </ul>
-        )}
-      </section>
+        </section>
+      )}
 
       <section aria-labelledby="h-leden" className="blok">
         <h2 id="h-leden" className="sectie-kop">Huishouden</h2>
@@ -198,10 +197,10 @@ function MeerLokaal() {
         </ul>
       </section>
 
-      {/* Bèta: alleen de rustige markering (besluit O7). Productie: niets. De uitleg hieronder hoort bij lokaal en staging. */}
+      {/* Bèta: alleen de rustige markering (besluit O7). Productie: niets. De uitleg hieronder is alleen voor lokaal: staging toont wat gezinnen zien (U1). */}
       {lokaal.omgeving === 'beta' && <section className="blok" aria-label="Bèta"><BetaMarkering /></section>}
 
-      {(lokaal.omgeving === 'lokaal' || lokaal.omgeving === 'staging') && <section aria-labelledby="h-wat" className="blok">
+      {lokaal.omgeving === 'lokaal' && <section aria-labelledby="h-wat" className="blok">
         <h2 id="h-wat" className="sectie-kop">Wat werkt er in deze lokale versie?</h2>
         <ul className="uitleg">
           <li><strong>Echt (lokale database):</strong> inloggen met een code uit je mail (of met een fictief account); een huishouden aanmaken; uitnodigen, ook per mail; afspraken, taken en boodschappen toevoegen, aanpassen, afvinken en verwijderen; herhalende afspraken (één keer of de hele reeks); wijzigingen verschijnen op het andere toestel; privé-afspraken van een ander zie je als "bezet" (de server stuurt de details niet mee); een gelijktijdige wijziging wordt geweigerd in plaats van overschreven; vakanties met voorbereidingen, boodschappen en een paklijst per gezinslid (verwijderen, overnemen en vinkjes opnieuw zijn daar ongedaan te maken).</li>

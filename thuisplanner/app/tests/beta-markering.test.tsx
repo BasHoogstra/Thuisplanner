@@ -91,11 +91,22 @@ describe('Meer', () => {
     expect(uitleg()).toBeNull();
   });
 
-  it('tegenproef: lokaal en staging houden de uitleg, zonder "Bèta"', () => {
-    for (const o of ['lokaal', 'staging'] as const) {
+  it('staging: wat gezinnen zien, dus geen uitleg voor ontwikkelaars (U1)', () => {
+    render(<Ctx.Provider value={ctx('staging')}><Meer /></Ctx.Provider>);
+    expect(uitleg()).toBeNull();
+    expect(screen.queryByText(/lokale database/)).toBeNull();
+  });
+
+  it('tegenproef: lokaal houdt de uitleg, zonder "Bèta"', () => {
+    render(<Ctx.Provider value={ctx('lokaal')}><Meer /></Ctx.Provider>);
+    expect(uitleg()).toBeInTheDocument();
+    expect(screen.queryByText('Bèta')).toBeNull();
+  });
+
+  it('"Niet bevestigd" staat er niet als er niets openstaat (U1)', () => {
+    for (const o of ['lokaal', 'staging', 'beta', 'productie'] as const) {
       const { unmount } = render(<Ctx.Provider value={ctx(o)}><Meer /></Ctx.Provider>);
-      expect(uitleg()).toBeInTheDocument();
-      expect(screen.queryByText('Bèta')).toBeNull();
+      expect(screen.queryByRole('heading', { name: 'Niet bevestigd' })).toBeNull();
       unmount();
     }
   });
