@@ -250,3 +250,23 @@ test('een tablet draaien houdt de bekeken maand, ook van en naar "Met de dag ero
   await expect(page.locator('.maand-gekozen')).toBeVisible();
   await toont('Januari 2027');
 });
+
+test('een liggende telefoon: de maand opent met de kop in beeld, en de kop blijft staan', async ({ page }) => {
+  test.skip(isDesktop(page), 'gaat over een telefoon');
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto(START);
+  await page.getByRole('navigation', { name: 'Hoofdnavigatie' }).getByRole('link', { name: 'Agenda' }).click();
+  const kop = page.locator('.agenda-kop');
+  const onderKop = () => kop.evaluate(e => e.getBoundingClientRect().bottom);
+  await expect(page.getByRole('button', { name: 'Weergave: Maand' })).toBeInViewport();
+  expect(await kop.evaluate(e => e.getBoundingClientRect().top)).toBe(0);
+  await expect.poll(async () => Math.abs((await page.getByRole('region', { name: 'Oktober 2026' }).boundingBox())!.y - await onderKop())).toBeLessThanOrEqual(2);
+  // De kop met de dagnamen is laag genoeg om te blijven staan: er blijft ruim plaats voor de maand.
+  expect(await onderKop()).toBeLessThanOrEqual(390 / 4);
+  await page.mouse.wheel(0, 600);
+  await expect(page.getByRole('button', { name: 'Vorige maand' })).toBeInViewport();
+  // De dag begint bovenaan, met de kop in beeld; die kop is hoger en scrolt mee, zoals in B.
+  await kies(page, 'Dag');
+  await expect(page.getByRole('button', { name: /^Terug naar de maand / })).toBeInViewport();
+  expect(await kop.evaluate(e => getComputedStyle(e).position)).toBe('static');
+});

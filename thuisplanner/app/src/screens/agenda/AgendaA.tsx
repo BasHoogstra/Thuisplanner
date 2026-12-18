@@ -73,7 +73,7 @@ export function AgendaA() {
 
   return (
     <div className={'scherm scherm-breed agenda agenda-a' + (weergave === 'dag' || weergave === 'lijst' ? ' smal' : '')}>
-      <header className={'kop agenda-kop' + (opDag || doorlopend ? ' met-strip' : '')}>
+      <header className={'kop agenda-kop' + (doorlopend ? ' met-strip doorlopend' : opDag ? ' met-strip' : '')}>
         <h1 className="sr-only">Agenda</h1>
         <div className="agenda-titelrij">
           {weergave === 'maand' ? (

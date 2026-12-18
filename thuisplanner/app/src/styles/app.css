@@ -1062,6 +1062,9 @@ body:has(.melding) .vandaag-zwevend { visibility: hidden; }
   .week-rij.taak .vakantie-label svg { display: inline-block; vertical-align: -2px; }
 }
 @media (max-width: 959px) and (min-height: 500px) { .agenda .agenda-kop.met-strip { position: sticky; top: 0; z-index: 12; } }
+/* A, doorlopende maand: de kop met de dagnamen is laag (75 px) en blijft ook op een liggende telefoon staan. De maand
+   opent midden in de maanden, dus een meescrollende kop zou meteen uit beeld zijn. De dag (kop 149 px) scrolt mee, zoals in B. */
+@media (max-width: 959px) { .agenda-a .agenda-kop.met-strip.doorlopend { position: sticky; top: 0; z-index: 12; } }
 
 /* Agenda 2.0, variant A: van de maand naar de dag met de uren. Eén minuut is één pixel (lib/tijdraster.ts). */
 .agenda-a .agenda-titelrij > :first-child { margin-right: auto; }
