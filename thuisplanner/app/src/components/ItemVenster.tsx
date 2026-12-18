@@ -257,7 +257,7 @@ function Formulier({ bestaand, soortBegin, datumBegin, herinvoerId, herinvoerPri
       const herhaald = toonTaakHerhaling && taakHerhaal.soort !== 'geen' ? regelUitKeuze(taakHerhaal, dag === 'ooit' ? vandaag : dag) : null;
       const herhaalProbleem = herhaald && herhaalFout(herhaald.datum, herhaald.regel);
       if (herhaalProbleem) return;   // de uitleg staat bij de keuze
-      if (taakReeks && vorig?.datum && bereik === 'deze' && dag !== 'ooit' && staatErAl(taakReeks, vorig.datum, dag)) {
+      if (taakReeks && vorig?.datum && bereik === 'deze' && dag !== 'ooit' && staatErAl(staat.items, taakReeks, vorig.datum, dag)) {
         zetFout({ veld: 'dag', tekst: 'Op die dag staat deze herhalende taak al. Kies een andere dag.' });
         return;
       }

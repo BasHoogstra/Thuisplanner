@@ -34,6 +34,10 @@ describe('lijsten en de Agenda', () => {
     expect(taken(metKeren([reeks()], '2026-12-11'))).toEqual(['2026-12-11']);   // de nieuwe keer vervangt de gemiste
     expect(taken(metKeren([reeks({ afwijkingen: [{ datum: VR, staat: 'gedaan', klaarOp: VR }] })], VR))).toEqual([`${VR} klaar`, '2026-12-11']);
   });
+  it('codex: vooruit afgevinkt terwijl de keer van vandaag nog openstaat, staat ook bij afgerond', () => {
+    const r = reeks({ datum: DO, regel: { freq: 'daily', interval: 1, until: null }, afwijkingen: [{ datum: '2026-12-05', staat: 'gedaan', klaarOp: DO }] });
+    expect(taken(metKeren([r], DO))).toEqual([DO, '2026-12-05 klaar']);
+  });
   it('zonder reeksen blijft de lijst precies hetzelfde object', () => {
     const items: Item[] = [{ id: 'b', soort: 'boodschap', naam: 'Melk', afgevinkt: false }];
     expect(metKeren(items, DO)).toBe(items);
@@ -71,8 +75,20 @@ describe('de regel kiezen en de reeks verplaatsen', () => {
     expect(verplaatsReeks(r, '2027-01-05', '2027-01-07', DO).datum).toBe('2026-12-07');
   });
   it('een dag waarop de reeks al staat, is bezet; een verwijderde keer niet', () => {
-    expect(staatErAl(reeks(), VR, '2026-12-11')).toBe(true);
-    expect(staatErAl(reeks({ afwijkingen: [{ datum: '2026-12-11', staat: 'overgeslagen' }] }), VR, '2026-12-11')).toBe(false);
+    expect(staatErAl([], reeks(), VR, '2026-12-11')).toBe(true);
+    expect(staatErAl([], reeks({ afwijkingen: [{ datum: '2026-12-11', staat: 'overgeslagen' }] }), VR, '2026-12-11')).toBe(false);
+  });
+  it('codex: een tweede losgemaakte keer naar dezelfde dag is ook dubbel', () => {
+    const los: Taak = { id: 'r1@2026-12-04', soort: 'taak', titel: 'Stofzuigen', datum: '2026-12-05', voor: null, klaar: false, klaarOp: null, reeksId: 'r1' };
+    const r = reeks({ afwijkingen: [{ datum: VR, staat: 'losgemaakt' }] });
+    expect(staatErAl([r, los], r, '2026-12-11', '2026-12-05')).toBe(true);
+    expect(staatErAl([r], r, '2026-12-11', '2026-12-05')).toBe(false);
+  });
+  it('codex: de hele reeks verplaatsen begint nooit vóór de eerste keer', () => {
+    const r = reeks({ datum: '2027-01-07', regel: { freq: 'weekly', interval: 1, byday: ['MO', 'TH'], until: null } });
+    expect(verplaatsReeks(r, '2027-01-11', '2027-01-12', DO)).toEqual({ datum: '2027-01-07', regel: { freq: 'weekly', interval: 1, byday: ['TU', 'TH'], until: null } });
+    // Gaat de eerste keer zelf naar voren, dan mag dat wel.
+    expect(verplaatsReeks(reeks({ datum: '2027-01-07' }), '2027-01-07', '2027-01-06', DO).datum).toBe('2027-01-06');
   });
 });
 

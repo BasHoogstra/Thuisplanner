@@ -66,7 +66,12 @@ async function inhoud(h, m, naam) {
     await db.query(`insert into public.document_links (household_id, document_id, possession_id) values ($1, $2, $3)`, [h, doc, spul]);
   }
   const trip = randomUUID(), plan = randomUUID();
-  await db.query(`insert into public.tasks (household_id, title) values ($1, $2)`, [h, `Taak-${naam}-${run}`]);
+  // Een herhalende taak met één afgevinkte en één overgeslagen keer: die staan als 'keren' bij de taak.
+  const taak = randomUUID();
+  await db.query(`insert into public.tasks (id, household_id, title, due_date, recurrence_freq, recurrence_interval)
+    values ($1, $2, $3, current_date - 7, 'weekly', 1)`, [taak, h, `Taak-${naam}-${run}`]);
+  await db.query(`insert into public.task_occurrences (household_id, task_id, occurrence_date, state, done_on) values
+    ($1, $2, current_date - 7, 'done', current_date - 6), ($1, $2, current_date, 'skipped', null)`, [h, taak]);
   await db.query(`insert into public.shopping_items (household_id, name) values ($1, $2)`, [h, `Boodschap-${naam}-${run}`]);
   await db.query(`insert into public.trips (id, household_id, name) values ($1, $2, $3)`, [trip, h, `Vakantie-${naam}-${run}`]);
   await db.query(`insert into public.trip_packing_lists (household_id, trip_id, name) values ($1, $2, $3)`, [h, trip, `Lijst-${naam}`]);
@@ -126,6 +131,7 @@ test('de kopie bevat alle domeinen van het account, en niets wat het account in 
   assert.deepEqual(x.documenten.map(s => s.title).sort(), [`Document-household-Anna-${run}`, `Document-household-Bram-${run}`, `Document-private-Anna-${run}`]);
   assert.ok(x.documenten.every(d => d.bij_spullen?.length === 1));
   assert.deepEqual(x.taken.map(t => t.title).sort(), [`Taak-Anna-${run}`, `Taak-Bram-${run}`]);
+  assert.ok(x.taken.every(t => t.recurrence_freq === 'weekly' && t.keren?.map(k => k.state).join() === 'done,skipped'));
   assert.deepEqual(x.boodschappen.map(t => t.name).sort(), [`Boodschap-Anna-${run}`, `Boodschap-Bram-${run}`]);
   assert.equal(x.vakanties.length, 2);
   assert.ok(x.vakanties.every(v => v.paklijsten.length === 1 && v.inpakken.length === 1));

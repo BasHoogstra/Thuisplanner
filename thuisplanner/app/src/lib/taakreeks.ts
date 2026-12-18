@@ -85,7 +85,12 @@ export function lijstKeren(r: HerhaalTaak, vandaag: Datum): Taak[] {
     volgende = keren.find(k => k.staat === 'open');
     if (volgende) vooruit.push(...keren.filter(k => k.datum < volgende!.datum), volgende);
   }
-  return [...eerder, ...vooruit].map(k => maakKeer(r, k));
+  // Vooruit afgevinkt terwijl er eerder nog een keer openstaat: hoort ook bij wat recent is afgerond (op klaarOp).
+  const al = new Set([...eerder, ...vooruit].map(k => k.datum));
+  const vooruitKlaar = r.afwijkingen
+    .filter(a => a.staat === 'gedaan' && a.datum > vandaag && !al.has(a.datum) && (a.klaarOp ?? a.datum) >= plusDagen(vandaag, -TERUG_DAGEN))
+    .flatMap(a => kerenTussen(reeks, a.datum, a.datum, vandaag));
+  return [...eerder, ...vooruit, ...vooruitKlaar].map(k => maakKeer(r, k));
 }
 
 /** Zet naast elke reeks haar keren voor de lijsten. Zonder herhalende taken blijft de lijst precies dezelfde. */
@@ -107,9 +112,12 @@ export function vindTaak(items: Item[], id: string, vandaag: Datum): Taak | unde
 }
 
 /** Staat de reeks op deze dag al met een eigen keer? Dan zou een verplaatste keer dubbel staan. */
-export function staatErAl(r: HerhaalTaak, van: Datum, naar: Datum): boolean {
+export function staatErAl(items: Item[], r: HerhaalTaak, van: Datum, naar: Datum): boolean {
+  if (van === naar) return false;
+  // Een eerder losgemaakte keer van dezelfde reeks die al op die dag staat (zoals wordtDubbel bij afspraken).
+  if (items.some(i => i.soort === 'taak' && i.reeksId === r.id && i.datum === naar)) return true;
   const weg = r.afwijkingen.some(a => a.datum === naar && (a.staat === 'overgeslagen' || a.staat === 'losgemaakt'));
-  return van !== naar && !weg && komtVoorOp(r.datum, r.regel, naar);
+  return !weg && komtVoorOp(r.datum, r.regel, naar);
 }
 
 // ---- Kiezen hoe een taak herhaalt ----
@@ -190,7 +198,9 @@ export function verplaatsReeks(r: HerhaalTaak, van: Datum, naar: Datum, vandaag:
     // Om de twee weken: verschuift de keer naar een andere week, dan schuift het ritme mee.
     const weken = verschilInDagen(maandagVan(van), maandagVan(naar));
     const basis = plusDagen(maandagVan(komend[0]), weken), stap = 7 * (regel.interval ?? 1);
-    let d = basis > vandaag ? basis : vandaag;
+    // Nooit vóór de eerste keer, tenzij die eerste keer zelf naar voren gaat; en nooit in het verleden.
+    const ondergrens = [vandaag, r.datum < naar ? r.datum : naar].sort().at(-1)!;
+    let d = basis > ondergrens ? basis : ondergrens;
     while (!gekozen.has(weekdagVan(d)) || verschilInDagen(basis, maandagVan(d)) % stap !== 0) d = plusDagen(d, 1);
     const { byday: _, ...rest } = regel;
     return { datum: d, regel: gekozen.size > 1 ? { ...rest, byday: WEEKDAGEN.map(w => w.id).filter(w => gekozen.has(w)) } : rest };

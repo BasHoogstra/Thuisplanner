@@ -120,7 +120,7 @@ export function DetailVenster({ item, reeks, taakReeks, sluit, allesBewerken, te
     if (taak && taakReeks) {
       const van = taak.datum!;
       if (bereik === 'deze') {
-        if (dag && staatErAl(taakReeks, van, dag)) { zetFout('Op die dag staat deze herhalende taak al. Kies een andere dag.'); return; }
+        if (dag && staatErAl(staat.items, taakReeks, van, dag)) { zetFout('Op die dag staat deze herhalende taak al. Kies een andere dag.'); return; }
         klaar(await app.wijzigTaakKeer(taakReeks.id, van, { ...taak, titel: t, datum: dag, ...metMensen(taak, wie) }, `${t} aangepast`));
         return;
       }

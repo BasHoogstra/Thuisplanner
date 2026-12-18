@@ -7,7 +7,7 @@
 --
 -- Wat erin staat: het account (adres, data), het profiel, of het adres op de testerslijst staat, de bekende toestellen
 -- (alleen data, geen token), en per huishouden waarvan het account actief lid is: het huishouden, de leden, de
--- afspraken, taken, boodschappen, vakanties (met paklijsten), spullen, documenten (zonder de bestanden zelf; die
+-- afspraken, taken (met wat er met elke keer van een herhalende taak gebeurde), boodschappen, vakanties (met paklijsten), spullen, documenten (zonder de bestanden zelf; die
 -- staan in de opslag en gaan apart mee als daarom gevraagd wordt) en plannen. Daarnaast de uitnodigingen die het
 -- account maakte (zonder het adres van een ander) en de open uitnodigingen aan dit adres.
 --
@@ -78,7 +78,11 @@ select jsonb_pretty(jsonb_build_object(
                   order by e.start_date, e.start_time)
                 from mijn_afspraak e left join public.event_details d on d.event_id = e.id
                 where e.household_id = h.id), '[]'::jsonb),
-      'taken', coalesce((select jsonb_agg(to_jsonb(t) - 'household_id' order by t.created_at)
+      -- Herhalende taken (besluit 15): per taak ook wat er met elke keer gebeurde (afgevinkt, overgeslagen, losgemaakt).
+      'taken', coalesce((select jsonb_agg((to_jsonb(t) - 'household_id') || jsonb_build_object(
+                    'keren', (select jsonb_agg(to_jsonb(o) - 'household_id' order by o.occurrence_date)
+                              from public.task_occurrences o where o.task_id = t.id and o.household_id = h.id))
+                  order by t.created_at)
                 from public.tasks t where t.household_id = h.id), '[]'::jsonb),
       'boodschappen', coalesce((select jsonb_agg(to_jsonb(s) - array['household_id', 'name_key'] order by s.created_at)
                 from public.shopping_items s where s.household_id = h.id), '[]'::jsonb),
