@@ -326,6 +326,17 @@ export async function voerUit(db, plan, pepper) {
     await db.query('delete from private.testers where email = any($1::text[])', [plan.adressen]);
     await db.query('delete from private.k1_codes where adres_hmac = any($1::text[]) or user_id = any($2::uuid[])', [plan.hashes, ids]);
     await db.query('delete from private.k1_accounts where adres_hmac = any($1::text[])', [plan.hashes]);
+    // Pushmeldingen: toestellen, eigen herinneringen en het logboek gaan mee met het account (cascades). De lijst "eerst
+    // intern" (meldingen_config.alleen_accounts) noemt het account nog: eruit. Een lege lijst betekent "iedereen"; wordt
+    // de lijst hierdoor leeg, dan gaan de meldingen uit (de noodschakelaar), zodat verwijderen nooit meer mensen meldingen
+    // geeft. Aanzetten is daarna weer een eigen besluit.
+    if (ids.length && await tabelBestaat(db, 'private.meldingen_config')) {
+      await db.query(`update private.meldingen_config c
+        set actief = c.actief and cardinality(x.rest) > 0, alleen_accounts = x.rest
+        from (select coalesce(array_agg(a) filter (where not a = any($1::uuid[])), '{}') as rest
+              from private.meldingen_config k, unnest(k.alleen_accounts) a where k.id = 1) x
+        where c.id = 1 and c.alleen_accounts && $1::uuid[]`, [ids]);
+    }
     // Uitnodigingen naar dit adres in andere huishoudens: ingetrokken en zonder adres (zoals intrekken in de app).
     await db.query(`update public.household_invites set revoked_at = coalesce(revoked_at, now()), invited_email = null
       where invited_email = any($1::text[])`, [plan.adressen]);

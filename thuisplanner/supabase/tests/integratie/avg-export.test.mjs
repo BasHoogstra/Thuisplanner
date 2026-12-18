@@ -164,6 +164,31 @@ test('tegenproeven: zonder de privacyfilter, of met een ander huishouden, falen 
   assert.notDeepEqual(json.persoonlijke_instellingen?.instellingen, { startscherm: 'agenda' }, 'tegenproef instellingen: de toets merkte niets');
 });
 
+// Pushmeldingen (spoor 1a): de eigen toestellen zonder endpoint of sleutels, en de eigen herinneringen; nooit die van Bram.
+test('pushmeldingen: eigen toestellen zonder endpoint of sleutels, eigen herinneringen, niets van een ander', async () => {
+  const toestel = (wie, label) => db.query(`insert into private.push_devices (user_id, endpoint, endpoint_hash, p256dh, auth, label, timezone)
+    values ($1, $2, encode(sha256(convert_to($2, 'UTF8')), 'hex'), $3, $4, $5, 'Europe/Amsterdam')`,
+    [wie.id, `https://fcm.googleapis.com/fcm/send/avg-${label}-${run}`, 'P256-' + label + '-' + run, 'AUTH-' + label + '-' + run, label]);
+  await toestel(anna, 'Android'); await toestel(bram, 'iPhone');
+  const taak = (await db.query(`select id from public.tasks where household_id = $1 and title = $2`, [h, `Taak-Anna-${run}`])).rows[0].id;
+  for (const wie of [anna, bram]) {
+    await db.query(`insert into public.item_reminders (user_id, household_id, item_soort, task_id, stand, dag_offset, tijd)
+      values ($1, $2, 'task', $3, 'moment', $4, '08:00')`, [wie.id, h, taak, wie === anna ? -1 : 0]);
+  }
+  const { tekst, json } = await exporteer(anna.email);
+  assert.deepEqual(json.toestellen_met_meldingen.map(t => [t.soort, t.aan]), [['Android', true]]);
+  assert.deepEqual(json.eigen_herinneringen.map(r => [r.soort, r.item, r.dagen]), [['task', taak, -1]]);
+  for (const s of ['fcm.googleapis.com', 'P256-', 'AUTH-', 'iPhone']) assert.ok(!tekst.includes(s), `uit de toestellen: ${s}`);
+  assert.deepEqual(privacyFouten(tekst), []);
+  // Tegenproef: zonder de beperking tot dit account komt het toestel van Bram erin.
+  const zonder = SQL.replace('from private.push_devices d join acc on d.user_id = acc.id', 'from private.push_devices d join acc on true');
+  assert.notEqual(zonder, SQL, 'tegenproef toestellen: de sabotage vond zijn plek niet');
+  assert.ok((await exporteer(anna.email, zonder)).tekst.includes('iPhone'), 'tegenproef toestellen: de toets merkte niets');
+  const zonderH = SQL.replace('from public.item_reminders r join acc on r.user_id = acc.id', 'from public.item_reminders r join acc on true');
+  assert.notEqual(zonderH, SQL, 'tegenproef herinneringen: de sabotage vond zijn plek niet');
+  assert.equal((await exporteer(anna.email, zonderH)).json.eigen_herinneringen.length, 2, 'tegenproef herinneringen: de toets merkte niets');
+});
+
 test('geen account bij het adres; en de query schrijft niets', async () => {
   const { json } = await exporteer(`niemand-${run}@test.invalid`);
   assert.equal(json.account, null);
