@@ -359,7 +359,7 @@ export function SnelInvoer({ standaard, sluit, allesInvullen, terugNaar }: {
         {/* Geen kopregel: de invoer staat centraal. Sluiten = buiten tikken of Escape; deze knop is er voor schermlezers. */}
         <button type="button" className="sr-only" onClick={sluit}>Sluiten</button>
         {/* Zolang de opslag loopt, ligt de invoer vast: een correctie zou anders na het sluiten ongemerkt verdwijnen. */}
-        <div inert={bezig} aria-busy={bezig || undefined}>
+        <div className="snel-inhoud" inert={bezig} aria-busy={bezig || undefined}>
         {bijlage && sp ? <BijlageKeuze sp={sp} sluit={sluit} />
           : alsVraagKaart ? <AntwoordKaart antwoord={antwoord} vervolgvraag={intentie.soort === 'onduidelijk' ? intentie.vervolgvraag : undefined}
             kiesSpul={zetGekozenSpul} tochToevoegen={() => { zetAlsActie(true); veld.current?.focus(); }} sluit={sluit} />
