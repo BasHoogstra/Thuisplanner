@@ -6,6 +6,7 @@ import type { Acties, DemoExtra, Staat } from './acties';
 import type { GezinsFilter } from './filter';
 import type { OnlineOmgeving } from './omgeving';
 import type { Datum, Huishouden, Item, Lid, LidId, Tijd } from './types';
+import type { AgendaStijl } from './voorkeuren';
 import type { VoorkeurenToegang } from './voorkeuren-opslag';
 import type { MeldingenToegang } from './meldingen/opslag';
 import type { InstellingenPad } from '../screens/Instellingen';
@@ -61,8 +62,8 @@ export interface AppContext extends Acties {
   openPlan: (id: string | null) => void;
   agenda: AgendaStand;
   zetAgenda: (stand: Partial<AgendaStand>) => void;
-  /** Agenda 2.0: de opbouw van de Agenda. Standaard B; A is nog alleen in de demo te openen (?agenda=a). */
-  agendaStijl?: 'a' | 'b';
+  /** Agenda 2.0: de gekozen indeling (voorkeur per account). undefined: er is geen keuze, dan geldt B. */
+  agendaStijl?: AgendaStijl;
   /** Besluit 20: de persoonlijke voorkeuren van dit account. null: online zonder de migratie (VITE_VOORKEUREN uit). */
   voorkeuren: VoorkeurenToegang | null;
   /** Waar je bent in Persoonlijke instellingen ("" is het overzicht). */
