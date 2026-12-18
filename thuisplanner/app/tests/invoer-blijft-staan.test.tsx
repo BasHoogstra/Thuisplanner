@@ -394,6 +394,23 @@ describe('Codex-review op a720e8a', () => {
     expect(dlg().getByRole('textbox')).toHaveValue('Parasol');
   });
 
+  it('4f15e21: zolang de opslag loopt, kun je de zin niet aanpassen en niet naar het formulier; wat je zag, is wat bewaard wordt', async () => {
+    const o = await opzet('#/vandaag');
+    o.server.net.vertraag = true;
+    const bewaar = await snel('')(o, TEKST);
+    await bewaar();
+    const zin = dlg().getByRole('textbox');
+    await o.user.type(zin, ' en parasol');
+    expect(zin).toHaveValue(TEKST);
+    expect(dlg().getByRole('button', { name: 'Formulier' })).toBeDisabled();
+    o.server.net.vertraag = false;
+    await act(async () => { for (const los of o.server.net.los.splice(0)) los(); });
+    await rust();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(o.server.aantal(TEKST)).toBe(1);
+    expect(o.server.heeft('parasol')).toBe(false);
+  });
+
   it('P2-5: na een conflict gaat bewust opnieuw opslaan met de actuele versie; de wijziging van de ander blijft staan', async () => {
     const o = await opzet(`#/vakanties/${VAKANTIE}`);
     await o.user.click(screen.getByRole('tab', { name: /paklijst|inpakken/i }));
