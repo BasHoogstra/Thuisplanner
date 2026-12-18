@@ -1,10 +1,10 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { lidKleur } from '../../components/Rijen';
-import { dagBeeld } from '../../lib/agenda';
+import { beschrijfBeeld, dagBeeld } from '../../lib/agenda';
 import { useBreed } from '../../lib/breedte';
 import { useApp } from '../../lib/context';
 import { langeDatum, vanDatum } from '../../lib/datum';
-import { beschrijfDag, maandBegin, maandRaster } from '../../lib/kalender';
+import { maandBegin, maandRaster } from '../../lib/kalender';
 import { titelVoor } from '../../lib/rechten';
 import { WeekDag } from './WeekWeergave';
 
@@ -30,17 +30,16 @@ export function MaandWeergave() {
         {Array.from({ length: dagen.length / 7 }, (_, w) => (
           <div key={w} role="row" className="maand-week">
             {dagen.slice(w * 7, w * 7 + 7).map(datum => {
-              const { afspraken, open, vakanties, isVandaag, verleden } = dagBeeld(staat, datum, agenda.filter, { vandaag, nu });
+              const beeld = dagBeeld(staat, datum, agenda.filter, { vandaag, nu });
+              const { afspraken, open, vakanties, isVandaag, verleden } = beeld;
               const buiten = maandBegin(datum) !== maandBegin(agenda.datum);
-              const beschrijving = [...(afspraken.length || open.length || !vakanties.length ? [beschrijfDag(afspraken.length, open.length)] : []),
-                ...vakanties.map(({ v }) => `Vakantie ${v.naam}`)].join(', ');
               const gekozen = !breed && datum === agenda.datum;
               return (
                 <div key={datum} role="cell" className={'maand-dag' + (buiten ? ' buiten' : '') + (isVandaag ? ' vandaag' : '')
                   + (verleden ? ' verleden' : '') + (gekozen ? ' gekozen' : '')}>
                   <button type="button" className="maand-knop" aria-pressed={breed ? undefined : gekozen}
                     onClick={() => zetAgenda(breed ? { weergave: 'dag', datum } : { datum })}
-                    aria-label={`${langeDatum(datum)}${isVandaag ? ' (vandaag)' : ''}: ${beschrijving}`}>
+                    aria-label={`${langeDatum(datum)}${isVandaag ? ' (vandaag)' : ''}: ${beschrijfBeeld(beeld)}`}>
                     <span className="maand-nr">{vanDatum(datum).getDate()}</span>
                     {!breed && (
                       <span className="maand-balkjes" aria-hidden="true">

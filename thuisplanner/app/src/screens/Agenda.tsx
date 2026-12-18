@@ -25,8 +25,9 @@ const WEERGAVEN: { id: AgendaWeergave; label: string; sub: string }[] = [
 
 export function Agenda() {
   const { agenda, agendaStijl } = useApp();
-  // NaarBoven staat bewust vóór de weergave: de weeklijst zoekt daarna zelf de gekozen dag op.
-  return <><NaarBoven bij={agenda.weergave} />{agendaStijl === 'a' ? <AgendaA /> : <AgendaB />}</>;
+  // NaarBoven staat bewust vóór de weergave: de weeklijst en de doorlopende maand zoeken daarna zelf hun plek op.
+  // "Met de dag eronder" is een ander scherm dan de doorlopende maand, al heten ze allebei Maand.
+  return <><NaarBoven bij={agenda.weergave + (agenda.maandModus === 'dag' ? '-dag' : '')} />{agendaStijl === 'a' ? <AgendaA /> : <AgendaB />}</>;
 }
 
 /** Elke andere weergave begint bovenaan, langs welke knop je ook komt. Een andere dag binnen dezelfde weergave scrolt niet. */
