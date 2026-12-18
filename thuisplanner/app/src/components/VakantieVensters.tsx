@@ -102,12 +102,15 @@ export function PakitemVenster({ p, sluit }: { p: Pakitem; sluit: () => void }) 
   const schoon = naam.trim().replace(/\s+/g, ' ');
   const verplaatst = !zelfdeDoel(doel, doelVan(p));
   const gewijzigd = (schoon && schoon !== p.naam) || verplaatst;
-  function bewaar(e: { preventDefault(): void }) {
-    e.preventDefault();
+  const [fout, zetFout] = useState<string | null>(null);
+  // Wacht op het antwoord: lukt het niet, dan blijft het venster open met je invoer (vervolg op #140).
+  const { bezig, bewaar } = useEenKeer(async () => {
     if (!schoon) return;
-    app.pakitemBijwerken(p, { ...(schoon !== p.naam ? { naam: schoon } : {}), ...(verplaatst ? { doel } : {}) });
+    const u = await app.pakitemBijwerken(p, { ...(schoon !== p.naam ? { naam: schoon } : {}), ...(verplaatst ? { doel } : {}) });
+    if (u === 'conflict') { zetFout(CONFLICT_IN_VENSTER); return; }
+    if (u !== 'ok') { zetFout(OPSLAAN_MISLUKT); return; }
     sluit();
-  }
+  });
   return (
     <Venster titel="Pakitem" sluit={sluit}>
       <form onSubmit={bewaar} noValidate>
@@ -122,7 +125,8 @@ export function PakitemVenster({ p, sluit }: { p: Pakitem; sluit: () => void }) 
             </button>
           ))}
         </div>
-        {gewijzigd && <button type="submit" className="knop breed" onClick={bewaar}>Opslaan</button>}
+        {fout && <p className="veld-fout" role="alert">{fout}</p>}
+        {gewijzigd && <button type="submit" className="knop breed" onClick={bewaar} disabled={bezig}>Opslaan</button>}
       </form>
       <div className="detail-acties">
         <button type="button" className="tekstknop vak-verwijder" onClick={() => { app.pakitemVerwijderen(p); sluit(); }}>Verwijderen</button>
@@ -283,7 +287,13 @@ export function PaklijstVenster({ vakantie, bestaand, aantal = 0, gemaakt, sluit
   const { bezig, bewaar } = useEenKeer(async () => {
     const f = paklijstNaamFout(schoon, app.huishouden, app.staat.paklijsten, vakantie.id, bestaand?.id);
     if (f) { zetFout(f); return; }
-    if (bestaand) { if (schoon !== bestaand.naam) app.paklijstHernoemen(bestaand, schoon); sluit(); return; }
+    if (bestaand) {
+      const u = schoon !== bestaand.naam ? await app.paklijstHernoemen(bestaand, schoon) : 'ok';
+      if (u === 'conflict') { zetFout(CONFLICT_IN_VENSTER); return; }
+      if (u !== 'ok') { zetFout(OPSLAAN_MISLUKT); return; }
+      sluit();
+      return;
+    }
     const id = await app.paklijstToevoegen(vakantie.id, schoon);
     if (!id) { zetFout(OPSLAAN_MISLUKT); return; }
     gemaakt?.(id);

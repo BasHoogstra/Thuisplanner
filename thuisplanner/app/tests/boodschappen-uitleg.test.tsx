@@ -18,7 +18,7 @@ function Huis() {
     staat: { items, koppelingen: [], vakanties: [] }, vandaag: '2026-12-16', lokaal: null,
     wissel: (id: string) => zetItems(r => r.map(x => (x.id === id ? { ...x, afgevinkt: !x.afgevinkt } : x))),
     verwijder: (ids: string[]) => zetItems(r => r.filter(x => !ids.includes(x.id))),
-    voegBoodschappenToe: vi.fn(), openItem: vi.fn(),
+    voegBoodschappenToe: vi.fn(async () => []), openItem: vi.fn(),
   } as unknown as AppContext;
   return (
     <Ctx.Provider value={ctx}>

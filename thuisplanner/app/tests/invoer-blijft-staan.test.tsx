@@ -9,6 +9,8 @@ import userEvent from '@testing-library/user-event';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LokaleConfig, Sessie } from '../src/lib/lokaal/sessie';
+import { CONFLICT_IN_VENSTER } from '../src/lib/acties';
+import { OPSLAAN_MISLUKT } from '../src/lib/een-keer';
 
 const bak = vi.hoisted(() => ({ sessie: null as unknown }));
 const CONFIG: LokaleConfig = { omgeving: 'lokaal', url: 'http://127.0.0.1:54321', anonKey: 'x', accounts: [], plannen: true };
@@ -17,7 +19,10 @@ import { App } from '../src/App';
 
 const V = '2026-12-16', H = '00000000-0000-4000-8000-0000000000a1', EVA = '00000000-0000-4000-8000-0000000000b1';
 const id = (n: number) => `00000000-0000-4000-8000-0000000001${String(n).padStart(2, '0')}`;
-const TAAK = id(1), AFSPRAAK = id(2), BOODSCHAP = id(3), VAKANTIE = id(4), PAKITEM = id(5), LIJST = id(6), PLAN = id(7);
+const TAAK = id(1), AFSPRAAK = id(2), BOODSCHAP = id(3), VAKANTIE = id(4), PAKITEM = id(5), LIJST = id(6), PLAN = id(7), REEKS = id(8);
+const ANNA = '00000000-0000-4000-8000-0000000000b2';
+/** Zoals de database een tijd teruggeeft: met seconden. */
+const tijd = (t: unknown) => (typeof t === 'string' && /^\d\d:\d\d$/.test(t) ? `${t}:00` : t ?? null);
 
 type Storing = 'geen' | 'offline' | 'geweigerd' | 'verloren' | 'niet aangekomen';
 type Rij = Record<string, unknown> & { id: string };
@@ -33,9 +38,12 @@ function maakServer() {
   const basis = { household_id: H, version: 1, deleted_at: null, created_at: `${V}T08:00:00Z`, updated_at: `${V}T08:00:00Z` };
   const t: Record<string, Rij[]> = {
     households: [{ id: H, name: 'Test' }],
-    household_members: [{ ...basis, id: EVA, display_name: 'Eva', kind: 'adult', role: 'owner', status: 'active', color: null, has_account: true, sort: 0 }],
-    tasks: [{ ...basis, id: TAAK, title: 'Vuilnis', due_date: V, assignee_member_id: null, done_on: null, trip_id: null, plan_id: null }],
-    events: [{ ...basis, id: AFSPRAAK, title: 'Tandarts', visibility: 'household', owner_member_id: EVA, start_date: V, start_time: '10:00:00', end_date: null, end_time: null, recurrence_freq: null, recurrence_until: null, series_id: null, original_date: null, is_busy: false, location: null, notes: null, preparation: null, participant_ids: [] }],
+    household_members: [{ ...basis, id: EVA, display_name: 'Eva', kind: 'adult', role: 'owner', status: 'active', color: null, has_account: true, sort: 0 },
+      { ...basis, id: ANNA, display_name: 'Anna', kind: 'adult', role: 'member', status: 'active', color: null, has_account: true, sort: 1 }],
+    tasks: [{ ...basis, id: TAAK, title: 'Vuilnis', due_date: V, assignee_member_id: null, done_on: null, trip_id: null, plan_id: null, plan_section_id: null, started_on: null }],
+    events: [{ ...basis, id: AFSPRAAK, title: 'Tandarts', visibility: 'household', owner_member_id: EVA, start_date: V, start_time: '10:00:00', end_date: null, end_time: null, recurrence_freq: null, recurrence_until: null, series_id: null, original_date: null, is_busy: false, location: null, notes: null, preparation: null, participant_ids: [ANNA, EVA] },
+      { ...basis, id: REEKS, title: 'Zwemles', visibility: 'household', owner_member_id: EVA, start_date: '2026-12-02', start_time: '16:00:00', end_date: null, end_time: null, recurrence_freq: 'weekly', recurrence_until: null, series_id: null, original_date: null, is_busy: false, location: null, notes: null, preparation: null, participant_ids: [] }],
+    event_exceptions: [],
     shopping_items: [{ ...basis, id: BOODSCHAP, name: 'Melk', checked_at: null, deferred: false }],
     trips: [{ ...basis, id: VAKANTIE, name: 'Texel', start_date: '2027-01-10', end_date: '2027-01-17', destination: null, notes: null, task_visibility: 'two_weeks' }],
     trip_packing_lists: [{ ...basis, id: LIJST, trip_id: VAKANTIE, name: 'Strandspullen' }],
@@ -56,7 +64,13 @@ function maakServer() {
     const voorwaarden: ((r: Rij) => boolean)[] = [];
     let nieuw: Rij | null = null, patch: object | null = null, enkel = false;
     const k: Record<string, unknown> = {};
-    for (const m of ['select', 'or', 'order', 'limit', 'not']) k[m] = () => k;
+    for (const m of ['select', 'order', 'limit', 'not']) k[m] = () => k;
+    // Alleen de keyset van de uitzonderingen (alleUitzonderingen): "series_id.gt.X,and(series_id.eq.X,occurrence_date.gt.D)".
+    k.or = (f: string) => {
+      const m = /^series_id\.gt\.([^,]+),and\(series_id\.eq\.[^,]+,occurrence_date\.gt\.([^)]+)\)$/.exec(f);
+      if (m) voorwaarden.push(r => String(r.series_id) > m[1] || (r.series_id === m[1] && String(r.occurrence_date) > m[2]));
+      return k;
+    };
     k.eq = (c: string, v: unknown) => { voorwaarden.push(r => r[c] === v); return k; };
     k.is = (c: string, v: unknown) => { voorwaarden.push(r => (r[c] ?? null) === v); return k; };
     k.in = (c: string, v: unknown[]) => { voorwaarden.push(r => v.includes(r[c])); return k; };
@@ -89,12 +103,27 @@ function maakServer() {
       return goed(ids.map((x, i) => ({ id: x, name: namen[i], outcome: 'nieuw' })));
     });
     if (naam === 'save_event') return schrijf(() => {
-      const v = Object.fromEntries(['start_date', 'start_time', 'end_date', 'end_time', 'visibility', 'title', 'location', 'notes', 'preparation', 'recurrence_freq', 'recurrence_until'].map(c => [c, p[`p_${c}`] ?? null]));
+      const v: Record<string, unknown> = Object.fromEntries(['start_date', 'start_time', 'end_date', 'end_time', 'visibility', 'title', 'location', 'notes', 'preparation', 'recurrence_freq', 'recurrence_until'].map(c => [c, p[`p_${c}`] ?? null]));
+      v.start_time = tijd(v.start_time); v.end_time = tijd(v.end_time);
+      // De database bewaart personen in haar eigen volgorde.
+      v.participant_ids = [...((p.p_participants as string[] | null) ?? [])].reverse();
       const er = tabel('events').find(r => r.id === p.p_id);
       if (p.p_version == null) return voegToe('events', { owner_member_id: EVA, is_busy: false, series_id: null, original_date: null, participant_ids: [], ...v, id: p.p_id as string });
-      if (!er || er.version !== p.p_version) return { data: null, error: { code: '40001', message: 'conflict' }, status: 409 };
+      if (!er || er.deleted_at || er.version !== p.p_version) return { data: null, error: { code: 'PT409', message: 'Iemand anders heeft dit net aangepast' }, status: 400 };
       Object.assign(er, v, { version: Number(er.version) + 1 });
       return goed([{ id: er.id, version: er.version }]);
+    });
+    if (naam === 'edit_occurrence') return schrijf(() => {
+      const reeks = tabel('events').find(r => r.id === p.p_series)!;
+      if (tabel('event_exceptions').some(x => x.series_id === p.p_series && x.occurrence_date === p.p_original_date)) {
+        return { data: null, error: { code: '23505', message: 'Dit voorkomen is al aangepast of verwijderd' }, status: 409 };
+      }
+      tabel('event_exceptions').push({ id: `${p.p_series}@${p.p_original_date}`, series_id: p.p_series, occurrence_date: p.p_original_date, household_id: H });
+      tabel('events').push({ ...basis, id: p.p_id as string, owner_member_id: EVA, visibility: reeks.visibility, series_id: p.p_series, original_date: p.p_original_date,
+        start_date: p.p_start_date, start_time: tijd(p.p_start_time), end_date: p.p_end_date ?? null, end_time: tijd(p.p_end_time), title: p.p_title, location: p.p_location ?? null,
+        notes: p.p_notes ?? null, preparation: p.p_preparation ?? null, participant_ids: [...((p.p_participants as string[] | null) ?? [])].reverse(),
+        recurrence_freq: null, recurrence_until: null, is_busy: false });
+      return goed(1);
     });
     return goed([]);
   };
@@ -104,7 +133,13 @@ function maakServer() {
     auth: { getSession: async () => ({ data: { session: { user: { id: gebruiker, email: 'eva@test.invalid' }, access_token: 't' } }, error: null }), signOut: async () => ({ error: null }) },
     realtime: { setAuth: async () => {}, isConnected: () => true, connect: () => {}, disconnect: () => {}, channels: [] },
   } as unknown as SupabaseClient;
-  return { net, client, heeft: (tekst: string) => JSON.stringify(t).includes(tekst), aantal: (tekst: string) => JSON.stringify(t).split(tekst).length - 1 };
+  return {
+    net, client, heeft: (tekst: string) => JSON.stringify(t).includes(tekst), aantal: (tekst: string) => JSON.stringify(t).split(tekst).length - 1,
+    rij: (naam: string, rid: string) => tabel(naam).find(x => x.id === rid),
+    rijen: (naam: string) => tabel(naam),
+    /** Iemand anders wijzigt de rij (nieuwe versie). */
+    ander: (naam: string, rid: string, patch: Record<string, unknown>) => { const x = tabel(naam).find(y => y.id === rid)!; Object.assign(x, patch, { version: Number(x.version) + 1 }); },
+  };
 }
 
 let sessie: Sessie | null = null;
@@ -219,5 +254,125 @@ describe.each([['toevoegen', TOEVOEGEN], ['aanpassen', AANPASSEN]] as const)('%s
       await act(async () => { for (const f of o.server.net.los.splice(0)) f(); });
       await rust();
     });
+  });
+});
+
+// "Gelijk aan je invoer = gelukt" (besluit bèta-integrator, 16 december): alleen na een versieconflict, alleen als álle velden die
+// je probeerde op te slaan zo op de server staan. Dan was het je eigen eerdere poging, waarvan het antwoord wegviel. Het toestel
+// heeft hier nog de oude versie (de server is via `ander` al verder), zoals na een weggevallen antwoord zonder verse ophaalronde.
+describe('gelijk aan je invoer = gelukt', () => {
+  const opnieuw = (hash: string) => act(async () => { window.location.hash = '#/vandaag'; await new Promise(r => setTimeout(r, 20)); window.location.hash = hash; await new Promise(r => setTimeout(r, 60)); });
+
+  it('de server had je invoer al: opslaan lukt zonder conflictmelding, en de volgende wijziging botst niet', async () => {
+    const o = await opzet(`#/taak/${TAAK}`);
+    const bewaar = await titel()(o, TEKST);
+    o.server.ander('tasks', TAAK, { title: TEKST });
+    await bewaar();
+    await rust();
+    expect(screen.queryByText(CONFLICT_IN_VENSTER)).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(o.server.rij('tasks', TAAK)).toMatchObject({ title: TEKST, version: 2 });
+    // De app werkt verder met de serverversie: een volgende wijziging gaat gewoon door.
+    await opnieuw(`#/taak/${TAAK}`);
+    await (await titel()(o, 'Parasol'))();
+    await rust();
+    expect(o.server.rij('tasks', TAAK)).toMatchObject({ title: 'Parasol', version: 3 });
+  });
+
+  it('iemand anders zette iets anders in hetzelfde veld: het conflict blijft en niets wordt overschreven', async () => {
+    const o = await opzet(`#/taak/${TAAK}`);
+    const bewaar = await titel()(o, TEKST);
+    o.server.ander('tasks', TAAK, { title: 'Tuinstoel' });
+    await bewaar();
+    await rust();
+    expect(screen.getByText(CONFLICT_IN_VENSTER)).toBeInTheDocument();
+    expect(o.server.rij('tasks', TAAK)).toMatchObject({ title: 'Tuinstoel', version: 2 });
+  });
+
+  it('iemand anders wijzigde ook een ánder veld: jouw wijziging telt als gelukt, en die van de ander blijft staan en zichtbaar', async () => {
+    const o = await opzet('#/boodschappen');
+    await o.user.click(screen.getByRole('button', { name: 'Melk aanpassen' }));
+    const bewaar = await titel()(o, TEKST);
+    o.server.ander('shopping_items', BOODSCHAP, { name: TEKST, deferred: true });
+    await bewaar();
+    await rust();
+    expect(screen.queryByText(CONFLICT_IN_VENSTER)).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(o.server.rij('shopping_items', BOODSCHAP)).toMatchObject({ name: TEKST, deferred: true, version: 2 });
+    await o.user.click(screen.getByRole('button', { name: /Later nodig/ }));
+    expect(screen.getByRole('list', { name: 'Later nodig' })).toHaveTextContent(TEKST);
+  });
+
+  it('intussen verwijderd: dat telt niet als gelukt', async () => {
+    const o = await opzet(`#/taak/${TAAK}`);
+    const bewaar = await titel()(o, TEKST);
+    o.server.ander('tasks', TAAK, { title: TEKST, deleted_at: `${V}T09:30:00Z` });
+    await bewaar();
+    await rust();
+    expect(screen.queryByText(`${TEKST} aangepast`)).toBeNull();
+    expect(o.server.rij('tasks', TAAK)).toMatchObject({ deleted_at: `${V}T09:30:00Z`, version: 2 });
+  });
+
+  it('vergelijkt zoals de server bewaart: tijd met seconden en personen in een andere volgorde', async () => {
+    const o = await opzet(`#/agenda/${AFSPRAAK}/${V}`);
+    const bewaar = await titel()(o, TEKST);
+    o.server.ander('events', AFSPRAAK, { title: TEKST, participant_ids: [EVA, ANNA] });
+    expect(o.server.rij('events', AFSPRAAK)).toMatchObject({ start_time: '10:00:00' });
+    await bewaar();
+    await rust();
+    expect(screen.queryByText(CONFLICT_IN_VENSTER)).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(o.server.rij('events', AFSPRAAK)).toMatchObject({ title: TEKST, version: 2 });
+  });
+
+  it('het antwoord viel weg en het venster toont al wat de server heeft: geen foutmelding over iets dat wel gelukt is', async () => {
+    const o = await opzet(`#/taak/${TAAK}`);
+    const bewaar = await titel()(o, TEKST);
+    o.storing('verloren');
+    await bewaar();
+    await rust();
+    expect(o.server.rij('tasks', TAAK)).toMatchObject({ title: TEKST });
+    expect(screen.queryByText(OPSLAAN_MISLUKT)).toBeNull();
+    expect(dlg().getAllByRole('textbox')[0]).toHaveValue(TEKST);
+  });
+});
+
+describe('één keer van een herhalende afspraak wijzigen', () => {
+  const losse = (o: App_) => o.server.rijen('events').filter(x => x.series_id === REEKS);
+  it('het antwoord viel weg, maar de server had het: gelukt, en er staat maar één los voorkomen', async () => {
+    const o = await opzet(`#/agenda/${REEKS}/${V}`);
+    const bewaar = await titel('Alleen deze opslaan')(o, TEKST);
+    o.storing('verloren');
+    await bewaar();
+    await rust();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(losse(o)).toHaveLength(1);
+    expect(losse(o)[0]).toMatchObject({ title: TEKST, original_date: V });
+  });
+  it('het verzoek kwam niet aan: het venster blijft open met je invoer; opnieuw proberen maakt er precies één', async () => {
+    const o = await opzet(`#/agenda/${REEKS}/${V}`);
+    const bewaar = await titel('Alleen deze opslaan')(o, TEKST);
+    o.storing('niet aangekomen');
+    await bewaar();
+    await rust();
+    expect(screen.getByText(OPSLAAN_MISLUKT)).toBeInTheDocument();
+    expect(screen.queryByText(CONFLICT_IN_VENSTER)).toBeNull();
+    expect(losse(o)).toHaveLength(0);
+    o.storing('geen');
+    await bewaar();
+    await rust();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(losse(o)).toHaveLength(1);
+  });
+  it('iemand anders paste dit voorkomen al anders aan: niet gelukt, niets overschreven', async () => {
+    const o = await opzet(`#/agenda/${REEKS}/${V}`);
+    const bewaar = await titel('Alleen deze opslaan')(o, TEKST);
+    o.server.rijen('event_exceptions').push({ id: 'x', series_id: REEKS, occurrence_date: V, household_id: H });
+    o.server.rijen('events').push({ id: id(9), household_id: H, version: 1, deleted_at: null, series_id: REEKS, original_date: V, start_date: V, start_time: '16:00:00',
+      title: 'Zwemles vervalt', visibility: 'household', owner_member_id: EVA, participant_ids: [], recurrence_freq: null } as never);
+    await bewaar();
+    await rust();
+    expect(screen.queryByText(`${TEKST} aangepast`, { exact: false })).toBeNull();
+    expect(losse(o).map(x => x.title)).toEqual(['Zwemles vervalt']);
   });
 });

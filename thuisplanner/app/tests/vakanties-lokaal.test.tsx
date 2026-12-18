@@ -33,7 +33,7 @@ describe('lokale modus: vakanties via de sync-module', () => {
   it('dubbel pakitem: "Staat al op de lijst van Eva", en de algemene syncmelding weg', async () => {
     const meldingWeg = vi.fn();
     const { result } = opzet({ pakitemToevoegen: vi.fn(async () => ({ ok: false, melding: { soort: 'dubbel', tekst: 'Dat staat er al.' } })), meldingWeg });
-    act(() => result.current.pakitemToevoegen('v1', 'm-eva', '  sokken '));
+    act(() => { void result.current.pakitemToevoegen('v1', 'm-eva', '  sokken '); });
     await wacht();
     expect(result.current.staat.melding?.tekst).toBe('Staat al op de lijst van Eva');
     expect(meldingWeg).toHaveBeenCalled();
@@ -97,18 +97,18 @@ describe('lokale modus: vakanties via de sync-module', () => {
     act(() => result.current.ongedaan());
     await wacht();
     expect(vinkjesTerugzetten).toHaveBeenCalledWith('v1', terug);
-    act(() => result.current.voegBoodschappenToe(['Muggenspray'], 'v1'));
+    act(() => { void result.current.voegBoodschappenToe(['Muggenspray'], 'v1'); });
     await wacht();
     expect(boodschapToevoegen).toHaveBeenCalledWith('Muggenspray', { vakantie: 'v1' });
     // De slimme +: een eigen keuze voor Nu te kopen (met vakantie) of Later nodig (zonder) gaat mee naar de sync.
-    act(() => result.current.voegBoodschappenToe(['Pleisters'], 'v1', false));
+    act(() => { void result.current.voegBoodschappenToe(['Pleisters'], 'v1', false); });
     await wacht();
     expect(boodschapToevoegen).toHaveBeenCalledWith('Pleisters', { vakantie: 'v1', later: false });
-    act(() => result.current.voegBoodschappenToe(['Cadeaupapier'], undefined, true));
+    act(() => { void result.current.voegBoodschappenToe(['Cadeaupapier'], undefined, true); });
     await wacht();
     expect(boodschapToevoegen).toHaveBeenCalledWith('Cadeaupapier', { later: true });
     // Een gewone boodschap: precies de oude aanroep.
-    act(() => result.current.voegBoodschappenToe(['Brood']));
+    act(() => { void result.current.voegBoodschappenToe(['Brood']); });
     await wacht();
     expect(boodschapToevoegen).toHaveBeenCalledWith('Brood', undefined);
     let id: string | null = null;
@@ -148,11 +148,11 @@ describe('lokale modus: extra inpaklijsten (§20)', () => {
     await act(async () => { id = await result.current.paklijstToevoegen('v1', ' Paard '); });
     expect(id).toBe('l2');
     expect(paklijstToevoegen).toHaveBeenCalledWith('v1', 'Paard');
-    act(() => result.current.pakitemToevoegen('v1', { lijst: 'l1' }, 'Pillen'));
+    act(() => { void result.current.pakitemToevoegen('v1', { lijst: 'l1' }, 'Pillen'); });
     await wacht();
     expect(pakitemToevoegen).toHaveBeenCalledWith('v1', null, 'Pillen', { lijst: 'l1' });
     const oma = result.current.staat.paklijsten[0];
-    act(() => result.current.paklijstHernoemen(oma, 'Opa'));
+    act(() => { void result.current.paklijstHernoemen(oma, 'Opa'); });
     await wacht();
     expect(paklijstHernoemen).toHaveBeenCalledWith(expect.objectContaining({ id: 'l1' }), 'Opa', 3);
     act(() => result.current.paklijstVerwijderen(oma));
@@ -166,7 +166,7 @@ describe('lokale modus: extra inpaklijsten (§20)', () => {
     const pakitemBijwerken = vi.fn(async () => ({ ok: true }));
     const { result } = opzetLijst({ pakitemBijwerken });
     const sokken = result.current.staat.pakitems.find(p => p.id === 'p1')!;
-    act(() => result.current.pakitemBijwerken(sokken, { doel: { lijst: 'l1' } }));
+    act(() => { void result.current.pakitemBijwerken(sokken, { doel: { lijst: 'l1' } }); });
     await wacht();
     expect(pakitemBijwerken).toHaveBeenCalledWith(expect.objectContaining({ id: 'p1' }), { member_id: null, list_id: 'l1' }, 1);
     expect(result.current.staat.melding?.tekst).toBe('Sokken staat nu bij Oma');

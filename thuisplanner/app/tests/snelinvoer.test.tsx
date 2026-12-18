@@ -10,7 +10,7 @@ import type { Afspraak, Item, Taak } from '../src/lib/types';
 const EVA = 'm-eva', LOTTE = 'm-lotte', LYNN = 'm-lynn', V = '2026-10-20';   // dinsdag
 
 function opzet(opdracht: VensterOpdracht = { type: 'nieuw' }, items: Item[] = []) {
-  const toevoegen = vi.fn(), voegBoodschappenToe = vi.fn(), sluit = vi.fn();
+  const toevoegen = vi.fn(async (..._a: unknown[]) => []), voegBoodschappenToe = vi.fn(async (..._a: unknown[]) => []), sluit = vi.fn();
   const ctx = {
     staat: { scenario: 'gewoon', items, weggeklikt: new Set(), vorige: null, melding: null },
     huishouden: { naam: 'Familie De Boer', ik: EVA, leden: [

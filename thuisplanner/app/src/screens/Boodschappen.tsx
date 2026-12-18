@@ -7,6 +7,7 @@ import { IcPijl } from '../components/Iconen';
 import { perCategorie } from '../lib/categorie';
 import { leesVoorkeur, vakantiesVoorBoodschap, zetVoorkeur } from '../lib/vakantie';
 import type { Boodschap } from '../lib/types';
+import { NietOpgeslagen, useInvoerRij } from '../components/NietOpgeslagen';
 
 export function Boodschappen() {
   const { staat, voegBoodschappenToe, verwijder, lokaal, vandaag } = useApp();
@@ -31,9 +32,10 @@ export function Boodschappen() {
     e.preventDefault();
     const namen = splitsBoodschappen(tekst);
     if (!namen.length) return;
-    voegBoodschappenToe(namen);
+    invoer.bewaar(namen);
     zetTekst('');
   }
+  const invoer = useInvoerRij('boodschappen', namen => voegBoodschappenToe(namen));
 
   return (
     <div className="scherm">
@@ -49,6 +51,7 @@ export function Boodschappen() {
           placeholder="Bijv. kaas, appels" autoComplete="off" maxLength={200} />
         <button className="knop" type="submit" onClick={voegToe}>Toevoegen</button>
       </form>
+      <NietOpgeslagen invoer={invoer} />
 
       <section aria-labelledby="h-nodig">
         <h2 id="h-nodig" className="sectie-kop">Nu te kopen <span className="teller">{open.length}</span></h2>

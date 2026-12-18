@@ -5,6 +5,7 @@ import { metMensen } from '../lib/mensen';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useApp, type Soort } from '../lib/context';
 import { dagLabel } from '../lib/datum';
+import { OPSLAAN_MISLUKT, useEenKeer } from '../lib/een-keer';
 import { DatumKeuze, TijdKeuze, WieKeuze } from './Keuzepanelen';
 import { betekenis } from '../lib/betekenis';
 import { FREQUENTIES, herhalingTekst } from '../lib/herhaling';
@@ -52,6 +53,8 @@ export function SnelInvoer({ standaard, sluit, allesInvullen, terugNaar }: {
   const app = useApp();
   const { vandaag, huishouden, staat } = app;
   const [tekst, zetTekst] = useState('');
+  // Opslaan lukte niet (offline, of de server weigerde): de zin blijft staan, met deze uitleg (vervolg op #140).
+  const [mislukt, zetMislukt] = useState(false);
   const [keuze, zetKeuze] = useState<Keuze>({});
   const [negeer, zetNegeer] = useState<Set<Onderdeel>>(new Set());
   const [paneel, zetPaneel] = useState<Paneel>(null);
@@ -151,19 +154,23 @@ export function SnelInvoer({ standaard, sluit, allesInvullen, terugNaar }: {
       ...(vakantieId ? { vakantieId } : {}), ...(soort === 'boodschap' && (vakantieId || later) ? { later } : {}) };
   }
 
-  function toevoegen(e: { preventDefault(): void }) {
-    e.preventDefault();
+  // Wacht op het antwoord, één keer tegelijk; pas als alles veilig is, sluit het vel.
+  const { bezig, bewaar: toevoegen } = useEenKeer(opslaan);
+  async function opslaan() {
     // Een vraag voegt niets toe: het antwoord staat op de kaart (een actie erbij kies je daar zelf).
     if (leeg || geenTitel || twijfel || alsVraagKaart) { veld.current?.focus(); return; }
     if (soort === 'boodschap') {
       // Dezelfde handeling als op de Boodschappen- en vakantiepagina: één item, eventueel gekoppeld.
-      if (vakantieId || later) app.voegBoodschappenToe(v.boodschappen, vakantieId ?? undefined, later);
-      else app.voegBoodschappenToe(v.boodschappen);   // een gewone boodschap: precies zoals altijd
+      // Opnieuw proberen stuurt dezelfde zin: wat al op de lijst kwam, komt er niet dubbel bij (de server telt het als "al op de lijst").
+      const niet = vakantieId || later ? await app.voegBoodschappenToe(v.boodschappen, vakantieId ?? undefined, later)
+        : await app.voegBoodschappenToe(v.boodschappen);   // een gewone boodschap: precies zoals altijd
+      if (niet.length) { zetMislukt(true); return; }
     } else if (soort === 'taak') {
       const t: Taak = { id: nieuwId('t'), soort: 'taak', titel: v.titel, datum, ...metMensen(undefined, wie), klaar: false, klaarOp: null,
         ...(vakantie ? { vakantieId: vakantie.id } : {}) };
-      app.toevoegen([t], vakantie ? `${v.titel} staat bij de voorbereidingen van ${vakantie.naam}`
+      const niet = await app.toevoegen([t], vakantie ? `${v.titel} staat bij de voorbereidingen van ${vakantie.naam}`
         : datum ? `${v.titel} staat op de takenlijst` : `${v.titel} staat op de lijst voor later`);
+      if (niet.length) { zetMislukt(true); return; }
     } else {
       const d = datum ?? vandaag;
       const a: Afspraak = {
@@ -172,7 +179,8 @@ export function SnelInvoer({ standaard, sluit, allesInvullen, terugNaar }: {
         herhaling: v.herhaling ? { freq: v.herhaling.freq, tot: v.herhaling.tot, uitzonderingen: [] } : undefined,
       };
       const wanneer = `${dagLabel(d, vandaag).toLowerCase()}${start ? ' ' + start : ''}`;
-      app.toevoegen([a], a.herhaling ? `${v.titel} staat in de agenda (${herhalingTekst(d, a.herhaling).toLowerCase()})` : `${v.titel} staat in de agenda (${wanneer})`);
+      const niet = await app.toevoegen([a], a.herhaling ? `${v.titel} staat in de agenda (${herhalingTekst(d, a.herhaling).toLowerCase()})` : `${v.titel} staat in de agenda (${wanneer})`);
+      if (niet.length) { zetMislukt(true); return; }
     }
     sluit();
   }
@@ -351,6 +359,7 @@ export function SnelInvoer({ standaard, sluit, allesInvullen, terugNaar }: {
           : alsVraagKaart ? <AntwoordKaart antwoord={antwoord} vervolgvraag={intentie.soort === 'onduidelijk' ? intentie.vervolgvraag : undefined}
             kiesSpul={zetGekozenSpul} tochToevoegen={() => { zetAlsActie(true); veld.current?.focus(); }} sluit={sluit} />
             : kaart}
+        {mislukt && <p className="veld-fout snel-fout" role="alert">{OPSLAAN_MISLUKT}</p>}
         <form className="snel-balk" onSubmit={toevoegen} noValidate>
           {/* Het formulier: klein en rustig links in de balk (zoals de knop naast het veld in Berichten). */}
           <button type="button" className="snel-formulier" aria-label="Formulier" title="Formulier" onClick={() => allesInvullen(voorinvulling())}>
@@ -363,11 +372,11 @@ export function SnelInvoer({ standaard, sluit, allesInvullen, terugNaar }: {
             </button>
           )}
           <label className="sr-only" htmlFor="snel-zin">Wat wil je regelen?</label>
-          <textarea ref={veld} id="snel-zin" rows={1} value={tekst} onChange={e => zetTekst(e.target.value)} onKeyDown={opToets}
+          <textarea ref={veld} id="snel-zin" rows={1} value={tekst} onChange={e => { zetTekst(e.target.value); zetMislukt(false); }} onKeyDown={opToets}
             onFocus={() => { zetAanpassen(false); zetPaneel(null); }}
             autoComplete="off" maxLength={200} enterKeyHint="done"
             placeholder={standaard?.soort === 'boodschap' ? 'Wat moet er gekocht worden?' : 'Wat moet er gebeuren?'} />
-          <button type="submit" className="snel-verstuur" aria-label="Toevoegen" disabled={!kanToevoegen} onClick={toevoegen}>
+          <button type="submit" className="snel-verstuur" aria-label="Toevoegen" disabled={!kanToevoegen || bezig} onClick={toevoegen}>
             <IcVerstuur />
           </button>
         </form>
