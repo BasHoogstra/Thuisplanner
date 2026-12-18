@@ -434,7 +434,7 @@ wordt niet meer gebruikt. De verhuizing van staging naar de bèta-omgeving is ee
 | TP-10 | Externe gezinsbèta | P1 | Mijlpaal 2 (besloten bèta): V1–V11 en E-1 t/m E-11 | Verhuizing 21 december (anders 4 januari); gezinnen 11 januari (anders 18 januari) |
 | TP-11 | Privacy en betrouwbaarheid | P1 | V5–V9, E-1 t/m E-11 | E-1 15 december; de rest vóór 11 januari |
 | TP-12 | Regiebord en AI-samenwerking | P1 | Proces (geen app-stap) | Lynn en Loïs als prototype 21 december; meting van de regietijd tot 10 januari |
-| TP-13 | Commerciële voorbereiding | P3 | Mijlpaal 3 (publieke lancering), fase 4.5 | KvK-onderzoek 18 december; marktonderzoek na de productvalidatie (vroegst half februari 2027) |
+| TP-13 | Commerciële voorbereiding | P3 | Mijlpaal 3 (publieke lancering), fase 4.5 | Voorstellen klaar op 15 december (commerciële stukken buiten deze repository). Prijs en verkoop na de productvalidatie |
 
 **Besloten wijzigingen in deze roadmap (besluit 21):**
 - **B3:** tweerichting blijft een eis voor de lancering. Fase A van de agendakoppelingen begint op 4 januari 2027 in
