@@ -12,7 +12,7 @@ import { feedbackAdres, feedbackLink } from '../lib/feedback';
 import { IcPijl, IcVerstuur } from '../components/Iconen';
 import { OverDezeApp } from '../components/Diagnose';
 
-const ZONDER_INHOUD_NAAM = { afspraak: 'Afspraak', taak: 'Taak', boodschap: 'Boodschap' } as const;
+const ZONDER_INHOUD_NAAM = { afspraak: 'Afspraak', taak: 'Taak', taakreeks: 'Taak', boodschap: 'Boodschap' } as const;
 const naamVan = (i: Item) => (i.sync === 'zonder-inhoud'
   ? `${i.soort === 'afspraak' && i.zichtbaarheid === 'prive' ? 'Privé-afspraak' : ZONDER_INHOUD_NAAM[i.soort]} (inhoud niet op dit toestel)`
   : i.soort === 'boodschap' ? i.naam : i.titel ?? 'Afspraak (privé)');
@@ -111,7 +111,7 @@ export function FeedbackRij({ env }: { env?: Record<string, string | undefined> 
 function MeerLokaal() {
   const { huishouden, staat, lokaal } = useApp();
   if (!lokaal) return null;
-  const onbevestigd = staat.items.filter(i => i.sync && i.sync !== 'wachtend');
+  const onbevestigd = staat.items.filter(i => i.sync && i.sync !== 'wachtend' && !(i.soort === 'taak' && i.voorkomenVan));   // de reeks, niet elke keer
   // F8: onbevestigde vakanties en pakitems (met inhoud in het geheugen van deze pagina).
   const vakOnbevestigd = [
     ...staat.vakanties.filter(v => v.sync && v.sync !== 'wachtend').map(v => ({ id: v.id, naam: v.naam, sync: v.sync })),

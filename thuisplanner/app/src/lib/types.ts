@@ -3,6 +3,8 @@
 // Dit is géén databasecontract. In de lokale Supabase-modus zet src/lib/lokaal/omzetten.ts de rijen van
 // de server om naar deze typen (en terug).
 
+import type { Herhaalregel } from './herhaalregel';
+
 export type LidId = string;
 
 export interface Lid {
@@ -104,6 +106,39 @@ export interface Taak extends SyncVelden {
    * vakantie. null: volg de vakantie. Ontbreekt het veld, dan is het niet gewijzigd en blijft de bestaande keuze staan.
    */
   inAgenda?: TaakMoment | null;
+  /** Alleen op een berekende keer van een herhalende taak (nooit opgeslagen): het id van de reeks. Het eigen id is "reeks@datum". */
+  voorkomenVan?: string;
+  /** Alleen op een losgemaakte keer ("alleen deze" gewijzigd): de reeks waar hij uit komt. */
+  reeksId?: string;
+}
+
+/** Wat er met één keer van een herhalende taak is gebeurd. Geen regel betekent: open. */
+export interface KeerAfwijking {
+  datum: Datum;
+  /** overgeslagen: "alleen deze" verwijderd; losgemaakt: "alleen deze" gewijzigd, die keer is nu een gewone taak. */
+  staat: 'open' | 'gedaan' | 'overgeslagen' | 'losgemaakt';
+  klaarOp?: Datum | null;
+  /** De server heeft deze stand nog niet bevestigd. */
+  wachtend?: boolean;
+}
+
+/**
+ * Een herhalende taak (besluit 15): één keer opgeslagen, de keren worden berekend (lib/taakreeks.ts). Een eigen soort, zodat
+ * een lijst met taken nooit de reeks zelf toont, alleen haar keren.
+ */
+export interface HerhaalTaak extends SyncVelden {
+  id: string;
+  soort: 'taakreeks';
+  titel: string;
+  /** De eerste keer. */
+  datum: Datum;
+  voor: LidId | null;
+  ookVoor?: LidId[];
+  spulId?: string | null;
+  regel: Herhaalregel;
+  afwijkingen: KeerAfwijking[];
+  /** De dag waarop de keren zijn berekend (metKeren); zo weet een dagweergave wat gemist is. */
+  vandaag?: Datum;
 }
 
 export interface Boodschap extends SyncVelden {
@@ -115,7 +150,7 @@ export interface Boodschap extends SyncVelden {
   later?: boolean;
 }
 
-export type Item = Afspraak | Taak | Boodschap;
+export type Item = Afspraak | Taak | Boodschap | HerhaalTaak;
 
 /** Besluit 18: een plan (alleen demo). Voortgang en stand worden berekend (lib/plan.ts), nooit opgeslagen. */
 export interface Plan extends SyncVelden {

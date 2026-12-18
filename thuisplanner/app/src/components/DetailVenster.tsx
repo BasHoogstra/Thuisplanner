@@ -14,11 +14,13 @@ import { onderdelenVan, plannenAan, statusVelden, TAAK_STATUSSEN, taakStatus, ty
 import { useState, type ReactNode } from 'react';
 import { useApp } from '../lib/context';
 import { dagLabel, isGeldigeDatum, langeDatum, langeDatumHoofdletter, plusDagen, verschilInDagen } from '../lib/datum';
+import { regelTekst } from '../lib/herhaalregel';
 import { herhalingTekst, wordtDubbel } from '../lib/herhaling';
+import { herhaalFout, staatErAl, verplaatsReeks } from '../lib/taakreeks';
 import { magZichtbaarheidKiezen } from '../lib/rechten';
 import { nieuwId } from '../lib/store';
 import { fase, kiesbareVakanties, MOMENT_NAAM, momentVanVakantie, wanneerInAgenda } from '../lib/vakantie';
-import type { Afspraak, Datum, Herhaling, LidId, Taak, TaakMoment } from '../lib/types';
+import type { Afspraak, Datum, HerhaalTaak, Herhaling, LidId, Taak, TaakMoment } from '../lib/types';
 import { DatumKeuze, MomentKeuze, TijdKeuze, WieKeuze } from './Keuzepanelen';
 import { IcHerhaal, IcSlot } from './Iconen';
 import { Venster } from './Venster';
@@ -33,10 +35,12 @@ function schuif(oudStart: string, oudEind: string, nieuwStart: string): string {
 
 type Paneel = 'dag' | 'tijd' | 'wie' | 'plek' | 'herhaling' | 'vakantie' | 'inAgenda' | 'plan' | 'onderdeel' | 'status' | null;
 
-export function DetailVenster({ item, reeks, sluit, allesBewerken, terugNaar }: {
+export function DetailVenster({ item, reeks, taakReeks, sluit, allesBewerken, terugNaar }: {
   item: Afspraak | Taak;
   /** Bij een voorkomen van een herhalende afspraak: de reeks. */
   reeks?: Afspraak;
+  /** Bij een keer van een herhalende taak: de reeks (besluit 15). */
+  taakReeks?: HerhaalTaak;
   sluit: () => void;
   allesBewerken: () => void;
   terugNaar?: HTMLElement | null;
@@ -67,7 +71,8 @@ export function DetailVenster({ item, reeks, sluit, allesBewerken, terugNaar }: 
   const [plek, zetPlek] = useState(begin.plek);
   const [prive, zetPrive] = useState(begin.prive);
   const [vakantie, zetVakantie] = useState<string | null>(begin.vakantie);
-  const vakanties = taak ? kiesbareVakanties(staat.vakanties, vandaag, begin.vakantie) : [];
+  // Een herhalende taak hoort in v1 niet bij een vakantie of plan.
+  const vakanties = taak && !taakReeks ? kiesbareVakanties(staat.vakanties, vandaag, begin.vakantie) : [];
   // P7c (§3.3): de afwijking per taak van wanneer ze in de Agenda staat. null = zoals de vakantie.
   const [inAgenda, zetInAgenda] = useState<TaakMoment | null>(begin.inAgenda);
   // Losgekoppeld van de vakantie: de afwijking wordt leeg. Een datum laat haar staan (datum weg: dan geldt ze weer).
@@ -76,7 +81,7 @@ export function DetailVenster({ item, reeks, sluit, allesBewerken, terugNaar }: 
   const [onderdeel, zetOnderdeel] = useState<string | null>(begin.onderdeel);
   const [status, zetStatus] = useState<TaakStatus>(begin.status);
   // Besluit 18: alleen in de demo. Een taak hoort bij hoogstens één vakantie of plan. Een afgerond plan is niet te kiezen.
-  const plannen = taak && plannenAan(app) ? (staat.plannen ?? []).filter(p => !p.afgerondOp || p.id === begin.plan) : [];
+  const plannen = taak && !taakReeks && plannenAan(app) ? (staat.plannen ?? []).filter(p => !p.afgerondOp || p.id === begin.plan) : [];
   const onderdelen = plan && plannenAan(app) ? onderdelenVan(staat.onderdelen ?? [], plan) : [];
   // De drie standen alleen bij een plan-taak; elke andere taak blijft zoals ze was.
   const metStatus = !!plan && plannenAan(app);
@@ -85,15 +90,16 @@ export function DetailVenster({ item, reeks, sluit, allesBewerken, terugNaar }: 
   const [fout, zetFout] = useState<string | null>(null);
   // De versies bij het openen (versiecontrole; in de demo ongebruikt).
   const [beginVersie] = useState(() => item.versie);
-  const [reeksVersie] = useState(() => reeks?.versie);
+  const inReeks = !!reeks || !!taakReeks;
+  const [reeksVersie] = useState(() => (reeks ?? taakReeks)?.versie);
   // Na een versieconflict (iemand anders paste het intussen aan) blijft het venster open met je invoer; opnieuw opslaan
   // zet dan bewust jouw waarden door, met de versie die nu bekend is (P1, review PR #54).
   const [conflict, zetConflict] = useState(false);
   const versie = conflict ? item.versie : beginVersie;
-  const reeksVersieNu = conflict ? reeks?.versie : reeksVersie;
+  const reeksVersieNu = conflict ? (reeks ?? taakReeks)?.versie : reeksVersie;
   const klaar = (u: Opgeslagen | void) => { if (u === 'conflict') zetConflict(true); else sluit(); };
 
-  const losgemaakt = !!afspraak?.reeksId;
+  const losgemaakt = !!item.reeksId;
   const kanPrive = !!afspraak && magZichtbaarheidKiezen(afspraak, huishouden.ik);
   const herhaling = reeks?.herhaling ?? afspraak?.herhaling;
   const gewijzigd = titel.trim().replace(/\s+/g, ' ') !== begin.titel || dag !== begin.dag || start !== begin.start || eind !== begin.eind
@@ -111,6 +117,20 @@ export function DetailVenster({ item, reeks, sluit, allesBewerken, terugNaar }: 
   async function opslaan(bereik?: 'deze' | 'reeks') {
     const t = titel.trim().replace(/\s+/g, ' ');
     if (!t) { zetFout('Geef het even een naam.'); return; }
+    if (taak && taakReeks) {
+      const van = taak.datum!;
+      if (bereik === 'deze') {
+        if (dag && staatErAl(taakReeks, van, dag)) { zetFout('Op die dag staat deze herhalende taak al. Kies een andere dag.'); return; }
+        klaar(await app.wijzigTaakKeer(taakReeks.id, van, { ...taak, titel: t, datum: dag, ...metMensen(taak, wie) }, `${t} aangepast`));
+        return;
+      }
+      if (!dag) { zetFout('Een herhalende taak heeft een dag nodig.'); return; }
+      const ritme = dag === van ? { datum: taakReeks.datum, regel: taakReeks.regel } : verplaatsReeks(taakReeks, van, dag, vandaag);
+      const mis = herhaalFout(ritme.datum, ritme.regel);
+      if (mis) { zetFout(`${mis} Pas de herhaling aan met "Alles bewerken".`); return; }
+      klaar(await app.bijwerken({ ...taakReeks, ...ritme, titel: t, ...metMensen(taak, wie), versie: reeksVersieNu }, `Hele reeks ${t} aangepast`));
+      return;
+    }
     if (taak) {
       // De vakantie alleen meegeven als die is gewijzigd; anders blijft het veld zoals het was (F8).
       const nieuw: Taak = { ...taak, titel: t, datum: dag, ...metMensen(taak, wie), ...(vakantie !== begin.vakantie ? { vakantieId: vakantie } : {}), ...(plan !== begin.plan ? { planId: plan } : {}),
@@ -153,6 +173,8 @@ export function DetailVenster({ item, reeks, sluit, allesBewerken, terugNaar }: 
   function verwijder(bereik?: 'deze' | 'reeks') {
     const naam = item.titel ?? 'Afspraak';
     if (reeks && bereik === 'deze') app.verwijderVoorkomen(reeks.id, afspraak!.datum, `${naam} op ${langeDatum(afspraak!.datum)} verwijderd`);
+    else if (taakReeks && bereik === 'deze') app.verwijderTaakKeer(taakReeks.id, taak!.datum!, `${naam} op ${langeDatum(taak!.datum!)} verwijderd`);
+    else if (taakReeks) app.verwijder([taakReeks.id], `Hele reeks ${naam} verwijderd`);
     else if (reeks) app.verwijderReeks(reeks.id, `Hele reeks ${naam} verwijderd`);
     else app.verwijder([item.id], `${naam} verwijderd`);
     sluit();
@@ -187,7 +209,7 @@ export function DetailVenster({ item, reeks, sluit, allesBewerken, terugNaar }: 
           {rij('dag', 'Dag', dag ? langeDatumHoofdletter(dag) : 'Geen datum')}
           {paneel === 'dag' && (
             <div className="paneel">
-              <DatumKeuze vandaag={vandaag} datum={dag} geenDatum={!!taak} kop={reeks ? 'Wanneer (deze keer)' : 'Wanneer'}
+              <DatumKeuze vandaag={vandaag} datum={dag} geenDatum={!!taak} kop={inReeks ? 'Wanneer (deze keer)' : 'Wanneer'}
                 kies={d => { zetDag(d); zetPaneel(null); zetFout(null); }} />
             </div>
           )}
@@ -216,7 +238,8 @@ export function DetailVenster({ item, reeks, sluit, allesBewerken, terugNaar }: 
             </div>
           )}
           {afspraak && herhaling && !losgemaakt && rij('herhaling', 'Herhaalt', herhalingTekst((reeks ?? afspraak).datum, herhaling), <IcHerhaal />)}
-          {afspraak && paneel === 'herhaling' && (
+          {taakReeks && rij('herhaling', 'Herhaalt', regelTekst(taakReeks.datum, taakReeks.regel), <IcHerhaal />)}
+          {(afspraak || taakReeks) && paneel === 'herhaling' && (
             <div className="paneel">
               {gewijzigd ? (
                 // Review PR #55 (P3): met onopgeslagen wijzigingen zou "Herhaling wijzigen" ze stil weggooien en had "Reeks
@@ -228,12 +251,12 @@ export function DetailVenster({ item, reeks, sluit, allesBewerken, terugNaar }: 
               ) : (
                 <div className="keuzes">
                   <button type="button" className="keuze" onClick={allesBewerken}>Herhaling wijzigen</button>
-                  {reeks && <button type="button" className="keuze gevaar-stil" onClick={() => { zetPaneel(null); zetVerwijderen(true); }}>Reeks verwijderen…</button>}
+                  {inReeks && <button type="button" className="keuze gevaar-stil" onClick={() => { zetPaneel(null); zetVerwijderen(true); }}>Reeks verwijderen…</button>}
                 </div>
               )}
             </div>
           )}
-          {losgemaakt && <p className="detail-noot"><IcHerhaal /> Losgemaakt uit een herhalende afspraak</p>}
+          {losgemaakt && <p className="detail-noot"><IcHerhaal /> Losgemaakt uit een herhalende {taak ? 'taak' : 'afspraak'}</p>}
           {kanPrive && (
             <button type="button" className="detail-rij" aria-pressed={prive} onClick={() => zetPrive(p => !p)}>
               <span className="detail-label">Zichtbaar</span>{' '}
@@ -308,7 +331,7 @@ export function DetailVenster({ item, reeks, sluit, allesBewerken, terugNaar }: 
 
         {gewijzigd ? (
           <div className="detail-acties">
-            {reeks ? (
+            {inReeks ? (
               <>
                 <button type="button" className="knop breed" onClick={() => opslaan('deze')}>Alleen deze opslaan</button>
                 <button type="button" className="knop breed stil" onClick={() => opslaan('reeks')}>Hele reeks opslaan</button>
@@ -333,8 +356,8 @@ export function DetailVenster({ item, reeks, sluit, allesBewerken, terugNaar }: 
             )}
             {verwijderen && (
               <div className="detail-bevestig" role="group" aria-label="Verwijderen bevestigen">
-                <p>{reeks ? `${item.titel ?? 'Deze afspraak'} herhaalt. Wat wil je verwijderen?` : `${item.titel ?? 'Dit'} verwijderen?`}</p>
-                {reeks ? (
+                <p>{inReeks ? `${item.titel ?? 'Deze afspraak'} herhaalt. Wat wil je verwijderen?` : `${item.titel ?? 'Dit'} verwijderen?`}</p>
+                {inReeks ? (
                   <>
                     <button type="button" className="knop breed gevaar" onClick={() => verwijder('deze')}>Alleen deze verwijderen</button>
                     <button type="button" className="knop breed gevaar stil-gevaar" onClick={() => verwijder('reeks')}>Hele reeks verwijderen</button>

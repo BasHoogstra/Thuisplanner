@@ -44,6 +44,12 @@ export interface Acties {
   wijzigVoorkomen: (reeksId: string, datum: Datum, afspraak: Afspraak, melding?: string) => void;
   verwijderVoorkomen: (reeksId: string, datum: Datum, melding?: string) => void;
   verwijderReeks: (reeksId: string, melding?: string) => void;
+  /**
+   * Herhalende taken (besluit 15): alleen deze keer wijzigen (wordt een gewone taak) of verwijderen. Afvinken gaat met wissel,
+   * de hele reeks met toevoegen, bijwerken en verwijder op de reeks zelf.
+   */
+  wijzigTaakKeer: (reeksId: string, datum: Datum, taak: Taak, melding?: string) => Promise<Opgeslagen>;
+  verwijderTaakKeer: (reeksId: string, datum: Datum, melding?: string) => void;
 
   // ---- Meldingen en meedenk-signalen ----
   /** Draait de wijziging van de huidige melding terug; alleen zinvol als die melding `ongedaan` heeft. */
