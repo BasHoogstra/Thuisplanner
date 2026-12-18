@@ -198,3 +198,31 @@ it('een open melding van een vorige toevoeging verdwijnt zodra de + opent (hij m
   expect(meldingWeg).toHaveBeenCalledWith(7);
   expect(screen.getByRole('dialog')).toBeInTheDocument();
 });
+
+it('U2: "morgen boodschappen halen" wordt een taak, en is met één tik toch een boodschap', async () => {
+  const o = opzet();
+  await typ(o, 'morgen boodschappen halen');
+  expect(o.d().getByText('Boodschappen halen')).toBeInTheDocument();
+  expect(regel(o)).toHaveTextContent('Morgen');
+  expect(knop(o, 'Toevoegen')).toBeEnabled();
+  await o.user.click(knop(o, 'Toch als boodschap'));
+  expect(regel(o)).toHaveTextContent('Op de boodschappenlijst');
+  expect(o.d().queryByRole('button', { name: 'Toch als boodschap' })).not.toBeInTheDocument();
+  await o.user.click(knop(o, 'Toevoegen'));
+  expect(o.voegBoodschappenToe).toHaveBeenCalledTimes(1);
+  expect(o.toevoegen).not.toHaveBeenCalled();
+});
+
+it('U2: zonder die tik wordt het een taak voor morgen; een gewone taak krijgt de keuze niet', async () => {
+  const o = opzet();
+  await typ(o, 'morgen boodschappen halen');
+  await o.user.click(knop(o, 'Toevoegen'));
+  expect(o.toevoegen).toHaveBeenCalledWith([expect.objectContaining({ soort: 'taak', titel: 'Boodschappen halen', datum: '2026-10-21' })], expect.anything());
+  expect(o.voegBoodschappenToe).not.toHaveBeenCalled();
+});
+
+it('U2 tegenproef: bij een gewone taak staat "Toch als boodschap" er niet', async () => {
+  const o = opzet();
+  await typ(o, 'container aan de weg');
+  expect(o.d().queryByRole('button', { name: 'Toch als boodschap' })).not.toBeInTheDocument();
+});

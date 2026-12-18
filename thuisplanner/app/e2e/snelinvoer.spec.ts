@@ -98,7 +98,8 @@ test('de eerste weergave: alleen de balk, de groene verzendknop meteen zichtbaar
     else await page.locator('.nav-plus').click();
     await toetsenbord(page, 336);
     // Niets boven het veld: geen titel, geen "Formulier"-regel, geen kaart.
-    await expect(venster(page).getByText('Formulier', { exact: true })).toHaveCount(0);
+    // (Het woord "Formulier" staat alleen klein onder het icoon in de balk, K-9.)
+    await expect(venster(page).getByText('Formulier', { exact: true }).and(page.locator(':not(.snel-knoptekst)'))).toHaveCount(0);
     await expect(venster(page).locator('.snel-kaart')).toHaveCount(0);
     const veld = (await venster(page).getByLabel('Wat wil je regelen?').boundingBox())!;
     expect((await venster(page).boundingBox())!.y, 'iets boven de balk').toBeGreaterThan(veld.y - 20);

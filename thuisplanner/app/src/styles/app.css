@@ -251,9 +251,14 @@ a.rij-knop { text-decoration: none; }   /* Meer → Feedback of hulp: een link d
 .snel-verstuur { flex: 0 0 auto; width: 48px; height: 48px; padding: 0; border-radius: 50%; border: 0; display: grid; place-items: center;
   -webkit-appearance: none; appearance: none; background: var(--accent); color: var(--accent-inkt); transition: opacity .15s; }
 .snel-verstuur:disabled { opacity: .4; background: var(--accent); color: var(--accent-inkt); -webkit-text-fill-color: var(--accent-inkt); }
-.snel-formulier { flex: 0 0 auto; width: 40px; height: 48px; padding: 0; border: 0; border-radius: 12px; display: grid; place-items: center;
+/* Een kort woord onder de iconen (K-9); onder 390 px alleen het icoon, zodat het veld ruimte houdt. */
+.snel-formulier, .snel-bijlage { align-content: center; row-gap: 3px; }
+.snel-knoptekst { font-size: 11px; line-height: 1; font-weight: 500; }
+.snel-formulier { flex: 0 0 auto; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 12px; display: grid; place-items: center;
   -webkit-appearance: none; appearance: none; background: none; color: var(--inkt-3); }
 @media (hover: hover) { .snel-formulier:hover { color: var(--accent); } }
+@media (max-width: 480px) { .snel-balk { gap: 5px; } .snel-balk textarea { padding-left: 13px; padding-right: 10px; } }
+@media (max-width: 389px) { .snel-knoptekst { display: none; } .snel-formulier { width: 40px; } }
 /* Smalle iPhones (SE): de placeholder past op één regel; tekst blijft 16 px, zodat iOS niet inzoomt. */
 @media (max-width: 359px) {
   .snel-balk { gap: 6px; }
@@ -278,6 +283,7 @@ a.rij-knop { text-decoration: none; }   /* Meer → Feedback of hulp: een link d
 .kaart-vraag { display: flex; flex-direction: column; gap: 8px; }
 .kaart-vraag p { margin: 0; font-size: 16px; font-weight: 600; color: var(--inkt); }
 .kaart-vraag .keuze, .kaart-paneel .keuze { min-height: 44px; font-size: 16px; }
+.kaart-acties { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 20px; }
 .snel-kaart .kaart-aanpassen { align-self: flex-end; min-height: 40px; margin: -4px -4px -6px 0; padding: 0 4px; font-size: 16px; }
 .kaart-rijen { display: flex; flex-direction: column; border-top: 1px solid var(--lijn); margin: 2px -14px -12px; }
 .kaart-rij-blok + .kaart-rij-blok { border-top: 1px solid var(--lijn); }
@@ -659,14 +665,14 @@ body.geen-scroll .melding-plek { opacity: 0; clip-path: inset(50%); }
 /* ---------- F8 Vakanties (docs/thuisplanner-vakanties.md §4 en §16). Alleen bestaande tokens: in donker een diepgroene
    ondergrond met mintgroen accent, in licht dezelfde rust. Duidelijke hiërarchie, grote tikvlakken, één kolom. ---------- */
 .terug-link { display: inline-flex; align-items: center; gap: 2px; margin: 0 0 0 -4px; padding: 6px 4px; border: 0; background: none;
-  color: var(--accent); font-weight: 600; font-size: 15px; min-height: 40px; }
+  color: var(--accent); font-weight: 600; font-size: 15px; min-height: 44px; }
 .kop-regel { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 6px; }
 .kop-regel h1 { min-width: 0; overflow-wrap: anywhere; }
 .kop-regel .icoonknop, .vak-navigatie .icoonknop { flex: 0 0 auto; width: 44px; height: 44px; }
 .vak-plus { background: var(--accent); color: var(--accent-inkt); }
 .vak-weg { margin: 8px 2px 0; }
 .vak-eerste { margin-top: 18px; }
-.uitklap { padding: 0; font-size: inherit; letter-spacing: inherit; text-transform: inherit; color: var(--inkt-2); font-weight: 700; }
+.uitklap { min-height: 44px; padding: 0; font-size: inherit; letter-spacing: inherit; text-transform: inherit; color: var(--inkt-2); font-weight: 700; }
 .uitklap-pijl { transition: transform .15s; }
 .uitklap-pijl.open { transform: rotate(90deg); }
 
@@ -695,7 +701,8 @@ body.geen-scroll .melding-plek { opacity: 0; clip-path: inset(50%); }
 .vak-kaart-periode { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 8px; font-size: 14px; color: var(--inkt-3); font-variant-numeric: tabular-nums; }
 .vak-teller { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; min-width: 52px; line-height: 1; }
 .vak-teller strong { font-family: var(--font-kop); font-size: 28px; font-weight: 750; color: var(--accent); font-variant-numeric: tabular-nums; }
-.vak-teller small { margin-top: 4px; font-size: 12px; color: var(--inkt-2); }
+.vak-teller strong { margin-top: 2px; }
+.vak-teller small { margin-top: 2px; font-size: 12px; color: var(--inkt-2); }
 .vak-teller-tekst { flex: 0 0 auto; max-width: 42%; padding: 5px 10px; border-radius: 99px; background: var(--accent-zacht); color: var(--inkt);
   font-size: 13px; font-weight: 650; text-align: center; }
 .vak-teller-tekst.nu { background: var(--accent); color: var(--accent-inkt); }
@@ -770,9 +777,12 @@ body.geen-scroll .melding-plek { opacity: 0; clip-path: inset(50%); }
 .vakantie .rij-open { align-items: center; }
 .vakantie .rij-titel { font-size: 17px; }
 
-/* Inpakken: compacte persoonsknoppen ("Eva 4/10") die doorlopen over meerdere regels, minstens 44 px hoog; de actieve
-   persoon in het accent. De grote voortgangsbalk staat alleen bij de gekozen persoon. Nooit horizontaal schuiven. */
-.pak-personen { display: flex; flex-wrap: wrap; gap: 8px 6px; margin: 12px 0 4px; }
+/* Inpakken: compacte persoonsknoppen ("Eva 4/10") die op de telefoon op één rij staan die zijwaarts schuift
+   (U4; de pagina zelf schuift nooit zijwaarts), minstens 44 px hoog; de actieve persoon in het accent. Op desktop lopen ze door. */
+.pak-personen { display: flex; gap: 8px 6px; margin: 8px -16px 0; padding: 4px 16px 8px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.pak-personen::-webkit-scrollbar { display: none; }
+.pak-personen > * { flex: 0 0 auto; }
+@media (min-width: 960px) { .pak-personen { flex-wrap: wrap; margin: 12px 0 4px; padding: 0; overflow: visible; } }
 .pak-persoon { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-width: 0; min-height: 44px; padding: 0 12px;
   border-radius: 99px; border: 1.5px solid var(--lijn-sterk); background: var(--vlak); color: var(--inkt); font-size: 16px; }
 .pak-persoon svg { flex: 0 0 auto; color: var(--inkt-2); }
@@ -796,8 +806,7 @@ body.geen-scroll .melding-plek { opacity: 0; clip-path: inset(50%); }
 .pak-voorstel { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-top: 12px;
   padding: 12px 14px; border-radius: var(--radius-klein); background: var(--accent-zacht); }
 .pak-voorstel p { margin: 0; font-weight: 600; }
-.pak-meer { display: flex; flex-direction: column; align-items: flex-start; gap: 0; margin-top: 10px; }
-.pak-meer .tekstknop { min-height: 44px; color: var(--inkt-2); font-weight: 500; }
+.pak-meer { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; margin-top: 18px; }
 .rij.pakitem { background: var(--vlak); transition: transform .12s ease-out; touch-action: pan-y; }
 
 /* Notities: een rustig, goed leesbaar schrijfvlak. */
@@ -827,6 +836,7 @@ body.geen-scroll .melding-plek { opacity: 0; clip-path: inset(50%); }
 /* Boodschappen "Later nodig" (§18): een ingeklapte lijst onder Nu te kopen; één tik (Nu kopen) zet een boodschap op de
    lijst. Dezelfde boodschappen; in Regelen een klein label met de status. */
 .later { margin-top: 20px; }
+.mandje-leeg { min-height: 44px; }
 .later-knop { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
 .later-uitleg { margin: 0 2px 8px; font-size: 14px; }
 .rij-actie { flex: 0 0 auto; align-self: center; min-height: 44px; margin: 0 4px 0 6px; padding: 0 14px; border: 1.5px solid var(--lijn-sterk);

@@ -86,6 +86,18 @@ export function vakantieVoorVandaag(vakanties: Vakantie[], vandaag: Datum): Vaka
   return komend.find(v => v.vertrek && verschilInDagen(vandaag, v.vertrek) <= 14);
 }
 
+/** In de laatste week vóór vertrek (en op de vertrekdag) is inpakken de hoofdtaak (U4). */
+export const INPAKKEN_VANAF = 7;
+export function bijnaVertrek(v: Pick<Vakantie, 'vertrek'>, vandaag: Datum): boolean {
+  if (!v.vertrek) return false;
+  const tot = verschilInDagen(vandaag, v.vertrek);
+  return tot >= 0 && tot <= INPAKKEN_VANAF;
+}
+/** De vakantiekaart op het Overzicht: vlak voor vertrek opent de vakantie op Inpakken; anders op het laatst gekozen onderdeel. */
+export function kaartOnderdeel(v: Pick<Vakantie, 'vertrek'>, vandaag: Datum): void {
+  if (bijnaVertrek(v, vandaag)) zetVoorkeur('onderdeel', 'inpakken');
+}
+
 /** Vakanties op deze dag (de Agenda). Zonder terugdatum alleen de vertrekdag. */
 export function vakantiesOp(vakanties: Vakantie[], datum: Datum): { v: Vakantie; vertrek: boolean }[] {
   return vakanties
