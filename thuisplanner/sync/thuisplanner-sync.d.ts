@@ -41,6 +41,21 @@ export interface TaakRij extends VoorlopigeVelden {
   plan_section_id?: string | null;
   started_on?: string | null;
 }
+/** Notities (besluit 22, migratie 20261213120000): gedeeld of privé; alleen met de optie notities. */
+export interface NotitieRij {
+  id: string; household_id?: string; title: string; body: string | null; visibility: 'household' | 'private';
+  owner_member_id: string; version: number; created_at?: string; updated_at?: string; deleted_at?: string | null;
+  wachtend?: boolean;
+}
+export interface NotitieRegelRij {
+  id: string; note_id: string; name: string; position: number; checked_at: string | null;
+  checked_by_member_id?: string | null; version: number; updated_at?: string; wachtend?: boolean;
+}
+export interface NotitieKoppelingRij {
+  id: string; note_id: string; target: 'shopping' | 'trip' | 'plan'; trip_id: string | null; plan_id: string | null;
+  version: number; wachtend?: boolean;
+}
+export interface NotitiePinRij { id: string; note_id: string; member_id: string; pinned: boolean; version: number }
 /** Plannen (besluit 18, migratie 20261111120000): gedeeld binnen het huishouden. */
 export interface PlanRij {
   id: string; household_id?: string; title: string; description: string | null; due_date: string | null;
@@ -139,6 +154,11 @@ export interface Toestand {
   /** Alleen met de optie plannen: niet verwijderde plannen en onderdelen. */
   plannen: PlanRij[];
   planOnderdelen: PlanOnderdeelRij[];
+  /** Alleen met de optie notities: ook verwijderde notities die nog terug te zetten zijn. */
+  notities: NotitieRij[];
+  notitieRegels: NotitieRegelRij[];
+  notitieKoppelingen: NotitieKoppelingRij[];
+  notitiePins: NotitiePinRij[];
 }
 
 export interface Resultaat {
@@ -243,6 +263,17 @@ export interface Acties {
   documentTerugzetten(d: DocumentRij, versie?: number): Promise<Resultaat>;
   documentKoppelen(documentId: string, spulId: string, id: string): Promise<Resultaat>;
   documentOntkoppelen(k: DocumentKoppelingRij): Promise<Resultaat>;
+  // Notities (alleen met de optie notities). Toevoegen met een vaste UUID van de app.
+  notitieToevoegen(id: string, velden: Record<string, unknown>): Promise<Resultaat>;
+  notitieBijwerken(n: NotitieRij, velden: Record<string, unknown>, versie?: number): Promise<Resultaat>;
+  regelsToevoegen(notitieId: string, regels: { id: string; name: string; position: number }[]): Promise<Resultaat>;
+  regelAfvinken(regel: NotitieRegelRij): Promise<Resultaat>;
+  regelHernoemen(regel: NotitieRegelRij, name: string, versie?: number): Promise<Resultaat>;
+  regelVerwijderen(regel: NotitieRegelRij): Promise<Resultaat>;
+  regelHerstellen(regel: NotitieRegelRij): Promise<Resultaat>;
+  notitieKoppelen(notitieId: string, doel: { target: 'shopping' | 'trip' | 'plan'; trip_id?: string; plan_id?: string }, id: string): Promise<Resultaat>;
+  notitieOntkoppelen(k: NotitieKoppelingRij): Promise<Resultaat>;
+  notitiePinnen(notitieId: string, memberId: string, pinned: boolean, id: string): Promise<Resultaat>;
   // Plannen (alleen met de optie plannen). Toevoegen met een vaste UUID van de app.
   planToevoegen(id: string, velden: Record<string, unknown>): Promise<Resultaat>;
   planBijwerken(p: PlanRij, velden: Record<string, unknown>, versie?: number): Promise<Resultaat>;
@@ -288,6 +319,8 @@ export declare function maakSync(o: {
   spullen?: boolean;
   /** Ook Plannen (migratie 20261111120000). Standaard uit: dan precies de zoekopdrachten van daarvoor. */
   plannen?: boolean;
+  /** Ook Notities (migratie 20261213120000). Standaard uit. */
+  notities?: boolean;
 }): Sync;
 
 /** De laatste dag van een vakantie: einddatum, of vertrek + 13 dagen; zonder datum null. */

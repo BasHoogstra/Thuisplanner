@@ -23,6 +23,8 @@ const ACTIES: (keyof Acties)[] = [
   'paklijstHernoemen', 'paklijstVerwijderen', 'vinkjesOpnieuw', 'boodschapOntkoppelen', 'vakantieOpenen', 'vakantieSluiten',
   'vakantieStandaardZetten', 'takenOpStandaardZetten',
   'planToevoegen', 'planBijwerken', 'planVerwijderen', 'onderdeelToevoegen', 'onderdeelHernoemen', 'onderdeelVerplaatsen', 'onderdeelVerwijderen',
+  'notitieToevoegen', 'notitieBijwerken', 'notitieVerwijderen', 'notitieTerugzetten', 'notitieRegelsToevoegen', 'notitieRegelWissel',
+  'notitieRegelHernoemen', 'notitieRegelVerwijderen', 'notitieKoppelen', 'notitieOntkoppelen', 'notitiePinnen',
 ];
 const DEMO_EXTRA = ['kiesScenario', 'vervangAlles'];
 const LOKAAL_EXTRA = ['opnieuwProberen', 'herinvoeren', 'vergeten', 'syncMeldingWeg', 'keuze', 'sluitKeuze'];
@@ -44,7 +46,7 @@ describe('contract: beide kanten leveren dezelfde handelingen', () => {
     const { result } = renderHook(() => useLokaleStaat(sessie, { toestand: leegToestand } as unknown as Momentopname, VANDAAG, HH_DEMO));
     const { staat, ...rest } = result.current;
     expect(Object.keys(rest).sort()).toEqual([...ACTIES, ...LOKAAL_EXTRA].sort());
-    expect(Object.keys(staat).sort()).toEqual(['items', 'koppelingen', 'melding', 'onderdelen', 'pakitems', 'paklijsten', 'planKoppelingen', 'plannen', 'vakanties', 'weggeklikt']);
+    expect(Object.keys(staat).sort()).toEqual(['items', 'koppelingen', 'melding', 'notitieKoppelingen', 'notitieRegels', 'notities', 'onderdelen', 'pakitems', 'paklijsten', 'planKoppelingen', 'plannen', 'vakanties', 'weggeklikt']);
     for (const k of DEMO_EXTRA) expect(rest).not.toHaveProperty(k);
   });
 });
@@ -156,6 +158,32 @@ async function contract(k: Kant, run: string) {
   await k.wachtOp('plan weg, taak los', s => !s.plannen.some(p => p.id === pid) && !!taakMet(s, ptaak) && !taakMet(s, ptaak)!.planId && s.melding?.ongedaan === true);
   await doe(a => a.ongedaan!());
   await k.wachtOp('plan en koppeling terug', s => s.plannen.some(p => p.id === pid) && taakMet(s, ptaak)?.planId === pid && taakMet(s, ptaak)?.onderdeelId === oid);
+
+  // Notities (besluit 22): maken met regels en koppeling, wijzigen, afvinken, pinnen, verwijderen en terugzetten.
+  const ntitel = `Contractnotitie ${run}`;
+  let nid: string | null = null;
+  await doe(async a => { nid = await a.notitieToevoegen({ titel: ntitel, zichtbaarheid: 'huishouden', regels: ['Kerk', 'Molen'], doel: { soort: 'boodschappen' } }); });
+  expect(nid).toBeTruthy();
+  const notitie = () => k.staat().notities.find(x => x.id === nid && !x.verwijderdOp)!;
+  const regel = (naam: string) => k.staat().notitieRegels.find(r => r.notitieId === nid && r.naam === naam)!;
+  await k.wachtOp('notitie met regels en koppeling', s => s.notities.some(x => x.id === nid) && !!regel('Kerk') && !!regel('Molen')
+    && s.notitieKoppelingen.some(x => x.notitieId === nid && x.doel.soort === 'boodschappen'));
+  await doe(a => a.notitieBijwerken({ ...notitie(), tekst: 'Niet vergeten' }));
+  await k.wachtOp('tekst bewaard', () => notitie()?.tekst === 'Niet vergeten');
+  await doe(a => a.notitieRegelWissel(regel('Kerk')));
+  await k.wachtOp('regel afgevinkt', () => regel('Kerk')?.afgevinkt === true);
+  await doe(a => a.notitiePinnen(notitie(), true));
+  await k.wachtOp('vastgepind', () => notitie()?.vastgepind === true);
+  await doe(a => a.notitieRegelVerwijderen(regel('Molen')));
+  await k.wachtOp('regel weg', s => !regel('Molen') && s.melding?.ongedaan === true);
+  await doe(a => a.ongedaan!());
+  await k.wachtOp('regel terug', () => !!regel('Molen'));
+  await doe(a => a.notitieOntkoppelen(k.staat().notitieKoppelingen.find(x => x.notitieId === nid)!));
+  await k.wachtOp('ontkoppeld', s => !s.notitieKoppelingen.some(x => x.notitieId === nid));
+  await doe(a => a.notitieVerwijderen(notitie()));
+  await k.wachtOp('notitie verwijderd', s => !notitie() && s.melding?.ongedaan === true);
+  await doe(a => a.ongedaan!());
+  await k.wachtOp('notitie terug', () => notitie()?.titel === ntitel);
 }
 
 describe('contract: hetzelfde gedrag', () => {
@@ -191,7 +219,7 @@ describe('contract: hetzelfde gedrag', () => {
       const h = await client.rpc('create_household', { p_name: 'Contract ' + run, p_display_name: 'Eva' });
       if (h.error) throw h.error;
       huishouden = h.data as string;
-      sync = maakSync({ supabase: client, huishoudenId: huishouden, vangnetMs: 60000, plannen: true });
+      sync = maakSync({ supabase: client, huishoudenId: huishouden, vangnetMs: 60000, plannen: true, notities: true });
       await sync.start();
     }, 30_000);
     afterAll(async () => {

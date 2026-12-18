@@ -5,6 +5,7 @@ import type { Lidmaatschap, UitnodigingVoorMij, Uitkomst } from './lokaal/sessie
 import type { Acties, DemoExtra, Staat } from './acties';
 import type { GezinsFilter } from './filter';
 import type { OnlineOmgeving } from './omgeving';
+import type { NotitieGeheugen } from './notitie';
 import type { Datum, Huishouden, Item, Lid, LidId, Tijd } from './types';
 import type { AgendaStijl } from './voorkeuren';
 import type { VoorkeurenToegang } from './voorkeuren-opslag';
@@ -60,6 +61,11 @@ export interface AppContext extends Acties {
   /** Besluit 18: het geopende plan op het scherm Plannen (null: het overzicht). Alleen in de demo. */
   plan: string | null;
   openPlan: (id: string | null) => void;
+  /** Besluit 22: de geopende notitie op het scherm Notities (null: het overzicht). */
+  notitie: string | null;
+  /** Besluit 22: nog niet opgeslagen invoer van Notities (werkgeheugen van de sessie, zie lib/notitie.ts). */
+  notitieGeheugen: NotitieGeheugen;
+  openNotitie: (id: string | null) => void;
   agenda: AgendaStand;
   zetAgenda: (stand: Partial<AgendaStand>) => void;
   /** Agenda 2.0: de gekozen indeling (voorkeur per account). undefined: er is geen keuze, dan geldt B. */
@@ -83,6 +89,8 @@ export interface LokaalContext {
   omgeving: 'lokaal' | OnlineOmgeving;
   /** Plannen aan (VITE_PLANNEN=aan, met migratie 20261111120000). Anders is Plannen online niet zichtbaar. */
   plannen?: boolean;
+  /** Notities aan (VITE_NOTITIES=aan, met migratie 20261213120000). */
+  notities?: boolean;
   /** Sessiediagnose (VITE_SESSIEDIAGNOSE=aan; P1): Meer → Over deze app → Diagnose. */
   sessiediagnose?: boolean;
   /** Huishoudbeheer (KG-5H): het huidige huishouden met je rol, je andere huishoudens en de leden. */
@@ -134,7 +142,7 @@ export interface LokaalContext {
   uitloggen: (opties?: { wissen?: boolean }) => void;
 }
 
-export type Scherm = 'vandaag' | 'agenda' | 'boodschappen' | 'meer' | 'vakanties' | 'spullen' | 'plannen' | 'instellingen';
+export type Scherm = 'vandaag' | 'agenda' | 'boodschappen' | 'meer' | 'vakanties' | 'spullen' | 'plannen' | 'notities' | 'instellingen';
 
 export const Ctx = createContext<AppContext | null>(null);
 
