@@ -398,7 +398,8 @@ export function begrijp(tekst: string, ctx: Context, opties: Opties = {}): Voors
 
   // Wat overblijft, is de titel.
   const titelVan = (uitgezonderd: Set<number>) => {
-    const weg = (i: number) => tokens[i].gebruikt || uitgezonderd.has(i);
+    // Buiten de zin is er niets weggehaald: halverwege het typen ("op de") staat er vóór het eerste woord niets.
+    const weg = (i: number) => i >= 0 && i < tokens.length && (tokens[i].gebruikt || uitgezonderd.has(i));
     const idx = tokens.map((_, i) => i).filter(i => !weg(i));
     // Een los woord ("om", "met", ...) aan de rand valt alleen weg als het aan een herkend stuk vastzat: "met Lyn" blijft.
     while (idx.length && LOS.has(tokens[idx[0]].w) && (idx.length === 1 || weg(idx[0] + 1))) idx.shift();
