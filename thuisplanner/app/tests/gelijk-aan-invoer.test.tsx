@@ -18,6 +18,9 @@ describe('zelfdeVelden', () => {
     expect(zelfdeVelden({ title: 'Kaas', due_date: '2026-12-20' }, { title: 'Kaas', due_date: '2026-12-21' })).toBe(false);
     expect(zelfdeVelden({ title: 'Kaas', plan_id: null }, { title: 'Kaas' })).toBe(false);
     expect(zelfdeVelden({ start_time: '10:00' }, { start_time: '10:30:00' })).toBe(false);
+    // Codex P2-2: seconden weglaten geldt alleen voor tijdvelden.
+    expect(zelfdeVelden({ title: '10:00' }, { title: '10:00:00' })).toBe(false);
+    expect(zelfdeVelden({ end_time: '18:30' }, { end_time: '18:30:00' })).toBe(true);
   });
 });
 

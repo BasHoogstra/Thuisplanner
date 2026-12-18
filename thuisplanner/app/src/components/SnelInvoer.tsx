@@ -55,6 +55,9 @@ export function SnelInvoer({ standaard, sluit, allesInvullen, terugNaar }: {
   const [tekst, zetTekst] = useState('');
   // Opslaan lukte niet (offline, of de server weigerde): de zin blijft staan, met deze uitleg (vervolg op #140).
   const [mislukt, zetMislukt] = useState(false);
+  // Lukte maar een deel van "melk, kaas", dan stuurt opnieuw proberen alleen de rest (zolang de zin niet veranderde): wat al
+  // op de lijst kwam, wordt niet nog eens verstuurd (dat zou een net afgevinkte boodschap weer open zetten).
+  const [rest, zetRest] = useState<{ tekst: string; namen: string[] } | null>(null);
   const [keuze, zetKeuze] = useState<Keuze>({});
   const [negeer, zetNegeer] = useState<Set<Onderdeel>>(new Set());
   const [paneel, zetPaneel] = useState<Paneel>(null);
@@ -161,10 +164,10 @@ export function SnelInvoer({ standaard, sluit, allesInvullen, terugNaar }: {
     if (leeg || geenTitel || twijfel || alsVraagKaart) { veld.current?.focus(); return; }
     if (soort === 'boodschap') {
       // Dezelfde handeling als op de Boodschappen- en vakantiepagina: één item, eventueel gekoppeld.
-      // Opnieuw proberen stuurt dezelfde zin: wat al op de lijst kwam, komt er niet dubbel bij (de server telt het als "al op de lijst").
-      const niet = vakantieId || later ? await app.voegBoodschappenToe(v.boodschappen, vakantieId ?? undefined, later)
-        : await app.voegBoodschappenToe(v.boodschappen);   // een gewone boodschap: precies zoals altijd
-      if (niet.length) { zetMislukt(true); return; }
+      const namen = rest?.tekst === tekst ? rest.namen : v.boodschappen;
+      const niet = vakantieId || later ? await app.voegBoodschappenToe(namen, vakantieId ?? undefined, later)
+        : await app.voegBoodschappenToe(namen);   // een gewone boodschap: precies zoals altijd
+      if (niet.length) { zetRest({ tekst, namen: niet }); zetMislukt(true); return; }
     } else if (soort === 'taak') {
       const t: Taak = { id: nieuwId('t'), soort: 'taak', titel: v.titel, datum, ...metMensen(undefined, wie), klaar: false, klaarOp: null,
         ...(vakantie ? { vakantieId: vakantie.id } : {}) };

@@ -108,11 +108,20 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
      * met de serverversie. Wijkt één veld af of is het intussen verwijderd, dan blijft het conflict en wordt niets overschreven.
      * Een ander veld dat iemand intussen wijzigde, blijft staan: er wordt niets verstuurd.
      */
-    const alOpServer = async (uit: Opgeslagen, zoek: () => object | undefined, velden: Record<string, unknown>, gelukt?: string): Promise<Opgeslagen> => {
+    const alOpServer = async (uit: Opgeslagen, zoek: () => object | undefined, velden: Record<string, unknown>, gelukt?: string,
+      boven?: number): Promise<Opgeslagen> => {
       if (uit !== 'conflict') return uit;
-      await sessie.syncObject?.vernieuw?.();
+      // Alleen vergelijken met wat een geslaagde ophaalronde nu brengt: vernieuw() vangt een mislukte ronde zelf af, en dan
+      // staat er nog de oude (of je eigen optimistische) stand. Die zegt niets over de server.
+      const sync = sessie.syncObject;
+      const voor = sync?.toestand.laatstOpgehaald ?? null;
+      await sync?.vernieuw?.();
+      const opgehaald = sync?.toestand.laatstOpgehaald ?? null;
+      if (!opgehaald || opgehaald === voor) return uit;
       const r = zoek() as Record<string, unknown> | undefined;
       if (!r || r.deleted_at || !zelfdeVelden(velden, r)) return uit;
+      // Het conflict zei: de server is verder dan jouw versie. Toont de rij die versie nog, dan is ze niet vers.
+      if (boven !== undefined && !(Number(r.version) > boven)) return uit;
       a()?.meldingWeg?.();
       if (gelukt) meld(gelukt);
       return 'ok';
@@ -130,7 +139,7 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
         const versie = item.versie;
         if (item.soort === 'afspraak') {
           const n = naarNieuweAfspraak(item, versie ?? 0);
-          return alOpServer(await na(a()?.afspraakBewaren(n), melding), () => rij(t()?.afspraken, item.id), zonder(n, 'id', 'version'), melding);
+          return alOpServer(await na(a()?.afspraakBewaren(n), melding), () => rij(t()?.afspraken, item.id), zonder(n, 'id', 'version'), melding, versie);
         }
         if (item.soort === 'taak') {
           const r = rij<TaakRij>(t()?.taken, item.id);
@@ -145,14 +154,14 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
           const { trip_visibility, ...velden } = naarTaakVelden(item);
           const zicht = trip_visibility !== undefined && trip_visibility !== (r.trip_visibility ?? null) ? { trip_visibility } : {};
           const alles = { ...velden, ...zicht, ...status };
-          const uit = await alOpServer(await na(a()?.taakBijwerken(r, alles, versie), melding), () => rij(t()?.taken, item.id), alles, melding);
+          const uit = await alOpServer(await na(a()?.taakBijwerken(r, alles, versie), melding), () => rij(t()?.taken, item.id), alles, melding, versie);
           // Een taak van een afgerond plan weer openzetten: dan is het plan niet meer af (zoals bij afvinken).
           const plan = uit === 'ok' && afgerondNu && !afgerond && r.plan_id ? rij<PlanRij>(t()?.plannen, r.plan_id) : undefined;
           if (plan?.closed_on) void a()?.planBijwerken(plan, { closed_on: null });
           return uit;
         }
         const r = rij(t()?.boodschappen, item.id);
-        return r ? alOpServer(await na(a()?.boodschapHernoemen(r, item.naam, versie), melding), () => rij(t()?.boodschappen, item.id), { name: item.naam }, melding) : 'fout';
+        return r ? alOpServer(await na(a()?.boodschapHernoemen(r, item.naam, versie), melding), () => rij(t()?.boodschappen, item.id), { name: item.naam }, melding, versie) : 'fout';
       },
       wissel: (id: string, melding?: string) => {
         const taak = rij<TaakRij>(t()?.taken, id);
@@ -294,7 +303,7 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
         const gelukt = w.doel !== undefined && !zelfdeDoel(w.doel, doelVan(p)) ? `${naam ?? p.naam} staat nu bij ${groepNaam(hh(), doel, lijsten())}` : `${naam ?? p.naam} aangepast`;
         if (u?.ok) { meld(gelukt); return 'ok'; }
         if (u?.melding?.soort === 'dubbel') { a()?.meldingWeg(); meld(`Staat al op de lijst van ${groepNaam(hh(), doel, lijsten())}`); return 'fout'; }
-        return alOpServer(u?.melding?.soort === 'conflict' ? 'conflict' : 'fout', () => rij(t()?.pakitems, p.id), velden, gelukt);
+        return alOpServer(u?.melding?.soort === 'conflict' ? 'conflict' : 'fout', () => rij(t()?.pakitems, p.id), velden, gelukt, p.versie);
       },
       pakitemVerwijderen: (p: Pakitem) => {
         const r = rij<PakitemRij>(t()?.pakitems, p.id);
@@ -370,7 +379,7 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
         if (u?.ok) { meld(`Lijst heet nu ${schoon}`); return 'ok'; }
         if (u?.melding?.soort === 'dubbel') { a()?.meldingWeg(); meld(`Er is al een lijst "${schoon}".`); return 'fout'; }
         if (u?.melding?.soort === 'ongeldig') { a()?.meldingWeg(); meld('Die naam hoort al bij iemand uit het huishouden of bij Gezamenlijk.'); return 'fout'; }
-        return alOpServer(u?.melding?.soort === 'conflict' ? 'conflict' : 'fout', () => rij(t()?.paklijsten, l.id), { name: schoon }, `Lijst heet nu ${schoon}`);
+        return alOpServer(u?.melding?.soort === 'conflict' ? 'conflict' : 'fout', () => rij(t()?.paklijsten, l.id), { name: schoon }, `Lijst heet nu ${schoon}`, l.versie);
       },
       paklijstVerwijderen: (l: Paklijst) => {
         const r = rij<PaklijstRij>(t()?.paklijsten, l.id);

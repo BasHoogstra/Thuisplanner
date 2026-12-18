@@ -376,3 +376,36 @@ describe('één keer van een herhalende afspraak wijzigen', () => {
     expect(losse(o).map(x => x.title)).toEqual(['Zwemles vervalt']);
   });
 });
+
+// Codex-review op a720e8a (PR 146).
+describe('Codex-review op a720e8a', () => {
+  // P2-1 staat in tests/vakanties-lokaal.test.tsx: in de hele app draait de sync haar eigen laag al terug vóór de vergelijking.
+  it('P2-3: een trage opslag sluit later niet het venster dat je intussen opende', async () => {
+    const o = await opzet('#/vandaag');
+    o.server.net.vertraag = true;
+    const bewaar = await snel('')(o, TEKST);
+    await bewaar();
+    await o.user.click(dlg().getByRole('button', { name: 'Sluiten' }));
+    await o.user.click(screen.getAllByRole('button', { name: 'Toevoegen' })[0]);
+    await o.user.type(dlg().getByRole('textbox'), 'Parasol');
+    o.server.net.vertraag = false;
+    await act(async () => { for (const los of o.server.net.los.splice(0)) los(); });
+    await rust();
+    expect(dlg().getByRole('textbox')).toHaveValue('Parasol');
+  });
+
+  it('P2-5: na een conflict gaat bewust opnieuw opslaan met de actuele versie; de wijziging van de ander blijft staan', async () => {
+    const o = await opzet(`#/vakanties/${VAKANTIE}`);
+    await o.user.click(screen.getByRole('tab', { name: /paklijst|inpakken/i }));
+    await o.user.click(screen.getByRole('button', { name: /^Tandenborstel aanpassen/ }));
+    const bewaar = await titel()(o, TEKST);
+    o.server.ander('trip_packing_items', PAKITEM, { packed_at: `${V}T09:30:00Z` });
+    await bewaar();
+    await rust();
+    expect(screen.getByText(CONFLICT_IN_VENSTER)).toBeInTheDocument();
+    await bewaar();
+    await rust();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(o.server.rij('trip_packing_items', PAKITEM)).toMatchObject({ name: TEKST, packed_at: `${V}T09:30:00Z`, version: 3 });
+  });
+});

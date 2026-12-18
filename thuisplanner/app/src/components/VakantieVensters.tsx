@@ -103,11 +103,14 @@ export function PakitemVenster({ p, sluit }: { p: Pakitem; sluit: () => void }) 
   const verplaatst = !zelfdeDoel(doel, doelVan(p));
   const gewijzigd = (schoon && schoon !== p.naam) || verplaatst;
   const [fout, zetFout] = useState<string | null>(null);
+  // Na een conflict: bewust opnieuw opslaan gaat met de actuele versie, en jouw wijzigingen gaan voor (zoals de melding zegt).
+  const naConflict = useRef(false);
   // Wacht op het antwoord: lukt het niet, dan blijft het venster open met je invoer (vervolg op #140).
   const { bezig, bewaar } = useEenKeer(async () => {
     if (!schoon) return;
-    const u = await app.pakitemBijwerken(p, { ...(schoon !== p.naam ? { naam: schoon } : {}), ...(verplaatst ? { doel } : {}) });
-    if (u === 'conflict') { zetFout(CONFLICT_IN_VENSTER); return; }
+    const basis = naConflict.current ? app.staat.pakitems.find(x => x.id === p.id) ?? p : p;
+    const u = await app.pakitemBijwerken(basis, { ...(schoon !== p.naam ? { naam: schoon } : {}), ...(verplaatst ? { doel } : {}) });
+    if (u === 'conflict') { naConflict.current = true; zetFout(CONFLICT_IN_VENSTER); return; }
     if (u !== 'ok') { zetFout(OPSLAAN_MISLUKT); return; }
     sluit();
   });

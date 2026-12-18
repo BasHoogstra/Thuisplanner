@@ -441,7 +441,8 @@ function Schil({ klok, data, demo, huishouden: hh, voorkeuren, meldingen = null,
         </main>
         {venster && (
           <Foutgrens plek="Toevoegen of aanpassen" omgeving={lokaal?.omgeving ?? 'demo'} sluit={sluitVenster}>
-            <ItemVenster opdracht={venster} sluit={sluitVenster} />
+            {/* Sluit alleen dít venster: een trage opslag die later klaar is, sluit geen venster dat je intussen opende. */}
+            <ItemVenster opdracht={venster} sluit={() => zetVenster(v => (v === venster ? null : v))} />
           </Foutgrens>
         )}
         {children}
