@@ -113,3 +113,29 @@ describe('tegenproeven: wat al goed ging, blijft gelijk en zonder melding', () =
     expect(melding(v)).toBeUndefined();
   });
 });
+
+describe('Codex-review #147', () => {
+  it.each([
+    'training elke week vanaf 10 november op dinsdag en donderdag om 17:00',
+    'om de week vanaf 10 november op dinsdag en donderdag om 17:00 training',
+    'elke dinsdag en donderdag vanaf 10 november om 17:00 training',
+  ])('een getypte begindatum gaat voor: %s', zin => {
+    const v = b(zin);
+    expect(v.datum).toBe('2026-11-10');
+    expect(v.titel).toBe('Training');
+    expect(melding(v)).toBeDefined();
+  });
+  it('"tot <datum>" is geen begindatum', () => {
+    expect(b('elke dinsdag en donderdag tot 20 december training')).toMatchObject({ datum: '2026-10-27', titel: 'Training', herhaling: { tot: '2026-12-20' } });
+  });
+  it('"zo" na een afgekorte dag is hier gewoon een woord', () => {
+    const v = b('elke week op di, zo vroeg mogelijk om 9:00 bellen');
+    expect(v).toMatchObject({ titel: 'Zo vroeg mogelijk bellen', datum: '2026-10-27', herhaling: { freq: 'wekelijks' } });
+    expect(melding(v)).toBeUndefined();
+  });
+  it.each([['elke ma, wo en zo hardlopen', '2026-10-26'], ['elke za en zo om 9:00 hardlopen', '2026-10-24']])('"zo" als dag blijft herkend: %s', (zin, datum) => {
+    const v = b(zin);
+    expect(v).toMatchObject({ titel: 'Hardlopen', datum });
+    expect(melding(v)).toMatch(/meer dagen/);
+  });
+});

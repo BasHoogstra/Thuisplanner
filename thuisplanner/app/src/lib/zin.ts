@@ -95,7 +95,7 @@ const BOODSCHAP_WOORDEN = new Set(['boodschap', 'boodschappen', 'kopen', 'halen'
 const KLUS_WERKWOORDEN = new Set(['halen', 'doen', 'kopen', 'ophalen']);
 const IEDEREEN = new Set(['iedereen', 'allemaal']);
 /** Woorden die aan het begin of eind van een titel niets betekenen als het herkende stuk eromheen weg is. */
-const LOS = new Set(['om', 'op', 'met', 'voor', 'en', 'van', 'tot', 'de', 'het', 'in', 'bij', 'aan']);
+const LOS = new Set(['om', 'op', 'met', 'voor', 'en', 'van', 'vanaf', 'tot', 'de', 'het', 'in', 'bij', 'aan']);
 
 interface Token { ruw: string; w: string; gebruikt: boolean }
 
@@ -227,9 +227,13 @@ export function begrijp(tekst: string, ctx: Context, opties: Opties = {}): Voors
     const DAG: Record<string, number> = { ...WEEKDAGEN, ma: 1, zo: 0 };
     const delen = w(i).split('/');
     if (vrij(i) && delen.length > 1 && delen.every(d => d in DAG)) return { dag: DAG[delen[0]], neem: [i], tot: i + 1 };
-    // "ma" en "zo" zijn ook gewone woorden: alleen als de dag ernaast ook is afgekort ("ma, wo en vr").
+    // "ma" en "zo" zijn ook gewone woorden: alleen als de dag ernaast ook is afgekort ("ma, wo en vr") en het woord niet
+    // aan een volgend woord vastzit: in "op di, zo vroeg mogelijk" is "zo" geen zondag. Na "en" sluit het de reeks af ("ma, wo en zo").
     const kort = w(i).length === 2;
-    const isDag = (k: number) => vrij(k) && (w(k) in WEEKDAGEN || (kort && (w(k) === 'ma' || w(k) === 'zo'))) && !vasteDatum(k + 1);
+    const losseDag = (k: number) => tokens[k].ruw.endsWith(',') || k === tokens.length - 1 || ['en', '&'].includes(w(k - 1))
+      || ['en', '&', 't/m', 'tot', 'om'].includes(w(k + 1)) || !!leesTijd(w(k + 1), false);
+    const isDag = (k: number) => vrij(k) && !vasteDatum(k + 1)
+      && (w(k) in WEEKDAGEN || (kort && (w(k) === 'ma' || w(k) === 'zo') && losseDag(k)));
     if (!isDag(i)) return null;
     let eind = i;
     for (;;) {
@@ -246,6 +250,10 @@ export function begrijp(tekst: string, ctx: Context, opties: Opties = {}): Voors
     const idx = Array.from({ length: eind - i + 1 }, (_, k) => i + k);
     return idx.every(vrij) ? { dag: DAG[w(i)], neem: idx, tot: eind + 1 } : null;
   }
+  // Staat er ook een gewone datum in de zin ("vanaf 10 november"), dan begint de reeks daar en niet op de eerste weekdag.
+  // "tot <datum>" is de laatste keer, geen begin.
+  const eigenDatum = (bij: number[]) => tokens.some((_, k) => vrij(k) && !bij.includes(k) && !(w(k) in WEEKDAGEN)
+    && w(k - 1) !== 'tot' && !(w(k - 1) === 'met' && w(k - 3) === 'tot') && !!datumOp(k));
   const zoalsGetypt = (van: number, tot: number) => tokens.slice(van, tot).map(t => t.ruw).join(' ').replace(/[,.;:!?]+$/, '');
 
   // Een datum op positie i (een of meer woorden); geeft het aantal gebruikte woorden of 0.
@@ -325,8 +333,8 @@ export function begrijp(tekst: string, ctx: Context, opties: Opties = {}): Voors
       const d = vrij(i) && ELKE.has(w(i)) ? weekdagenOp(i + 1) : null;
       if (!d) continue;
       meerDagen = zoalsGetypt(i, d.tot); neem(i, ...d.neem);
-      herhaling = { freq: 'wekelijks', tot: null }; datum = volgende(ctx.vandaag, d.dag);
-      herkend.add('herhaling'); herkend.add('datum');
+      herhaling = { freq: 'wekelijks', tot: null }; herkend.add('herhaling');
+      if (!eigenDatum([i, ...d.neem])) { datum = volgende(ctx.vandaag, d.dag); herkend.add('datum'); }
     }
     for (let i = 0; i < tokens.length && !herhaling && !ritmeKanNiet; i++) {
       if (!vrij(i)) continue;
@@ -348,7 +356,7 @@ export function begrijp(tekst: string, ctx: Context, opties: Opties = {}): Voors
         if (!d) continue;
         if (!ritmeKanNiet) meerDagen = zoalsGetypt(i, d.tot);
         neem(...d.neem); if (vrij(i - 1) && w(i - 1) === 'op') neem(i - 1);
-        datum = volgende(ctx.vandaag, d.dag); herkend.add('datum');
+        if (!eigenDatum(d.neem)) { datum = volgende(ctx.vandaag, d.dag); herkend.add('datum'); }
         break;
       }
     }
