@@ -239,3 +239,13 @@ it('Codex P2-4: lukte maar een deel van "melk, kaas", dan stuurt opnieuw probere
   expect(o.voegBoodschappenToe.mock.calls[1][0]).toEqual([eerst[1]]);
   expect(o.sluit).toHaveBeenCalled();
 });
+
+it('Codex op 505ea2b: na een deels geslaagde poging neemt "Formulier" alleen de rest mee', async () => {
+  const o = opzet();
+  o.voegBoodschappenToe.mockImplementationOnce(async (...a: unknown[]) => [(a[0] as string[])[1]]);
+  await typ(o, 'melk, kaas');
+  await o.user.click(knop(o, 'Toevoegen'));
+  const [eerst] = o.voegBoodschappenToe.mock.calls[0] as [string[]];
+  await o.user.click(knop(o, 'Formulier'));
+  expect(o.d().getAllByRole('textbox')[0]).toHaveValue(eerst[1]);
+});

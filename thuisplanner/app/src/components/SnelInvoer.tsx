@@ -149,10 +149,12 @@ export function SnelInvoer({ standaard, sluit, allesInvullen, terugNaar }: {
     zetPaneel(null);
   };
 
+  // Wat nog verstuurd moet worden: na een deels geslaagde poging alleen de rest, ook als je doorgaat in het formulier.
+  const nogTeDoen = rest?.tekst === tekst ? rest.namen : v.boodschappen;
   function voorinvulling(): Voorinvulling {
     // Leeg veld: het formulier zoals het was (een afspraak, of wat de knop in de Agenda meegaf); je kiest daar zelf de soort.
     if (leeg) return { soort: standaard?.soort ?? 'afspraak', titel: '', datum: standaard?.datum ?? null, wie: [], prive: false };
-    return { soort, titel: soort === 'boodschap' ? v.boodschappen.join(', ') : v.titel, datum, start, eind, wie, plek: v.plek, prive, herhaling: v.herhaling,
+    return { soort, titel: soort === 'boodschap' ? nogTeDoen.join(', ') : v.titel, datum, start, eind, wie, plek: v.plek, prive, herhaling: v.herhaling,
       // Alleen als er iets te bewaren is: een gewone boodschap of taak opent het formulier zoals altijd.
       ...(vakantieId ? { vakantieId } : {}), ...(soort === 'boodschap' && (vakantieId || later) ? { later } : {}) };
   }
@@ -164,7 +166,7 @@ export function SnelInvoer({ standaard, sluit, allesInvullen, terugNaar }: {
     if (leeg || geenTitel || twijfel || alsVraagKaart) { veld.current?.focus(); return; }
     if (soort === 'boodschap') {
       // Dezelfde handeling als op de Boodschappen- en vakantiepagina: één item, eventueel gekoppeld.
-      const namen = rest?.tekst === tekst ? rest.namen : v.boodschappen;
+      const namen = nogTeDoen;
       const niet = vakantieId || later ? await app.voegBoodschappenToe(namen, vakantieId ?? undefined, later)
         : await app.voegBoodschappenToe(namen);   // een gewone boodschap: precies zoals altijd
       if (niet.length) { zetRest({ tekst, namen: niet }); zetMislukt(true); return; }
