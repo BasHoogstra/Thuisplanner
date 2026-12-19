@@ -251,9 +251,21 @@ export function begrijp(tekst: string, ctx: Context, opties: Opties = {}): Voors
     return idx.every(vrij) ? { dag: DAG[w(i)], neem: idx, tot: eind + 1 } : null;
   }
   // Staat er ook een gewone datum in de zin ("vanaf 10 november"), dan begint de reeks daar en niet op de eerste weekdag.
-  // "tot <datum>" is de laatste keer, geen begin.
-  const eigenDatum = (bij: number[]) => tokens.some((_, k) => vrij(k) && !bij.includes(k) && !(w(k) in WEEKDAGEN)
-    && w(k - 1) !== 'tot' && !(w(k - 1) === 'met' && w(k - 3) === 'tot') && !!datumOp(k));
+  // "tot <datum>" is de laatste keer, geen begin: alle woorden van die einddatum tellen niet mee, ook een weekdag
+  // ervoor ("tot zondag 20 december").
+  const eindDatumWoorden = () => {
+    const uit = new Set<number>();
+    tokens.forEach((_, k) => {
+      if (w(k) !== 'tot') return;
+      const d = datumOp(k + 1);   // zoals stap 3b de einddatum leest
+      for (let j = k + 1; d && j < k + 1 + d.n; j++) uit.add(j);
+    });
+    return uit;
+  };
+  const eigenDatum = (bij: number[]) => {
+    const eind = eindDatumWoorden();
+    return tokens.some((_, k) => vrij(k) && !bij.includes(k) && !eind.has(k) && !(w(k) in WEEKDAGEN) && !!datumOp(k));
+  };
   const zoalsGetypt = (van: number, tot: number) => tokens.slice(van, tot).map(t => t.ruw).join(' ').replace(/[,.;:!?]+$/, '');
 
   // Een datum op positie i (een of meer woorden); geeft het aantal gebruikte woorden of 0.

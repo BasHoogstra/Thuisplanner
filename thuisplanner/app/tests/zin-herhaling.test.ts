@@ -128,6 +128,12 @@ describe('Codex-review #147', () => {
   it('"tot <datum>" is geen begindatum', () => {
     expect(b('elke dinsdag en donderdag tot 20 december training')).toMatchObject({ datum: '2026-10-27', titel: 'Training', herhaling: { tot: '2026-12-20' } });
   });
+  it.each([
+    'elke maandag en woensdag tot zondag 20 december om 17:00 training',
+    'elke week op maandag en woensdag tot zondag 20 december om 17:00 training',
+  ])('een einddatum met weekdag is geen begindatum: %s', zin => {
+    expect(b(zin)).toMatchObject({ datum: '2026-10-26', titel: 'Training', herhaling: { freq: 'wekelijks', tot: '2026-12-20' } });
+  });
   it('"zo" na een afgekorte dag is hier gewoon een woord', () => {
     const v = b('elke week op di, zo vroeg mogelijk om 9:00 bellen');
     expect(v).toMatchObject({ titel: 'Zo vroeg mogelijk bellen', datum: '2026-10-27', herhaling: { freq: 'wekelijks' } });
