@@ -347,3 +347,16 @@ Volgens U2 en K-9 van de UX-audit (`docs/thuisplanner-ux-audit-2026-12.md`; besl
   Staat er wél wat er gekocht moet worden ("boodschappen halen: melk"), dan verandert er niets.
 - Onder de iconen in de balk staan de woorden **Formulier** en **Foto**. Onder 390 px breed alleen de iconen, zodat het veld
   ruimte houdt.
+
+## 13. Aanvulling: herkende woorden lichten op tijdens het typen (19 december 2026, lokaal)
+Agenda 2.0, variant B (P1 punt 6 van het agenda-beslispakket van 13 december; geldt in A en B, de invoer is gelijk):
+
+- Terwijl je typt, krijgen de woorden die de kaart gebruikt een zachte achtergrond in het veld zelf: "**morgen**
+  **om 15:00** tandarts". De letters blijven gewoon; de titel licht niet op.
+- Alleen wat de kaart echt gebruikt, licht op. Een dag bij een boodschap (die kan nog niet), twee namen bij een taak en
+  een onderdeel dat je met **Niet herkennen** terugzette, lichten niet op. Kies je zelf een andere dag, tijd, persoon of
+  vakantie, dan licht dat stuk van de zin ook niet meer op.
+- Bij een vraag of een bijlage licht niets op.
+- Het is alleen beeld: schermlezers horen de kaart, zoals voorheen.
+- De parser (`lib/zin.ts`) verandert niet. `lib/markering.ts` leest de zin per herkend onderdeel nog eens, met dat
+  onderdeel teruggezet in de titel; de woorden die dan in de titel terugkomen, zijn de woorden van dat onderdeel.
