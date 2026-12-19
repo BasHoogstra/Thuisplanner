@@ -347,3 +347,14 @@ Volgens U2 en K-9 van de UX-audit (`docs/thuisplanner-ux-audit-2026-12.md`; besl
   Staat er wél wat er gekocht moet worden ("boodschappen halen: melk"), dan verandert er niets.
 - Onder de iconen in de balk staan de woorden **Formulier** en **Foto**. Onder 390 px breed alleen de iconen, zodat het veld
   ruimte houdt.
+
+## 13. Aanvulling: herhalingen die nog niet kunnen (17 december 2026, lokaal)
+De + maakte stil iets anders van "om de week" en van meer weekdagen. Nu herkent hij ze en zegt hij het vóór het bewaren.
+De herhaling zelf is niet gebouwd; die hoort bij TP-07 en TP-08.
+
+- **Een ritme** ("om de week", "elke twee weken", "elke werkdag", "elke eerste maandag van de maand", "twee keer per week"):
+  het item komt er één keer in. Op de kaart: `Herhalen kan zo nog niet ("om de week"): dit komt er één keer in.`
+- **Meer weekdagen** ("elke dinsdag en donderdag", "ma, wo en vr", "maandag t/m vrijdag"): wekelijks op de eerstgenoemde dag,
+  met de melding dat de andere dagen apart moeten.
+- De woorden gaan uit de titel en blijven in het veld staan. Onder Aanpassen → Herhalen zet **Niet herkennen** ze terug.
+- Ongewijzigd: "elke dinsdag", "elke week" en gewone zinnen met "en". Ook "dinsdag en donderdag" zonder "elke" is niet aangepast.
