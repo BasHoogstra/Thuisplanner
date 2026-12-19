@@ -7,7 +7,7 @@
 //   kan altijd opnieuw controleren, ook als de widget zichzelf na "Gelukt!" heeft verborgen.
 //
 // Herstel (19 december 2026, aanleiding: fout 300030 en "Turnstile Widget seem to have hung" op de bèta). Wij sturen het
-// opnieuw proberen zelf (retry: 'never'), zodat er nooit twee herstelpogingen door elkaar lopen:
+// opnieuw proberen zelf (retry: 'never' en refresh-timeout: 'never'), zodat er nooit twee herstelpogingen door elkaar lopen:
 // - een fout die Cloudflare "opnieuw proberen" noemt, een time-out, of geen antwoord binnen WACHT_MS: eerst stil herstarten
 //   (turnstile.reset), hoogstens AUTO_POGINGEN keer;
 // - lukt het dan nog niet: de widget wordt zichtbaar (Cloudflare kan dan een vinkje of puzzel tonen), met een melding die
@@ -99,6 +99,8 @@ export function Captcha({ sitekey, opToken, heeftToken = false, opnieuwTonen = f
       if (weg || !plek.current || !window.turnstile) return;
       id = window.turnstile.render(plek.current, {
         sitekey, language: 'nl', appearance: zichtbaar ? 'always' : 'interaction-only', retry: 'never',
+        // Ook na een time-out van een vinkje of puzzel herstart alleen deze component (via timeout-callback), niet Cloudflare.
+        'refresh-timeout': 'never',
         callback: (t: string) => { stopWekker(); pogingen.current = 0; zetMelding(null); opToken(t); },
         'expired-callback': () => opToken(null),
         // Wacht de controle op de gebruiker (vinkje of puzzel), dan loopt hij niet vast: de wekker stopt.

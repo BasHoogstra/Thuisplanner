@@ -105,10 +105,12 @@ describe('Turnstile-herstel', () => {
     expect(melding()).toBeNull();
   });
 
-  it('time-out van de controle: herstarten zoals bij vastlopen', async () => {
+  it('time-out van de controle: alleen deze component herstart (Cloudflare niet), zoals bij vastlopen', async () => {
     toon();
     await act(async () => {});
     const w = laatste();
+    expect(w.opties.retry).toBe('never');
+    expect(w.opties['refresh-timeout']).toBe('never');
     await act(async () => { w.opties['timeout-callback'](); });
     expect(w.resets).toBe(1);
   });
