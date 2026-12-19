@@ -1230,5 +1230,5 @@ body:has(.melding) .vandaag-zwevend { visibility: hidden; }
 .niet-opgeslagen p { flex: 1 1 100%; margin: 0; }
 .snel-fout { margin: 0 4px 8px; }
 
-/* Alleen een omhulsel om de invoer tijdens het opslaan vast te zetten (inert); de opmaak van het vel blijft gelijk. */
-.snel-inhoud { display: contents; }
+/* Omhulsel om de invoer tijdens het opslaan vast te zetten (inert, Venster en SnelInvoer); de opmaak blijft gelijk. */
+.invoer-vast { display: contents; min-inline-size: 0; margin: 0; padding: 0; border: 0; }

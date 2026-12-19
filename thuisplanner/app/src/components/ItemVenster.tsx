@@ -340,7 +340,7 @@ function Formulier({ bestaand, soortBegin, datumBegin, herinvoerId, herinvoerPri
   );
 
   return (
-    <Venster terugNaar={terugNaar} titel={herinvoerId ? (herinvoerPrive ? 'Privé-afspraak opnieuw invoeren' : `${NAAM[soort]} opnieuw invoeren`) : bestaand ? NAAM[soort] : 'Toevoegen'} sluit={sluit}>
+    <Venster terugNaar={terugNaar} titel={herinvoerId ? (herinvoerPrive ? 'Privé-afspraak opnieuw invoeren' : `${NAAM[soort]} opnieuw invoeren`) : bestaand ? NAAM[soort] : 'Toevoegen'} sluit={sluit} vast={bezig}>
       {herinvoerId && (
         <p className="stil-tekst herinvoer-uitleg">
           {herinvoerPrive ? 'Deze privé-afspraak' : soort === 'afspraak' ? 'Deze afspraak' : soort === 'taak' ? 'Deze taak' : 'Deze boodschap'} is

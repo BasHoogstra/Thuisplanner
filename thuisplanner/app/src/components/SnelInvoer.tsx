@@ -359,12 +359,12 @@ export function SnelInvoer({ standaard, sluit, allesInvullen, terugNaar }: {
         {/* Geen kopregel: de invoer staat centraal. Sluiten = buiten tikken of Escape; deze knop is er voor schermlezers. */}
         <button type="button" className="sr-only" onClick={sluit}>Sluiten</button>
         {/* Zolang de opslag loopt, ligt de invoer vast: een correctie zou anders na het sluiten ongemerkt verdwijnen. */}
-        <div className="snel-inhoud" inert={bezig} aria-busy={bezig || undefined}>
+        <fieldset className="invoer-vast" disabled={bezig} inert={bezig} aria-busy={bezig || undefined}>
         {bijlage && sp ? <BijlageKeuze sp={sp} sluit={sluit} />
           : alsVraagKaart ? <AntwoordKaart antwoord={antwoord} vervolgvraag={intentie.soort === 'onduidelijk' ? intentie.vervolgvraag : undefined}
             kiesSpul={zetGekozenSpul} tochToevoegen={() => { zetAlsActie(true); veld.current?.focus(); }} sluit={sluit} />
             : kaart}
-        </div>
+        </fieldset>
         {mislukt && <p className="veld-fout snel-fout" role="alert">{OPSLAAN_MISLUKT}</p>}
         <form className="snel-balk" onSubmit={toevoegen} noValidate>
           {/* Het formulier: klein en rustig links in de balk (zoals de knop naast het veld in Berichten). */}

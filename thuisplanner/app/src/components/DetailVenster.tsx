@@ -186,7 +186,7 @@ export function DetailVenster({ item, reeks, sluit, allesBewerken, terugNaar }: 
   );
 
   return (
-    <Venster titel={afspraak ? 'Afspraak' : 'Taak'} sluit={sluit} terugNaar={terugNaar}>
+    <Venster titel={afspraak ? 'Afspraak' : 'Taak'} sluit={sluit} vast={bezig} terugNaar={terugNaar}>
       <div className="detail">
         <label className="sr-only" htmlFor="detail-titel">Wat?</label>
         <input id="detail-titel" className="detail-titel" value={titel} maxLength={80} autoComplete="off"

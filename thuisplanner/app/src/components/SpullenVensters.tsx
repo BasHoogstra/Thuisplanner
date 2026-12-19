@@ -176,7 +176,7 @@ export function SpulVenster({ bestaand, sluit, opBewaard }: { bestaand?: Spul; s
   // Taken zijn voor iedereen zichtbaar: bij opslaan verliezen ze hun koppeling met dit spul (ook de database doet dat).
   const losTaken = wordtPersoonlijk ? app.staat.items.filter(t => t.soort === 'taak' && t.spulId === bestaand.id) : [];
   return (
-    <Venster titel={bestaand ? 'Spul aanpassen' : 'Nieuw spul'} sluit={sluit}>
+    <Venster titel={bestaand ? 'Spul aanpassen' : 'Nieuw spul'} sluit={sluit} vast={bezig}>
       <form onSubmit={bewaar} noValidate>
         <Veld veld="naam" verplicht {...p} />
         {fout && <span className="veld-fout" role="alert">{fout}</span>}
@@ -242,7 +242,7 @@ export function DocumentVenster({ bestaand, sluit, magZichtbaarheid }: { bestaan
   });
   if (!sp) return null;
   return (
-    <Venster titel="Document aanpassen" sluit={sluit}>
+    <Venster titel="Document aanpassen" sluit={sluit} vast={bezig}>
       <form onSubmit={bewaar} noValidate>
         {fout && <p className="veld-fout" role="alert">{fout}</p>}
         {conflict && <p className="veld-fout" role="alert">{CONFLICT_IN_VENSTER}</p>}
@@ -446,7 +446,7 @@ function DocumentInvoer({ invoer, sluit }: { invoer: Invoer; sluit: () => void }
   };
   const p = { velden: velden.velden, status: velden.status, zet: velden.zet, bevestig: velden.bevestig };
   return (
-    <Venster titel="Document bewaren" sluit={sluit}>
+    <Venster titel="Document bewaren" sluit={sluit} vast={bezig}>
       {v.fase === 'bezig' && <p className="stil-tekst" role="status">Bestand voorbereiden…</p>}
       {v.fase === 'fout' && (
         <>

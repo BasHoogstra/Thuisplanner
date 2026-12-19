@@ -39,8 +39,13 @@ export function useVensterGedrag(venster: RefObject<HTMLElement | null>, sluit: 
  * Een rustig venster: onderaan op mobiel, in het midden op desktop. Escape en de sluitknop sluiten;
  * de focus blijft binnen het venster en gaat bij sluiten terug naar wat het opende.
  */
-export function Venster({ titel, sluit, children, terugNaar }: {
+export function Venster({ titel, sluit, children, terugNaar, vast = false }: {
   titel: string; sluit: () => void; children: ReactNode;
+  /**
+   * Opslaan loopt (vervolg op #140): de invoer ligt vast tot het antwoord er is. Anders bewaart de lopende poging de oude
+   * waarden, sluit het venster, en is een correctie die je intussen maakte ongemerkt weg. Sluiten kan wel.
+   */
+  vast?: boolean;
   /** Waar de focus na het sluiten heen gaat, als dat niet het element is dat nu de focus heeft (bijv. na een wissel van venster). */
   terugNaar?: HTMLElement | null;
 }) {
@@ -55,7 +60,7 @@ export function Venster({ titel, sluit, children, terugNaar }: {
           <h2 id={kopId}>{titel}</h2>
           <button type="button" className="icoonknop" onClick={sluit} aria-label="Sluiten"><IcSluit /></button>
         </div>
-        {children}
+        <fieldset className="invoer-vast" disabled={vast} inert={vast} aria-busy={vast || undefined}>{children}</fieldset>
       </div>
     </div>
   );

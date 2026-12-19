@@ -55,7 +55,7 @@ export function VakantieVenster({ bestaand, sluit }: { bestaand?: Vakantie; slui
   });
 
   return (
-    <Venster titel={bestaand ? 'Vakantie aanpassen' : 'Nieuwe vakantie'} sluit={sluit}>
+    <Venster titel={bestaand ? 'Vakantie aanpassen' : 'Nieuwe vakantie'} sluit={sluit} vast={bezig}>
       <form onSubmit={bewaar} noValidate>
         <label className="veld"><span className="veld-label">Naam</span>
           <input value={naam} maxLength={100} autoComplete="off" placeholder="Bijv. Frankrijk" autoFocus={!bestaand}
@@ -115,7 +115,7 @@ export function PakitemVenster({ p, sluit }: { p: Pakitem; sluit: () => void }) 
     sluit();
   });
   return (
-    <Venster titel="Pakitem" sluit={sluit}>
+    <Venster titel="Pakitem" sluit={sluit} vast={bezig}>
       <form onSubmit={bewaar} noValidate>
         <label className="sr-only" htmlFor="pak-naam">Wat</label>
         <input id="pak-naam" className="detail-titel" value={naam} maxLength={100} autoComplete="off" onChange={e => zetNaam(e.target.value)} />
@@ -309,7 +309,7 @@ export function PaklijstVenster({ vakantie, bestaand, aantal = 0, gemaakt, sluit
     sluit();
   }
   return (
-    <Venster titel={bestaand ? 'Inpaklijst' : 'Nieuwe inpaklijst'} sluit={sluit}>
+    <Venster titel={bestaand ? 'Inpaklijst' : 'Nieuwe inpaklijst'} sluit={sluit} vast={bezig}>
       {!verwijderen && (
         <form onSubmit={bewaar} noValidate className="paklijst-form">
           <label className="veld">

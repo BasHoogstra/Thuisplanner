@@ -411,6 +411,23 @@ describe('Codex-review op a720e8a', () => {
     expect(o.server.heeft('parasol')).toBe(false);
   });
 
+  // Codex op 0953f01: elk venster dat op het antwoord wacht en dan sluit, legt de invoer zo lang vast (Venster vast).
+  const VENSTERS = [TOEVOEGEN.find(([n]) => n === 'taak (formulier)')!, ...AANPASSEN];
+  it.each(VENSTERS)('0953f01: %s — zolang opslaan loopt, verandert typen niets; bewaard wordt wat je zag', async (_naam, hash, open) => {
+    const o = await opzet(hash);
+    const bewaar = await open(o, TEKST);
+    o.server.net.vertraag = true;
+    await bewaar();
+    const veld = dlg().getAllByRole('textbox')[0];
+    await o.user.type(veld, 'XYZ');
+    expect((veld as HTMLInputElement).value).not.toContain('XYZ');
+    o.server.net.vertraag = false;
+    await act(async () => { for (const los of o.server.net.los.splice(0)) los(); });
+    await rust();
+    expect(o.server.heeft('XYZ')).toBe(false);
+    expect(o.server.heeft(TEKST)).toBe(true);
+  });
+
   it('P2-5: na een conflict gaat bewust opnieuw opslaan met de actuele versie; de wijziging van de ander blijft staan', async () => {
     const o = await opzet(`#/vakanties/${VAKANTIE}`);
     await o.user.click(screen.getByRole('tab', { name: /paklijst|inpakken/i }));

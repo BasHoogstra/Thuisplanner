@@ -51,7 +51,7 @@ export function PlanVenster({ bestaand, sluit }: { bestaand?: Plan; sluit: () =>
   }
 
   return (
-    <Venster titel={bestaand ? 'Plan aanpassen' : 'Nieuw plan'} sluit={sluit}>
+    <Venster titel={bestaand ? 'Plan aanpassen' : 'Nieuw plan'} sluit={sluit} vast={bezig}>
       <form onSubmit={bewaar} noValidate>
         <label className="veld"><span className="veld-label">Naam</span>
           <input value={naam} maxLength={80} autoComplete="off" placeholder="Bijv. Schuur opruimen" autoFocus={!bestaand}
@@ -137,7 +137,7 @@ export function OnderdeelVenster({ planId, bestaand, sluit, gemaakt }: { planId:
   });
 
   return (
-    <Venster titel={bestaand ? 'Onderdeel aanpassen' : 'Nieuw onderdeel'} sluit={sluit}>
+    <Venster titel={bestaand ? 'Onderdeel aanpassen' : 'Nieuw onderdeel'} sluit={sluit} vast={bezig}>
       <form onSubmit={bewaar} noValidate>
         <label className="veld"><span className="veld-label">Naam</span>
           <input value={naam} maxLength={60} autoComplete="off" placeholder="Bijv. Voorbereiding" autoFocus={!bestaand}
