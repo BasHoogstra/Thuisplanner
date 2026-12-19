@@ -359,6 +359,7 @@ De herhaling zelf is niet gebouwd; die hoort bij TP-07 en TP-08.
 - De woorden gaan uit de titel en blijven in het veld staan. Onder Aanpassen → Herhalen zet **Niet herkennen** ze terug.
 - Ongewijzigd: "elke dinsdag", "elke week" en gewone zinnen met "en". Ook "dinsdag en donderdag" zonder "elke" is niet aangepast.
 - Na de Codex-review (#147):
-  - Een gewone datum in de zin gaat voor op de eerste weekdag: "elke week vanaf 10 november op dinsdag en donderdag" begint op 10 november. "tot <datum>" blijft de laatste keer, ook met een weekdag erbij ("tot zondag 20 december").
+  - Een gewone datum in de zin gaat voor op de eerste weekdag: "elke week vanaf 10 november op dinsdag en donderdag" begint op 10 november. "tot <datum>" blijft de laatste keer, ook met een weekdag erbij ("tot zondag 20 december"). Een tijdsbereik als "9-10" is een tijd, geen begindatum.
   - "vanaf" valt weg uit de titel als het bij een herkende datum hoort.
   - "zo" en "ma" tellen alleen als dag als ze los staan: met een komma erachter, aan het eind, na "en", of vóór een tijd. In "op di, zo vroeg mogelijk" is "zo" dus geen zondag.
+  - "om de week te vieren" is geen ritme, maar alleen als "te" er direct (of één woord verder) op volgt. Een "te" verderop in de zin ("… om oefeningen te doen") houdt "om de week" niet tegen.

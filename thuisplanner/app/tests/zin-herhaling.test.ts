@@ -134,6 +134,22 @@ describe('Codex-review #147', () => {
   ])('een einddatum met weekdag is geen begindatum: %s', zin => {
     expect(b(zin)).toMatchObject({ datum: '2026-10-26', titel: 'Training', herhaling: { freq: 'wekelijks', tot: '2026-12-20' } });
   });
+  it.each([
+    'elke maandag en woensdag om 9-10 training',
+    'elke week op maandag en woensdag om 9-10 training',
+  ])('een tijdsbereik is geen begindatum: %s', zin => {
+    expect(b(zin)).toMatchObject({ datum: '2026-10-26', start: '09:00', eind: '10:00', titel: 'Training', herhaling: { freq: 'wekelijks' } });
+  });
+  it('een "te" verderop in de zin houdt "om de week" niet tegen', () => {
+    const v = b('om de week op dinsdag om 19:00 naar de fysio om oefeningen te doen');
+    expect(melding(v)).toMatch(/kan.*nog niet|nog niet/i);
+    expect(v.herhaling).toBeFalsy();
+    expect(v.titel).toBe("Naar de fysio om oefeningen te doen");
+  });
+  it('"om de week te vieren" blijft gewone tekst', () => {
+    expect(melding(b('zaterdag taart halen om de week te vieren'))).toBeUndefined();
+    expect(melding(b('zaterdag taart halen om de week samen te vieren'))).toBeUndefined();
+  });
   it('"zo" na een afgekorte dag is hier gewoon een woord', () => {
     const v = b('elke week op di, zo vroeg mogelijk om 9:00 bellen');
     expect(v).toMatchObject({ titel: 'Zo vroeg mogelijk bellen', datum: '2026-10-27', herhaling: { freq: 'wekelijks' } });

@@ -147,6 +147,14 @@ function leesTijd(w: string, kaal: boolean): { u: number; m: number; nul: boolea
   if (u > 23 || m > 59) return null;
   return { u, m, nul: r[1].length === 2 && r[1].startsWith('0'), minuten: !!r[2] };
 }
+
+/** "9-10" of "9:30-11": een tijdsbereik (begin vóór eind), anders null. */
+function tijdreeks(w: string) {
+  const r = /^(\d{1,2}(?:[:.]\d{2})?)-(\d{1,2}(?:[:.]\d{2})?)$/.exec(w);
+  const a = r && leesTijd(r[1], true), b = r && leesTijd(r[2], true);
+  return a && b && a.u * 60 + a.m < b.u * 60 + b.m ? { a, b } : null;
+}
+const isTijdreeks = (w: string) => !!tijdreeks(w);
 const alsTijd = (u: number, m: number) => `${twee(u)}:${twee(m)}`;
 
 export function begrijp(tekst: string, ctx: Context, opties: Opties = {}): Voorstel {
@@ -202,8 +210,8 @@ export function begrijp(tekst: string, ctx: Context, opties: Opties = {}): Voors
     let r: { neem: number[]; tot: number } | null = null;
     if (w(i) === 'om' && w(i + 1) === 'de') {
       if (isAantal(w(i + 2)) && EENHEID.has(w(i + 3))) r = reeks(4);
-      // "om de week te vieren" is geen ritme.
-      else if (w(i + 2) in FREQ && !tokens.slice(i + 3).some(t => t.w === 'te')) r = reeks(3);
+      // "om de week te vieren" (of "om de week samen te eten") is geen ritme; een "te" verderop in de zin telt niet.
+      else if (w(i + 2) in FREQ && w(i + 3) !== 'te' && !(w(i + 4) === 'te' && !/[,.;:]$/.test(tokens[i + 3].ruw))) r = reeks(3);
     } else if (ELKE.has(w(i))) {
       const a = w(i + 1), b = w(i + 2);
       if (RITME_WOORD.has(a)) r = reeks(2);
@@ -264,7 +272,8 @@ export function begrijp(tekst: string, ctx: Context, opties: Opties = {}): Voors
   };
   const eigenDatum = (bij: number[]) => {
     const eind = eindDatumWoorden();
-    return tokens.some((_, k) => vrij(k) && !bij.includes(k) && !eind.has(k) && !(w(k) in WEEKDAGEN) && !!datumOp(k));
+    return tokens.some((_, k) => vrij(k) && !bij.includes(k) && !eind.has(k) && !(w(k) in WEEKDAGEN)
+      && !(!negeer.has('tijd') && isTijdreeks(w(k))) && !!datumOp(k));
   };
   const zoalsGetypt = (van: number, tot: number) => tokens.slice(van, tot).map(t => t.ruw).join(' ').replace(/[,.;:!?]+$/, '');
 
@@ -393,10 +402,10 @@ export function begrijp(tekst: string, ctx: Context, opties: Opties = {}): Voors
         }
       }
       // "9-10" of "9:30-11"
-      const reeks = /^(\d{1,2}(?:[:.]\d{2})?)-(\d{1,2}(?:[:.]\d{2})?)$/.exec(w(i));
+      const reeks = tijdreeks(w(i));
       if (reeks) {
-        const a = leesTijd(reeks[1], true), b = leesTijd(reeks[2], true);
-        if (a && b && a.u * 60 + a.m < b.u * 60 + b.m) {
+        const { a, b } = reeks;
+        {
           const a2 = middag(a); let b2 = b;
           if (b2.u * 60 + b2.m <= a2.u * 60 + a2.m && b2.u + 12 <= 23) b2 = { ...b2, u: b2.u + 12 };
           start = alsTijd(a2.u, a2.m); eind = alsTijd(b2.u, b2.m); neem(i);
