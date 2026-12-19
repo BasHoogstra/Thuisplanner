@@ -56,6 +56,10 @@ describe('markering tijdens het typen', () => {
 
   it('een woord dat twee keer voorkomt, licht op waar het herkend is', () => {
     expect(op('morgen 15:00 morgen-borrel voorbereiden')).toEqual(['datum: morgen', 'tijd: 15:00']);
+    // Codex op #149: het eerste "morgen" is de dag, het tweede staat in de titel; de eerste tijd is de tijd.
+    expect(begrijp('morgen morgen bellen', CTX).titel).toBe('Morgen bellen');
+    expect(m('morgen morgen bellen').map(s => s.onderdeel ? `[${s.tekst}]` : s.tekst).join('')).toBe('[morgen] morgen bellen');
+    expect(m('om 15:00 om 16:00 tandarts').map(s => s.onderdeel ? `[${s.tekst}]` : s.tekst).join('')).toBe('[om 15:00] om 16:00 tandarts');
   });
 
   it('tijdens het typen, letter voor letter: nooit een fout, en de stukken blijven de zin', () => {

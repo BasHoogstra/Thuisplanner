@@ -34,3 +34,12 @@ it('een teruggezet onderdeel licht niet meer op', async () => {
   await user.click(screen.getByRole('button', { name: 'Niet herkennen' }));
   expect(gemarkeerd(container)).toEqual(['om 15:00']);
 });
+
+it('privé licht niet meer op als je de afspraak toch deelt', async () => {
+  const { user, container, veld } = await open();
+  await user.type(veld, 'privé morgen 10:00 kapper');
+  expect(gemarkeerd(container)).toContain('privé');
+  await user.click(screen.getByRole('button', { name: /privé|Alleen voor jou/i, pressed: true }));
+  expect(gemarkeerd(container)).not.toContain('privé');
+  expect(gemarkeerd(container)).toEqual(['morgen', '10:00']);
+});

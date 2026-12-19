@@ -103,7 +103,8 @@ export function SnelInvoer({ standaard, sluit, allesInvullen, terugNaar }: {
   const wie = keuze.wie ?? v.wie;
   const gekozen = new Set<Onderdeel>([
     ...(keuze.datum !== undefined ? ['datum' as const] : []), ...(keuze.start !== undefined ? ['tijd' as const] : []),
-    ...(keuze.wie !== undefined ? ['wie' as const] : []), ...(keuze.vakantie !== undefined ? ['vakantie' as const] : [])]);
+    ...(keuze.wie !== undefined ? ['wie' as const] : []), ...(keuze.vakantie !== undefined ? ['vakantie' as const] : []),
+    ...(keuze.prive !== undefined ? ['prive' as const] : [])]);
   const prive = soort === 'afspraak' && (keuze.prive ?? v.prive);
   // Vakantie: alleen bij een taak of boodschap; een eigen keuze wint van de zin. Bij twijfel (twee vakanties met
   // dezelfde naam) wordt niets vanzelf gekoppeld: eerst kiezen, of terugzetten in de titel.

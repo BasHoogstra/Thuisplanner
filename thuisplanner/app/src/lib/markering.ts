@@ -1,23 +1,15 @@
-// Agenda 2.0, B: tijdens het typen lichten de herkende woorden op in de zin. Een laag bovenop lib/zin.ts; de parser zelf
-// verandert niet. Opgelicht wordt alleen wat de kaart ook echt gebruikt: per herkend onderdeel lezen we de zin nog eens,
+// Agenda 2.0, B: tijdens het typen lichten de herkende woorden op in de zin. Een laag bovenop lib/zin.ts; de herkenning
+// zelf verandert niet, die geeft alleen door welke woorden in de titel staan (titelWoorden). Opgelicht wordt alleen wat de kaart ook echt gebruikt: per herkend onderdeel lezen we de zin nog eens,
 // met dat onderdeel teruggezet in de titel. De woorden die dan in de titel terugkomen, zijn de woorden van dat onderdeel.
 // Zo licht "vanmiddag" bij een boodschap niet op (een dag kan daar nog niet), en de namen bij een taak voor twee ook niet.
 import { begrijp, type Context, type Onderdeel, type Opties, type Voorstel } from './zin';
 
 export interface Stuk { tekst: string; onderdeel?: Onderdeel }
 
-/** Een woord zonder hoofdletters en leestekens aan de rand: zo vergelijkt het met de titel ("melk," in "Melk, brood"). */
-const sleutel = (s: string) => s.toLowerCase().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
-
-/** Welke woorden van de zin (op volgorde) in de titel staan. De titel bestaat uit woorden van de zin, in dezelfde volgorde. */
-function inTitel(woorden: string[], titel: string): boolean[] {
-  const t = titel.split(/\s+/).map(sleutel).filter(Boolean);
-  let j = 0;
-  return woorden.map(w => {
-    const k = sleutel(w);
-    if (k && j < t.length && t[j] === k) { j++; return true; }
-    return false;
-  });
+/** Welke woorden van de zin in de titel staan, op hun eigen plek: de herkenning geeft de posities zelf door. */
+function inTitel(aantal: number, v: Pick<Voorstel, 'titelWoorden'>): boolean[] {
+  const in_ = new Set(v.titelWoorden);
+  return Array.from({ length: aantal }, (_, i) => in_.has(i));
 }
 
 /**
@@ -27,11 +19,11 @@ function inTitel(woorden: string[], titel: string): boolean[] {
 export function markeer(tekst: string, ctx: Context, opties: Opties, v: Voorstel): Stuk[] {
   const posities = [...tekst.matchAll(/\S+/g)].map(m => ({ van: m.index, tot: m.index + m[0].length, woord: m[0] }));
   const woorden = posities.map(p => p.woord);
-  const basis = inTitel(woorden, v.titel);
+  const basis = inTitel(woorden.length, v);
   const van: (Onderdeel | undefined)[] = woorden.map(() => undefined);
   const terugMet = (extra: Onderdeel[]) => {
     const negeer = new Set([...(opties.negeer ?? []), ...extra]);
-    return inTitel(woorden, begrijp(tekst, ctx, { ...opties, soort: v.soort, negeer }).titel);
+    return inTitel(woorden.length, begrijp(tekst, ctx, { ...opties, soort: v.soort, negeer }));
   };
   for (const o of v.herkend) terugMet([o]).forEach((t, i) => { if (t && !basis[i] && !van[i]) van[i] = o; });
   // Een woord van twee onderdelen tegelijk ("vrijdag" in "elke vrijdag" is herhaling én dag) komt pas terug als alles

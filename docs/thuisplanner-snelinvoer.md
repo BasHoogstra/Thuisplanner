@@ -358,5 +358,8 @@ Agenda 2.0, variant B (P1 punt 6 van het agenda-beslispakket van 13 december; ge
   vakantie, dan licht dat stuk van de zin ook niet meer op.
 - Bij een vraag of een bijlage licht niets op.
 - Het is alleen beeld: schermlezers horen de kaart, zoals voorheen.
-- De parser (`lib/zin.ts`) verandert niet. `lib/markering.ts` leest de zin per herkend onderdeel nog eens, met dat
-  onderdeel teruggezet in de titel; de woorden die dan in de titel terugkomen, zijn de woorden van dat onderdeel.
+- De herkenning (`lib/zin.ts`) verandert niet; die geeft alleen door op welke plekken de woorden van de titel staan
+  (`titelWoorden`). `lib/markering.ts` leest de zin per herkend onderdeel nog eens, met dat onderdeel teruggezet in de
+  titel; de woorden die dan in de titel terugkomen, zijn de woorden van dat onderdeel. Zo licht bij "morgen morgen bellen"
+  het eerste "morgen" op (de dag) en niet het tweede (de titel).
+- Zet je een privé-afspraak met één tik op gedeeld, dan licht "privé" niet meer op.

@@ -67,6 +67,8 @@ export interface Voorstel {
   vakantieSuggestie?: { woord: string; naam: string };
   /** "Boodschappen halen" zonder te noemen wat (U2): de klus zelf, dus een taak. Het scherm biedt "Toch als boodschap". */
   boodschappenklus: boolean;
+  /** Welke woorden van de zin (posities na splitsen op witruimte) in de titel staan; voor de markering (lib/markering.ts). */
+  titelWoorden: number[];
 }
 
 const WEEKDAGEN: Record<string, number> = {
@@ -397,6 +399,7 @@ export function begrijp(tekst: string, ctx: Context, opties: Opties = {}): Voors
   if (boodschappenklus) soortwoord = false;
 
   // Wat overblijft, is de titel.
+  let titelWoorden: number[] = [];
   const titelVan = (uitgezonderd: Set<number>) => {
     // Buiten de zin is er niets weggehaald: halverwege het typen ("op de") staat er vóór het eerste woord niets.
     const weg = (i: number) => i >= 0 && i < tokens.length && (tokens[i].gebruikt || uitgezonderd.has(i));
@@ -404,6 +407,7 @@ export function begrijp(tekst: string, ctx: Context, opties: Opties = {}): Voors
     // Een los woord ("om", "met", ...) aan de rand valt alleen weg als het aan een herkend stuk vastzat: "met Lyn" blijft.
     while (idx.length && LOS.has(tokens[idx[0]].w) && (idx.length === 1 || weg(idx[0] + 1))) idx.shift();
     while (idx.length && LOS.has(tokens[idx[idx.length - 1]].w) && (idx[idx.length - 1] === tokens.length - 1 || weg(idx[idx.length - 1] + 1) || weg(idx[idx.length - 1] - 1))) idx.pop();
+    titelWoorden = idx;
     const delen = idx.map(i => tokens[i].ruw);
     const s = delen.join(' ').replace(/\s+([,.;:!?])/g, '$1').replace(/[,;:]+$/, '').trim();
     return s.charAt(0).toUpperCase() + s.slice(1);
@@ -472,12 +476,14 @@ export function begrijp(tekst: string, ctx: Context, opties: Opties = {}): Voors
   if (soort === 'taak' && !datum && ctx.standaard?.datum) { datum = ctx.standaard.datum; aangenomen.push('datum'); }
 
   const titel = titelVan(uit);
+  const titelIdx = titelWoorden;
   const boodschappen = soort === 'boodschap' ? splitsBoodschappen(titel) : [];
   if (soort === 'boodschap' ? !boodschappen.length : !titel) meld({ soort: 'geen-titel', tekst: 'Wat wil je regelen?' });
 
   return {
     soort, titel, datum, start, eind, wie: wieUit, plek, herhaling, prive, boodschappen,
     herkend: [...herkend], aangenomen, meldingen, suggesties, vakantie, vakantieKeuze, vakantieSuggestie, boodschappenklus,
+    titelWoorden: titelIdx,
   };
 }
 
