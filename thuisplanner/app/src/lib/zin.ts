@@ -67,6 +67,9 @@ export interface Voorstel {
   vakantieSuggestie?: { woord: string; naam: string };
   /** "Boodschappen halen" zonder te noemen wat (U2): de klus zelf, dus een taak. Het scherm biedt "Toch als boodschap". */
   boodschappenklus: boolean;
+  /** Per woord van de zin (na splitsen op witruimte): het onderdeel dat de kaart ermee gebruikt, of null. Voor de
+   *  markering tijdens het typen (lib/markering.ts). */
+  onderdeelPerWoord: (Onderdeel | null)[];
 }
 
 const WEEKDAGEN: Record<string, number> = {
@@ -89,7 +92,7 @@ const IEDEREEN = new Set(['iedereen', 'allemaal']);
 /** Woorden die aan het begin of eind van een titel niets betekenen als het herkende stuk eromheen weg is. */
 const LOS = new Set(['om', 'op', 'met', 'voor', 'en', 'van', 'tot', 'de', 'het', 'in', 'bij', 'aan']);
 
-interface Token { ruw: string; w: string; gebruikt: boolean }
+interface Token { ruw: string; w: string; gebruikt: boolean; van?: Onderdeel }
 
 const zonderAccent = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '');
 const norm = (s: string) => zonderAccent(s.toLowerCase()).replace(/^[("'“‘]+/, '').replace(/[,.;:!?)"'”’]+$/, '');
@@ -147,7 +150,9 @@ export function begrijp(tekst: string, ctx: Context, opties: Opties = {}): Voors
   const meldingen: Melding[] = [];
   const herkend = new Set<Onderdeel>();
   const meld = (m: Melding) => { if (!meldingen.some(x => x.soort === m.soort)) meldingen.push(m); };
-  const neem = (...i: number[]) => { for (const k of i) tokens[k].gebruikt = true; };
+  // Welk onderdeel nu woorden neemt: zo weet de markering welk woord bij welk onderdeel hoort.
+  let bezig: Onderdeel = 'vakantie';
+  const neem = (...i: number[]) => { for (const k of i) { tokens[k].gebruikt = true; tokens[k].van = bezig; } };
   const vrij = (i: number) => i >= 0 && i < tokens.length && !tokens[i].gebruikt;
   const w = (i: number) => (i >= 0 && i < tokens.length ? tokens[i].w : '');
 
@@ -243,11 +248,13 @@ export function begrijp(tekst: string, ctx: Context, opties: Opties = {}): Voors
   }
 
   // 1. Privé.
+  bezig = 'prive';
   if (!negeer.has('prive')) {
     tokens.forEach((t, i) => { if (t.w === 'prive') { prive = true; neem(i); herkend.add('prive'); } });
   }
 
   // 2. Herhaling (met eventueel "tot <datum>").
+  bezig = 'herhaling';
   if (!negeer.has('herhaling')) {
     for (let i = 0; i < tokens.length && !herhaling; i++) {
       if (!vrij(i)) continue;
@@ -265,6 +272,7 @@ export function begrijp(tekst: string, ctx: Context, opties: Opties = {}): Voors
   }
 
   // 3. Tijd (vóór de datum: "9-10" is een tijd, "18-10" een datum).
+  bezig = 'tijd';
   const middag = (t: { u: number; m: number; nul: boolean; minuten: boolean }) => {
     // Besluit V2: 1 tot en met 6 uur wordt middag; zichtbaar gemeld.
     if (t.u >= 1 && t.u <= 6 && !t.nul) { meld({ soort: 'middag', tekst: `"${t.u}${t.minuten ? ':' + twee(t.m) : ''} uur" gelezen als ${alsTijd(t.u + 12, t.m)}.` }); return { ...t, u: t.u + 12 }; }
@@ -308,6 +316,7 @@ export function begrijp(tekst: string, ctx: Context, opties: Opties = {}): Voors
   }
 
   // 3b. "tot <datum>" na een herhaling (ergens in de zin): de laatste keer.
+  bezig = 'herhaling';
   if (herhaling) {
     for (let i = 0; i < tokens.length; i++) {
       if (!vrij(i) || w(i) !== 'tot') continue;
@@ -320,6 +329,7 @@ export function begrijp(tekst: string, ctx: Context, opties: Opties = {}): Voors
   }
 
   // 4. Datum.
+  bezig = 'datum';
   if (!negeer.has('datum') && !datum) {
     for (let i = 0; i < tokens.length; i++) {
       if (!vrij(i)) continue;
@@ -337,6 +347,7 @@ export function begrijp(tekst: string, ctx: Context, opties: Opties = {}): Voors
   }
 
   // 5. Personen: alleen de precieze naam van een lid (hele woorden; hoofdletters en accenten maken niet uit).
+  bezig = 'wie';
   const leden = ctx.leden.map(l => ({ l, k: zonderAccent(l.naam.toLowerCase()) }));
   const suggesties: Voorstel['suggesties'] = [];
   if (!negeer.has('wie')) {
@@ -397,6 +408,7 @@ export function begrijp(tekst: string, ctx: Context, opties: Opties = {}): Voors
   if (boodschappenklus) soortwoord = false;
 
   // Wat overblijft, is de titel.
+  let titelWoorden: number[] = [];
   const titelVan = (uitgezonderd: Set<number>) => {
     // Buiten de zin is er niets weggehaald: halverwege het typen ("op de") staat er vóór het eerste woord niets.
     const weg = (i: number) => i >= 0 && i < tokens.length && (tokens[i].gebruikt || uitgezonderd.has(i));
@@ -404,6 +416,7 @@ export function begrijp(tekst: string, ctx: Context, opties: Opties = {}): Voors
     // Een los woord ("om", "met", ...) aan de rand valt alleen weg als het aan een herkend stuk vastzat: "met Lyn" blijft.
     while (idx.length && LOS.has(tokens[idx[0]].w) && (idx.length === 1 || weg(idx[0] + 1))) idx.shift();
     while (idx.length && LOS.has(tokens[idx[idx.length - 1]].w) && (idx[idx.length - 1] === tokens.length - 1 || weg(idx[idx.length - 1] + 1) || weg(idx[idx.length - 1] - 1))) idx.pop();
+    titelWoorden = idx;
     const delen = idx.map(i => tokens[i].ruw);
     const s = delen.join(' ').replace(/\s+([,.;:!?])/g, '$1').replace(/[,;:]+$/, '').trim();
     return s.charAt(0).toUpperCase() + s.slice(1);
@@ -472,12 +485,19 @@ export function begrijp(tekst: string, ctx: Context, opties: Opties = {}): Voors
   if (soort === 'taak' && !datum && ctx.standaard?.datum) { datum = ctx.standaard.datum; aangenomen.push('datum'); }
 
   const titel = titelVan(uit);
+  const inTitel = new Set(titelWoorden);
+  const onderdeelPerWoord = tokens.map((t, i): Onderdeel | null => {
+    if (inTitel.has(i)) return null;
+    const o = uit.has(i) ? (metPlek.has(i) ? 'plek' : 'soortwoord') : t.gebruikt ? t.van : undefined;
+    return o && herkend.has(o) && (o !== 'prive' || prive) ? o : null;
+  });
   const boodschappen = soort === 'boodschap' ? splitsBoodschappen(titel) : [];
   if (soort === 'boodschap' ? !boodschappen.length : !titel) meld({ soort: 'geen-titel', tekst: 'Wat wil je regelen?' });
 
   return {
     soort, titel, datum, start, eind, wie: wieUit, plek, herhaling, prive, boodschappen,
     herkend: [...herkend], aangenomen, meldingen, suggesties, vakantie, vakantieKeuze, vakantieSuggestie, boodschappenklus,
+    onderdeelPerWoord,
   };
 }
 
