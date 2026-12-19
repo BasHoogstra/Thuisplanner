@@ -2,6 +2,15 @@ import { useEffect, useId, useRef, type ReactNode, type RefObject } from 'react'
 import { IcSluit } from './Iconen';
 
 /**
+ * Wat in het venster met Tab bereikbaar is. Niet: wat uit staat (ook via een uitgeschakeld fieldset, zoals tijdens het
+ * opslaan, zie Venster `vast`), wat inert is, en wat niet zichtbaar is.
+ */
+export function focusbaar(binnen: HTMLElement): HTMLElement[] {
+  return [...binnen.querySelectorAll<HTMLElement>('button, input, select, textarea, [tabindex="0"]')]
+    .filter(el => !el.matches(':disabled') && !el.closest('[inert], fieldset:disabled') && el.offsetParent !== null);
+}
+
+/**
  * Het gedrag van elk venster: Escape sluit, Tab blijft binnen het venster, de pagina scrolt niet mee, en bij sluiten
  * gaat de focus terug naar wat het opende. Gedeeld door het gewone venster en de invoerbalk van de + (SnelInvoer).
  */
@@ -15,11 +24,12 @@ export function useVensterGedrag(venster: RefObject<HTMLElement | null>, sluit: 
     const opToets = (e: KeyboardEvent) => {
       if (e.key === 'Escape') { e.preventDefault(); sluitRef.current(); }
       if (e.key === 'Tab' && venster.current) {
-        const f = [...venster.current.querySelectorAll<HTMLElement>('button, input, select, textarea, [tabindex="0"]')]
-          .filter(el => !el.hasAttribute('disabled') && el.offsetParent !== null);
+        const f = focusbaar(venster.current);
         if (!f.length) return;
         const eerste = f[0], laatste = f[f.length - 1];
-        if (e.shiftKey && document.activeElement === eerste) { e.preventDefault(); laatste.focus(); }
+        // Staat de focus op niets in de lus (het venster zelf, of een veld dat net is vastgezet), dan blijft Tab erbinnen.
+        if (!f.includes(document.activeElement as HTMLElement)) { e.preventDefault(); (e.shiftKey ? laatste : eerste).focus(); }
+        else if (e.shiftKey && document.activeElement === eerste) { e.preventDefault(); laatste.focus(); }
         else if (!e.shiftKey && document.activeElement === laatste) { e.preventDefault(); eerste.focus(); }
       }
     };
@@ -52,6 +62,10 @@ export function Venster({ titel, sluit, children, terugNaar, vast = false }: {
   const kopId = useId();
   const venster = useRef<HTMLDivElement>(null);
   useVensterGedrag(venster, sluit, terugNaar);
+  // Zet het opslaan het veld met de focus vast, dan valt de focus weg: zet hem op het venster, zodat Tab erbinnen blijft.
+  useEffect(() => {
+    if (vast && !venster.current?.contains(document.activeElement)) venster.current?.focus();
+  }, [vast]);
 
   return (
     <div className="laag" onMouseDown={e => { if (e.target === e.currentTarget) sluit(); }}>
