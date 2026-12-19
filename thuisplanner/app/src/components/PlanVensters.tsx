@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useApp } from '../lib/context';
 import { CONFLICT_IN_VENSTER } from '../lib/acties';
 import { isGeldigeDatum } from '../lib/datum';
-import { OPSLAAN_MISLUKT, useEenKeer } from '../lib/een-keer';
+import { OPSLAAN_MISLUKT, useEenKeer, useNogOpen } from '../lib/een-keer';
 import { onderdelenVan, takenVan } from '../lib/plan';
 import type { LidId, Plan, PlanOnderdeel } from '../lib/types';
 import { WieKeuze } from './Keuzepanelen';
@@ -27,6 +27,7 @@ export function PlanVenster({ bestaand, sluit }: { bestaand?: Plan; sluit: () =>
   const [beginVersie] = useState(() => bestaand?.versie);
   const [conflict, zetConflict] = useState(false);
 
+  const nogOpen = useNogOpen();
   const { bezig, bewaar } = useEenKeer(async () => {
     const n = naam.trim().replace(/\s+/g, ' ');
     if (!n) { zetFout('Geef het plan een naam.'); return; }
@@ -36,11 +37,12 @@ export function PlanVenster({ bestaand, sluit }: { bestaand?: Plan; sluit: () =>
       const u = await app.planBijwerken({ ...bestaand, ...velden, versie: conflict ? bestaand.versie : beginVersie }, `${n} aangepast`);
       if (u === 'conflict') { zetConflict(true); return; }
       if (u !== 'ok') { zetFout(OPSLAAN_MISLUKT); return; }
-      sluit();
+      if (nogOpen()) sluit();
       return;
     }
     const id = await app.planToevoegen(velden);
     if (!id) { zetFout(OPSLAAN_MISLUKT); return; }
+    if (!nogOpen()) return;
     sluit();
     app.openPlan(id);
   });
@@ -51,7 +53,7 @@ export function PlanVenster({ bestaand, sluit }: { bestaand?: Plan; sluit: () =>
   }
 
   return (
-    <Venster titel={bestaand ? 'Plan aanpassen' : 'Nieuw plan'} sluit={sluit}>
+    <Venster titel={bestaand ? 'Plan aanpassen' : 'Nieuw plan'} sluit={sluit} vast={bezig}>
       <form onSubmit={bewaar} noValidate>
         <label className="veld"><span className="veld-label">Naam</span>
           <input value={naam} maxLength={80} autoComplete="off" placeholder="Bijv. Schuur opruimen" autoFocus={!bestaand}
@@ -117,6 +119,7 @@ export function OnderdeelVenster({ planId, bestaand, sluit, gemaakt }: { planId:
   const [beginVersie] = useState(() => bestaand?.versie);
   const [conflict, zetConflict] = useState(false);
 
+  const nogOpen = useNogOpen();
   const { bezig, bewaar } = useEenKeer(async () => {
     const n = naam.trim().replace(/\s+/g, ' ');
     if (!n) { zetFout('Geef het onderdeel een naam.'); return; }
@@ -127,17 +130,18 @@ export function OnderdeelVenster({ planId, bestaand, sluit, gemaakt }: { planId:
         if (u === 'conflict') { zetConflict(true); return; }
         if (u !== 'ok') { zetFout(OPSLAAN_MISLUKT); return; }
       }
-      sluit();
+      if (nogOpen()) sluit();
       return;
     }
     const id = await app.onderdeelToevoegen(planId, n);
     if (!id) { zetFout(OPSLAAN_MISLUKT); return; }
+    if (!nogOpen()) return;
     sluit();
     gemaakt?.(id);
   });
 
   return (
-    <Venster titel={bestaand ? 'Onderdeel aanpassen' : 'Nieuw onderdeel'} sluit={sluit}>
+    <Venster titel={bestaand ? 'Onderdeel aanpassen' : 'Nieuw onderdeel'} sluit={sluit} vast={bezig}>
       <form onSubmit={bewaar} noValidate>
         <label className="veld"><span className="veld-label">Naam</span>
           <input value={naam} maxLength={60} autoComplete="off" placeholder="Bijv. Voorbereiding" autoFocus={!bestaand}

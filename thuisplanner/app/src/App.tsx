@@ -36,6 +36,7 @@ import { isNieuweStart, metWaarde, neemStartBeurt, STANDAARD, startDoel } from '
 import { geheugenApi, serverApi } from './lib/meldingen/api';
 import { browserToestel } from './lib/meldingen/toestel';
 import { geheugenOpslag, useMeldingen, type MeldingenToegang } from './lib/meldingen/opslag';
+import { MislukteInvoer } from './lib/mislukte-invoer';
 
 const SCHERMEN: Scherm[] = ['vandaag', 'agenda', 'boodschappen', 'meer', 'vakanties', 'spullen', 'plannen', 'instellingen'];
 const TITELS: Record<Scherm, string> = { vandaag: 'Overzicht', agenda: 'Agenda', boodschappen: 'Boodschappen', meer: 'Meer', vakanties: 'Vakanties', spullen: 'Spullen & documenten', plannen: 'Plannen', instellingen: 'Persoonlijke instellingen' };
@@ -386,7 +387,11 @@ function Schil({ klok, data, demo, huishouden: hh, voorkeuren, meldingen = null,
     else meld(itemDoel.soort === 'afspraak' ? 'Deze afspraak is er niet (meer).' : 'Deze taak is er niet (meer).');
   }, [itemDoel, status, opgehaald, items, hh.ik, vandaag, zetAgenda, meld]);
 
+  // Mislukte invoer van de invoerregels: leeg zodra het lid verandert (een ander account of huishouden).
+  const mislukt = useRef<{ van: string; invoer: MislukteInvoer } | null>(null);
+  if (mislukt.current?.van !== hh.ik) mislukt.current = { van: hh.ik, invoer: new MislukteInvoer() };
   const ctx: AppContext = {
+    mislukteInvoer: mislukt.current.invoer,
     ...data,
     huishouden: hh,
     vandaag,
@@ -436,7 +441,8 @@ function Schil({ klok, data, demo, huishouden: hh, voorkeuren, meldingen = null,
         </main>
         {venster && (
           <Foutgrens plek="Toevoegen of aanpassen" omgeving={lokaal?.omgeving ?? 'demo'} sluit={sluitVenster}>
-            <ItemVenster opdracht={venster} sluit={sluitVenster} />
+            {/* Sluit alleen dít venster: een trage opslag die later klaar is, sluit geen venster dat je intussen opende. */}
+            <ItemVenster opdracht={venster} sluit={() => zetVenster(v => (v === venster ? null : v))} />
           </Foutgrens>
         )}
         {children}
