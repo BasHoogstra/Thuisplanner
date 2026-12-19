@@ -9,7 +9,7 @@ const CTX: Context = { vandaag: '2026-10-20', leden: [lid('m-eva', 'Eva'), lid('
   vakanties: [{ id: 'v1', naam: 'Frankrijk' }] };
 const m = (tekst: string, opties: Opties = {}, ctx: Partial<Context> = {}) => {
   const c = { ...CTX, ...ctx };
-  return markeer(tekst, c, opties, begrijp(tekst, c, opties));
+  return markeer(tekst, begrijp(tekst, c, opties));
 };
 /** Alleen de opgelichte stukken, als "onderdeel: tekst". */
 const op = (tekst: string, opties: Opties = {}, ctx: Partial<Context> = {}) =>
@@ -55,6 +55,12 @@ describe('markering tijdens het typen', () => {
   it('privé en een vakantie', () => {
     expect(op('privé morgen 10:00 kapper').join(' ')).toMatch(/prive: privé/);
     expect(op('Paspoort regelen voor Frankrijk')).toEqual(['vakantie: voor Frankrijk']);
+  });
+
+  it('een tijdsbereik als "9-10" licht op, ook als het ook een datum had kunnen zijn (Codex op #149)', () => {
+    expect(op('9-10 hockey')).toEqual(['tijd: 9-10']);
+    expect(op('hockey 10-11')).toEqual(['tijd: 10-11']);
+    expect(op('morgen 9-10 hockey')).toEqual(['datum: morgen', 'tijd: 9-10']);
   });
 
   it('een woord dat twee keer voorkomt, licht op waar het herkend is', () => {

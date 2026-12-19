@@ -93,7 +93,7 @@ export function SnelInvoer({ standaard, sluit, allesInvullen, terugNaar }: {
   const v = useMemo(() => begrijp(tekst, zinCtx, { soort: keuze.soort, negeer }), [tekst, zinCtx, keuze.soort, negeer]);
   // Agenda 2.0, B: wat herkend is, licht op onder de getypte letters. Wat je zelf koos (een andere dag, tijd, persoon of
   // vakantie), komt niet meer uit de zin: dat licht dan niet op.
-  const stukken = useMemo(() => markeer(tekst, zinCtx, { soort: keuze.soort, negeer }, v), [tekst, zinCtx, keuze.soort, negeer, v]);
+  const stukken = useMemo(() => markeer(tekst, v), [tekst, v]);
 
   // Wat er bewaard wordt: de zin, met daarboven wat de gebruiker koos.
   const soort = v.soort;
