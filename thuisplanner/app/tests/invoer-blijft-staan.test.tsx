@@ -428,6 +428,26 @@ describe('Codex-review op a720e8a', () => {
     expect(o.server.heeft(TEKST)).toBe(true);
   });
 
+  // Codex op 99dcb02: het open-zijn houdt Vakanties zelf bij (niet App). Een antwoord na het sluiten sluit niets meer.
+  it('99dcb02: een trage pakitemopslag sluit niet het pakitemvenster dat je daarna opende', async () => {
+    const o = await opzet(`#/vakanties/${VAKANTIE}`);
+    await o.user.click(screen.getByRole('tab', { name: /paklijst|inpakken/i }));
+    await o.user.click(screen.getByRole('button', { name: /^Tandenborstel aanpassen/ }));
+    const bewaar = await titel()(o, TEKST);
+    o.server.net.vertraag = true;
+    await bewaar();
+    await o.user.click(dlg().getByRole('button', { name: 'Sluiten' }));
+    // Optimistisch staat het al onder de nieuwe naam in de lijst.
+    await o.user.click(screen.getByRole('button', { name: new RegExp(`^(Tandenborstel|${TEKST}) aanpassen`) }));
+    await o.user.clear(dlg().getAllByRole('textbox')[0]);
+    await o.user.type(dlg().getAllByRole('textbox')[0], 'Parasol');
+    o.server.net.vertraag = false;
+    await act(async () => { for (const los of o.server.net.los.splice(0)) los(); });
+    await rust();
+    expect(dlg().getAllByRole('textbox')[0]).toHaveValue('Parasol');
+    expect(o.server.rij('trip_packing_items', PAKITEM)).toMatchObject({ name: TEKST });
+  });
+
   it('P2-5: na een conflict gaat bewust opnieuw opslaan met de actuele versie; de wijziging van de ander blijft staan', async () => {
     const o = await opzet(`#/vakanties/${VAKANTIE}`);
     await o.user.click(screen.getByRole('tab', { name: /paklijst|inpakken/i }));

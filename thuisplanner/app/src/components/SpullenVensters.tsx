@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { useApp } from '../lib/context';
 import { CONFLICT_IN_VENSTER } from '../lib/acties';
-import { OPSLAAN_MISLUKT, useEenKeer } from '../lib/een-keer';
+import { OPSLAAN_MISLUKT, useEenKeer, useNogOpen } from '../lib/een-keer';
 import { DEMO_AANKOOP, voorbeeldBestand } from '../data/spullen-demo';
 import { controleer, eersteBytes, sha256, typeUitBytes, verkleinFoto } from '../lib/spullen/bestand';
 import {
@@ -151,6 +151,7 @@ export function SpulVenster({ bestaand, sluit, opBewaard }: { bestaand?: Spul; s
   const ingevuld = DETAILS.filter(k => v.velden[k]?.trim()).length;
   const [details, zetDetails] = useState(() => ingevuld > 0);
   const detailsId = useId();
+  const nogOpen = useNogOpen();
   const { bezig, bewaar } = useEenKeer(async () => {
     if (!sp) return;
     const r = spulUit(v.velden, v.status);
@@ -165,6 +166,7 @@ export function SpulVenster({ bestaand, sluit, opBewaard }: { bestaand?: Spul; s
       if ((e as Error).message === 'conflict') zetConflict(true);
       return;
     }
+    if (!nogOpen()) return;
     sluit();
     opBewaard?.(id);
   });
@@ -231,6 +233,7 @@ export function DocumentVenster({ bestaand, sluit, magZichtbaarheid }: { bestaan
   const terugval = leesbareTitel('', { soort, spulNaam: spulNaamVoorTitel(bij, zicht), datum: datum || vandaag });
   const lek = verborgenSpulInTitel(titel, bij, zicht);
   const vraag = !!lek && goedgekeurd !== titel.trim();
+  const nogOpen = useNogOpen();
   const { bezig, bewaar } = useEenKeer(async () => {
     if (!sp || vraag) return;
     zetFout(null);
@@ -238,7 +241,7 @@ export function DocumentVenster({ bestaand, sluit, magZichtbaarheid }: { bestaan
       versie: conflict ? bestaand.versie : beginVersie });
     if (u === 'conflict') { zetConflict(true); return; }
     if (u !== 'ok') { zetFout(OPSLAAN_MISLUKT); return; }
-    sluit();
+    if (nogOpen()) sluit();
   });
   if (!sp) return null;
   return (
@@ -360,6 +363,7 @@ function DocumentInvoer({ invoer, sluit }: { invoer: Invoer; sluit: () => void }
   const [gekozen, zetGekozen] = useState<string | undefined>(invoer.spulId);
   const [toch, zetToch] = useState(false);
   const [bezig, zetBezig] = useState(false);
+  const nogOpen = useNogOpen();
   const [fout, zetFout] = useState<string | null>(null);
   const velden = useVelden({});
 
@@ -435,6 +439,7 @@ function DocumentInvoer({ invoer, sluit }: { invoer: Invoer; sluit: () => void }
         // Eén sleutel per invoer: opnieuw bewaren maakt geen tweede spul of document.
         poging: String(invoer.sleutel),
       });
+      if (!nogOpen()) return;
       sluit();
       const spul = r.spulId ?? (doel === 'bestaand' ? gekozen : undefined);
       openSpullen(spul ? `spul/${encodeURIComponent(spul)}` : `document/${encodeURIComponent(r.documentId)}`);
