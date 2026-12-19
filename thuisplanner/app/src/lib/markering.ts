@@ -25,11 +25,13 @@ export function markeer(tekst: string, ctx: Context, opties: Opties, v: Voorstel
     const negeer = new Set([...(opties.negeer ?? []), ...extra]);
     return inTitel(woorden.length, begrijp(tekst, ctx, { ...opties, soort: v.soort, negeer }));
   };
-  for (const o of v.herkend) terugMet([o]).forEach((t, i) => { if (t && !basis[i] && !van[i]) van[i] = o; });
+  // Privé kan alleen bij een afspraak: bij een taak of boodschap laat de herkenning het woord weg, maar telt het niet.
+  const echt = v.herkend.filter(o => o !== 'prive' || v.prive);
+  for (const o of echt) terugMet([o]).forEach((t, i) => { if (t && !basis[i] && !van[i]) van[i] = o; });
   // Een woord van twee onderdelen tegelijk ("vrijdag" in "elke vrijdag" is herhaling én dag) komt pas terug als alles
   // teruggezet is. Het hoort bij het opgelichte woord ervoor, of anders erna.
-  if (v.herkend.length > 1) {
-    const alles = terugMet(v.herkend);
+  if (echt.length > 1) {
+    const alles = terugMet(echt);
     const open = alles.map((t, i) => t && !basis[i] && !van[i]);
     for (let i = 0; i < woorden.length; i++) if (open[i] && i > 0 && van[i - 1]) van[i] = van[i - 1];
     for (let i = woorden.length - 1; i >= 0; i--) if (open[i] && !van[i] && i < woorden.length - 1 && van[i + 1]) van[i] = van[i + 1];

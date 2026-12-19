@@ -41,6 +41,9 @@ describe('markering tijdens het typen', () => {
     const boodschap = op('Luiers halen vanmiddag');
     expect(boodschap.join(' ')).not.toMatch(/vanmiddag/);
     expect(op('Eva en Lynn kamer opruimen')).toEqual([]);
+    // Codex op #149: privé kan alleen bij een afspraak; bij een taak of boodschap licht het niet op.
+    expect(op('privé morgen kapper')).toEqual(['datum: morgen']);
+    expect(op('privé melk kopen').join(' ')).not.toMatch(/privé/);
   });
 
   it('een gewone zin zonder herkende woorden, en een half getypt "op": niets licht op', () => {
