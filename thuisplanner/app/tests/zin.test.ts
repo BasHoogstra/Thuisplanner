@@ -63,6 +63,15 @@ describe('U2: "boodschappen halen" is de klus zelf, een taak', () => {
   });
 });
 
+describe('halverwege het typen: elke tussenstand geeft een voorstel, nooit een fout', () => {
+  it.each([
+    'om de week op dinsdag om 19:00 voetbal', 'op de fiets naar school met Daan', 'in het weekend bij oma', 'voor de vakantie met het gezin',
+    'elke dinsdag en donderdag tot en met 20 december', 'elke eerste maandag van de maand', 'van 9 tot 10 in de tuin', '2x per week',
+  ])('%s', zin => {
+    for (let n = 0; n <= zin.length; n++) expect(() => b(zin.slice(0, n)), zin.slice(0, n)).not.toThrow();
+  });
+});
+
 describe('meerdere boodschappen', () => {
   it.each([
     ['melk, bananen, luiers en brood', ['Melk', 'Bananen', 'Luiers', 'Brood']],
