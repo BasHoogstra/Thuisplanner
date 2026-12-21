@@ -82,13 +82,14 @@ describe('Turnstile op het codescherm', () => {
     expect(knopOpnieuw()).toBeNull();
   });
 
-  it('een fout van Turnstile: de widget wordt zichtbaar, met uitleg en de knop', async () => {
+  it('een fout van Turnstile zonder reset: de widget wordt zichtbaar, met uitleg en de knop', async () => {
     render(<CodeInloggen sessie={nepSessie()} />);
     await act(async () => {});
     expect(laatste().opties.appearance).toBe('interaction-only');
+    expect(laatste().opties.retry).toBe('never');
     await act(async () => { laatste().opties['error-callback'](); });
     expect(laatste().opties.appearance).toBe('always');
-    expect(screen.getByRole('status').textContent).toMatch(/De controle lukte niet/);
+    expect(screen.getByRole('status').textContent).toMatch(/ander netwerk/);
     expect(knopOpnieuw()).toBeTruthy();
   });
 
