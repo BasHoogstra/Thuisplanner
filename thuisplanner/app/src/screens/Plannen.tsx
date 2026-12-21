@@ -13,6 +13,7 @@ import { IcLinks, IcPijl, IcPlan, IcPlus, IcPunten } from '../components/Iconen'
 import { OnderdeelVenster, PlanVenster } from '../components/PlanVensters';
 import { BlokKop, Voortgang } from './Vakanties';
 import { GekoppeldeNotities } from './Notities';
+import { NietOpgeslagen, useInvoerRij } from '../components/NietOpgeslagen';
 
 export function Plannen() {
   const { plan, staat } = useApp();
@@ -111,19 +112,25 @@ function TaakInvoer({ p, onderdeel, focusBijOpenen }: { p: Plan; onderdeel?: Pla
     e.preventDefault();
     const t = titel.trim().replace(/\s+/g, ' ');
     if (!t) return;
-    const nieuw: Taak = { id: nieuwId('t'), soort: 'taak', titel: t, datum: null, voor: null, klaar: false, klaarOp: null, planId: p.id,
-      ...(onderdeel ? { onderdeelId: onderdeel.id } : {}) };
-    app.toevoegen([nieuw], `${t} staat bij ${onderdeel?.naam ?? p.titel}`);
     zetTitel('');
     veld.current?.focus();
+    invoer.bewaar([t]);
   }
+  const invoer = useInvoerRij(`plan:${onderdeel?.id ?? p.id}`, async ([t]) => {
+    const nieuw: Taak = { id: nieuwId('t'), soort: 'taak', titel: t, datum: null, voor: null, klaar: false, klaarOp: null, planId: p.id,
+      ...(onderdeel ? { onderdeelId: onderdeel.id } : {}) };
+    return !(await app.toevoegen([nieuw], `${t} staat bij ${onderdeel?.naam ?? p.titel}`)).length;
+  });
 
   return (
+    <>
     <form className="snel vak-snel" onSubmit={voegToe}>
       <label className="sr-only" htmlFor={id}>Taak toevoegen</label>
       <input id={id} ref={veld} value={titel} onChange={e => zetTitel(e.target.value)} placeholder="Taak toevoegen…" autoComplete="off" maxLength={200} />
       <button className="knop" type="submit" onClick={voegToe} aria-label="Toevoegen aan plan"><IcPlus width={20} height={20} /></button>
     </form>
+    <NietOpgeslagen invoer={invoer} />
+    </>
   );
 }
 

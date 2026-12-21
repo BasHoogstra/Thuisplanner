@@ -1251,3 +1251,11 @@ body:has(.melding) .vandaag-zwevend { visibility: hidden; }
 .notitie-regel-links .notitie-alle { color: var(--inkt-3); }
 .notitie-gekoppeld { margin-top: 14px; display: flex; flex-direction: column; gap: 6px; }
 .notitie .vak-notities { min-height: 110px; }
+
+/* Mislukte invoer van een invoerregel, met Opnieuw proberen (components/NietOpgeslagen.tsx). */
+.niet-opgeslagen { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0; padding: 12px 14px; border-radius: var(--radius-klein); background: var(--vlak-2); }
+.niet-opgeslagen p { flex: 1 1 100%; margin: 0; }
+.snel-fout { margin: 0 4px 8px; }
+
+/* Omhulsel om de invoer tijdens het opslaan vast te zetten (inert, Venster en SnelInvoer); de opmaak blijft gelijk. */
+.invoer-vast { display: contents; min-inline-size: 0; margin: 0; padding: 0; border: 0; }

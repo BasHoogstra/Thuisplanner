@@ -10,7 +10,7 @@ import type { Afspraak, Item, Taak } from '../src/lib/types';
 const EVA = 'm-eva', LOTTE = 'm-lotte', LYNN = 'm-lynn', V = '2026-10-20';   // dinsdag
 
 function opzet(opdracht: VensterOpdracht = { type: 'nieuw' }, items: Item[] = []) {
-  const toevoegen = vi.fn(), voegBoodschappenToe = vi.fn(), sluit = vi.fn();
+  const toevoegen = vi.fn(async (..._a: any[]): Promise<string[]> => []), voegBoodschappenToe = vi.fn(async (..._a: any[]): Promise<string[]> => []), sluit = vi.fn();
   const ctx = {
     staat: { scenario: 'gewoon', items, weggeklikt: new Set(), vorige: null, melding: null },
     huishouden: { naam: 'Familie De Boer', ik: EVA, leden: [
@@ -225,6 +225,29 @@ it('U2 tegenproef: bij een gewone taak staat "Toch als boodschap" er niet', asyn
   const o = opzet();
   await typ(o, 'container aan de weg');
   expect(o.d().queryByRole('button', { name: 'Toch als boodschap' })).not.toBeInTheDocument();
+});
+
+it('Codex P2-4: lukte maar een deel van "melk, kaas", dan stuurt opnieuw proberen alleen wat niet lukte', async () => {
+  const o = opzet();
+  o.voegBoodschappenToe.mockImplementationOnce(async (...a: unknown[]) => [(a[0] as string[])[1]]);
+  await typ(o, 'melk, kaas');
+  await o.user.click(knop(o, 'Toevoegen'));
+  expect(o.sluit).not.toHaveBeenCalled();
+  const [eerst] = o.voegBoodschappenToe.mock.calls[0] as [string[]];
+  expect(eerst).toHaveLength(2);
+  await o.user.click(knop(o, 'Toevoegen'));
+  expect(o.voegBoodschappenToe.mock.calls[1][0]).toEqual([eerst[1]]);
+  expect(o.sluit).toHaveBeenCalled();
+});
+
+it('Codex op 505ea2b: na een deels geslaagde poging neemt "Formulier" alleen de rest mee', async () => {
+  const o = opzet();
+  o.voegBoodschappenToe.mockImplementationOnce(async (...a: unknown[]) => [(a[0] as string[])[1]]);
+  await typ(o, 'melk, kaas');
+  await o.user.click(knop(o, 'Toevoegen'));
+  const [eerst] = o.voegBoodschappenToe.mock.calls[0] as [string[]];
+  await o.user.click(knop(o, 'Formulier'));
+  expect(o.d().getAllByRole('textbox')[0]).toHaveValue(eerst[1]);
 });
 
 it('"om de week": de kaart zegt vóór het bewaren dat het één keer wordt, en zo wordt het bewaard', async () => {

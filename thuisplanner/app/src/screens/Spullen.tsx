@@ -16,6 +16,7 @@ import { nieuwId } from '../lib/store';
 import { isTaak } from '../lib/vandaag';
 import type { Taak } from '../lib/types';
 import { TAKEN_ALLEEN_GEDEELD } from '../lib/vraag/spullen';
+import { NietOpgeslagen, useInvoerRij } from '../components/NietOpgeslagen';
 
 export function Spullen() {
   const sp = useSpullen();
@@ -329,10 +330,13 @@ function SpulTaken({ spulId, naam, persoonlijk }: { spulId: string; naam: string
     e.preventDefault();
     const tekst = titel.trim().replace(/\s+/g, ' ');
     if (!tekst) return;
-    const t: Taak = { id: nieuwId('t'), soort: 'taak', titel: tekst, datum: null, voor: null, klaar: false, klaarOp: null, spulId };
-    app.toevoegen([t], `${tekst} staat bij de taken van ${naam}`);
     zetTitel('');
+    invoer.bewaar([tekst]);
   };
+  const invoer = useInvoerRij(`spul:${spulId}`, async ([tekst]) => {
+    const t: Taak = { id: nieuwId('t'), soort: 'taak', titel: tekst, datum: null, voor: null, klaar: false, klaarOp: null, spulId };
+    return !(await app.toevoegen([t], `${tekst} staat bij de taken van ${naam}`)).length;
+  });
   // Taken zijn voor iedereen zichtbaar: een persoonlijk spul krijgt er geen (ook de database weigert dat).
   if (persoonlijk) {
     return (
@@ -353,6 +357,7 @@ function SpulTaken({ spulId, naam, persoonlijk }: { spulId: string; naam: string
         <input id="sp-taak" value={titel} onChange={e => zetTitel(e.target.value)} placeholder="Bijvoorbeeld: filter schoonmaken" maxLength={200} autoComplete="off" />
         <button type="submit" className="knop klein stil" disabled={!titel.trim()}>Toevoegen</button>
       </form>
+      <NietOpgeslagen invoer={invoer} />
     </section>
   );
 }

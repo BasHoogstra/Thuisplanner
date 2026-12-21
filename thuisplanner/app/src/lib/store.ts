@@ -358,19 +358,22 @@ export function useDemoStaat(vandaag: Datum) {
     const nu = () => new Date().toISOString();
     const geraakt = (s: Gegevens, id: string): Partial<Gegevens> => ({ notities: s.notities.map(x => (x.id === id ? { ...x, gewijzigd: nu() } : x)) });
     return {
-    toevoegen: (items: Item[], melding?: string) => dispatch({ type: 'toevoegen', items, melding }),
+    // De demo bewaart alles meteen: niets is ooit "niet veilig" (acties.ts).
+    toevoegen: async (items: Item[], melding?: string) => { dispatch({ type: 'toevoegen', items, melding }); return []; },
     vervangAlles: (items: Item[], melding?: string) => dispatch({ type: 'vervangAlles', items, melding }),
     bijwerken: async (item: Item, melding?: string): Promise<Opgeslagen> => { dispatch({ type: 'bijwerken', item, melding }); return 'ok'; },
     wissel: (id: string, melding?: string) => dispatch({ type: 'wissel', id, vandaag, melding }),
     verwijder: (ids: string[], melding?: string) => dispatch({ type: 'verwijder', ids, melding }),
     // Expliciete handelingen (in plaats van "vervang alles"): zo kan de lokale Supabase-modus precies
     // dezelfde handeling op de server uitvoeren (zie lokaal/staat.ts).
-    voegBoodschappenToe: (namen: string[], vakantieId?: string, later?: boolean) => dispatch({ type: 'boodschappen', namen, vakantieId, later }),
+    voegBoodschappenToe: async (namen: string[], vakantieId?: string, later?: boolean) => { dispatch({ type: 'boodschappen', namen, vakantieId, later }); return []; },
     /** Tussen "Nu te kopen" en "Later nodig"; dezelfde boodschap, met ongedaan maken. */
     boodschapLater: (b: Boodschap, later: boolean) =>
       dispatch({ type: 'boodschapLater', id: b.id, later, melding: later ? `${b.naam} bij Later nodig` : `${b.naam} nu te kopen` }),
-    wijzigVoorkomen: (reeksId: string, datum: Datum, afspraak: Afspraak, melding?: string) =>
-      dispatch({ type: 'voorkomenWijzigen', reeksId, datum, afspraak, melding }),
+    wijzigVoorkomen: async (reeksId: string, datum: Datum, afspraak: Afspraak, melding?: string): Promise<Opgeslagen> => {
+      dispatch({ type: 'voorkomenWijzigen', reeksId, datum, afspraak, melding });
+      return 'ok';
+    },
     verwijderVoorkomen: (reeksId: string, datum: Datum, melding?: string) =>
       dispatch({ type: 'voorkomenVerwijderen', reeksId, datum, melding }),
     verwijderReeks: (reeksId: string, melding?: string) => dispatch({ type: 'reeksVerwijderen', reeksId, melding }),
@@ -392,11 +395,16 @@ export function useDemoStaat(vandaag: Datum) {
     vakantieVerwijderen: (v: Vakantie) => dispatch({ type: 'vakantieVerwijderen', id: v.id, melding: `${v.naam} verwijderd` }),
     vakantieStandaardZetten: (v: Vakantie, moment: TaakMoment, melding: string) => dispatch({ type: 'vakantieBijwerken', vakantie: { ...v, takenInAgenda: moment }, melding }),
     takenOpStandaardZetten: (taken: Taak[], melding: string) => dispatch({ type: 'opStandaard', ids: taken.map(t => t.id), melding }),
-    pakitemToevoegen: (vakantieId: string, doel: PakDoel, naam: string) => dispatch({ type: 'pakitemToevoegen',
-      item: { id: nieuwId('p'), vakantieId, ...doelVelden(doel), naam: naam.trim().replace(/\s+/g, ' '), ingepakt: false, ingepaktOp: null, ingepaktDoor: null } }),
+    pakitemToevoegen: async (vakantieId: string, doel: PakDoel, naam: string) => {
+      dispatch({ type: 'pakitemToevoegen',
+        item: { id: nieuwId('p'), vakantieId, ...doelVelden(doel), naam: naam.trim().replace(/\s+/g, ' '), ingepakt: false, ingepaktOp: null, ingepaktDoor: null } });
+      return true;
+    },
     pakitemWissel: (p: Pakitem) => dispatch({ type: 'pakitemWissel', id: p.id, door: huishouden.ik }),
-    pakitemBijwerken: (p: Pakitem, wijziging: { naam?: string; doel?: PakDoel }) => dispatch({ type: 'pakitemBijwerken', id: p.id,
-      naam: wijziging.naam !== undefined ? wijziging.naam.trim().replace(/\s+/g, ' ') : undefined, doel: wijziging.doel }),
+    pakitemBijwerken: async (p: Pakitem, wijziging: { naam?: string; doel?: PakDoel }): Promise<Opgeslagen> => {
+      dispatch({ type: 'pakitemBijwerken', id: p.id, naam: wijziging.naam !== undefined ? wijziging.naam.trim().replace(/\s+/g, ' ') : undefined, doel: wijziging.doel });
+      return 'ok';
+    },
     pakitemVerwijderen: (p: Pakitem) => dispatch({ type: 'pakitemVerwijderen', id: p.id, melding: `${p.naam} verwijderd` }),
     /** lijsten: extra lijsten van de bron die mee moeten (alleen bij iedereen). */
     paklijstOvernemen: (van: string, naar: string, groep: Groep, lijsten?: string[]) => dispatch({ type: 'overnemen', van, naar, groep, lijsten }),
@@ -406,7 +414,7 @@ export function useDemoStaat(vandaag: Datum) {
       dispatch({ type: 'paklijstToevoegen', lijst: { id, vakantieId, naam: naam.trim().replace(/\s+/g, ' ') } });
       return id;
     },
-    paklijstHernoemen: (l: Paklijst, naam: string) => dispatch({ type: 'paklijstHernoemen', id: l.id, naam: naam.trim().replace(/\s+/g, ' ') }),
+    paklijstHernoemen: async (l: Paklijst, naam: string): Promise<Opgeslagen> => { dispatch({ type: 'paklijstHernoemen', id: l.id, naam: naam.trim().replace(/\s+/g, ' ') }); return 'ok'; },
     paklijstVerwijderen: (l: Paklijst) => dispatch({ type: 'paklijstVerwijderen', id: l.id, melding: `${l.naam} verwijderd` }),
     vinkjesOpnieuw: (vakantieId: string, groep: Groep) => dispatch({ type: 'vinkjesOpnieuw', vakantieId, groep }),
     boodschapOntkoppelen: (k: VakantieKoppeling, naam: string) => dispatch({ type: 'ontkoppelen', koppelingId: k.id, melding: `${naam} niet meer voor deze vakantie` }),
