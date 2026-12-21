@@ -63,6 +63,15 @@ describe('markering tijdens het typen', () => {
     expect(op('morgen 9-10 hockey')).toEqual(['datum: morgen', 'tijd: 9-10']);
   });
 
+  it('herhalingen die nog niet kunnen (#147): alleen wat de kaart gebruikt, licht op', () => {
+    expect(op('om de week 9:00 hockey')).toEqual(['tijd: 9:00']);
+    expect(op('elke dinsdag en donderdag 9:00 hockey')).toEqual(['herhaling: elke dinsdag', 'tijd: 9:00']);
+    expect(op('elke week op dinsdag en donderdag 9:00 hockey')).toEqual(['herhaling: elke week', 'datum: op dinsdag', 'tijd: 9:00']);
+    const eigen = op('elke week vanaf 10 november op dinsdag en donderdag 9:00 hockey').join(' ');
+    expect(eigen).toMatch(/datum: 10 november/);
+    expect(eigen).not.toMatch(/dinsdag|donderdag/);
+  });
+
   it('een woord dat twee keer voorkomt, licht op waar het herkend is', () => {
     expect(op('morgen 15:00 morgen-borrel voorbereiden')).toEqual(['datum: morgen', 'tijd: 15:00']);
     // Codex op #149: het eerste "morgen" is de dag, het tweede staat in de titel; de eerste tijd is de tijd.

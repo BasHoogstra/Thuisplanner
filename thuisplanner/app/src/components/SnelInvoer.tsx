@@ -317,6 +317,10 @@ export function SnelInvoer({ standaard, sluit, allesInvullen, terugNaar }: {
           {soort === 'afspraak' && v.herhaling && rij('herhaling', 'Herhalen', herhaalLabel, (
             <><p className="stil-tekst">{herhalingTekst(datum ?? vandaag, { freq: v.herhaling.freq, tot: v.herhaling.tot })}</p>{nietHerkennen('herhaling')}</>
           ))}
+          {/* Een ritme dat nog niet kan ("om de week"): de melding staat erboven; hier zijn de woorden terug te zetten in de titel. */}
+          {v.ritmeKanNiet && rij('herhaling', 'Herhalen', 'Kan zo nog niet', (
+            <><p className="stil-tekst">{`"${v.ritmeKanNiet}" komt niet in de titel. Met Niet herkennen blijven de woorden wel staan.`}</p>{nietHerkennen('herhaling')}</>
+          ))}
           {kanVakantie && kiesbaar.length > 0 && rij('vakantie', 'Vakantie', vakantie ? vakantie.naam : twijfel ? 'Kies welke' : 'Geen', (
             <>
               <div className="keuzes" role="group" aria-label="Vakantie">

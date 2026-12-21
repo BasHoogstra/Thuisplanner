@@ -348,7 +348,23 @@ Volgens U2 en K-9 van de UX-audit (`docs/thuisplanner-ux-audit-2026-12.md`; besl
 - Onder de iconen in de balk staan de woorden **Formulier** en **Foto**. Onder 390 px breed alleen de iconen, zodat het veld
   ruimte houdt.
 
-## 13. Aanvulling: herkende woorden lichten op tijdens het typen (19 december 2026, lokaal)
+## 13. Aanvulling: herhalingen die nog niet kunnen (17 december 2026, lokaal)
+De + maakte stil iets anders van "om de week" en van meer weekdagen. Nu herkent hij ze en zegt hij het vóór het bewaren.
+De herhaling zelf is niet gebouwd; die hoort bij TP-07 en TP-08.
+
+- **Een ritme** ("om de week", "elke twee weken", "elke werkdag", "elke eerste maandag van de maand", "twee keer per week"):
+  het item komt er één keer in. Op de kaart: `Herhalen kan zo nog niet ("om de week"): dit komt er één keer in.`
+- **Meer weekdagen** ("elke dinsdag en donderdag", "ma, wo en vr", "maandag t/m vrijdag"): wekelijks op de eerstgenoemde dag,
+  met de melding dat de andere dagen apart moeten.
+- De woorden gaan uit de titel en blijven in het veld staan. Onder Aanpassen → Herhalen zet **Niet herkennen** ze terug.
+- Ongewijzigd: "elke dinsdag", "elke week" en gewone zinnen met "en". Ook "dinsdag en donderdag" zonder "elke" is niet aangepast.
+- Na de Codex-review (#147):
+  - Een gewone datum in de zin gaat voor op de eerste weekdag: "elke week vanaf 10 november op dinsdag en donderdag" begint op 10 november. "tot <datum>" blijft de laatste keer, ook met een weekdag erbij ("tot zondag 20 december"). Een tijdsbereik als "9-10" is een tijd, geen begindatum.
+  - "vanaf" valt weg uit de titel als het bij een herkende datum hoort.
+  - "zo" en "ma" tellen alleen als dag als ze los staan: met een komma erachter, aan het eind, na "en", of vóór een tijd. In "op di, zo vroeg mogelijk" is "zo" dus geen zondag.
+  - "om de week te vieren" is geen ritme, maar alleen als "te" er direct (of één woord verder) op volgt. Een "te" verderop in de zin ("… om oefeningen te doen") houdt "om de week" niet tegen.
+
+## 14. Aanvulling: herkende woorden lichten op tijdens het typen (19 december 2026, lokaal)
 Agenda 2.0, variant B (P1 punt 6 van het agenda-beslispakket van 13 december; geldt in A en B, de invoer is gelijk):
 
 - Terwijl je typt, krijgen de woorden die de kaart gebruikt een zachte achtergrond in het veld zelf: "**morgen**
@@ -363,3 +379,6 @@ Agenda 2.0, variant B (P1 punt 6 van het agenda-beslispakket van 13 december; ge
   stukken en leest hem niet opnieuw. Zo licht bij "morgen morgen bellen" het eerste "morgen" op (de dag) en niet het
   tweede (de titel), en licht "9-10" in "9-10 hockey" op als tijd.
 - "Privé" licht alleen op bij een afspraak, en niet meer als je hem met één tik op gedeeld zet.
+- Een ritme dat nog niet kan (§13: "om de week", "elke werkdag") licht niet op: het item komt er één keer in. Bij meer
+  weekdagen ("elke dinsdag en donderdag") licht alleen op wat de kaart gebruikt: "elke dinsdag". Begint de reeks op een eigen
+  datum ("vanaf 10 november"), dan licht die op en de weekdagen niet.
