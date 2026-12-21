@@ -255,7 +255,7 @@ export function SnelInvoer({ standaard, sluit, allesInvullen, terugNaar }: {
         <span className="kaart-rij-waarde">{waarde}</span>
         <IcPijl className={'uitklap-pijl' + (paneel === p ? ' open' : '')} />
       </button>
-      {paneel === p && <div className="kaart-paneel" ref={el => el?.scrollIntoView?.({ block: 'nearest' })}>{inhoud}</div>}
+      {paneel === p && <div className="kaart-paneel" ref={el => { el?.scrollIntoView?.({ block: 'nearest' }); }}>{inhoud}</div>}
     </div>
   );
   const nietHerkennen = (o: Onderdeel) => v.herkend.includes(o) && (
