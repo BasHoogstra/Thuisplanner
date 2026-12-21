@@ -19,7 +19,7 @@ const rij = (r: Partial<AfspraakRij>): AfspraakRij => ({
 });
 
 function opzet(items: Item[]) {
-  const bijwerken = vi.fn(), wijzigVoorkomen = vi.fn(), toevoegen = vi.fn();
+  const bijwerken = vi.fn(), wijzigVoorkomen = vi.fn(async (..._a: unknown[]) => "ok"), toevoegen = vi.fn(async (..._a: unknown[]) => []);
   const ctx = {
     staat: { scenario: 'gewoon', items, weggeklikt: new Set(), vorige: null, melding: null },
     huishouden: { naam: 'Familie De Boer', ik: EVA, leden: [

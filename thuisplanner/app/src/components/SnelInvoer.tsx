@@ -5,6 +5,7 @@ import { metMensen } from '../lib/mensen';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useApp, type Soort } from '../lib/context';
 import { dagLabel } from '../lib/datum';
+import { OPSLAAN_MISLUKT, useEenKeer } from '../lib/een-keer';
 import { DatumKeuze, TijdKeuze, WieKeuze } from './Keuzepanelen';
 import { betekenis } from '../lib/betekenis';
 import { FREQUENTIES, herhalingTekst } from '../lib/herhaling';
@@ -53,6 +54,11 @@ export function SnelInvoer({ standaard, sluit, allesInvullen, terugNaar }: {
   const app = useApp();
   const { vandaag, huishouden, staat } = app;
   const [tekst, zetTekst] = useState('');
+  // Opslaan lukte niet (offline, of de server weigerde): de zin blijft staan, met deze uitleg (vervolg op #140).
+  const [mislukt, zetMislukt] = useState(false);
+  // Lukte maar een deel van "melk, kaas", dan stuurt opnieuw proberen alleen de rest (zolang de zin niet veranderde): wat al
+  // op de lijst kwam, wordt niet nog eens verstuurd (dat zou een net afgevinkte boodschap weer open zetten).
+  const [rest, zetRest] = useState<{ tekst: string; namen: string[] } | null>(null);
   const [keuze, zetKeuze] = useState<Keuze>({});
   const [negeer, zetNegeer] = useState<Set<Onderdeel>>(new Set());
   const [paneel, zetPaneel] = useState<Paneel>(null);
@@ -154,27 +160,33 @@ export function SnelInvoer({ standaard, sluit, allesInvullen, terugNaar }: {
     zetPaneel(null);
   };
 
+  // Wat nog verstuurd moet worden: na een deels geslaagde poging alleen de rest, ook als je doorgaat in het formulier.
+  const nogTeDoen = rest?.tekst === tekst ? rest.namen : v.boodschappen;
   function voorinvulling(): Voorinvulling {
     // Leeg veld: het formulier zoals het was (een afspraak, of wat de knop in de Agenda meegaf); je kiest daar zelf de soort.
     if (leeg) return { soort: standaard?.soort ?? 'afspraak', titel: '', datum: standaard?.datum ?? null, wie: [], prive: false };
-    return { soort, titel: soort === 'boodschap' ? v.boodschappen.join(', ') : v.titel, datum, start, eind, wie, plek: v.plek, prive, herhaling: v.herhaling,
+    return { soort, titel: soort === 'boodschap' ? nogTeDoen.join(', ') : v.titel, datum, start, eind, wie, plek: v.plek, prive, herhaling: v.herhaling,
       // Alleen als er iets te bewaren is: een gewone boodschap of taak opent het formulier zoals altijd.
       ...(vakantieId ? { vakantieId } : {}), ...(soort === 'boodschap' && (vakantieId || later) ? { later } : {}) };
   }
 
-  function toevoegen(e: { preventDefault(): void }) {
-    e.preventDefault();
+  // Wacht op het antwoord, één keer tegelijk; pas als alles veilig is, sluit het vel.
+  const { bezig, bewaar: toevoegen } = useEenKeer(opslaan);
+  async function opslaan() {
     // Een vraag voegt niets toe: het antwoord staat op de kaart (een actie erbij kies je daar zelf).
     if (leeg || geenTitel || twijfel || alsVraagKaart) { veld.current?.focus(); return; }
     if (soort === 'boodschap') {
       // Dezelfde handeling als op de Boodschappen- en vakantiepagina: één item, eventueel gekoppeld.
-      if (vakantieId || later) app.voegBoodschappenToe(v.boodschappen, vakantieId ?? undefined, later);
-      else app.voegBoodschappenToe(v.boodschappen);   // een gewone boodschap: precies zoals altijd
+      const namen = nogTeDoen;
+      const niet = vakantieId || later ? await app.voegBoodschappenToe(namen, vakantieId ?? undefined, later)
+        : await app.voegBoodschappenToe(namen);   // een gewone boodschap: precies zoals altijd
+      if (niet.length) { zetRest({ tekst, namen: niet }); zetMislukt(true); return; }
     } else if (soort === 'taak') {
       const t: Taak = { id: nieuwId('t'), soort: 'taak', titel: v.titel, datum, ...metMensen(undefined, wie), klaar: false, klaarOp: null,
         ...(vakantie ? { vakantieId: vakantie.id } : {}) };
-      app.toevoegen([t], vakantie ? `${v.titel} staat bij de voorbereidingen van ${vakantie.naam}`
+      const niet = await app.toevoegen([t], vakantie ? `${v.titel} staat bij de voorbereidingen van ${vakantie.naam}`
         : datum ? `${v.titel} staat op de takenlijst` : `${v.titel} staat op de lijst voor later`);
+      if (niet.length) { zetMislukt(true); return; }
     } else {
       const d = datum ?? vandaag;
       const a: Afspraak = {
@@ -183,7 +195,8 @@ export function SnelInvoer({ standaard, sluit, allesInvullen, terugNaar }: {
         herhaling: v.herhaling ? { freq: v.herhaling.freq, tot: v.herhaling.tot, uitzonderingen: [] } : undefined,
       };
       const wanneer = `${dagLabel(d, vandaag).toLowerCase()}${start ? ' ' + start : ''}`;
-      app.toevoegen([a], a.herhaling ? `${v.titel} staat in de agenda (${herhalingTekst(d, a.herhaling).toLowerCase()})` : `${v.titel} staat in de agenda (${wanneer})`);
+      const niet = await app.toevoegen([a], a.herhaling ? `${v.titel} staat in de agenda (${herhalingTekst(d, a.herhaling).toLowerCase()})` : `${v.titel} staat in de agenda (${wanneer})`);
+      if (niet.length) { zetMislukt(true); return; }
     }
     sluit();
   }
@@ -362,17 +375,21 @@ export function SnelInvoer({ standaard, sluit, allesInvullen, terugNaar }: {
       <div className="snel-vel" role="dialog" aria-modal="true" aria-label="Toevoegen" ref={vel} tabIndex={-1}>
         {/* Geen kopregel: de invoer staat centraal. Sluiten = buiten tikken of Escape; deze knop is er voor schermlezers. */}
         <button type="button" className="sr-only" onClick={sluit}>Sluiten</button>
+        {/* Zolang de opslag loopt, ligt de invoer vast: een correctie zou anders na het sluiten ongemerkt verdwijnen. */}
+        <fieldset className="invoer-vast" disabled={bezig} inert={bezig} aria-busy={bezig || undefined}>
         {bijlage && sp ? <BijlageKeuze sp={sp} sluit={sluit} />
           : alsVraagKaart ? <AntwoordKaart antwoord={antwoord} vervolgvraag={intentie.soort === 'onduidelijk' ? intentie.vervolgvraag : undefined}
             kiesSpul={zetGekozenSpul} tochToevoegen={() => { zetAlsActie(true); veld.current?.focus(); }} sluit={sluit} />
             : kaart}
+        </fieldset>
+        {mislukt && <p className="veld-fout snel-fout" role="alert">{OPSLAAN_MISLUKT}</p>}
         <form className="snel-balk" onSubmit={toevoegen} noValidate>
           {/* Het formulier: klein en rustig links in de balk (zoals de knop naast het veld in Berichten). */}
-          <button type="button" className="snel-formulier" aria-label="Formulier" title="Formulier" onClick={() => allesInvullen(voorinvulling())}>
+          <button type="button" className="snel-formulier" aria-label="Formulier" title="Formulier" disabled={bezig} onClick={() => allesInvullen(voorinvulling())}>
             <IcFormulier /><span className="snel-knoptekst" aria-hidden="true">Formulier</span>
           </button>
           {sp && (
-            <button type="button" className="snel-bijlage" aria-label="Bijlage: foto of PDF" title="Foto of PDF" aria-expanded={bijlage}
+            <button type="button" className="snel-bijlage" aria-label="Bijlage: foto of PDF" title="Foto of PDF" aria-expanded={bijlage} disabled={bezig}
               onClick={() => zetBijlage(x => !x)}>
               <IcBijlage /><span className="snel-knoptekst" aria-hidden="true">Foto</span>
             </button>
@@ -384,13 +401,13 @@ export function SnelInvoer({ standaard, sluit, allesInvullen, terugNaar }: {
               {stukken.map((x, i) => x.onderdeel && !alsVraagKaart && !bijlage && !gekozen.has(x.onderdeel)
                 ? <mark key={i}>{x.tekst}</mark> : x.tekst)}{'\u200b'}
             </div>
-            <textarea ref={veld} id="snel-zin" rows={1} value={tekst} onChange={e => zetTekst(e.target.value)} onKeyDown={opToets}
+            <textarea ref={veld} id="snel-zin" rows={1} value={tekst} readOnly={bezig} onChange={e => { zetTekst(e.target.value); zetMislukt(false); }} onKeyDown={opToets}
               onFocus={() => { zetAanpassen(false); zetPaneel(null); }}
               onScroll={e => { if (spiegel.current) spiegel.current.scrollTop = e.currentTarget.scrollTop; }}
               autoComplete="off" maxLength={200} enterKeyHint="done"
               placeholder={standaard?.soort === 'boodschap' ? 'Wat moet er gekocht worden?' : 'Wat moet er gebeuren?'} />
           </div>
-          <button type="submit" className="snel-verstuur" aria-label="Toevoegen" disabled={!kanToevoegen} onClick={toevoegen}>
+          <button type="submit" className="snel-verstuur" aria-label="Toevoegen" disabled={!kanToevoegen || bezig} onClick={toevoegen}>
             <IcVerstuur />
           </button>
         </form>

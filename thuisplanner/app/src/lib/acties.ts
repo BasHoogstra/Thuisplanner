@@ -32,16 +32,21 @@ export interface Staat extends Gegevens {
 /** Alle domeinhandelingen, in de demo en online. */
 export interface Acties {
   // ---- Afspraken, taken en boodschappen ----
-  toevoegen: (items: Item[], melding?: string) => void;
+  /**
+   * Geeft de items terug die NIET veilig zijn: niet bevestigd door de server en ook niet op dit toestel vastgelegd (offline, of
+   * geweigerd). Leeg = alles veilig. Wat terugkomt, is zeker niet opgeslagen: de invoer moet dan blijven staan.
+   */
+  toevoegen: (items: Item[], melding?: string) => Promise<Item[]>;
   /** Met item.versie: de versie van het moment waarop het venster openging (versiecontrole). */
   bijwerken: (item: Item, melding?: string) => Promise<Opgeslagen>;
   /** Afvinken of weer openzetten (taak of boodschap). */
   wissel: (id: string, melding?: string) => void;
   verwijder: (ids: string[], melding?: string) => void;
-  voegBoodschappenToe: (namen: string[], vakantieId?: string, later?: boolean) => void;
+  /** Geeft de namen terug die niet veilig zijn (zoals bij toevoegen); leeg = klaar. */
+  voegBoodschappenToe: (namen: string[], vakantieId?: string, later?: boolean) => Promise<string[]>;
   /** Tussen "Nu te kopen" en "Later nodig". */
   boodschapLater: (b: Boodschap, later: boolean) => void;
-  wijzigVoorkomen: (reeksId: string, datum: Datum, afspraak: Afspraak, melding?: string) => void;
+  wijzigVoorkomen: (reeksId: string, datum: Datum, afspraak: Afspraak, melding?: string) => Promise<Opgeslagen>;
   verwijderVoorkomen: (reeksId: string, datum: Datum, melding?: string) => void;
   verwijderReeks: (reeksId: string, melding?: string) => void;
 
@@ -57,15 +62,16 @@ export interface Acties {
   vakantieToevoegen: (v: Omit<Vakantie, 'id'>) => Promise<string | null>;
   vakantieBijwerken: (v: Vakantie, melding?: string) => Promise<Opgeslagen>;
   vakantieVerwijderen: (v: Vakantie) => void;
-  pakitemToevoegen: (vakantieId: string, doel: PakDoel, naam: string) => void;
+  /** false: niet veilig (zie toevoegen), de invoer moet blijven staan. */
+  pakitemToevoegen: (vakantieId: string, doel: PakDoel, naam: string) => Promise<boolean>;
   pakitemWissel: (p: Pakitem) => void;
-  pakitemBijwerken: (p: Pakitem, wijziging: { naam?: string; doel?: PakDoel }) => void;
+  pakitemBijwerken: (p: Pakitem, wijziging: { naam?: string; doel?: PakDoel }) => Promise<Opgeslagen>;
   pakitemVerwijderen: (p: Pakitem) => void;
   /** lijsten: extra lijsten van de bron die mee moeten (alleen bij iedereen). */
   paklijstOvernemen: (van: string, naar: string, groep: Groep, lijsten?: string[]) => void;
   /** Geeft het id van de nieuwe lijst, of null (een naam die niet kan, geeft een melding). */
   paklijstToevoegen: (vakantieId: string, naam: string) => Promise<string | null>;
-  paklijstHernoemen: (l: Paklijst, naam: string) => void;
+  paklijstHernoemen: (l: Paklijst, naam: string) => Promise<Opgeslagen>;
   paklijstVerwijderen: (l: Paklijst) => void;
   vinkjesOpnieuw: (vakantieId: string, groep: Groep) => void;
   boodschapOntkoppelen: (k: VakantieKoppeling, naam: string) => void;

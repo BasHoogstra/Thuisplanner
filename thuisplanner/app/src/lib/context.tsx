@@ -10,6 +10,7 @@ import type { AgendaStijl } from './voorkeuren';
 import type { VoorkeurenToegang } from './voorkeuren-opslag';
 import type { MeldingenToegang } from './meldingen/opslag';
 import type { InstellingenPad } from '../screens/Instellingen';
+import type { MislukteInvoer } from './mislukte-invoer';
 
 /** taken: de takenweergave binnen de Agenda (besluit Bas, 10 november 2026), geen eigen hoofdknop. */
 export type AgendaWeergave = 'dag' | 'week' | 'maand' | 'taken';
@@ -37,6 +38,8 @@ export type Soort = 'afspraak' | 'taak' | 'boodschap';
 
 /** De schermen: één staat en één set handelingen, in de demo en online gelijk (acties.ts, KG-5E licht). */
 export interface AppContext extends Acties {
+  /** Mislukte invoer van invoerregels, buiten de schermen (components/NietOpgeslagen.tsx). Per lid; in tests soms leeg. */
+  mislukteInvoer?: MislukteInvoer;
   staat: Staat;
   /** Alleen in de demo: een andere voorbeelddag kiezen (Meer). Online undefined. */
   demo?: Pick<DemoExtra, 'scenario' | 'kiesScenario'>;
@@ -126,7 +129,7 @@ export interface LokaalContext {
   opnieuwProberen: (id: string) => void;
   vergeten: (id: string) => void;
   /** Een opdracht zonder bewaarde inhoud (P1) opnieuw invoeren, met dezelfde opdracht-ID. */
-  herinvoeren: (id: string, item: Item, melding?: string) => void;
+  herinvoeren: (id: string, item: Item, melding?: string) => Promise<boolean>;
   /** Onbevestigde opdrachten van dit account op dit toestel (alle huishoudens), voor de waarschuwing bij uitloggen (P2). */
   onbevestigdOpToestel: () => number;
   /** Eerst laten nakijken: opnieuw ophalen, zodat wat de server al heeft, bevestigd wordt. */
