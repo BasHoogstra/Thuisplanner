@@ -363,3 +363,22 @@ De herhaling zelf is niet gebouwd; die hoort bij TP-07 en TP-08.
   - "vanaf" valt weg uit de titel als het bij een herkende datum hoort.
   - "zo" en "ma" tellen alleen als dag als ze los staan: met een komma erachter, aan het eind, na "en", of vóór een tijd. In "op di, zo vroeg mogelijk" is "zo" dus geen zondag.
   - "om de week te vieren" is geen ritme, maar alleen als "te" er direct (of één woord verder) op volgt. Een "te" verderop in de zin ("… om oefeningen te doen") houdt "om de week" niet tegen.
+
+## 14. Aanvulling: herkende woorden lichten op tijdens het typen (19 december 2026, lokaal)
+Agenda 2.0, variant B (P1 punt 6 van het agenda-beslispakket van 13 december; geldt in A en B, de invoer is gelijk):
+
+- Terwijl je typt, krijgen de woorden die de kaart gebruikt een zachte achtergrond in het veld zelf: "**morgen**
+  **om 15:00** tandarts". De letters blijven gewoon; de titel licht niet op.
+- Alleen wat de kaart echt gebruikt, licht op. Een dag bij een boodschap (die kan nog niet), twee namen bij een taak en
+  een onderdeel dat je met **Niet herkennen** terugzette, lichten niet op. Kies je zelf een andere dag, tijd, persoon of
+  vakantie, dan licht dat stuk van de zin ook niet meer op.
+- Bij een vraag of een bijlage licht niets op.
+- Het is alleen beeld: schermlezers horen de kaart, zoals voorheen.
+- Wat de herkenning herkent, verandert niet. `lib/zin.ts` legt alleen vast bij welk onderdeel elk woord hoort
+  (`onderdeelPerWoord`), en alleen als de kaart dat onderdeel ook gebruikt. `lib/markering.ts` legt de zin daarmee in
+  stukken en leest hem niet opnieuw. Zo licht bij "morgen morgen bellen" het eerste "morgen" op (de dag) en niet het
+  tweede (de titel), en licht "9-10" in "9-10 hockey" op als tijd.
+- "Privé" licht alleen op bij een afspraak, en niet meer als je hem met één tik op gedeeld zet.
+- Een ritme dat nog niet kan (§13: "om de week", "elke werkdag") licht niet op: het item komt er één keer in. Bij meer
+  weekdagen ("elke dinsdag en donderdag") licht alleen op wat de kaart gebruikt: "elke dinsdag". Begint de reeks op een eigen
+  datum ("vanaf 10 november"), dan licht die op en de weekdagen niet.
