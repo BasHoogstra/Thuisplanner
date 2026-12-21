@@ -10,7 +10,7 @@ import type { Afspraak, Item, Taak } from '../src/lib/types';
 const EVA = 'm-eva', LOTTE = 'm-lotte', LYNN = 'm-lynn', V = '2026-10-20';   // dinsdag
 
 function opzet(opdracht: VensterOpdracht = { type: 'nieuw' }, items: Item[] = []) {
-  const toevoegen = vi.fn(async (..._a: unknown[]): Promise<string[]> => []), voegBoodschappenToe = vi.fn(async (..._a: unknown[]): Promise<string[]> => []), sluit = vi.fn();
+  const toevoegen = vi.fn(async (..._a: any[]): Promise<string[]> => []), voegBoodschappenToe = vi.fn(async (..._a: any[]): Promise<string[]> => []), sluit = vi.fn();
   const ctx = {
     staat: { scenario: 'gewoon', items, weggeklikt: new Set(), vorige: null, melding: null },
     huishouden: { naam: 'Familie De Boer', ik: EVA, leden: [
@@ -248,4 +248,35 @@ it('Codex op 505ea2b: na een deels geslaagde poging neemt "Formulier" alleen de 
   const [eerst] = o.voegBoodschappenToe.mock.calls[0] as [string[]];
   await o.user.click(knop(o, 'Formulier'));
   expect(o.d().getAllByRole('textbox')[0]).toHaveValue(eerst[1]);
+});
+
+it('"om de week": de kaart zegt vóór het bewaren dat het één keer wordt, en zo wordt het bewaard', async () => {
+  const o = opzet();
+  await typ(o, 'om de week op dinsdag om 19:00 voetbal');
+  expect(o.d().getByText('Voetbal')).toBeInTheDocument();
+  expect(o.d().getByText('Herhalen kan zo nog niet ("om de week"): dit komt er één keer in.')).toBeInTheDocument();
+  expect(o.d().getByLabelText('Wat wil je regelen?')).toHaveValue('om de week op dinsdag om 19:00 voetbal');
+  await o.user.click(knop(o, 'Toevoegen'));
+  const [items] = o.toevoegen.mock.calls[0];
+  expect(items[0]).toMatchObject({ soort: 'afspraak', titel: 'Voetbal', datum: '2026-10-27', start: '19:00' });
+  expect(items[0].herhaling).toBeUndefined();
+});
+
+it('"om de week" bij een taak: met Niet herkennen blijven de woorden in de titel', async () => {
+  const o = opzet();
+  await typ(o, 'om de week container aan de weg');
+  await aanpassen(o);
+  await o.user.click(knop(o, 'Herhalen: Kan zo nog niet'));
+  await o.user.click(knop(o, 'Niet herkennen'));
+  expect(o.d().getByText('Om de week container aan de weg', { selector: '.snel-kaart *' })).toBeInTheDocument();
+  expect(o.d().queryByText(/Herhalen kan zo nog niet/)).not.toBeInTheDocument();
+});
+
+it('"elke dinsdag en donderdag": wekelijks op dinsdag, met de melding over de andere dag', async () => {
+  const o = opzet();
+  await typ(o, 'elke dinsdag en donderdag om 17:00 training');
+  expect(o.d().getByText('Training')).toBeInTheDocument();
+  expect(o.d().getByText(/Herhalen op meer dagen kan nog niet/)).toBeInTheDocument();
+  await o.user.click(knop(o, 'Toevoegen'));
+  expect(o.toevoegen.mock.calls[0][0][0]).toMatchObject({ titel: 'Training', datum: '2026-10-27', herhaling: { freq: 'wekelijks' } });
 });

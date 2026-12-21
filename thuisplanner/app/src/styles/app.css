@@ -245,6 +245,15 @@ a.rij-knop { text-decoration: none; }   /* Meer → Feedback of hulp: een link d
   padding: 12px 16px; border-radius: 24px; border: 1.5px solid var(--lijn-sterk); background: var(--bg); color: var(--inkt);
   font: inherit; font-size: 17px; line-height: 1.4; }
 .snel-balk textarea:focus { outline: none; border-color: var(--accent); }
+/* Agenda 2.0, B: de herkende woorden lichten op. Onder het veld ligt een spiegel met precies dezelfde letters en
+   witruimte; alleen de achtergrond van de herkende stukken is te zien. Het veld zelf is doorzichtig en tekent de letters. */
+.snel-zin { flex: 1 1 0; min-width: 0; position: relative; display: flex; }
+.snel-balk .snel-zin textarea { width: 100%; background: transparent; position: relative; scrollbar-width: none; }
+.snel-balk .snel-zin textarea::-webkit-scrollbar { display: none; }
+.snel-spiegel { position: absolute; inset: 0; overflow: hidden; padding: 12px 16px; border-radius: 24px; border: 1.5px solid transparent; background: var(--bg);
+  color: transparent; font: inherit; font-size: 17px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: break-word; word-break: normal;
+  pointer-events: none; user-select: none; }
+.snel-spiegel mark { background: var(--accent-zacht); color: transparent; border-radius: 4px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 .snel-balk textarea::placeholder { color: var(--inkt-3); }
 /* De verzendknop is altijd de groene knop; zolang er niets toe te voegen is, alleen lichter (iOS dimt uitgeschakelde knoppen
    anders tot onzichtbaar grijs op grijs). */
@@ -257,12 +266,12 @@ a.rij-knop { text-decoration: none; }   /* Meer → Feedback of hulp: een link d
 .snel-formulier { flex: 0 0 auto; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 12px; display: grid; place-items: center;
   -webkit-appearance: none; appearance: none; background: none; color: var(--inkt-3); }
 @media (hover: hover) { .snel-formulier:hover { color: var(--accent); } }
-@media (max-width: 480px) { .snel-balk { gap: 5px; } .snel-balk textarea { padding-left: 13px; padding-right: 10px; } }
+@media (max-width: 480px) { .snel-balk { gap: 5px; } .snel-balk textarea, .snel-spiegel { padding-left: 13px; padding-right: 10px; } }
 @media (max-width: 389px) { .snel-knoptekst { display: none; } .snel-formulier { width: 40px; } }
 /* Smalle iPhones (SE): de placeholder past op één regel; tekst blijft 16 px, zodat iOS niet inzoomt. */
 @media (max-width: 359px) {
   .snel-balk { gap: 6px; }
-  .snel-balk textarea { padding: 12px 12px; font-size: 16px; }
+  .snel-balk textarea, .snel-spiegel { padding: 12px 12px; font-size: 16px; }
   .snel-formulier { width: 34px; }
 }
 /* De kaart boven de balk: titel, één regel betekenis in gewone taal, delen (afspraak), hooguit één toelichting,

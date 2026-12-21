@@ -206,3 +206,14 @@ test('een verjaardag in de +: een afspraak voor de hele dag, elk jaar (besluit 1
   await expect(venster(page)).toHaveCount(0);
   await expect(page.getByRole('status')).toContainText('Oma jarig');
 });
+
+test('"om de week" letter voor letter getypt: de app blijft staan en zegt vóór het bewaren dat het één keer wordt', async ({ page }) => {
+  await page.locator('.nav-plus').click();
+  await venster(page).getByLabel('Wat wil je regelen?').pressSequentially('om de week op dinsdag om 19:00 voetbal');
+  await expect(venster(page).locator('.snel-kaart')).toContainText('Voetbal');
+  await expect(venster(page).getByText('Herhalen kan zo nog niet ("om de week"): dit komt er één keer in.')).toBeVisible();
+  await geenHorizontaleScroll(page);
+  await verstuur(page).click();
+  await expect(venster(page)).toBeHidden();
+  await expect(page.getByRole('status')).toContainText('Voetbal staat in de agenda');
+});

@@ -14,6 +14,7 @@ import { isBoodschap, isTaak } from '../lib/vandaag';
 import { kiesbareVakanties, periode, vakantiesVoorBoodschap } from '../lib/vakantie';
 import type { Afspraak, Datum, Frequentie, LidId, Taak } from '../lib/types';
 import { begrijp, type Onderdeel } from '../lib/zin';
+import { markeer } from '../lib/markering';
 import { useZichtbaarScherm } from '../lib/scherm';
 import { IcAgenda, IcBijlage, IcBoodschappen, IcFormulier, IcPijl, IcSlot, IcVerstuur, IcVink } from './Iconen';
 import { useSpullen } from '../lib/spullen/opslag';
@@ -72,6 +73,7 @@ export function SnelInvoer({ standaard, sluit, allesInvullen, terugNaar }: {
   const [gekozenSpul, zetGekozenSpul] = useState<string | undefined>(undefined);
   const [bijlage, zetBijlage] = useState(false);
   const veld = useRef<HTMLTextAreaElement>(null);
+  const spiegel = useRef<HTMLDivElement>(null);
   const vel = useRef<HTMLDivElement>(null);
   useVensterGedrag(vel, sluit, terugNaar);
   const zichtbaar = useZichtbaarScherm();
@@ -85,14 +87,19 @@ export function SnelInvoer({ standaard, sluit, allesInvullen, terugNaar }: {
     if (!el) return;
     el.style.height = 'auto';
     el.style.height = `${el.scrollHeight + 2}px`;
+    if (spiegel.current) spiegel.current.scrollTop = el.scrollTop;
   }, [tekst]);
 
   const bekend = useMemo(() => staat.items.filter(isBoodschap).map(b => b.naam), [staat.items]);
   // F8: alleen lopende en komende vakanties zijn te kiezen (en te herkennen).
   const kiesbaar = useMemo(() => kiesbareVakanties(staat.vakanties ?? [], vandaag), [staat.vakanties, vandaag]);
   const vakanties = useMemo(() => kiesbaar.map(x => ({ id: x.id, naam: x.naam })), [kiesbaar]);
-  const v = useMemo(() => begrijp(tekst, { vandaag, leden: huishouden.leden, bekendeBoodschappen: bekend, standaard, vakanties },
-    { soort: keuze.soort, negeer }), [tekst, vandaag, huishouden.leden, bekend, standaard, vakanties, keuze.soort, negeer]);
+  const zinCtx = useMemo(() => ({ vandaag, leden: huishouden.leden, bekendeBoodschappen: bekend, standaard, vakanties }),
+    [vandaag, huishouden.leden, bekend, standaard, vakanties]);
+  const v = useMemo(() => begrijp(tekst, zinCtx, { soort: keuze.soort, negeer }), [tekst, zinCtx, keuze.soort, negeer]);
+  // Agenda 2.0, B: wat herkend is, licht op onder de getypte letters. Wat je zelf koos (een andere dag, tijd, persoon of
+  // vakantie), komt niet meer uit de zin: dat licht dan niet op.
+  const stukken = useMemo(() => markeer(tekst, v), [tekst, v]);
 
   // Wat er bewaard wordt: de zin, met daarboven wat de gebruiker koos.
   const soort = v.soort;
@@ -100,6 +107,10 @@ export function SnelInvoer({ standaard, sluit, allesInvullen, terugNaar }: {
   const start = keuze.start !== undefined ? keuze.start ?? undefined : v.start;
   const eind = keuze.start !== undefined ? undefined : v.eind;
   const wie = keuze.wie ?? v.wie;
+  const gekozen = new Set<Onderdeel>([
+    ...(keuze.datum !== undefined ? ['datum' as const] : []), ...(keuze.start !== undefined ? ['tijd' as const] : []),
+    ...(keuze.wie !== undefined ? ['wie' as const] : []), ...(keuze.vakantie !== undefined ? ['vakantie' as const] : []),
+    ...(keuze.prive !== undefined ? ['prive' as const] : [])]);
   const prive = soort === 'afspraak' && (keuze.prive ?? v.prive);
   // Vakantie: alleen bij een taak of boodschap; een eigen keuze wint van de zin. Bij twijfel (twee vakanties met
   // dezelfde naam) wordt niets vanzelf gekoppeld: eerst kiezen, of terugzetten in de titel.
@@ -319,6 +330,10 @@ export function SnelInvoer({ standaard, sluit, allesInvullen, terugNaar }: {
           {soort === 'afspraak' && v.herhaling && rij('herhaling', 'Herhalen', herhaalLabel, (
             <><p className="stil-tekst">{herhalingTekst(datum ?? vandaag, { freq: v.herhaling.freq, tot: v.herhaling.tot })}</p>{nietHerkennen('herhaling')}</>
           ))}
+          {/* Een ritme dat nog niet kan ("om de week"): de melding staat erboven; hier zijn de woorden terug te zetten in de titel. */}
+          {v.ritmeKanNiet && rij('herhaling', 'Herhalen', 'Kan zo nog niet', (
+            <><p className="stil-tekst">{`"${v.ritmeKanNiet}" komt niet in de titel. Met Niet herkennen blijven de woorden wel staan.`}</p>{nietHerkennen('herhaling')}</>
+          ))}
           {kanVakantie && kiesbaar.length > 0 && rij('vakantie', 'Vakantie', vakantie ? vakantie.naam : twijfel ? 'Kies welke' : 'Geen', (
             <>
               <div className="keuzes" role="group" aria-label="Vakantie">
@@ -380,10 +395,18 @@ export function SnelInvoer({ standaard, sluit, allesInvullen, terugNaar }: {
             </button>
           )}
           <label className="sr-only" htmlFor="snel-zin">Wat wil je regelen?</label>
-          <textarea ref={veld} id="snel-zin" rows={1} value={tekst} readOnly={bezig} onChange={e => { zetTekst(e.target.value); zetMislukt(false); }} onKeyDown={opToets}
-            onFocus={() => { zetAanpassen(false); zetPaneel(null); }}
-            autoComplete="off" maxLength={200} enterKeyHint="done"
-            placeholder={standaard?.soort === 'boodschap' ? 'Wat moet er gekocht worden?' : 'Wat moet er gebeuren?'} />
+          <div className="snel-zin">
+            {/* Alleen beeld: schermlezers horen de kaart. Een vraag ("waar is het paspoort?") of een bijlage licht niets op. */}
+            <div className="snel-spiegel" aria-hidden="true" ref={spiegel}>
+              {stukken.map((x, i) => x.onderdeel && !alsVraagKaart && !bijlage && !gekozen.has(x.onderdeel)
+                ? <mark key={i}>{x.tekst}</mark> : x.tekst)}{'\u200b'}
+            </div>
+            <textarea ref={veld} id="snel-zin" rows={1} value={tekst} readOnly={bezig} onChange={e => { zetTekst(e.target.value); zetMislukt(false); }} onKeyDown={opToets}
+              onFocus={() => { zetAanpassen(false); zetPaneel(null); }}
+              onScroll={e => { if (spiegel.current) spiegel.current.scrollTop = e.currentTarget.scrollTop; }}
+              autoComplete="off" maxLength={200} enterKeyHint="done"
+              placeholder={standaard?.soort === 'boodschap' ? 'Wat moet er gekocht worden?' : 'Wat moet er gebeuren?'} />
+          </div>
           <button type="submit" className="snel-verstuur" aria-label="Toevoegen" disabled={!kanToevoegen || bezig} onClick={toevoegen}>
             <IcVerstuur />
           </button>
