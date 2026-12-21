@@ -513,6 +513,16 @@ export function repoVersies() {
   return readdirSync(map).filter(f => /^\d{14}_[a-z0-9_]+\.sql$/.test(f)).sort().map(f => f.slice(0, 14));
 }
 
+/**
+ * De opties voor node-postgres met een wachtwoord uit het geheugen. Bewust geen connectionString: node-postgres laat de (lege)
+ * waarden daaruit voorgaan op `password`, en leest dan stil PGPASSWORD of heeft geen wachtwoord. TLS als hieronder.
+ */
+export function databaseOpties(url, password, naam) {
+  const u = new URL(url);
+  return { host: u.hostname, port: Number(u.port || 5432), user: decodeURIComponent(u.username), database: u.pathname.slice(1), password,
+    ssl: { rejectUnauthorized: true, ca: supabaseRoots() }, application_name: naam, keepAlive: true };
+}
+
 async function verbind() {
   const { KG_DB_URL: url, KG_REF: ref, PGPASSWORD: wachtwoord, KG_OMGEVING: omgeving = 'staging' } = process.env;
   const fouten = [...omgevingFouten(omgeving, ref), ...verbindingFouten(url, ref, wachtwoord)];
