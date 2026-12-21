@@ -39,7 +39,7 @@ export const MaandDoorlopend = memo(function MaandDoorlopend({ doel, modus, zich
   const breedte = useRef(paginaBreedte());
   useLayoutEffect(() => { bekeken.current = doel.maand; toonMaand(doel.maand); }, [doel]);
   // Een andere dichtheid maakt de maanden hoger of lager; dat gebeurt ook vanzelf als je een tablet draait.
-  useLayoutEffect(() => toonMaand(bekeken.current), [modus]);
+  useLayoutEffect(() => { toonMaand(bekeken.current); }, [modus]);
 
   // Eerdere maanden komen erboven: wat je zag, blijft op zijn plek.
   useLayoutEffect(() => {
