@@ -6,6 +6,8 @@ import { Account } from '../components/Account';
 import { VakantiesRij } from './Vakanties';
 import { SpullenRij } from './Spullen';
 import { PlannenRij } from './Plannen';
+import { NotitiesRij } from './Notities';
+import { notitiesAan } from '../lib/notitie';
 import { InstellingenRij } from './Instellingen';
 import type { Item, SyncVelden } from '../lib/types';
 import { feedbackAdres, feedbackLink } from '../lib/feedback';
@@ -35,6 +37,7 @@ export function Meer() {
 
       <VakantiesRij />
       <PlannenRij />
+      <NotitiesRij />
       <SpullenRij />
       <FeedbackRij />
 
@@ -130,6 +133,8 @@ function MeerLokaal() {
       <VakantiesRij />
       {/* Plannen (besluit 18) alleen met VITE_PLANNEN=aan; anders precies de Meer van daarvoor. */}
       {lokaal.plannen && <PlannenRij />}
+      {/* Notities (besluit 22) alleen met VITE_NOTITIES=aan. */}
+      {notitiesAan({ lokaal }) && <NotitiesRij />}
       <SpullenRij />
 
       {/* Besluit 20: alleen met VITE_VOORKEUREN=aan; anders precies de Meer van daarvoor. */}

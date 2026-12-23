@@ -12,6 +12,7 @@ import { TaakRij, Wie } from '../components/Rijen';
 import { IcLinks, IcPijl, IcPlan, IcPlus, IcPunten } from '../components/Iconen';
 import { OnderdeelVenster, PlanVenster } from '../components/PlanVensters';
 import { BlokKop, Voortgang } from './Vakanties';
+import { GekoppeldeNotities } from './Notities';
 import { NietOpgeslagen, useInvoerRij } from '../components/NietOpgeslagen';
 
 export function Plannen() {
@@ -265,6 +266,7 @@ function PlanPagina({ p }: { p: Plan }) {
 
       </>}
       {actief && filter === null && <button type="button" className="tekstknop plan-onderdeel-nieuw" onClick={() => zetNieuwOnderdeel(true)}><IcPlus width={16} height={16} /> Onderdeel toevoegen</button>}
+      {filter === null && <GekoppeldeNotities doel={{ soort: 'plan', id: p.id }} kop />}
       {p.afgerondOp && (
         <button type="button" className="tekstknop plan-heropen" onClick={() => app.planBijwerken({ ...p, afgerondOp: null }, `${p.titel} weer open`)}>Plan weer openen</button>
       )}

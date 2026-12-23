@@ -265,6 +265,13 @@ export const SCHEMA_PER_STAND = Object.freeze({
     Object.freeze({ schema: 'private', relaties: 14, functies: 147, policies: 0 }),
     Object.freeze({ schema: 'public', relaties: 21, functies: 55, policies: 46 }),
   ]),
+  // Plus Notities (besluit 22, migratie 20261213120000; nog niet online): public +4 relaties (notes, note_items,
+  // note_links, note_pins) en +12 policies; private +10 functies. Gemeten op een lege PostgreSQL 16 met de nabootsing en
+  // alle 30 migraties (13 december 2026); de stand 20261202120000 komt daar gelijk uit. Vóór een push nameten op een stack.
+  '20261213120000': Object.freeze([
+    Object.freeze({ schema: 'private', relaties: 14, functies: 157, policies: 0 }),
+    Object.freeze({ schema: 'public', relaties: 25, functies: 55, policies: 58 }),
+  ]),
 });
 
 // De opslag (Storage) per stand: tot en met migratie 27 niets; vanaf migratie 29 precies de privé-bucket "documenten" en
@@ -328,8 +335,13 @@ export const SPULLEN_TAKEN = Object.freeze([
   Object.freeze({ jobname: 'thuisplanner-documenten-opruimen', schedule: '7 4 * * *', command: 'select private.documenten_opruimen_ronde()' }),
 ]);
 /** De verwachte geplande taken voor een migratiegeschiedenis. */
+const NOTITIES_TAKEN = [
+  Object.freeze({ jobname: 'thuisplanner-notities-opruimen', schedule: '23 4 * * *', command: 'select private.notities_opruimen()' }),
+];
 export function verwachteTakenVoor(versies) {
-  return (versies ?? []).includes(SPULLEN_STAND) ? [...VERWACHTE_TAKEN, ...SPULLEN_TAKEN] : VERWACHTE_TAKEN;
+  const v = versies ?? [];
+  if (!v.includes(SPULLEN_STAND)) return VERWACHTE_TAKEN;
+  return [...VERWACHTE_TAKEN, ...SPULLEN_TAKEN, ...(v.includes('20261213120000') ? NOTITIES_TAKEN : [])];
 }
 
 /**

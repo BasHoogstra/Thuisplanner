@@ -52,11 +52,17 @@ const VELDEN_DOCKOPPELING = 'id,household_id,document_id,possession_id,version,c
 const VELDEN_PLAN = 'id,household_id,title,description,due_date,member_ids,closed_on,version,created_at,updated_at';
 const VELDEN_ONDERDEEL = 'id,household_id,plan_id,name,position,version,created_at,updated_at';
 const VELDEN_TAAK_PLAN = ',plan_id,plan_section_id,started_on';
+// Notities (besluit 22, migratie 20261213120000). Alleen met de optie notities: true. Gedeeld of privé: privérijen van
+// anderen geeft RLS niet terug. Niets van de inhoud gaat naar de toestelopslag.
+const VELDEN_NOTITIE = 'id,household_id,title,body,visibility,owner_member_id,version,created_at,updated_at,deleted_at';
+const VELDEN_REGEL = 'id,household_id,note_id,name,position,checked_at,checked_by_member_id,version,created_at,updated_at';
+const VELDEN_NOTITIEKOPPELING = 'id,household_id,note_id,target,trip_id,plan_id,version,created_at';
+const VELDEN_PIN = 'id,household_id,note_id,member_id,pinned,version';
 // De prullenbak: verwijderde spullen en documenten blijven 30 dagen zichtbaar om terug te zetten.
 const PRULLENBAK_MS = 30 * 86400000;
 // Tabellen waarvan een seintje met een al bekende versie niets hoeft te doen.
 const MET_VERSIE = new Set(['shopping_items', 'tasks', 'events', 'trips', 'trip_packing_items', 'trip_shopping_links', 'trip_packing_lists',
-  'possessions', 'documents', 'document_links', 'plans', 'plan_sections']);
+  'possessions', 'documents', 'document_links', 'plans', 'plan_sections', 'notes', 'note_items', 'note_links']);
 const VELDEN_LID = 'id,household_id,display_name,kind,role,status,color,has_account,sort,created_at';
 const VELDEN_AFSPRAAK = 'id,household_id,owner_member_id,visibility,start_date,start_time,end_date,end_time,recurrence_freq,' +
   'recurrence_until,series_id,original_date,version,is_busy,title,location,notes,preparation,participant_ids';
@@ -131,7 +137,7 @@ export function meldingVoor(fout) {
 const foutVan = r => (r?.error ? { ...r.error, status: r.status } : null);
 const leeg = () => ({ lid: null, leden: [], boodschappen: [], taken: [], afspraken: [], uitzonderingen: [],
   vakanties: [], pakitems: [], paklijsten: [], vakantieKoppelingen: [], spullen: [], documenten: [], documentKoppelingen: [],
-  plannen: [], planOnderdelen: [] });
+  plannen: [], planOnderdelen: [], notities: [], notitieRegels: [], notitieKoppelingen: [], notitiePins: [] });
 // Lijsten met toevoegingen als opdracht (zie OPDRACHTEN).
 const OPDRACHT_LIJSTEN = ['boodschappen', 'taken', 'afspraken', 'vakanties', 'pakitems', 'paklijsten'];
 
@@ -204,6 +210,9 @@ const SORTEER = {
   documentKoppelingen: volgorde('created_at', 'id'),
   plannen: volgorde('created_at', 'id'),
   planOnderdelen: volgorde('position', 'created_at', 'id'),
+  notities: volgorde('created_at', 'id'),
+  notitieRegels: volgorde('position', 'created_at', 'id'),
+  notitieKoppelingen: volgorde('created_at', 'id'),
 };
 
 // Opdrachten per account en huishouden in het geheugen van de pagina: ze overleven stop()/start() en een
@@ -289,10 +298,11 @@ const OPDRACHTEN = {
  *   zoekopdrachten precies die van vóór deze functie, ook op een database zonder de spullentabellen.
  * @param {boolean} [o.plannen]  ook Plannen ophalen (besluit 18, migratie 20261111120000): plannen, onderdelen en de
  *   planvelden van taken. Standaard uit: dan precies de zoekopdrachten van daarvoor, ook zonder die migratie.
+ * @param {boolean} [o.notities]  ook Notities ophalen (besluit 22, migratie 20261213120000). Standaard uit.
  */
 export function maakSync({ supabase, huishoudenId, opWijziging = () => {}, vangnetMs = 30000, debounceMs = 150,
   paginaGrootte = 1000, opslag = null, bewaarInhoud = false, geheugen = PAGINAGEHEUGEN, spoor = () => {},
-  vandaag = () => lokaleDatum(), spullen = false, plannen = false }) {
+  vandaag = () => lokaleDatum(), spullen = false, plannen = false, notities = false }) {
   let toestand = { status: STATUS.LADEN, melding: null, laatstOpgehaald: null, opslagDuurzaam: null, ...leeg() };
   let generatie = 0;         // elke start() en elke beëindiging begint een nieuwe generatie
   let levend = false;        // tussen start() en stop()/verlies van toegang
@@ -550,7 +560,21 @@ export function maakSync({ supabase, huishoudenId, opWijziging = () => {}, vangn
       ]);
       if (!geldig(g)) throw VERVALLEN;
     }
-    return { plannen: pn.sort(SORTEER.plannen), planOnderdelen: po.sort(SORTEER.planOnderdelen), spullen: sp.sort(SORTEER.spullen), documenten: dc.sort(SORTEER.documenten), documentKoppelingen: dk.sort(SORTEER.documentKoppelingen),
+    // 6. Notities (alleen met de optie): niet verwijderd of nog terug te zetten (30 dagen), met regels, koppelingen en de
+    //    eigen pins (RLS geeft die van anderen niet).
+    let nt = [], nr = [], nk = [], np = [];
+    if (notities) {
+      const grens = new Date(Date.now() - PRULLENBAK_MS).toISOString();
+      [nt, nr, nk, np] = await Promise.all([
+        allePaginas(() => supabase.from('notes').select(VELDEN_NOTITIE).eq('household_id', huishoudenId).or(`deleted_at.is.null,deleted_at.gt.${grens}`), g),
+        allePaginas(() => supabase.from('note_items').select(VELDEN_REGEL).eq('household_id', huishoudenId).is('deleted_at', null), g),
+        allePaginas(() => supabase.from('note_links').select(VELDEN_NOTITIEKOPPELING).eq('household_id', huishoudenId).is('deleted_at', null), g),
+        allePaginas(() => supabase.from('note_pins').select(VELDEN_PIN).eq('household_id', huishoudenId), g),
+      ]);
+      if (!geldig(g)) throw VERVALLEN;
+    }
+    return { notities: nt.sort(SORTEER.notities), notitieRegels: nr.sort(SORTEER.notitieRegels), notitieKoppelingen: nk.sort(SORTEER.notitieKoppelingen), notitiePins: np,
+      plannen: pn.sort(SORTEER.plannen), planOnderdelen: po.sort(SORTEER.planOnderdelen), spullen: sp.sort(SORTEER.spullen), documenten: dc.sort(SORTEER.documenten), documentKoppelingen: dk.sort(SORTEER.documentKoppelingen),
       lid: mijn, kanaalNaam: kn.data, boodschappen: b, taken: t, afspraken: a, leden: l.sort(SORTEER.leden), uitzonderingen: u,
       vakanties: v, pakitems: p, paklijsten: pl, vakantieKoppelingen: k.sort(SORTEER.vakantieKoppelingen), bevestigd: new Set([...cv, ...cp, ...cl].map(x => x.id)) };
   }
@@ -592,6 +616,9 @@ export function maakSync({ supabase, huishoudenId, opWijziging = () => {}, vangn
         for (const x of r.documentKoppelingen) bekend.set(`document_links:${x.id}`, x.version);
         for (const x of r.plannen) bekend.set(`plans:${x.id}`, x.version);
         for (const x of r.planOnderdelen) bekend.set(`plan_sections:${x.id}`, x.version);
+        for (const x of r.notities) bekend.set(`notes:${x.id}`, x.version);
+        for (const x of r.notitieRegels) bekend.set(`note_items:${x.id}`, x.version);
+        for (const x of r.notitieKoppelingen) bekend.set(`note_links:${x.id}`, x.version);
         const lijsten = samenvoegen({ boodschappen: r.boodschappen, taken: r.taken, afspraken: r.afspraken,
           vakanties: r.vakanties, pakitems: r.pakitems, paklijsten: r.paklijsten }, r.bevestigd);
         // Verbonden = gegevens actueel én het kanaal luistert. Kanaal nog niet open: bij de eerste ronde
@@ -599,7 +626,8 @@ export function maakSync({ supabase, huishoudenId, opWijziging = () => {}, vangn
         // Eigen wijzigingen die deze ronde mogelijk nog niet zag, gaan er weer overheen (zie lagen).
         zet({ ...metLagen({ lid: r.lid, leden: r.leden, uitzonderingen: r.uitzonderingen, vakantieKoppelingen: r.vakantieKoppelingen, ...lijsten,
               ...(spullen ? { spullen: r.spullen, documenten: r.documenten, documentKoppelingen: r.documentKoppelingen } : {}),
-              ...(plannen ? { plannen: r.plannen, planOnderdelen: r.planOnderdelen } : {}) }, start),
+              ...(plannen ? { plannen: r.plannen, planOnderdelen: r.planOnderdelen } : {}),
+              ...(notities ? { notities: r.notities, notitieRegels: r.notitieRegels, notitieKoppelingen: r.notitieKoppelingen, notitiePins: r.notitiePins } : {}) }, start),
               status: kanaalOpen() ? STATUS.VERBONDEN : (kanaal ? STATUS.OFFLINE : STATUS.LADEN),
               // De database is bij (de migratie staat er nu): de melding "wordt bijgewerkt" verdwijnt vanzelf.
               ...(toestand.melding?.soort === 'bijwerken' ? { melding: null } : {}),
@@ -1013,6 +1041,17 @@ export function maakSync({ supabase, huishoudenId, opWijziging = () => {}, vangn
     const nu = await supabase.from(tabel).select('id,version,deleted_at').eq('id', rij.id).eq('household_id', huishoudenId).maybeSingle();
     if (nu.error) return nu;
     return nu.data && !nu.data.deleted_at ? { data: [nu.data] } : { verwijderd: true };
+  };
+  // Meerdere notitieregels tegelijk. Na 23505: wat er al staat blijft zoals het is, wat ontbreekt komt er alsnog bij, en een
+  // intussen verwijderde regel komt er onder een nieuwe UUID bij (een verwijderde rij telt niet als geslaagd).
+  const voegRegelsToe = rijen => async () => {
+    const r = await supabase.from('note_items').insert(rijen).select('id,version');
+    if (r.error?.code !== '23505') return r;
+    const nu = await supabase.from('note_items').select('id,version,deleted_at').in('id', rijen.map(x => x.id)).eq('household_id', huishoudenId);
+    if (nu.error) return nu;
+    const per = new Map(nu.data.map(x => [x.id, x]));
+    const over = rijen.flatMap(x => (!per.has(x.id) ? [x] : per.get(x.id).deleted_at ? [{ ...x, id: uuidV4() }] : []));
+    return over.length ? supabase.from('note_items').insert(over).select('id,version') : { data: nu.data };
   };
   const deels = n => ({ soort: 'deels', tekst: n === 1
     ? '1 item bleef staan omdat iemand het intussen had aangepast.'
@@ -1456,6 +1495,91 @@ export function maakSync({ supabase, huishoudenId, opWijziging = () => {}, vangn
         optimistisch: t => ({ planOnderdelen: t.planOnderdelen.filter(x => x.id !== o.id),
           taken: t.taken.map(x => (x.plan_section_id === o.id ? { ...x, plan_section_id: null } : x)) }),
         terugdraaien: t => ({ planOnderdelen: terugZetten(t.planOnderdelen, o, 'planOnderdelen') }),
+      });
+    },
+    // ---- Notities (alleen met de optie notities; besluit 22, migratie 20261213120000) ----
+    // Toevoegen met een vaste UUID van de app (23505 = er al = gelukt): opnieuw proberen maakt niets dubbel. Er wordt niets
+    // op het toestel bewaard; bij een mislukte toevoeging houdt het scherm de invoer vast.
+    notitieToevoegen(id, velden) {
+      if (!notities) return Promise.resolve({ ok: false, melding: { soort: 'fout', tekst: MELDINGEN.fout } });
+      const rij = { id, household_id: huishoudenId, ...velden };
+      return schrijf(voegRijToe('notes', rij), {
+        optimistisch: t => ({ notities: [...t.notities.filter(x => x.id !== id), { visibility: 'household', body: null, ...rij, version: 0, wachtend: true }] }),
+        terugdraaien: t => ({ notities: t.notities.filter(x => !(x.id === id && x.wachtend)) }),
+      });
+    },
+    // Met versiecontrole: een ander die tegelijk de tekst wijzigde, geeft een conflict (niets wordt stil overschreven).
+    // data[0].version is de nieuwe versie, voor de volgende keer bewaren.
+    notitieBijwerken(n, velden, versie = n.version) {
+      return schrijf(() => bijwerkenMetVersie('notes', n.id, versie, velden, 'id,version'), {
+        optimistisch: t => ({ notities: vervang(t.notities, n.id, x => ({ ...x, ...velden, wachtend: true })) }),
+        terugdraaien: t => ({ notities: vervang(t.notities, n.id, x => ({ ...x, ...Object.fromEntries(Object.keys(velden).map(k => [k, n[k]])), wachtend: false })) }),
+      });
+    },
+    // Regels in één aanroep, met vaste UUID's. Bestaat er al een (23505: een eerdere poging kwam aan), zie voegRegelsToe.
+    regelsToevoegen(notitieId, regels) {
+      if (!notities || !regels.length) return Promise.resolve({ ok: false, melding: { soort: 'fout', tekst: MELDINGEN.fout } });
+      const rijen = regels.map(x => ({ id: x.id, household_id: huishoudenId, note_id: notitieId, name: x.name, position: x.position }));
+      const ids = new Set(rijen.map(x => x.id));
+      return schrijf(voegRegelsToe(rijen), {
+        optimistisch: t => ({ notitieRegels: [...t.notitieRegels.filter(x => !ids.has(x.id)),
+          ...rijen.map(x => ({ ...x, checked_at: null, checked_by_member_id: null, version: 0, wachtend: true }))].sort(SORTEER.notitieRegels) }),
+        terugdraaien: t => ({ notitieRegels: t.notitieRegels.filter(x => !(ids.has(x.id) && x.wachtend)) }),
+      });
+    },
+    // Afvinken zonder versiecontrole: twee telefoons die dezelfde regel aanvinken, botsen niet. De server zet wie en wanneer.
+    regelAfvinken(regel) {
+      const checked_at = regel.checked_at ? null : new Date().toISOString();
+      return schrijf(() => supabase.from('note_items').update({ checked_at }).eq('id', regel.id), {
+        optimistisch: t => ({ notitieRegels: vervang(t.notitieRegels, regel.id, x => ({ ...x, checked_at, wachtend: true })) }),
+        terugdraaien: t => ({ notitieRegels: vervang(t.notitieRegels, regel.id, x => ({ ...x, checked_at: regel.checked_at, wachtend: false })) }),
+      });
+    },
+    regelHernoemen(regel, name, versie = regel.version) {
+      return schrijf(() => bijwerkenMetVersie('note_items', regel.id, versie, { name }, 'id,version'), {
+        optimistisch: t => ({ notitieRegels: vervang(t.notitieRegels, regel.id, x => ({ ...x, name, wachtend: true })) }),
+        terugdraaien: t => ({ notitieRegels: vervang(t.notitieRegels, regel.id, x => ({ ...x, name: regel.name, wachtend: false })) }),
+      });
+    },
+    regelVerwijderen(regel) {
+      return schrijf(() => supabase.from('note_items').update({ deleted_at: new Date().toISOString() }).eq('id', regel.id), {
+        optimistisch: t => ({ notitieRegels: t.notitieRegels.filter(x => x.id !== regel.id) }),
+        terugdraaien: t => ({ notitieRegels: terugZetten(t.notitieRegels, regel, 'notitieRegels') }),
+      });
+    },
+    regelHerstellen(regel) {
+      return schrijf(() => supabase.from('note_items').update({ deleted_at: null }).eq('id', regel.id), {
+        optimistisch: t => ({ notitieRegels: terugZetten(t.notitieRegels, regel, 'notitieRegels') }),
+        terugdraaien: t => ({ notitieRegels: t.notitieRegels.filter(x => x.id !== regel.id) }),
+      });
+    },
+    // doel: { target: 'shopping' } | { target: 'trip', trip_id } | { target: 'plan', plan_id }. Al gekoppeld = gelukt.
+    notitieKoppelen(notitieId, doel, id) {
+      if (!notities) return Promise.resolve({ ok: false, melding: { soort: 'fout', tekst: MELDINGEN.fout } });
+      const rij = { id, household_id: huishoudenId, note_id: notitieId, ...doel };
+      return schrijf(dubbelIsGoed(() => supabase.from('note_links').insert(rij).select('id,version')), {
+        optimistisch: t => ({ notitieKoppelingen: [...t.notitieKoppelingen.filter(x => x.id !== id), { trip_id: null, plan_id: null, ...rij, version: 0, wachtend: true }] }),
+        terugdraaien: t => ({ notitieKoppelingen: t.notitieKoppelingen.filter(x => !(x.id === id && x.wachtend)) }),
+      });
+    },
+    notitieOntkoppelen(k) {
+      return schrijf(() => supabase.from('note_links').update({ deleted_at: new Date().toISOString() }).eq('id', k.id), {
+        optimistisch: t => ({ notitieKoppelingen: t.notitieKoppelingen.filter(x => x.id !== k.id) }),
+        terugdraaien: t => ({ notitieKoppelingen: terugZetten(t.notitieKoppelingen, k, 'notitieKoppelingen') }),
+      });
+    },
+    // Vastpinnen is persoonlijk: alleen de eigen rij. Eerst bijwerken; bestaat die nog niet, dan toevoegen met deze id.
+    notitiePinnen(notitieId, memberId, pinned, id) {
+      if (!notities) return Promise.resolve({ ok: false, melding: { soort: 'fout', tekst: MELDINGEN.fout } });
+      const zelfde = x => x.note_id === notitieId && x.member_id === memberId;
+      const oud = toestand.notitiePins.find(zelfde);
+      return schrijf(async () => {
+        const r = await supabase.from('note_pins').update({ pinned }).eq('note_id', notitieId).eq('member_id', memberId).select('id');
+        if (r.error || r.data.length) return r;
+        return dubbelIsGoed(() => supabase.from('note_pins').insert({ id, household_id: huishoudenId, note_id: notitieId, member_id: memberId, pinned }).select('id'))();
+      }, {
+        optimistisch: t => ({ notitiePins: [...t.notitiePins.filter(x => !zelfde(x)), { id: oud?.id ?? id, note_id: notitieId, member_id: memberId, pinned, version: oud?.version ?? 0 }] }),
+        terugdraaien: t => ({ notitiePins: [...t.notitiePins.filter(x => !zelfde(x)), ...(oud ? [oud] : [])] }),
       });
     },
     // Een niet-bevestigde toevoeging waarvan de inhoud niet op dit toestel staat (P1), opnieuw invoeren onder

@@ -15,7 +15,7 @@ function Huis() {
   const [items, zetItems] = useState<Boodschap[]>([MELK, KAAS]);
   const [open, zetOpen] = useState(true);
   const ctx = {
-    staat: { items, koppelingen: [], vakanties: [] }, vandaag: '2026-12-16', lokaal: null,
+    staat: { items, koppelingen: [], vakanties: [], notities: [], notitieRegels: [], notitieKoppelingen: [] }, vandaag: '2026-12-16', lokaal: null,
     wissel: (id: string) => zetItems(r => r.map(x => (x.id === id ? { ...x, afgevinkt: !x.afgevinkt } : x))),
     verwijder: (ids: string[]) => zetItems(r => r.filter(x => !ids.includes(x.id))),
     voegBoodschappenToe: vi.fn(async () => []), openItem: vi.fn(),
