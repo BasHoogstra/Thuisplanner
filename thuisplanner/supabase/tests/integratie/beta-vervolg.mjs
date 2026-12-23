@@ -14,7 +14,7 @@ import * as afronden from '../../staging/beta-afronden.mjs';
 import * as verhuizen from '../../staging/beta-verhuizen.mjs';
 import { maakUit, Stop } from '../../staging/beta-inrichten.mjs';
 import { leegFoutenVanProject, leesExport } from '../../staging/export.mjs';
-import { leesOmgevingen } from '../../staging/verbinding-controle.mjs';
+import { databaseOpties, leesOmgevingen } from '../../staging/verbinding-controle.mjs';
 
 const { API_URL, ANON_KEY, SERVICE_ROLE_KEY, DB_URL, DB_CONTAINER, WERKMAP, EIGEN_STACK } = process.env;
 if (EIGEN_STACK !== '1') throw new Error('alleen via beta-vervolg.sh (eigen stack)');
@@ -49,6 +49,7 @@ function maakCtx(o = {}) {
     verbind: async (url, ww) => {
       const staging = url.includes(`postgres.${STAGING}@`);
       assert.equal(ww, staging ? WWS : WW, 'het wachtwoord van het andere project');
+      assert.equal(new pg.Client(databaseOpties(url, ww, 'proef')).password, ww, 'node-postgres krijgt het wachtwoord, ook zonder PGPASSWORD');
       return verbind(staging ? kopieUrl : DB_URL);
     },
     haal: async (url, init = {}) => {

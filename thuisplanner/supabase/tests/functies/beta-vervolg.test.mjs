@@ -14,7 +14,7 @@ import { ALLE_GEHEIMEN, maakUit, Stop } from '../../staging/beta-inrichten.mjs';
 import * as verhuizen from '../../staging/beta-verhuizen.mjs';
 import { schrijfExport } from '../../staging/export.mjs';
 import { FUNCTIES } from '../../staging/functies.mjs';
-import { leesOmgevingen } from '../../staging/verbinding-controle.mjs';
+import { databaseOpties, leesOmgevingen } from '../../staging/verbinding-controle.mjs';
 
 const HIER = path.dirname(fileURLToPath(import.meta.url)), STAGINGMAP = path.join(HIER, '../../staging');
 const O = leesOmgevingen();
@@ -33,6 +33,14 @@ test('alleen de bèta: staging, Huisplan en elk ander kenmerk geweigerd vóór e
     await assert.rejects(herstel.uitvoeren(maakCtx(), { ref, token: TOKEN, wachtwoord: 'lang-genoeg', bevestiging: `herstel beta ${ref}` }), e => e instanceof Stop && !/verbinding zijn/.test(e.message));
     await assert.rejects(verhuizen.uitvoeren(maakCtx(), ver({ ref, bevestiging: `verhuis staging naar beta ${ref}` })), e => e instanceof Stop && !/verbinding zijn/.test(e.message));
   }
+});
+
+test('de databaseverbinding: het wachtwoord uit het geheugen, zonder connectionString die het overschrijft', () => {
+  const o = databaseOpties('postgresql://postgres.abc@aws-1-eu-central-1.pooler.supabase.com:5432/postgres', 'p@ss:w/ord', 'proef');
+  assert.ok(!('connectionString' in o), 'node-postgres laat een connectionString voorgaan op password');
+  assert.deepEqual([o.host, o.port, o.user, o.database, o.password], ['aws-1-eu-central-1.pooler.supabase.com', 5432, 'postgres.abc', 'postgres', 'p@ss:w/ord']);
+  assert.equal(o.ssl.rejectUnauthorized, true);
+  assert.ok(o.ssl.ca, 'alleen de Supabase-root');
 });
 
 test('zonder de precieze bevestiging gebeurt er niets', async () => {
