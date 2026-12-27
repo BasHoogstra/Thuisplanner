@@ -32,6 +32,8 @@ wordt hier niet gewijzigd of aangevuld.
   de beslissingen 1–20 zijn niet herschreven.
 - Op 13 december 2026 is besluit 22 toegevoegd (centrale notities), met één nieuwe gate. De beslissingen 1–21 zijn niet
   herschreven.
+- Op 27 december 2026 is besluit 20 aangevuld (uiterlijk). De oorspronkelijke tekst blijft staan; de aanvulling staat
+  erbij.
 - De roadmap staat in `docs/roadmap.md`. De beslissingen hieronder gelden voor iedere versie ervan.
 
 ## Harde randvoorwaarden (gates)
@@ -530,6 +532,10 @@ Deze punten moeten aantoonbaar zijn opgelost of geborgd vóór het genoemde mome
   - De voorwaarden blijven gelden: de gate van besluit 16 (pushproef, gate 9 "meldingen") en de gate "Persoonlijke
     instellingen", elk vóór de migratie op staging. Elke migratie, functie, geheim, Pages-variabele en uitrol vraagt
     een afzonderlijk akkoord.
+- **Aanvulling van 27 december 2026: uiterlijk.** Ieder account kiest zelf een kleur (Groen, Bordeaux of Blauw) en licht,
+  donker of "volgt je toestel". Groen en "volgt je toestel" blijven de standaard. De keuze verandert alleen de eigen
+  weergave, en geldt voorlopig per toestel. De kleuren van gezinsleden en van waarschuwingen veranderen niet mee. Meer
+  stijlen, andere indelingen en het verplaatsen van blokken vallen hier niet onder en vragen een eigen besluit.
 
 ### 21. Masterplan 2027: uitvoeringsplan (13 december 2026)
 

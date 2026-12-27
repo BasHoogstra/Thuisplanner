@@ -10,6 +10,7 @@ import type { Datum, Huishouden, Item, Lid, LidId, Tijd } from './types';
 import type { AgendaStijl } from './voorkeuren';
 import type { VoorkeurenToegang } from './voorkeuren-opslag';
 import type { MeldingenToegang } from './meldingen/opslag';
+import type { UiterlijkToegang } from './uiterlijk';
 import type { InstellingenPad } from '../screens/Instellingen';
 import type { MislukteInvoer } from './mislukte-invoer';
 
@@ -75,6 +76,8 @@ export interface AppContext extends Acties {
   agendaStijl?: AgendaStijl;
   /** Besluit 20: de persoonlijke voorkeuren van dit account. null: online zonder de migratie (VITE_VOORKEUREN uit). */
   voorkeuren: VoorkeurenToegang | null;
+  /** Uiterlijk: licht of donker en het palet, op dit toestel. null of leeg: er is geen keuze (VITE_UITERLIJK uit). */
+  uiterlijk?: UiterlijkToegang | null;
   /** Waar je bent in Persoonlijke instellingen ("" is het overzicht). */
   instellingenPad: InstellingenPad;
   openInstellingen: (pad: InstellingenPad) => void;

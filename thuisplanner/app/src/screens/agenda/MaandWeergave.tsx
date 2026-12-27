@@ -18,7 +18,7 @@ export function MaandWeergave() {
   const breed = useBreed();
   const dagen = maandRaster(agenda.datum);
   const [klaarOpen, zetKlaarOpen] = useState(false);
-  useEffect(() => zetKlaarOpen(false), [agenda.datum]);   // een andere dag begint weer ingeklapt (A7)
+  useEffect(() => { zetKlaarOpen(false); }, [agenda.datum]);   // een andere dag begint weer ingeklapt (A7)
   return (
     <div className="maand">
       <div className="maand-raster" role="table" aria-label="Maandkalender">

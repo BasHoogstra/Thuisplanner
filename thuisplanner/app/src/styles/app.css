@@ -1,4 +1,5 @@
 @import '../../../ontwerp/tokens.css';
+@import './uiterlijk.css';
 /* Ontwerp: rustig, koel-groen neutraal; één nadruk (de eerstvolgende afspraak), verder alleen lijsten. De kleuren en
    vormen staan in thuisplanner/ontwerp/tokens.css (gedeeld met de website). */
 :root { --nav-hoogte: 68px; }
@@ -1211,6 +1212,9 @@ body:has(.melding) .vandaag-zwevend { visibility: hidden; }
 .instelling-regel { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 13px 16px; cursor: pointer; }
 .instelling-regel input { flex: 0 0 auto; width: 22px; height: 22px; margin: 0; accent-color: var(--accent); }
 .instelling-regel input:disabled { cursor: default; }
+/* Uiterlijk: een staal met de achtergrond en de accentkleur van het palet. */
+.palet-staal { flex: 0 0 auto; width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--lijn-sterk); display: grid; place-items: center; }
+.palet-staal span { width: 18px; height: 18px; border-radius: 50%; }
 .instellingen-voet { margin: 10px 2px 0; font-size: 14px; }
 .instellingen-reden { margin: 10px 2px 0; }
 .segment.vier { grid-template-columns: repeat(4, 1fr); }

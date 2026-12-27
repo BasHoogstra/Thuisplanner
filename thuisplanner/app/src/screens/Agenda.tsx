@@ -32,7 +32,8 @@ export function Agenda() {
 
 /** Elke andere weergave begint bovenaan, langs welke knop je ook komt. Een andere dag binnen dezelfde weergave scrolt niet. */
 function NaarBoven({ bij }: { bij: string }) {
-  useLayoutEffect(() => window.scrollTo({ top: 0 }), [bij]);
+  // Accolades: window.scrollTo geeft in Chrome 159 een Promise terug, en een effect mag alleen een opruimfunctie teruggeven.
+  useLayoutEffect(() => { window.scrollTo({ top: 0 }); }, [bij]);
   return null;
 }
 

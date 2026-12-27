@@ -28,7 +28,7 @@ import { fileURLToPath } from 'node:url';
 import { herstelExport, leegFoutenVanProject, leesProefExport, onlineDoelControle, PROEF, schrijfExport } from './export.mjs';
 import { FUNCTIES, kenmerkFouten, lijstFouten } from './functies.mjs';
 import { leesRestanten, ruimRestantenOp, wisBestanden } from './scheiding.mjs';
-import { leesOmgevingen, repoVersies, supabaseRoots, verbindingFouten } from './verbinding-controle.mjs';
+import { databaseOpties, leesOmgevingen, repoVersies, verbindingFouten } from './verbinding-controle.mjs';
 
 const HIER = path.dirname(fileURLToPath(import.meta.url));
 export const PEPPER_NODIG = 10;
@@ -456,7 +456,7 @@ async function hoofd() {
     wacht: ms => new Promise(r => setTimeout(r, ms)),
     verbind: async (url, password) => {
       const { Client } = createRequire(path.join(HIER, '../tests/integratie/package.json'))('pg');
-      const c = new Client({ connectionString: url, password, ssl: { rejectUnauthorized: true, ca: supabaseRoots() }, application_name: 'thuisplanner-inrichten', keepAlive: true });
+      const c = new Client(databaseOpties(url, password, 'thuisplanner-inrichten'));
       c.on('error', () => { /* de volgende query meldt het */ });
       try { await c.connect(); } catch (e) { throw new Stop('verbinden met de database lukte niet (klopt het wachtwoord?): ' + schoon(e.message).slice(0, 160)); }
       return c;
