@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { act, renderHook } from '@testing-library/react';
 import {
-  herstelLaatsteUiterlijk, leesUiterlijk, PALETTEN, pasUiterlijkToe, UITERLIJK_STANDAARD, useUiterlijk, vergeetUiterlijk,
+  geldendeIndeling, geldendPalet, herstelLaatsteUiterlijk, INDELINGEN, leesUiterlijk, PALETTEN, paletKleuren, pasUiterlijkToe, STIJLEN,
+  UITERLIJK_STANDAARD, useUiterlijk, vergeetUiterlijk, type PaletKleur,
 } from '../src/lib/uiterlijk';
 
 const lees = (p: string) => readFileSync(path.resolve(__dirname, p), 'utf8').replace(/\r\n/g, '\n');
@@ -14,7 +15,7 @@ function blok(bron: string, selector: string): Record<string, string> {
   if (i < 0) throw new Error('Geen blok ' + selector);
   return Object.fromEntries([...bron.slice(i, bron.indexOf('}', i)).matchAll(/(--[a-z0-9-]+):\s*([^;]+);/g)].map(m => [m[1], m[2]]));
 }
-const eigen = PALETTEN.filter(p => p.id !== 'groen').map(p => p.id);
+const eigen = [...new Set<PaletKleur>([...PALETTEN.map(p => p.id), ...STIJLEN.map(s => s.palet)])].filter(p => p !== 'groen');
 const licht = (p: string) => blok(css, `:root[data-palet="${p}"]`);
 const donker = (p: string) => blok(css, `:root[data-palet="${p}"][data-theme="dark"]`);
 
@@ -60,10 +61,73 @@ describe('paletten', () => {
     expect(paren.map(([t, v]) => ({ t, v, c: contrast(k[t], k[v]) })).filter(x => x.c < 4.5)).toEqual([]);
   });
   it('de kleuren in de code (statusbalk, stalen) zijn die uit de CSS', () => {
-    for (const p of PALETTEN) {
+    for (const p of (['groen', ...eigen] as PaletKleur[]).map(id => ({ ...paletKleuren(id), id }))) {
       const l = p.id === 'groen' ? blok(tokens, ':root') : licht(p.id), d = p.id === 'groen' ? blok(tokens, ':root[data-theme="dark"]') : donker(p.id);
       expect([p.licht, p.accent, p.donker]).toEqual([l['--bg'], l['--accent'], d['--bg']]);
     }
+  });
+});
+
+// ---- Stijlen (fase 2) ----
+const stijlCss = lees('../src/styles/stijlen.css').replace(/\/\*[\s\S]*?\*\//g, '');
+const stijlen = STIJLEN.filter(s => s.id !== 'standaard');
+const alleKleuren = (p: PaletKleur, donkerAan: boolean) => ({
+  ...blok(tokens, donkerAan ? ':root[data-theme="dark"]' : ':root'), ...(p === 'groen' ? {} : donkerAan ? donker(p) : licht(p)),
+});
+const meng = (a: string, b: string, deel: number) => '#' + [1, 3, 5].map(i => Math.round(
+  parseInt(a.slice(i, i + 2), 16) * deel + parseInt(b.slice(i, i + 2), 16) * (1 - deel)).toString(16).padStart(2, '0')).join('');
+
+describe('stijlen', () => {
+  it('alleen variabelen op :root, geen regels voor componenten; elke stijl heeft dezelfde set', () => {
+    const selectors = [...stijlCss.matchAll(/([^{}]+)\{/g)].map(m => m[1].trim()).filter(s => !s.startsWith('@media'));
+    for (const s of selectors) expect(s).toMatch(/^:root\[data-stijl="[a-z]+"\](:not\(\[data-theme="light"\]\)|\[data-theme="dark"\])?$/);
+    expect([...stijlCss.matchAll(/^\s+([a-z-]+):/gm)].map(m => m[1]).filter(n => !n.startsWith('--'))).toEqual([]);
+    const vorm = /^--(lijst-|plus-|vink-)/;   // alleen waar een stijl afwijkt
+    const sets = stijlen.map(s => Object.keys(blok(stijlCss, `:root[data-stijl="${s.id}"]`)).filter(k => !vorm.test(k)).sort());
+    for (const s of sets) expect(s).toEqual(sets[0]);
+  });
+  it('de indelingen gebruiken alleen variabelen die bestaan', () => {
+    const app = lees('../src/styles/app.css'), indelingen = lees('../src/styles/indelingen.css');
+    const bekend = new Set([...(tokens + app + indelingen).matchAll(/(--[a-z0-9-]+)\s*:/g)].map(m => m[1]));
+    for (const bron of [indelingen, stijlCss]) {
+      expect([...bron.matchAll(/(--[a-z0-9-]+)\s*[:)]/g)].map(m => m[1]).filter(v => !bekend.has(v) && v !== '--kleur')).toEqual([]);
+    }
+  });
+  it.each(stijlen.flatMap(s => [[s.id, false], [s.id, true]] as const))('%s (donker: %s): nadruk en vlakken zijn leesbaar, in elke kleur', (id, donkerAan) => {
+    const basis = blok(stijlCss, `:root[data-stijl="${id}"]`);
+    const extra = donkerAan && stijlCss.includes(`"${id}"][data-theme="dark"]`) ? blok(stijlCss, `:root[data-stijl="${id}"][data-theme="dark"]`) : {};
+    if (donkerAan && Object.keys(extra).length) expect(blok(stijlCss, `:root[data-stijl="${id}"]:not([data-theme="light"])`)).toEqual(extra);
+    for (const p of ['groen', ...eigen] as PaletKleur[]) {
+      const k: Record<string, string> = { ...alleKleuren(p, donkerAan), ...basis, ...extra };
+      const w = (v: string) => { const m = /^var\((.+)\)$/.exec(k[v]); return m ? k[m[1]] : k[v]; };
+      const paren = [['--hero-inkt', '--hero-vlak'], ['--hero-zacht', '--hero-vlak'], ['--hero-accent', '--hero-vlak'], ...['a', 'b', 'c', 'd'].map(t => [`--tegel-${t}-inkt`, `--tegel-${t}`])];
+      expect(paren.map(([t, v]) => ({ p, t, c: contrast(w(t), w(v)) })).filter(x => x.c < 4.5)).toEqual([]);
+    }
+  });
+  it.each([false, true])('de kaarten per gezinslid zijn leesbaar in elke kleur (donker: %s)', donkerAan => {
+    for (const p of ['groen', ...eigen] as PaletKleur[]) {
+      const k = alleKleuren(p, donkerAan);
+      for (const lid of ['--lid-1', '--lid-2', '--lid-3', '--lid-4', '--accent']) {
+        const vlak = meng(k[lid], k['--vlak'], 0.18);
+        expect({ p, lid, leesbaar: contrast(k['--inkt'], vlak) >= 4.5 }).toEqual({ p, lid, leesbaar: true });
+      }
+    }
+  });
+  it('stijl, indeling en kleur zijn los te kiezen; zonder eigen keuze volgen ze de stijl', () => {
+    const u = { ...UITERLIJK_STANDAARD, stijl: 'samen' as const };
+    expect([geldendPalet(u), geldendeIndeling(u)]).toEqual(['bordeaux', 'gezinshub']);
+    expect(geldendeIndeling({ ...u, indeling: 'tegels' })).toBe('tegels');
+    expect(geldendeIndeling({ ...u, stijl: 'flow', indeling: 'tegels' })).toBe('tegels');
+    expect(geldendPalet({ ...u, palet: 'groen' })).toBe('groen');
+    expect(new Set(STIJLEN.map(s => s.indeling))).toEqual(new Set(INDELINGEN.map(i => i.id)));
+  });
+  it('wie al iets had gekozen, ziet na de update precies hetzelfde', () => {
+    const oud = (o: object) => { const u = leesUiterlijk(o); return [u.modus, geldendPalet(u), u.stijl, geldendeIndeling(u)]; };
+    expect(oud({ modus: 'donker', palet: 'blauw' })).toEqual(['donker', 'blauw', 'standaard', 'lijst']);
+    expect(oud({ modus: 'licht', palet: 'groen' })).toEqual(['licht', 'groen', 'standaard', 'lijst']);
+    expect(oud({})).toEqual(['toestel', 'groen', 'standaard', 'lijst']);
+    // Na de update is Groen een echte keuze, ook in een andere stijl.
+    expect(geldendPalet(leesUiterlijk({ palet: 'groen', stijl: 'samen' }))).toBe('groen');
   });
 });
 
@@ -71,10 +135,10 @@ describe('toepassen en bewaren', () => {
   it('de standaard zet niets op de pagina; een keuze ook de statusbalk', () => {
     expect(html()).toEqual([null, null]);
     expect(balk()).toEqual(['#f2f4f1', '#121614']);
-    pasUiterlijkToe({ modus: 'toestel', palet: 'bordeaux' });
+    pasUiterlijkToe({ ...UITERLIJK_STANDAARD, palet: 'bordeaux' });
     expect(html()).toEqual([null, 'bordeaux']);
     expect(balk()).toEqual(['#faf4e9', '#2a1923']);
-    pasUiterlijkToe({ modus: 'donker', palet: 'blauw' });
+    pasUiterlijkToe({ ...UITERLIJK_STANDAARD, modus: 'donker', palet: 'blauw' });
     expect(html()).toEqual(['dark', 'blauw']);
     expect(balk()).toEqual(['#142348', '#142348']);
   });
@@ -92,7 +156,7 @@ describe('toepassen en bewaren', () => {
     expect(html()).toEqual([null, null]);
     act(() => result.current!.zet({ palet: 'bordeaux', modus: 'donker' }));
     rerender({ a: 'bas' });
-    expect(result.current!.uiterlijk).toEqual({ modus: 'toestel', palet: 'blauw' });
+    expect(result.current!.uiterlijk).toEqual({ ...UITERLIJK_STANDAARD, palet: 'blauw' });
     expect(html()).toEqual([null, 'blauw']);
   });
   it('opnieuw openen: de laatste keuze staat er vóór het inloggen; uitloggen wist alles', () => {
