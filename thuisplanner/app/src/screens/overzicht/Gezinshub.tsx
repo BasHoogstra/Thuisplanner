@@ -46,7 +46,7 @@ const opsomming = (n: string[]) => (n.length < 2 ? n.join('') : `${n.slice(0, -1
 function LidKaart({ l: { lid, afspraken, taken }, o }: { l: LidVandaag } & IndelingProps) {
   const { app } = o;
   const naam = lid?.naam ?? 'Samen';
-  const meer = Math.max(0, afspraken.length - PER_KAART) + Math.max(0, taken.length - PER_KAART);
+  const meerAfspraken = afspraken.length - PER_KAART, meerTaken = taken.length - PER_KAART;
   return (
     <section className="lid-kaart" aria-label={naam} style={{ '--kleur': lid?.kleur ?? 'var(--accent)' } as CSSProperties}>
       <h3><span className="lid-letter" aria-hidden="true">{lid ? naam.charAt(0) : '♡'}</span>{naam}</h3>
@@ -70,7 +70,17 @@ function LidKaart({ l: { lid, afspraken, taken }, o }: { l: LidVandaag } & Indel
           </li>
         ))}
       </ul>
-      {meer > 0 && <button type="button" className="link lid-meer" onClick={() => o.naarAgenda({ weergave: 'dag', datum: o.vandaag })}>Nog {meer}</button>}
+      {/* Twee knoppen: een taak die te laat is, staat niet op de dag van vandaag in de Agenda, wel in de takenlijst. */}
+      {meerAfspraken > 0 && (
+        <button type="button" className="link lid-meer" onClick={() => o.naarAgenda({ weergave: 'dag', datum: o.vandaag })}>
+          Nog {meerAfspraken} {meerAfspraken === 1 ? 'afspraak' : 'afspraken'}
+        </button>
+      )}
+      {meerTaken > 0 && (
+        <button type="button" className="link lid-meer" onClick={() => o.naarAgenda({ weergave: 'taken' })}>
+          Nog {meerTaken} {meerTaken === 1 ? 'taak' : 'taken'}
+        </button>
+      )}
     </section>
   );
 }

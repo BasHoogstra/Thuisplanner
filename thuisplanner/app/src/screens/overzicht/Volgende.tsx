@@ -39,6 +39,9 @@ export function Volgende({ o }: IndelingProps) {
               <Afspraken o={o} lijst={overig} metDag={!o.nadruk} />
             </Uitklap>
           )}
+          <button type="button" className="link blok-link focus-link" onClick={() => o.naarAgenda({ weergave: o.agendaWeergave, datum: vandaag })}>
+            Hele agenda <IcPijl />
+          </button>
         </section>
       )}
       {toon.taken && (taak || o.klaar.length > 0) && (
@@ -67,6 +70,7 @@ export function Volgende({ o }: IndelingProps) {
             </Uitklap>
           )}
           <Afgerond o={o} />
+          <button type="button" className="link blok-link focus-link" onClick={() => o.naarAgenda({ weergave: 'taken' })}>Alle taken <IcPijl /></button>
         </section>
       )}
       <Doorkijk o={o} />

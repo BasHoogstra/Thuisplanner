@@ -145,6 +145,7 @@
 .eerst-groot .eerst-sub { order: 3; font-size: 15px; }
 .eerst-groot .eerst-pijl { position: absolute; right: 18px; top: 22px; }
 .focus-uitklap { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 48px; padding: 0 4px; border: 0; background: none; color: var(--inkt); text-align: left; font-weight: 600; }
+.focus-link { display: flex; }
 .focus-leeg { margin: 14px 0 0; font-size: 20px; font-weight: 650; }
 .focus-taak { margin-top: 14px; padding: 18px 18px 8px; border-radius: var(--radius); background: var(--vlak); box-shadow: var(--schaduw); }
 .focus-label { margin: 0; font-size: 14px; font-weight: 650; color: var(--inkt-2); }
