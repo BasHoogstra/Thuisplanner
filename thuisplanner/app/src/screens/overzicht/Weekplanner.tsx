@@ -107,7 +107,7 @@ export function Weekplanner({ o }: IndelingProps) {
           );
         })}
       </ol>
-      {toon.taken && <div className="taken-onder"><TakenRest o={o} rest={{ ...o.restNaVandaag, week: 0 }} /><Afgerond o={o} /></div>}
+      {toon.taken && <div className="taken-onder"><TakenRest o={o} rest={o.restBuiten(dagen.map(d => d.datum))} weekWoord="komende 7 dagen" altijd /><Afgerond o={o} /></div>}
       <Doorkijk o={o} />
       <Verder o={o} />
     </>

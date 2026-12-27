@@ -4,7 +4,7 @@ import { maandagVan, plusDagen } from './datum';
 import { taakMensen } from './mensen';
 import { isBezetVanAnder } from './rechten';
 import type { Afspraak, Datum, Item, Lid, LidId, Taak, Tijd } from './types';
-import { afsprakenOp, isVoorbij, takenVandaag } from './vandaag';
+import { afsprakenOp, isTaak, isVoorbij, takenOverzicht, takenVandaag, type GroepOpties, type TaakGroep } from './vandaag';
 
 export interface LidVandaag {
   /** null: voor het hele gezin, of een taak van niemand in het bijzonder. */
@@ -42,4 +42,13 @@ export interface WeekDag { datum: Datum; afspraken: Afspraak[] }
 export function weekVan(items: Item[], vandaag: Datum, verschuiving = 0): WeekDag[] {
   const maandag = plusDagen(maandagVan(vandaag), 7 * verschuiving);
   return Array.from({ length: 7 }, (_, n) => plusDagen(maandag, n)).map(datum => ({ datum, afspraken: afsprakenOp(items, datum) }));
+}
+
+/**
+ * De open taken die níet op een van de getoonde dagen staan, per groep. "Deze week" in taakGroep is de komende zeven dagen,
+ * dus op zaterdag hoort de taak van maandag hier wel bij. Staat vandaag in beeld, dan staat daar ook wat te laat is.
+ */
+export function takenBuiten(items: Item[], vandaag: Datum, getoond: readonly Datum[], opties: Omit<GroepOpties, 'dagen'> = {}): Record<TaakGroep, number> {
+  const inBeeld = (t: Taak) => t.datum !== null && (getoond.includes(t.datum) || (t.datum < vandaag && getoond.includes(vandaag)));
+  return takenOverzicht(items.filter(i => !isTaak(i) || !inBeeld(i)), vandaag, 0, opties).rest;
 }

@@ -34,7 +34,7 @@ export function Gezinshub({ o }: IndelingProps) {
             : vrij.length > 0 && <p className="gezin-vrij">Verder niets vandaag voor {opsomming(vrij)}</p>}
         </section>
       )}
-      {toon.taken && <div className="taken-onder"><Voortgang o={o} /><TakenRest o={o} rest={o.restNaVandaag} /><Afgerond o={o} /></div>}
+      {toon.taken && <div className="taken-onder"><Voortgang o={o} /><TakenRest o={o} rest={o.restNaVandaag} altijd /><Afgerond o={o} /></div>}
       <Doorkijk o={o} />
       <Verder o={o} />
     </>

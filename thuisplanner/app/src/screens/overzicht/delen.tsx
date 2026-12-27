@@ -110,16 +110,18 @@ const GROEP_WOORD: Record<TaakGroep, string> = {
   'te-laat': 'te laat', vandaag: 'vandaag', week: 'deze week', 'zonder-datum': 'zonder datum', later: 'later',
 };
 /** "Nog 2 deze week, 1 zonder datum · alle taken". */
-export function TakenRest({ o, rest }: IndelingProps & { rest: Record<TaakGroep, number> }) {
+export function TakenRest({ o, rest, weekWoord = GROEP_WOORD.week, altijd }: IndelingProps & { rest: Record<TaakGroep, number>; weekWoord?: string;
+  /** Ook als er niets over is: een link naar de volledige lijst (voor een indeling zonder die link in de kop). */ altijd?: boolean }) {
   const delen = (Object.entries(rest) as [TaakGroep, number][]).filter(([, n]) => n > 0);
-  if (!delen.length) return null;
+  if (!delen.length && !altijd) return null;
+  if (!delen.length) return <button type="button" className="link uitklap-regel" onClick={() => o.naarAgenda({ weergave: 'taken' })}><span className="regel-link">Alle taken</span></button>;
   return (
     <button type="button" className="link uitklap-regel" onClick={() => o.naarAgenda({ weergave: 'taken' })}>
       <span>
         Nog{' '}
         {delen.map(([groep, n], i) => (
           <span key={groep} className={groep === 'te-laat' ? 'te-laat' : undefined}>
-            {i > 0 && ', '}{n} {GROEP_WOORD[groep]}
+            {i > 0 && ', '}{n} {groep === 'week' ? weekWoord : GROEP_WOORD[groep]}
           </span>
         ))}
         {' · '}<span className="regel-link">alle taken</span>

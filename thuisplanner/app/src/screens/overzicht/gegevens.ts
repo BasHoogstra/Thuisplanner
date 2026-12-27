@@ -2,7 +2,7 @@
 // staat; welke afspraken en taken meetellen, "Bezet", en welke onderdelen iemand verborgen heeft, wordt hier één keer bepaald.
 import { useApp, type AgendaStand } from '../../lib/context';
 import { begroeting, korteDag, plusDagen } from '../../lib/datum';
-import { bijzondereDagen } from '../../lib/overzicht';
+import { bijzondereDagen, takenBuiten } from '../../lib/overzicht';
 import { TAAKWEERGAVE_STANDAARD, vakantieVoorVandaag } from '../../lib/vakantie';
 import {
   achterstand, afgerondVandaag, afsprakenOp, isVoorbij, komendeAfspraken, meedenker, openBoodschappen, samenvatting,
@@ -52,7 +52,9 @@ export function useOverzicht() {
     taken,
     overzicht: takenOverzicht(items, vandaag, TAKEN_MAX, opties),
     /** Wat er na vandaag nog open staat, per groep (voor indelingen die alles van vandaag al tonen). */
-    restNaVandaag: { ...takenOverzicht(items, vandaag, 0, opties).rest, 'te-laat': 0, vandaag: 0 },
+    restNaVandaag: takenBuiten(items, vandaag, [vandaag], opties),
+    /** Hetzelfde voor een reeks getoonde dagen (Weekplanner). */
+    restBuiten: (dagen: Datum[]) => takenBuiten(items, vandaag, dagen, opties),
     klaar: afgerondVandaag(items, vandaag),
     boodschappen: openBoodschappen(items),
     signaal: meedenker(items, vandaag, staat.weggeklikt, huishouden.ik),

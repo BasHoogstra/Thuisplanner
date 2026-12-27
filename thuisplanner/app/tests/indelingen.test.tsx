@@ -2,7 +2,7 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App } from '../src/App';
-import { bijzondereDagen, vandaagPerLid, weekVan } from '../src/lib/overzicht';
+import { bijzondereDagen, takenBuiten, vandaagPerLid, weekVan } from '../src/lib/overzicht';
 import type { Afspraak, Item, Lid, Taak } from '../src/lib/types';
 
 const V = '2026-10-10';   // een zaterdag
@@ -27,6 +27,13 @@ describe('rekenregels', () => {
       afspraak('geheim', { titel: undefined, eigenaar: 'tom', zichtbaarheid: 'prive', herhaling: { freq: 'jaarlijks' } }),
     ];
     expect(bijzondereDagen(items, V, 'eva').map(a => a.titel)).toEqual(['Oma jarig', 'Trouwdag']);
+  });
+  it('de telregel telt elke open taak die niet in beeld staat, ook die van maandag op een zaterdag', () => {
+    const items: Item[] = [taak('laat', { datum: '2026-10-08' }), taak('nu'), taak('zondag', { datum: '2026-10-11' }), taak('maandag', { datum: '2026-10-12' }), taak('ooit', { datum: null }), taak('ver', { datum: '2026-11-20' })];
+    const week = (n: number) => takenBuiten(items, V, weekVan(items, V, n).map(d => d.datum));
+    expect(week(0)).toEqual({ 'te-laat': 0, vandaag: 0, week: 1, 'zonder-datum': 1, later: 1 });
+    // Bladeren naar volgende week: dan staan te laat, vandaag en zondag niet meer in beeld.
+    expect(week(1)).toEqual({ 'te-laat': 1, vandaag: 1, week: 1, 'zonder-datum': 1, later: 1 });
   });
   it('de week loopt van maandag tot en met zondag, ook als je bladert', () => {
     const grenzen = (n: number) => { const w = weekVan([], V, n); return [w[0].datum, w[6].datum]; };
@@ -110,6 +117,13 @@ describe('in de app', () => {
       await user.type(screen.getByLabelText('Wat wil je regelen?'), `${naam} vandaag{Enter}`);
     }
     await user.click(main().getByRole('button', { name: 'Nog 1 taak' }));
+    expect(main().getByRole('checkbox', { name: 'Toestemmingsformulier schoolreis' })).toBeInTheDocument();
+  });
+
+  it.each(['Gezinshub', 'Weekplanner'])('%s: altijd een link naar alle taken', async naam => {
+    const user = start();
+    await kies(user, 'Indeling van je Overzicht', naam);
+    await user.click(main().getByRole('button', { name: /^Nog .*alle taken$/ }));
     expect(main().getByRole('checkbox', { name: 'Toestemmingsformulier schoolreis' })).toBeInTheDocument();
   });
 
