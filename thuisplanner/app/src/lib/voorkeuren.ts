@@ -10,6 +10,8 @@ import type { AgendaWeergave } from './context';
 export type Startscherm = 'vandaag' | 'agenda' | 'taken' | 'boodschappen';
 /** Wiens agenda bij openen: als woord, niet als lid-id, zodat het in elk huishouden van het account werkt. */
 export type AgendaWie = 'iedereen' | 'ik';
+/** Agenda 2.0: de indeling van de Agenda. b (standaard): weeklijst; a: doorlopende maand en een dag met uren. */
+export type AgendaStijl = 'a' | 'b';
 /** De vier onderdelen van het Overzicht (besluit 19). "verder": de vakantie en de suggestie. */
 export type OverzichtDeel = 'afspraken' | 'taken' | 'boodschappen' | 'verder';
 
@@ -18,6 +20,7 @@ export interface Voorkeuren {
   overzicht: Record<OverzichtDeel, boolean>;
   agendaWeergave: AgendaWeergave;
   agendaWie: AgendaWie;
+  agendaStijl: AgendaStijl;
   /** Pushmeldingen (ontwerp pushmeldingen §3.3): de platte sleutels `meldingen.*`, elk met zijn standaard. */
   meldingen: Meldingvoorkeuren;
 }
@@ -50,6 +53,7 @@ export const SLEUTELS = {
   'overzicht.verder': [true, false],
   'agenda.weergave': ['dag', 'week', 'maand', 'taken'],
   'agenda.wie': ['iedereen', 'ik'],
+  'agenda.stijl': ['b', 'a'],   // migratie 20261215120000_agenda_stijl.sql
   'meldingen.aan': [true, false],
   'meldingen.afspraken': [true, false],
   'meldingen.afspraken.vooraf': [0, 5, 10, 15, 30, 60, 120, 1440],
@@ -107,6 +111,7 @@ export const STANDAARD: Voorkeuren = Object.freeze({
   overzicht: Object.freeze({ afspraken: true, taken: true, boodschappen: true, verder: true }),
   agendaWeergave: 'week',
   agendaWie: 'iedereen',
+  agendaStijl: 'b',
   meldingen: MELDINGEN_STANDAARD,
 }) as Voorkeuren;
 
@@ -141,6 +146,7 @@ export function uitOpslag(ruw: unknown): Voorkeuren {
     },
     agendaWeergave: lees('agenda.weergave', STANDAARD.agendaWeergave),
     agendaWie: lees('agenda.wie', STANDAARD.agendaWie),
+    agendaStijl: lees('agenda.stijl', STANDAARD.agendaStijl),
     meldingen: Object.fromEntries(MELDING_SLEUTELS.map(k => [k, lees(k, MELDINGEN_STANDAARD[k])])) as Meldingvoorkeuren,
   };
   // Vangnet: het Overzicht is nooit leeg (ook niet als twee toestellen tegelijk het laatste onderdeel uitzetten).
@@ -166,6 +172,7 @@ function weergaveNaarOpslag(v: Voorkeuren) {
     'overzicht.verder': v.overzicht.verder,
     'agenda.weergave': v.agendaWeergave,
     'agenda.wie': v.agendaWie,
+    'agenda.stijl': v.agendaStijl,
   };
 }
 

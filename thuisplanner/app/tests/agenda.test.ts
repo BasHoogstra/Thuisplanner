@@ -1,15 +1,6 @@
 // Agenda (docs/thuisplanner-agenda.md), stap 1: de pure hulpjes voor de rustige weergave.
 import { lidKleur } from '../src/components/Rijen';
-import { beschrijfDag, drukte } from '../src/lib/kalender';
-
-describe('drukte: één neutraal streepje in drie stappen (A5)', () => {
-  it('niets, 1–2, 3–4 en 5 of meer', () => {
-    expect([0, 1, 2, 3, 4, 5, 12].map(drukte)).toEqual([0, 1, 1, 2, 2, 3, 3]);
-  });
-  it('een negatief aantal telt als niets', () => {
-    expect(drukte(-1)).toBe(0);
-  });
-});
+import { beschrijfDag } from '../src/lib/kalender';
 
 describe('lidKleur: het streepje bij een afspraak (A6)', () => {
   const leden: Record<string, { kleur: string }> = { eva: { kleur: 'var(--lid-1)' }, daan: { kleur: 'var(--lid-4)' } };

@@ -14,7 +14,7 @@ const afspraak = (a: Partial<Afspraak>): Afspraak => ({
 });
 
 function opzet(opdracht: VensterOpdracht, items: Item[] = []) {
-  const toevoegen = vi.fn(), bijwerken = vi.fn();
+  const toevoegen = vi.fn(async (..._a: unknown[]) => []), bijwerken = vi.fn();
   const ctx = {
     staat: { scenario: 'gewoon', items, weggeklikt: new Set(), vorige: null, melding: null },
     huishouden: { naam: 'Familie De Boer', ik: EVA, leden: [

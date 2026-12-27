@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { kiesWeergave } from './hulp-agenda';
 
 // P7c (docs/thuisplanner-vakantietaken-zichtbaarheid.md §6.4) in de demo, op 360 px, 390 px en desktop (de projecten), plus
 // 320 px: wanneer een voorbereiding zonder datum in de Agenda en op het Overzicht staat. Vaste demo-klok: woensdag 21 oktober
@@ -18,7 +19,7 @@ async function naarVakantie(p: Page, naam: string) {
 /** Agenda → Taken, met "Zonder datum" uitgeklapt. Geeft de sectie Zonder datum (of de hele weergave als die er niet is). */
 async function agendaTaken(p: Page): Promise<Locator> {
   await p.getByRole('navigation', { name: 'Hoofdnavigatie' }).getByRole('link', { name: 'Agenda' }).click();
-  await p.getByRole('tab', { name: 'Taken', exact: true }).click();
+  await kiesWeergave(p, 'Taken');
   const kop = p.locator('.taken-weergave').getByRole('button', { name: /^Zonder datum/ });
   if (await kop.count() && (await kop.getAttribute('aria-expanded')) !== 'true') await kop.click();
   return p.locator('.taken-weergave');

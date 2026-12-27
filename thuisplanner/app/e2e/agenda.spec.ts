@@ -1,12 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
-import { kiesFilter } from './hulp-agenda';
+import { kiesFilter, kiesWeergave, weergaveIs, filterIs } from './hulp-agenda';
 
 // Agenda, stap 1 (docs/thuisplanner-agenda.md): visuele rust. Geen woordbreuk (A12), de lidkleur in een streepje of
 // rondje in plaats van een extra stip (A6), een rustige maand zonder legenda (A5) en informatieve tekst met genoeg
 // contrast. Vaste demo-klok: zaterdag 10 oktober 2026, 11:20.
 const START = './?nu=2026-10-10T11:20';
 const isDesktop = (p: Page) => (p.viewportSize()?.width ?? 0) >= 960;
-const weergave = (p: Page, naam: 'Dag' | 'Week' | 'Maand') => p.getByRole('tab', { name: naam, exact: true }).click();
+const weergave = kiesWeergave;
 
 /** Woorden die over twee regels zijn verdeeld (midden in het woord afgebroken), alleen in zichtbare tekst. */
 async function gebrokenWoorden(p: Page): Promise<string[]> {
@@ -83,7 +83,7 @@ test.beforeEach(async ({ page }) => {
 test('geen woord breekt midden in het woord af, in Week, Dag en Maand (A12)', async ({ page }) => {
   for (const w of ['Week', 'Dag', 'Maand'] as const) {
     await weergave(page, w);
-    await expect(page.getByRole('tab', { name: w, exact: true })).toHaveAttribute('aria-selected', 'true');
+    await weergaveIs(page, w);
     expect(await gebrokenWoorden(page), `afgebroken woorden in ${w}`).toEqual([]);
     await geenHorizontaleScroll(page);
   }
@@ -110,7 +110,7 @@ test('lidkleur: een afspraak heeft een streepje, een taak een rondje, en er staa
   await expect(page.locator('li.week-rij.afspraak:not([style])').filter({ hasText: 'Pizza bakken met de buren' })).toBeVisible();
 });
 
-test('maand: geen legenda; mobiel één drukte-streepje, desktop titels met "nog" en "taken" (A5)', async ({ page }) => {
+test('maand: geen legenda; mobiel een balkje per afspraak, desktop titels met "nog" en "taken" (A5)', async ({ page }) => {
   await weergave(page, 'Maand');
   const dag = page.getByRole('cell').filter({ has: page.getByRole('button', { name: /^zaterdag 10 oktober \(vandaag\): 4 afspraken, 3 taken$/ }) });
   await expect(page.locator('.maand-legenda')).toHaveCount(0);
@@ -118,11 +118,36 @@ test('maand: geen legenda; mobiel één drukte-streepje, desktop titels met "nog
   if (isDesktop(page)) {
     await expect(dag.locator('.maand-titels')).toContainText('nog 2');
     await expect(dag.locator('.maand-titels')).toContainText('3 taken');
-    await expect(dag.locator('.maand-drukte')).toBeHidden();
+    await expect(dag.locator('.maand-balkjes')).toHaveCount(0);
   } else {
-    await expect(dag.locator('.maand-drukte.n3')).toBeVisible();
-    await expect(dag.locator('.maand-titels')).toBeHidden();
+    await expect(dag.locator('.maand-balkjes i')).toHaveCount(3);   // hoogstens drie; het aantal staat in de beschrijving
+    await expect(dag.locator('.maand-titels')).toHaveCount(0);
   }
+  await geenHorizontaleScroll(page);
+});
+
+test('iPhone en tablet: een tik in de maand toont die dag eronder, zonder van scherm te wisselen; terug naar vandaag met één tik', async ({ page }) => {
+  await weergave(page, 'Maand');
+  if (isDesktop(page)) { await expect(page.locator('.maand-gekozen')).toHaveCount(0); return; }
+  const cel = (d: string) => page.getByRole('cell').getByRole('button', { name: new RegExp(`^${d}`) });
+  await expect(cel('zaterdag 10 oktober')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('region', { name: 'zaterdag 10 oktober, vandaag' })).toContainText('Bezet');
+  await cel('zaterdag 17 oktober').click();
+  await weergaveIs(page, 'Maand');
+  await expect(cel('zaterdag 17 oktober')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('region', { name: 'zaterdag 17 oktober' })).toContainText('Zwemles');
+  for (const b of await page.locator('.maand-knop').all()) {
+    const v = (await b.boundingBox())!;
+    expect(v.height).toBeGreaterThanOrEqual(44);
+    expect(v.width).toBeGreaterThanOrEqual(44);
+  }
+  for (const sel of ['.maand-dag.gekozen .maand-nr', '.maand-koppen span']) expect((await laagsteContrast(page, sel))!.waarde).toBeGreaterThanOrEqual(4.5);
+  // Een lege dag: één regel met de + erbij.
+  await cel('woensdag 7 oktober').click();
+  await expect(page.getByRole('region', { name: 'woensdag 7 oktober' })).toContainText('Niets gepland');
+  await expect(page.getByRole('button', { name: 'Toevoegen op woensdag 7 oktober' })).toBeVisible();
+  await page.getByRole('button', { name: 'Naar vandaag' }).click();
+  await expect(cel('zaterdag 10 oktober')).toHaveAttribute('aria-pressed', 'true');
   await geenHorizontaleScroll(page);
 });
 
@@ -285,29 +310,22 @@ test('Zonder datum: afvinken gaat naar een eigen ingeklapte groep afgerond; de t
   await expect(zdKnop(page)).toHaveText('Zonder datum · 2 open · 9 uit plannen');
 });
 
-// ---------- Stap 4: de weekstrip (A2), de rest van de week (A3) en de filterknop op mobiel (A6) ----------
+// ---------- Agenda 2.0: de weekstrip, de weeklijst (K2) en het filter (K4) ----------
 const strip = (p: Page) => p.getByRole('group', { name: 'Kies een dag' });
 const stripDag = (p: Page, dag: string) => strip(p).getByRole('button', { name: new RegExp(`^${dag}(, vandaag)?:`) });
 
-test('iPhone en tablet: weekstrip met zeven dagen; vandaag gekozen; een tik kiest een dag; bladeren houdt de weekdag (A2)', async ({ page }) => {
+test('iPhone en tablet: weekstrip met een stip per persoon; bladeren begint op maandag, terug bij vandaag (K2)', async ({ page }) => {
   await weergave(page, 'Week');
-  if (isDesktop(page)) {
-    await expect(strip(page)).toHaveCount(0);
-    await expect(page.locator('section.week-dag')).toHaveCount(7);
-    return;
-  }
+  if (isDesktop(page)) { await expect(strip(page)).toHaveCount(0); await expect(page.locator('section.week-dag')).toHaveCount(7); return; }
   await expect(strip(page).getByRole('button')).toHaveCount(7);
   await expect(strip(page).getByRole('button', { name: 'zaterdag 10 oktober, vandaag: 4 afspraken, 3 taken' })).toHaveAttribute('aria-pressed', 'true');
   await expect(stripDag(page, 'maandag 5 oktober')).toHaveAccessibleName('maandag 5 oktober: niets gepland');
-  await expect(stripDag(page, 'zaterdag 10 oktober').locator('.strip-drukte')).toHaveClass(/n3/);
-  await expect(stripDag(page, 'maandag 5 oktober').locator('.strip-drukte')).toHaveClass(/n0/);
-  await expect(page.locator('section.week-dag')).toHaveCount(1);
-  await stripDag(page, 'zondag 11 oktober').click();
-  await expect(stripDag(page, 'zondag 11 oktober')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByRole('region', { name: 'zondag 11 oktober' })).toContainText('Eten bij oma');
+  await expect(stripDag(page, 'zaterdag 10 oktober').locator('i')).toHaveCount(4);   // Daan, Lotte, Thomas en het gezin
+  await expect(stripDag(page, 'maandag 5 oktober').locator('i')).toHaveCount(0);
   await page.getByRole('button', { name: 'Volgende week' }).click();
   await expect(page.getByText('12 – 18 oktober · week 42')).toBeVisible();
-  await expect(stripDag(page, 'zondag 18 oktober')).toHaveAttribute('aria-pressed', 'true');
+  await expect(stripDag(page, 'maandag 12 oktober')).toHaveAttribute('aria-pressed', 'true');
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
   await page.getByRole('button', { name: 'Naar vandaag' }).click();
   await expect(stripDag(page, 'zaterdag 10 oktober')).toHaveAttribute('aria-pressed', 'true');
   // De gekozen dag gaat mee naar de Dag.
@@ -318,73 +336,112 @@ test('iPhone en tablet: weekstrip met zeven dagen; vandaag gekozen; een tik kies
   await expect(stripDag(page, 'vrijdag 9 oktober')).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('iPhone en tablet: rest van de week, één regel per dag; een tik kiest die dag; strip blijft staan; tikvlakken en contrast (A3)', async ({ page }) => {
+test('iPhone en tablet: stippen en balkjes staan voor afspraken, ook op voorbije dagen; een dag met alleen taken heeft er geen', async ({ page }) => {
   await weergave(page, 'Week');
-  if (isDesktop(page)) { await expect(page.getByRole('heading', { name: 'Rest van de week' })).toHaveCount(0); return; }
-  const rest = page.locator('.rest-week');
-  await expect(page.getByRole('heading', { name: 'Rest van de week' })).toBeVisible();
-  await expect(rest.getByRole('button')).toHaveCount(6);
-  const zondag = rest.getByRole('button', { name: /^Zondag 11/ });
-  await expect(zondag).toContainText('Eten bij oma');
-  await expect(rest.getByRole('button', { name: /^Vrijdag 9/ })).toContainText('1 taak');
-  await expect(rest.getByRole('button', { name: /^Vrijdag 9/ })).not.toContainText('niets gepland');   // een taak is wél iets
-  await expect(rest.getByRole('button', { name: /^Maandag 5/ })).toContainText('niets gepland');
-  await expect(rest).not.toContainText('Zaterdag 10');
-  await zondag.click();
-  await expect(stripDag(page, 'zondag 11 oktober')).toHaveAttribute('aria-pressed', 'true');
-  await expect(rest).toContainText('Zaterdag 10');
-  // Tikvlakken: strip minstens 40 × 44 px, regels minstens 44 px hoog.
-  for (const b of await strip(page).getByRole('button').all()) {
-    const v = await b.boundingBox();
-    expect(v!.width).toBeGreaterThanOrEqual(40);
-    expect(v!.height).toBeGreaterThanOrEqual(44);
+  if (isDesktop(page)) return;
+  // Vrijdag 9 heeft alleen een taak: geen stip, wel in de beschrijving en in de lijst.
+  await expect(stripDag(page, 'vrijdag 9 oktober')).toHaveAccessibleName('vrijdag 9 oktober: 1 taak');
+  await expect(stripDag(page, 'vrijdag 9 oktober').locator('i')).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'vrijdag 9 oktober' })).toContainText('Toestemmingsformulier schoolreis');
+  // Zaterdag 3 is voorbij en houdt de stippen van Daan en Thomas.
+  await page.getByRole('button', { name: 'Vorige week' }).click();
+  await expect(stripDag(page, 'zaterdag 3 oktober')).toHaveAccessibleName('zaterdag 3 oktober: 2 afspraken');
+  await expect(stripDag(page, 'zaterdag 3 oktober').locator('i')).toHaveCount(2);
+  await weergave(page, 'Maand');
+  const cel = (d: string) => page.getByRole('cell').getByRole('button', { name: new RegExp(`^${d}`) });
+  await expect(cel('vrijdag 9 oktober').locator('.maand-balkjes i')).toHaveCount(0);
+  await expect(cel('zaterdag 3 oktober').locator('.maand-balkjes i')).toHaveCount(2);
+});
+
+test('iPhone en tablet: alle zeven dagen in één lijst; een tik in de strip brengt de dag bovenin en de kop blijft staan (K2)', async ({ page }) => {
+  await weergave(page, 'Week');
+  if (isDesktop(page)) return;
+  await page.getByRole('button', { name: 'Volgende week' }).click();
+  await expect(page.locator('section.week-dag')).toHaveCount(7);
+  const dinsdag = page.getByRole('region', { name: 'dinsdag 13 oktober' });
+  await stripDag(page, 'dinsdag 13 oktober').click();
+  const kop = (await page.locator('.agenda-kop').boundingBox())!;
+  const top = (await dinsdag.boundingBox())!.y;
+  const opEinde = await page.evaluate(() => window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1);
+  expect(top, 'de dag verdwijnt niet achter de kop').toBeGreaterThanOrEqual(kop.y + kop.height - 2);   // hoogstens de scheidingslijn
+  if (!opEinde) {
+    expect(top).toBeLessThanOrEqual(kop.y + kop.height + 1);
+    expect(kop.y, 'de kop staat vast bovenaan').toBeLessThanOrEqual(1);
   }
-  for (const b of await rest.getByRole('button').all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  for (const sel of ['.strip-naam', '.strip-nr', '.rest-naam', '.rest-tekst', '.rest-taken']) {
+  // Bij het openen staat vandaag bovenin; de eerste afspraak begint op of boven 200 px (beslispakket §10, op 390 × 844).
+  await page.getByRole('button', { name: 'Naar vandaag' }).click();
+  if (page.viewportSize()!.width === 390) {
+    expect((await page.getByRole('button', { name: /^Zwemles, 09:15/ }).boundingBox())!.y).toBeLessThanOrEqual(200);
+  }
+  // Een lege dag is één regel van hoogstens 32 px zonder knoppen; gekozen krijgt hij de dagknop en de +.
+  const maandag = page.getByRole('region', { name: 'maandag 5 oktober' });
+  await expect(maandag).toContainText('niets gepland');
+  expect((await maandag.boundingBox())!.height).toBeLessThanOrEqual(32);
+  await expect(maandag.getByRole('button')).toHaveCount(0);
+  await stripDag(page, 'maandag 5 oktober').click();
+  await expect(maandag.getByRole('button', { name: 'Toevoegen op maandag 5 oktober' })).toBeVisible();
+  // Tikvlakken van de strip: minstens 40 × 44 px (zeven naast elkaar op 320 px).
+  for (const b of await strip(page).getByRole('button').all()) {
+    const v = (await b.boundingBox())!;
+    expect(v.width).toBeGreaterThanOrEqual(40);
+    expect(v.height).toBeGreaterThanOrEqual(44);
+  }
+  for (const sel of ['.strip-naam', '.strip-nr', '.week-dag.kort h2', '.week-leeg']) {
     const c = await laagsteContrast(page, sel);
     if (c) expect(c.waarde, `${sel} ("${c.tekst}")`).toBeGreaterThanOrEqual(4.5);
   }
   expect(await gebrokenWoorden(page)).toEqual([]);
   await geenHorizontaleScroll(page);
-  // De strip blijft bovenaan staan tijdens het scrollen (alleen te meten als de pagina ver genoeg kan scrollen; de korte
-  // demoweek past op 390 px en de tablet bijna in één scherm).
-  const { top, max } = await page.evaluate(() => ({
-    top: document.querySelector('.weekstrip-houder')!.getBoundingClientRect().top + window.scrollY,
-    max: document.documentElement.scrollHeight - window.innerHeight,
-  }));
-  if (max > top + 20) {
-    await page.evaluate(y => window.scrollTo(0, y), top + 20);
-    await expect.poll(async () => (await page.locator('.weekstrip-houder').boundingBox())!.y).toBeLessThanOrEqual(1);
-  }
 });
 
-test('filter op iPhone en tablet achter één knop; alle leden zichtbaar; kiezen sluit het paneel; laptop toont de keuzes (A6)', async ({ page }) => {
+test('gezinsfilter: één tik, ook "Kinderen"; nog een tik zet het uit (A6, K4, O7)', async ({ page }) => {
   await weergave(page, 'Week');
-  const knop = page.getByRole('button', { name: /^Wiens agenda/ });
   const groep = page.getByRole('group', { name: 'Wiens agenda' });
-  if (isDesktop(page)) {
-    await expect(knop).toHaveCount(0);
-    await expect(groep.getByRole('button')).toHaveCount(5);
-    return;
-  }
-  await expect(groep).toHaveCount(0);
-  await expect(knop).toHaveAccessibleName('Wiens agenda: Iedereen');
-  await expect(knop).toHaveAttribute('aria-expanded', 'false');
-  expect((await knop.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  await knop.click();
-  await expect(knop).toHaveAttribute('aria-expanded', 'true');
-  await expect(groep.getByRole('button')).toHaveCount(5);
-  const breedte = page.viewportSize()!.width;
-  for (const b of await groep.getByRole('button').all()) expect((await b.boundingBox())!.x + (await b.boundingBox())!.width).toBeLessThanOrEqual(breedte);
-  await groep.getByRole('button', { name: 'Lotte', exact: true }).click();
-  await expect(groep).toHaveCount(0);
-  await expect(knop).toHaveAccessibleName('Wiens agenda: Lotte');
-  const c = await laagsteContrast(page, '.filter-knop');   // met een gekozen lid staat er een naam in de knop
+  await expect(groep.getByRole('button')).toHaveText(['Iedereen', 'Kinderen', 'Eva', 'Thomas', 'Lotte', 'Daan']);
+  await filterIs(page, 'Iedereen');
+  const vandaag = page.getByRole('region', { name: 'zaterdag 10 oktober, vandaag' });
+  await kiesFilter(page, 'Lotte');
+  await expect(vandaag).not.toContainText('Zwemles');
+  await expect(vandaag).toContainText('Voetbal');
+  await kiesFilter(page, 'Kinderen');
+  await expect(vandaag).toContainText('Zwemles');            // Daan
+  await expect(vandaag).toContainText('Voetbal');            // Lotte
+  await expect(vandaag).toContainText('Pizza bakken');       // voor iedereen
+  await expect(vandaag).not.toContainText('Bezet');          // Thomas
+  const c = await laagsteContrast(page, '.filter-rij .keuze');
   expect(c!.waarde).toBeGreaterThanOrEqual(4.5);
-  await expect(page.getByRole('region', { name: 'zaterdag 10 oktober, vandaag' })).not.toContainText('Zwemles');
-  await expect(page.getByRole('region', { name: 'zaterdag 10 oktober, vandaag' })).toContainText('Voetbal');
-  await kiesFilter(page, 'Iedereen');
-  await expect(knop).toHaveAccessibleName('Wiens agenda: Iedereen');
-  await expect(page.getByRole('region', { name: 'zaterdag 10 oktober, vandaag' })).toContainText('Zwemles');
+  await groep.getByRole('button', { name: 'Kinderen' }).click();
+  await filterIs(page, 'Iedereen');
+  await expect(vandaag).toContainText('Bezet');
   await geenHorizontaleScroll(page);
+});
+
+test('iPhone en tablet: kop met één weergaveknop; "Vandaag" zweeft binnen duimbereik als vandaag niet in beeld is (K1)', async ({ page }) => {
+  if (isDesktop(page)) { await expect(page.getByRole('tab')).toHaveCount(4); return; }
+  await expect(page.getByRole('tab')).toHaveCount(0);
+  const knop = page.getByRole('button', { name: 'Weergave: Week' });
+  await knop.click();
+  const keuze = page.getByRole('dialog', { name: 'Weergave' });
+  await expect(keuze.getByRole('button', { name: /^Week/ })).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
+  await expect(keuze).toHaveCount(0);
+  await expect(knop).toBeFocused();
+  // Tikvlakken in de kop: minstens 44 px hoog.
+  for (const b of await page.locator('.agenda-titelrij button').all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  // Buiten het knopje zelf, maar binnen de 44 px, is een filter ook raak.
+  const eva = page.getByRole('group', { name: 'Wiens agenda' }).getByRole('button', { name: 'Eva', exact: true });
+  const v = (await eva.boundingBox())!;
+  await page.mouse.click(v.x + v.width / 2, v.y - 4);
+  await filterIs(page, 'Eva');
+  await kiesFilter(page, 'Iedereen');
+  const vandaag = page.getByRole('button', { name: 'Naar vandaag, zaterdag 10 oktober' });
+  await expect(vandaag).toHaveCount(0);
+  await page.getByRole('button', { name: 'Volgende week' }).click();
+  await expect(vandaag).toHaveText('Vandaag · za 10');
+  const [b, nav] = [(await vandaag.boundingBox())!, (await page.getByRole('navigation', { name: 'Hoofdnavigatie' }).boundingBox())!];
+  expect(b.height).toBeGreaterThanOrEqual(44);
+  expect(b.y + b.height, 'de knop staat boven de tabbalk').toBeLessThanOrEqual(nav.y);
+  await vandaag.click();
+  await expect(vandaag).toHaveCount(0);
+  await expect(page.getByText('5 – 11 oktober · week 41')).toBeVisible();
 });

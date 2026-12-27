@@ -4,6 +4,7 @@ import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { Ctx, type AppContext } from '../src/lib/context';
+import { MislukteInvoer } from '../src/lib/mislukte-invoer';
 import { geheugenVoor } from '../src/lib/notitie';
 import type { EvenementLijst, Notitie } from '../src/lib/types';
 import { ItemInvoer } from '../src/screens/Evenementen';
@@ -20,8 +21,10 @@ describe.each([
     const open: ((v: unknown) => void)[] = [];
     const doe = vi.fn((..._a: unknown[]) => new Promise(r => { open.push(r); }));
     let geheugen = geheugenVoor(null, 'lid-eva');
+    // Zoals App.tsx: één lijst met mislukte invoer per lid, buiten de schermen.
+    let invoer = new MislukteInvoer();
     const scherm = () => {
-      const ctx = { staat: { notitieRegels: [], evenementItems: [], melding: null }, meld: vi.fn(), notitieGeheugen: geheugen,
+      const ctx = { staat: { notitieRegels: [], evenementItems: [], melding: null }, meld: vi.fn(), notitieGeheugen: geheugen, mislukteInvoer: invoer,
         notitieRegelsToevoegen: doe, evenementItemToevoegen: doe } as unknown as AppContext;
       return <Ctx.Provider value={ctx}>{soort === 'notitieregels' ? <Regels n={NOTITIE} /> : <ItemInvoer l={LIJST} />}</Ctx.Provider>;
     };
@@ -31,7 +34,7 @@ describe.each([
       user: userEvent.setup(), veld,
       weg: () => cleanup(),
       terug: () => { render(scherm()); },
-      anderLid: () => { geheugen = geheugenVoor(geheugen, 'lid-thomas'); },
+      anderLid: () => { geheugen = geheugenVoor(geheugen, 'lid-thomas'); invoer = new MislukteInvoer(); },
       antwoord: (i: number, ok: boolean) => act(async () => { open[i](uitkomst(ok)); }),
       /** Wat er van de mislukte invoer te zien is, in het veld of ernaast. */
       staat: () => `${screen.queryByRole('alert')?.querySelector('p')?.textContent ?? ''} ${veld().value}`,

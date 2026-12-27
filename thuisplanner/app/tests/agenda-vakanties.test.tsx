@@ -1,6 +1,6 @@
 // Kruistests na de integratie van Agenda (stap 0–4) en Vakanties (F8): een vakantie staat in de nieuwe Agenda op de
 // vertrekdag, in het dagoverzicht boven het dagblok, in de laptopweek als eigen regel (een dag met alleen een vakantie
-// is niet "niets gepland"), en op iPhone/tablet in "Rest van de week". Vaste demo-klok: woensdag 21 oktober 2026;
+// is niet "niets gepland"), en op iPhone/tablet in de weeklijst. Vaste demo-klok: woensdag 21 oktober 2026;
 // Frankrijk vertrekt vrijdag 30 oktober (over 9 dagen) en heeft voorbereidingen als gewone taken.
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -19,7 +19,10 @@ function smalScherm() {
 afterEach(() => { delete (window as { matchMedia?: unknown }).matchMedia; });
 
 async function naarWeekVanVertrek(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole('tab', { name: 'Week' }));
+  // Op een smal scherm (Agenda 2.0) is er geen tabblad maar de knop "Weergave: …"; die staat standaard al op Week.
+  const tab = screen.queryByRole('tab', { name: 'Week' });
+  if (tab) await user.click(tab);
+  else expect(screen.getByRole('button', { name: 'Weergave: Week' })).toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: 'Volgende week' }));
 }
 
@@ -55,13 +58,12 @@ it('een voorbereiding met datum staat in het dagblok met het vakantielabel', asy
   expect(within(taken).getByRole('button', { name: 'Vignet regelen openen' })).toHaveTextContent('Frankrijk');
 });
 
-it('iPhone: in "Rest van de week" staat de vakantie bij de vertrekdag in plaats van "niets gepland"', async () => {
+it('iPhone: in de weeklijst staat de vakantie op de vertrekdag in plaats van "niets gepland"', async () => {
   smalScherm();
   const user = userEvent.setup();
   render(<App />);
   await naarWeekVanVertrek(user);
-  const rest = screen.getByRole('heading', { name: 'Rest van de week' }).closest('section')!;
-  const vrijdag = within(rest).getByRole('button', { name: /^Vrijdag 30/ });
+  const vrijdag = screen.getByRole('region', { name: 'vrijdag 30 oktober' });
   expect(vrijdag).toHaveTextContent('Frankrijk');
   expect(vrijdag).not.toHaveTextContent('niets gepland');
 });

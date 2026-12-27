@@ -135,7 +135,7 @@ function WeekWie({ ids }: { ids: LidId[] }) {
   const { lid } = useApp();
   const eerste = ids.length ? lid(ids[0]) : undefined;
   if (!eerste) return null;
-  return <span className="week-wie">{eerste.naam}{ids.length > 1 && ` +${ids.length - 1}`}</span>;
+  return <span className="week-wie"><span className="week-wie-naam">{eerste.naam}</span>{ids.length > 1 && ` +${ids.length - 1}`}</span>;
 }
 
 /** De kleur van het streepje: één lid in diens kleur, meer leden neutraal, het hele huishouden geen. */

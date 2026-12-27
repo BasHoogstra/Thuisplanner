@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { useApp } from '../lib/context';
 import { CONFLICT_IN_VENSTER } from '../lib/acties';
+import { OPSLAAN_MISLUKT, useEenKeer, useNogOpen } from '../lib/een-keer';
 import { DEMO_AANKOOP, voorbeeldBestand } from '../data/spullen-demo';
 import { controleer, eersteBytes, sha256, typeUitBytes, verkleinFoto } from '../lib/spullen/bestand';
 import {
@@ -150,9 +151,9 @@ export function SpulVenster({ bestaand, sluit, opBewaard }: { bestaand?: Spul; s
   const ingevuld = DETAILS.filter(k => v.velden[k]?.trim()).length;
   const [details, zetDetails] = useState(() => ingevuld > 0);
   const detailsId = useId();
-  if (!sp) return null;
-  const bewaar = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const nogOpen = useNogOpen();
+  const { bezig, bewaar } = useEenKeer(async () => {
+    if (!sp) return;
     const r = spulUit(v.velden, v.status);
     if (!r.spul.naam) { zetFout('Geef het spul een naam.'); return; }
     // De prijs staat onder "Meer details": klap het open, zodat het veld met de fout te zien is.
@@ -165,9 +166,11 @@ export function SpulVenster({ bestaand, sluit, opBewaard }: { bestaand?: Spul; s
       if ((e as Error).message === 'conflict') zetConflict(true);
       return;
     }
+    if (!nogOpen()) return;
     sluit();
     opBewaard?.(id);
-  };
+  });
+  if (!sp) return null;
   const p = { velden: v.velden, status: v.status, zet: v.zet, bevestig: v.bevestig };
   // Wordt een gedeeld spul persoonlijk, dan blijven gedeelde documenten zichtbaar; hun titel kan het spul nog noemen.
   const wordtPersoonlijk = bestaand?.zichtbaarheid === 'gedeeld' && zicht === 'persoonlijk';
@@ -175,7 +178,7 @@ export function SpulVenster({ bestaand, sluit, opBewaard }: { bestaand?: Spul; s
   // Taken zijn voor iedereen zichtbaar: bij opslaan verliezen ze hun koppeling met dit spul (ook de database doet dat).
   const losTaken = wordtPersoonlijk ? app.staat.items.filter(t => t.soort === 'taak' && t.spulId === bestaand.id) : [];
   return (
-    <Venster titel={bestaand ? 'Spul aanpassen' : 'Nieuw spul'} sluit={sluit}>
+    <Venster titel={bestaand ? 'Spul aanpassen' : 'Nieuw spul'} sluit={sluit} vast={bezig}>
       <form onSubmit={bewaar} noValidate>
         <Veld veld="naam" verplicht {...p} />
         {fout && <span className="veld-fout" role="alert">{fout}</span>}
@@ -206,7 +209,7 @@ export function SpulVenster({ bestaand, sluit, opBewaard }: { bestaand?: Spul; s
           <Veld veld="extraGarantieTot" type="date" {...p} />
           <Veld veld="extraGarantieAanbieder" {...p} />
         </div>
-        <button type="submit" className="knop breed">{bestaand ? 'Opslaan' : 'Bewaren'}</button>
+        <button type="submit" className="knop breed" disabled={bezig}>{bestaand ? 'Opslaan' : 'Bewaren'}</button>
       </form>
     </Venster>
   );
@@ -223,30 +226,35 @@ export function DocumentVenster({ bestaand, sluit, magZichtbaarheid }: { bestaan
   const [goedgekeurd, zetGoedgekeurd] = useState<string | null>(null);
   const [beginVersie] = useState(() => bestaand.versie);
   const [conflict, zetConflict] = useState(false);
+  const [fout, zetFout] = useState<string | null>(null);
   const { vandaag } = useApp();
-  if (!sp) return null;
-  const bij = spullenVan(sp.gegevens, bestaand.id);
+  const bij = sp ? spullenVan(sp.gegevens, bestaand.id) : [];
   // Een lege titel wordt een leesbare terugvalnaam (de soort met het spul, of met de datum); nooit een persoonlijk spul in een gedeeld document.
   const terugval = leesbareTitel('', { soort, spulNaam: spulNaamVoorTitel(bij, zicht), datum: datum || vandaag });
   const lek = verborgenSpulInTitel(titel, bij, zicht);
   const vraag = !!lek && goedgekeurd !== titel.trim();
+  const nogOpen = useNogOpen();
+  const { bezig, bewaar } = useEenKeer(async () => {
+    if (!sp || vraag) return;
+    zetFout(null);
+    const u = await sp.documentBijwerken({ ...bestaand, titel: titel.trim() || terugval, soort, datum: datum || undefined, zichtbaarheid: zicht,
+      versie: conflict ? bestaand.versie : beginVersie });
+    if (u === 'conflict') { zetConflict(true); return; }
+    if (u !== 'ok') { zetFout(OPSLAAN_MISLUKT); return; }
+    if (nogOpen()) sluit();
+  });
+  if (!sp) return null;
   return (
-    <Venster titel="Document aanpassen" sluit={sluit}>
-      <form onSubmit={async e => {
-        e.preventDefault();
-        if (vraag) return;
-        const u = await sp.documentBijwerken({ ...bestaand, titel: titel.trim() || terugval, soort, datum: datum || undefined, zichtbaarheid: zicht,
-          versie: conflict ? bestaand.versie : beginVersie });
-        if (u === 'conflict') { zetConflict(true); return; }
-        sluit();
-      }} noValidate>
+    <Venster titel="Document aanpassen" sluit={sluit} vast={bezig}>
+      <form onSubmit={bewaar} noValidate>
+        {fout && <p className="veld-fout" role="alert">{fout}</p>}
         {conflict && <p className="veld-fout" role="alert">{CONFLICT_IN_VENSTER}</p>}
         <label className="veld"><span className="veld-label">Titel</span><input value={titel} onChange={e => zetTitel(e.target.value)} maxLength={120} placeholder={terugval} /></label>
         <SoortKeuze soort={soort} zet={zetSoort} />
         <label className="veld"><span className="veld-label">Datum <span className="optioneel">(optioneel)</span></span><input type="date" value={datum} onChange={e => zetDatum(e.target.value)} /></label>
         <Zichtbaarheidskeuze waarde={zicht} zet={zetZicht} mag={magZichtbaarheid} />
         {vraag && lek && <TitelVraag spul={lek} veilig={() => zetTitel(terugval)} toch={() => zetGoedgekeurd(titel.trim())} />}
-        <button type="submit" className="knop breed" disabled={vraag}>Opslaan</button>
+        <button type="submit" className="knop breed" disabled={vraag || bezig}>Opslaan</button>
       </form>
     </Venster>
   );
@@ -355,6 +363,7 @@ function DocumentInvoer({ invoer, sluit }: { invoer: Invoer; sluit: () => void }
   const [gekozen, zetGekozen] = useState<string | undefined>(invoer.spulId);
   const [toch, zetToch] = useState(false);
   const [bezig, zetBezig] = useState(false);
+  const nogOpen = useNogOpen();
   const [fout, zetFout] = useState<string | null>(null);
   const velden = useVelden({});
 
@@ -430,6 +439,7 @@ function DocumentInvoer({ invoer, sluit }: { invoer: Invoer; sluit: () => void }
         // Eén sleutel per invoer: opnieuw bewaren maakt geen tweede spul of document.
         poging: String(invoer.sleutel),
       });
+      if (!nogOpen()) return;
       sluit();
       const spul = r.spulId ?? (doel === 'bestaand' ? gekozen : undefined);
       openSpullen(spul ? `spul/${encodeURIComponent(spul)}` : `document/${encodeURIComponent(r.documentId)}`);
@@ -441,7 +451,7 @@ function DocumentInvoer({ invoer, sluit }: { invoer: Invoer; sluit: () => void }
   };
   const p = { velden: velden.velden, status: velden.status, zet: velden.zet, bevestig: velden.bevestig };
   return (
-    <Venster titel="Document bewaren" sluit={sluit}>
+    <Venster titel="Document bewaren" sluit={sluit} vast={bezig}>
       {v.fase === 'bezig' && <p className="stil-tekst" role="status">Bestand voorbereiden…</p>}
       {v.fase === 'fout' && (
         <>

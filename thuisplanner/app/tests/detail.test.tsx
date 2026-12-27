@@ -25,7 +25,7 @@ function opzet(items: Item[], id: string) {
   const ctx = {
     staat: { scenario: 'gewoon', items, vakanties: [], pakitems: [], koppelingen: [], weggeklikt: new Set(), vorige: null, melding: null },
     huishouden: { naam: 'Familie De Boer', ik: EVA, leden }, vandaag: V, nu: '09:00', uur: 9,
-    lid: (lid: string) => leden.find(l => l.id === lid), meld: vi.fn(), toevoegen: vi.fn(), ...f,
+    lid: (lid: string) => leden.find(l => l.id === lid), meld: vi.fn(), toevoegen: vi.fn(async () => []), ...f,
   } as unknown as AppContext;
   const sluit = vi.fn();
   render(<Ctx.Provider value={ctx}><ItemVenster opdracht={{ type: 'bewerk', id }} sluit={sluit} /></Ctx.Provider>);

@@ -1094,3 +1094,12 @@ Geen databasewijziging en geen migratie 28 (de reservering vervalt; zie de revie
 - **Bekend:** op de gedeelde lokale stack vangen de RLS-tegenproeven 1, 2, 3 (KG-T05) en 7 (KG-T12) eerder, bij KG-T01,
   T03 of T04, omdat daar testgegevens van andere werkmappen staan. Op een schone database worden alle tegenproeven door
   het bedoelde scenario gevangen.
+
+## 24. Inpakken dichterbij (U4, besluit van 14 december 2026; gebouwd 15 december, lokaal)
+Vervangt voor de telefoon de regel "nooit horizontaal schuiven" in de persoonskeuze uit de eerdere paragrafen:
+
+- **De vakantiekaart op het Overzicht** opent van 7 dagen vóór vertrek tot en met de vertrekdag op **Inpakken**. Daarvoor en
+  daarna, en via Meer, opent de vakantie op het laatst gekozen onderdeel.
+- **De persoonsknoppen** staan op de telefoon op één rij die zelf schuift; de pagina schuift nooit zijwaarts. De gekozen
+  knop staat altijd helemaal in beeld, en elke knop is minstens 44 px hoog. Op desktop lopen de knoppen door.
+- **Overnemen** en **Afvinken opnieuw beginnen** zien eruit als knoppen (K-6); het overzicht toont "nog 9 dagen" (K-7).

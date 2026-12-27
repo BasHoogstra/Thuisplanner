@@ -1,5 +1,4 @@
 // Notities (besluit 22): pure hulpfuncties voor de schermen, de demo en de online opslag.
-import { MislukteInvoer } from './mislukte-invoer';
 import type { Notitie, NotitieDoel, NotitieKoppeling, NotitieRegel } from './types';
 
 export const MAX_TITEL = 100;
@@ -77,18 +76,16 @@ export function overnemen(concept: Pick<Notitie, 'titel' | 'tekst' | 'zichtbaarh
 }
 
 /**
- * Wat nog niet is opgeslagen, buiten de schermen: een concept dat niet kon worden bewaard terwijl je wegging, en regels die
- * niet zijn toegevoegd. Alleen in het werkgeheugen van deze sessie (nooit op het toestel), en leeg bij een ander lid, een ander
+ * Wat nog niet is opgeslagen, buiten de schermen: een concept dat niet kon worden bewaard terwijl je wegging (regels die
+ * niet zijn toegevoegd staan bij de andere mislukte invoer, `mislukteInvoer` in App.tsx). Alleen in het werkgeheugen van deze sessie (nooit op het toestel), en leeg bij een ander lid, een ander
  * huishouden of uitloggen: een privénotitie blijft dus niet achter voor een volgend account.
  */
 export interface NotitieGeheugen {
   van: string;
   concepten: Map<string, { concept: { titel: string; tekst: string; zichtbaarheid: Notitie['zichtbaarheid'] }; versie: number | undefined; status: 'conflict' | 'fout' }>;
-  /** Ook voor items van Evenementen: de plek zegt van welke notitie of lijst (lib/mislukte-invoer.ts). */
-  mislukt: MislukteInvoer;
   /** Editors met een opslagactie onderweg: een nieuwe pagina voor dezelfde notitie sluit daarop aan (lib/notitie-editor.ts). */
   editors: Map<string, unknown>;
 }
 export function geheugenVoor(huidig: NotitieGeheugen | null, van: string): NotitieGeheugen {
-  return huidig && huidig.van === van ? huidig : { van, concepten: new Map(), mislukt: new MislukteInvoer(), editors: new Map() };
+  return huidig && huidig.van === van ? huidig : { van, concepten: new Map(), editors: new Map() };
 }

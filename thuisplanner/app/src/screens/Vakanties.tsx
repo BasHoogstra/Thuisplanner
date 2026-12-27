@@ -17,6 +17,7 @@ import { MomentKeuze } from '../components/Keuzepanelen';
 import { NuKopenKnop, TaakRij, Vinkje } from '../components/Rijen';
 import { SyncLabel } from '../components/Lokaal';
 import { IcKoffer, IcLabel, IcLinks, IcPijl, IcPlus, IcPunten } from '../components/Iconen';
+import { NietOpgeslagen, useInvoerRij } from '../components/NietOpgeslagen';
 import {
   OpnieuwVenster, OvernemenVenster, PakitemVenster, PaklijstVenster, VakantieBoodschapVenster, VakantieVenster,
 } from '../components/VakantieVensters';
@@ -50,7 +51,7 @@ function Teller({ v }: { v: Vakantie }) {
   const f = fase(v, vandaag);
   if (!v.vertrek) return <span className="vak-teller-tekst stil">geen datum</span>;
   const n = verschilInDagen(vandaag, v.vertrek);
-  if (f === 'komend' && n > 1) return <span className="vak-teller" aria-hidden="true"><strong>{n}</strong><small>dagen</small></span>;
+  if (f === 'komend' && n > 1) return <span className="vak-teller" aria-hidden="true"><small>nog</small><strong>{n}</strong><small>dagen</small></span>;
   const a = aftelling(v, vandaag)!;
   return <span className={'vak-teller-tekst' + (f === 'nu' ? ' nu' : '')}>{a.charAt(0).toLowerCase() + a.slice(1)}</span>;
 }
@@ -340,16 +341,20 @@ function Regelen({ v }: { v: Vakantie }) {
     e.preventDefault();
     const titel = taak.trim().replace(/\s+/g, ' ');
     if (!titel) return;
+    zetTaak('');
+    taakInvoer.bewaar([titel]);
+  }
+  const taakInvoer = useInvoerRij(`vakantie-taak:${v.id}`, async ([titel]) => {
     const t: Taak = { id: nieuwId('t'), soort: 'taak', titel, datum: null, voor: null, klaar: false, klaarOp: null, vakantieId: v.id };
     // P7c: de melding zegt waar de taak heen gaat, zodat niemand denkt dat ze kwijt is.
-    app.toevoegen([t], `${titel} staat bij de voorbereidingen${waarHeen(t)}`);
-    zetTaak('');
-  }
+    return !(await app.toevoegen([t], `${titel} staat bij de voorbereidingen${waarHeen(t)}`)).length;
+  });
+  const kopenInvoer = useInvoerRij(`vakantie-kopen:${v.id}`, namen => app.voegBoodschappenToe(namen, v.id));
   function voegKopenToe(e: { preventDefault(): void }) {
     e.preventDefault();
     const namen = splitsBoodschappen(kopen);
     if (!namen.length) return;
-    app.voegBoodschappenToe(namen, v.id);
+    kopenInvoer.bewaar(namen);
     zetKopen('');
   }
 
@@ -404,6 +409,7 @@ function Regelen({ v }: { v: Vakantie }) {
               <input id="vak-taak" value={taak} onChange={e => zetTaak(e.target.value)} placeholder="Voorbereiding toevoegen…" autoComplete="off" maxLength={200} />
               <button className="knop" type="submit" onClick={voegTaakToe} aria-label="Voorbereiding toevoegen"><IcPlus width={20} height={20} /></button>
             </form>
+            <NietOpgeslagen invoer={taakInvoer} />
             {!taken.length && <p className="stil-tekst vak-leeg">{legeVoorbereidingTekst(momentVanVakantie(v))}</p>}
             {open.length > 0 && <ul className="lijst vak-lijst" aria-label="Open voorbereidingen">{open.map(taakRij)}</ul>}
             {taken.length > 0 && !open.length && <p className="stil-tekst vak-leeg">Alle voorbereidingen zijn klaar.</p>}
@@ -427,6 +433,7 @@ function Regelen({ v }: { v: Vakantie }) {
                   <input id="vak-kopen" value={kopen} onChange={e => zetKopen(e.target.value)} placeholder="Boodschap toevoegen…" autoComplete="off" maxLength={200} />
                   <button className="knop" type="submit" onClick={voegKopenToe} aria-label="Boodschap toevoegen"><IcPlus width={20} height={20} /></button>
                 </form>
+                <NietOpgeslagen invoer={kopenInvoer} />
                 {!rijen.length && <p className="stil-tekst vak-leeg">Wat je hier toevoegt, staat ook op de gewone boodschappenlijst, met het label {v.naam}.</p>}
                 {nogKopen.length > 0 && <ul className="lijst vak-lijst" aria-label={`Nog te kopen voor ${v.naam}`}>{nogKopen.map(boodschapRij)}</ul>}
                 {rijen.length > 0 && !nogKopen.length && <p className="stil-tekst vak-leeg">Alles is gekocht.</p>}
@@ -455,6 +462,16 @@ function Inpakken({ v }: { v: Vakantie }) {
   const groepInfo = lijstGroepen.find(g => g.sleutel === gekozen) ?? lijstGroepen.find(g => zelfdeDoel(g.doel, standaard()))!;
   const groep = groepInfo.doel;
   const kiesGroep = (d: PakDoel) => { zetGekozen(doelSleutel(d)); zetVoorkeur(`persoon:${v.id}`, doelSleutel(d)); };
+  // De persoonsknoppen staan op de telefoon op één rij die schuift (U4): de gekozen knop staat altijd in beeld. Alleen de rij
+  // zelf schuift, niet de pagina.
+  const personen = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const r = personen.current, k = r?.querySelector<HTMLElement>('[aria-checked="true"]');
+    if (!r || !k) return;
+    const links = k.offsetLeft - r.offsetLeft;
+    if (links < r.scrollLeft) r.scrollLeft = links - 16;
+    else if (links + k.offsetWidth > r.scrollLeft + r.clientWidth) r.scrollLeft = links + k.offsetWidth - r.clientWidth + 16;
+  }, [groepInfo.sleutel, lijstGroepen.length]);
   const [tekst, zetTekst] = useState('');
   const [open, zetOpen] = useState<Pakitem | null>(null);
   const [venster, zetVenster] = useState<'overnemen' | 'opnieuw' | 'nieuweLijst' | 'lijst' | null>(null);
@@ -480,18 +497,20 @@ function Inpakken({ v }: { v: Vakantie }) {
   }, [kandidaatId, kandidaatVoorbij, vakantieOpenen, vakantieSluiten]);
   const bron = kandidaat && staat.pakitems.some(p => p.vakantieId === kandidaat.id) ? kandidaat : undefined;
 
+  // Per groep: opnieuw proberen gaat naar dezelfde persoon of lijst, en het mislukte item staat alleen daar.
+  const pakInvoer = useInvoerRij(`pak:${v.id}:${groepInfo.sleutel}`, ([t]) => app.pakitemToevoegen(v.id, groep, t));
   function voegToe(e: { preventDefault(): void }) {
     e.preventDefault();
     const t = tekst.trim().replace(/\s+/g, ' ');
     if (!t) { invoer.current?.focus(); return; }
-    app.pakitemToevoegen(v.id, groep, t);
     zetTekst('');
+    pakInvoer.bewaar([t]);
     invoer.current?.focus();   // snel achter elkaar invoeren (D6)
   }
 
   return (
     <>
-      <div className="pak-personen" role="radiogroup" aria-label="Paklijst van">
+      <div className="pak-personen" ref={personen} role="radiogroup" aria-label="Paklijst van">
         {lijstGroepen.map(g => {
           const lijst = van(g.doel);
           const klaar = lijst.filter(p => p.ingepakt).length;
@@ -538,6 +557,7 @@ function Inpakken({ v }: { v: Vakantie }) {
             autoComplete="off" maxLength={100} enterKeyHint="done" />
           <button className="knop" type="submit" onClick={voegToe} aria-label={`Toevoegen voor ${naam}`}><IcPlus width={20} height={20} /></button>
         </form>
+        <NietOpgeslagen invoer={pakInvoer} />
 
         {nogTe.length > 0
           ? <ul className="lijst vak-lijst" aria-label={`Nog in te pakken voor ${naam}`}>{nogTe.map(p => <PakRij key={p.id} p={p} openen={() => zetOpen(p)} />)}</ul>
@@ -549,8 +569,8 @@ function Inpakken({ v }: { v: Vakantie }) {
       </section>
 
       <div className="pak-meer">
-        <button type="button" className="tekstknop" onClick={() => zetVenster('overnemen')}>Overnemen van een eerdere vakantie</button>
-        <button type="button" className="tekstknop" onClick={() => zetVenster('opnieuw')}>Afvinken opnieuw beginnen</button>
+        <button type="button" className="knop stil" onClick={() => zetVenster('overnemen')}>Overnemen van een eerdere vakantie</button>
+        <button type="button" className="knop stil" onClick={() => zetVenster('opnieuw')}>Afvinken opnieuw beginnen</button>
       </div>
 
       {open && <PakitemVenster p={open} sluit={() => zetOpen(null)} />}

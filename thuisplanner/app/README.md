@@ -105,6 +105,15 @@ Besluit 20 (bouwvoorstel §5.3) en de pushproef van besluit 16. Wat er is:
   `docs/thuisplanner-pushmeldingen-contract.md`. e2e zonder stack: `npm run e2e:meldingen`; schermafbeeldingen:
   `npm run screenshots:meldingen`.
 
+- Agenda 2.0: onder *Persoonlijke instellingen → Agenda en taken* kies je de indeling van de agenda (`agenda.stijl`).
+  In de demo altijd; met een server alleen met `VITE_AGENDA_A=aan` samen met `VITE_VOORKEUREN=aan`, en pas als migratie
+  `20261215120000` in die database staat: zonder die migratie weigert de server de keuze.
+
+- Uiterlijk: onder *Persoonlijke instellingen → Uiterlijk* kies je een kleur (Groen, Bordeaux, Blauw) en licht, donker of
+  je toestel (`src/lib/uiterlijk.ts`, `src/styles/uiterlijk.css`). In de demo altijd; met een server alleen met
+  `VITE_UITERLIJK=aan` samen met `VITE_VOORKEUREN=aan`. De keuze staat per account op het toestel, zonder migratie, en
+  verdwijnt bij uitloggen.
+
 Nog **niet**: het plannen en versturen van echte herinneringen (spoor 1a en 1b), en afwijken per afspraak of taak (fase 4).
 
 De checklist voor de proef op de telefoons (vooraf, per toestel, afsluiten) staat in

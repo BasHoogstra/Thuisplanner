@@ -11,6 +11,7 @@ import { useLokaleStaat } from './lib/lokaal/staat';
 import { naarHuishouden } from './lib/lokaal/omzetten';
 import { Navigatie } from './components/Navigatie';
 import { Foutgrens } from './components/Foutgrens';
+import { Laadpoort } from './components/Laadpoort';
 import { ItemVenster, type VensterOpdracht } from './components/ItemVenster';
 import { DemoBalk } from './components/DemoBalk';
 import { Inloggen, KeuzeVenster, LokaleBalk, Wachten } from './components/Lokaal';
@@ -35,10 +36,12 @@ import { Evenementen } from './screens/Evenementen';
 import { geheugenVoor, notitiesAan, type NotitieGeheugen } from './lib/notitie';
 import { Instellingen, INSTELLINGEN_PADEN, type InstellingenPad } from './screens/Instellingen';
 import { useDemoVoorkeuren, useServerVoorkeuren, type VoorkeurenToegang } from './lib/voorkeuren-opslag';
-import { isNieuweStart, neemStartBeurt, startDoel } from './lib/voorkeuren';
+import { isNieuweStart, metWaarde, neemStartBeurt, STANDAARD, startDoel } from './lib/voorkeuren';
 import { geheugenApi, serverApi } from './lib/meldingen/api';
 import { browserToestel } from './lib/meldingen/toestel';
 import { geheugenOpslag, useMeldingen, type MeldingenToegang } from './lib/meldingen/opslag';
+import { useUiterlijk, type UiterlijkToegang } from './lib/uiterlijk';
+import { MislukteInvoer } from './lib/mislukte-invoer';
 
 const SCHERMEN: Scherm[] = ['vandaag', 'agenda', 'boodschappen', 'meer', 'vakanties', 'spullen', 'plannen', 'evenementen', 'notities', 'instellingen'];
 const TITELS: Record<Scherm, string> = { vandaag: 'Overzicht', agenda: 'Agenda', boodschappen: 'Boodschappen', meer: 'Meer', vakanties: 'Vakanties', spullen: 'Spullen & documenten', plannen: 'Plannen', evenementen: 'Evenementen', notities: 'Notities', instellingen: 'Persoonlijke instellingen' };
@@ -90,6 +93,9 @@ function useKlok(): Date {
   return nu;
 }
 
+// Demo: met ?agenda=a begint de Agenda in variant A (tests en schermafbeeldingen).
+const demoBegin = () => new URLSearchParams(window.location.search).get('agenda') === 'a' ? metWaarde(STANDAARD, 'agenda.stijl', 'a') : STANDAARD;
+
 /**
  * Twee modi met dezelfde schermen:
  * - demo (standaard): alles in het geheugen van dit tabblad, fictieve gegevens uit data/demo.ts;
@@ -125,13 +131,14 @@ function DemoApp() {
   // De demo-extra's gaan apart naar de schermen (ctx.demo); de rest is hetzelfde contract als online (acties.ts).
   const { kiesScenario, vervangAlles: _alleenDemo, ...data } = demo;
   const demoExtra = useMemo(() => ({ scenario: demo.staat.scenario, kiesScenario }), [demo.staat.scenario, kiesScenario]);
-  const voorkeuren = useDemoVoorkeuren();
+  const voorkeuren = useDemoVoorkeuren(demoBegin);
+  const uiterlijk = useUiterlijk(null, true);
   // Pushmeldingen (fase 1): alleen met VITE_MELDINGEN=aan, met de RPC's nagebootst in het geheugen van dit tabblad.
   const meldingAfh = useMemo(() => ({ api: geheugenApi(), toestel: browserToestel(), opslag: geheugenOpslag() }), []);
   const meldingen = useMeldingen({ ...meldingAfh, account: 'demo', voorkeuren, aan: import.meta.env.VITE_MELDINGEN === 'aan' });
   return (
     <SpullenCtx.Provider value={spullen}>
-      <Schil klok={klok} data={data} demo={demoExtra} huishouden={huishouden} voorkeuren={voorkeuren} meldingen={meldingen} balk={<DemoBalk />} titelSoort="demo">
+      <Schil klok={klok} data={data} demo={demoExtra} huishouden={huishouden} voorkeuren={voorkeuren} uiterlijk={uiterlijk} meldingen={meldingen} balk={<DemoBalk />} titelSoort="demo">
         <SpullenLaag invoer={invoer} sluit={sluitInvoer} />
       </Schil>
     </SpullenCtx.Provider>
@@ -198,6 +205,8 @@ function IngelogdeApp({ sessie, snap, uitnodigingen }: { sessie: Sessie; snap: M
   // Besluit 20: alleen met VITE_VOORKEUREN=aan (en migratie 20261124120000); anders null en overal de standaard.
   const online = t.status === 'verbonden' || t.status === 'synchroniseren';
   const voorkeuren = useServerVoorkeuren(sessie.client, snap.account!.id, online, data.meld, !!sessie.config.voorkeuren);
+  // Uiterlijk (licht/donker en palet): alleen met VITE_UITERLIJK=aan; te vinden onder Persoonlijke instellingen.
+  const uiterlijk = useUiterlijk(snap.account!.id, import.meta.env.VITE_UITERLIJK === 'aan');
   // Pushmeldingen (fase 1, contract §7): alleen met VITE_MELDINGEN=aan, en alleen samen met de voorkeuren.
   const meldingAfh = useMemo(() => ({ api: serverApi(sessie.client), toestel: browserToestel() }), [sessie.client]);
   const meldingen = useMeldingen({ ...meldingAfh, account: snap.account!.id, voorkeuren, aan: !!sessie.config.meldingen && !!voorkeuren });
@@ -238,7 +247,7 @@ function IngelogdeApp({ sessie, snap, uitnodigingen }: { sessie: Sessie; snap: M
     uitloggen: (o?: { wissen?: boolean }) => { void sessie.uitloggen(o); },
   };
   const schil = (extra?: ReactNode) => (
-    <Schil klok={klok} data={data} huishouden={hh} lokaal={lokaal} voorkeuren={voorkeuren} meldingen={meldingen} balk={<LokaleBalk />} titelSoort={TITELSOORT[sessie.config.omgeving]}>
+    <Schil klok={klok} data={data} huishouden={hh} lokaal={lokaal} voorkeuren={voorkeuren} uiterlijk={uiterlijk} meldingen={meldingen} balk={<LokaleBalk />} titelSoort={TITELSOORT[sessie.config.omgeving]}>
       {keuze && <KeuzeVenster keuze={keuze} sluit={sluitKeuze} />}
       {extra}
     </Schil>
@@ -257,8 +266,9 @@ function EchteSpullen({ sessie, toestand, meld, children }: { sessie: Sessie; to
   return <SpullenCtx.Provider value={spullen}>{children(<SpullenLaag invoer={invoer} sluit={sluitInvoer} />)}</SpullenCtx.Provider>;
 }
 
-function Schil({ klok, data, demo, huishouden: hh, voorkeuren, meldingen = null, balk, lokaal, titelSoort, children }: {
+function Schil({ klok, data, demo, huishouden: hh, voorkeuren, uiterlijk = null, meldingen = null, balk, lokaal, titelSoort, children }: {
   klok: Date; data: Acties & { staat: Staat }; demo?: AppContext['demo']; huishouden: Huishouden; voorkeuren: VoorkeurenToegang | null;
+  uiterlijk?: UiterlijkToegang | null;
   meldingen?: MeldingenToegang | null;
   balk: ReactNode; lokaal?: LokaalContext;
   /** Tussen haakjes achter "Thuisplanner" in de tabtitel; null (bèta, productie): geen toevoeging. */
@@ -303,6 +313,8 @@ function Schil({ klok, data, demo, huishouden: hh, voorkeuren, meldingen = null,
     };
   });
   const zetAgenda = useCallback((s: Partial<AgendaStand>) => zetAgendaStand(a => ({ ...a, ...s })), []);
+  // Agenda 2.0: de keuze tussen A en B. Online alleen met VITE_AGENDA_A=aan, en dat pas met migratie 20261215120000.
+  const agendaStijl = demo || import.meta.env.VITE_AGENDA_A === 'aan' ? voorkeuren?.voorkeuren.agendaStijl : undefined;
   const hoofd = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -416,7 +428,11 @@ function Schil({ klok, data, demo, huishouden: hh, voorkeuren, meldingen = null,
   // Leeg zodra het lid verandert (een ander account of huishouden); uitloggen haalt deze component zelf weg.
   const geheugen = useRef<NotitieGeheugen | null>(null);
   geheugen.current = geheugenVoor(geheugen.current, hh.ik);
+  // Mislukte invoer van de invoerregels: leeg zodra het lid verandert (een ander account of huishouden).
+  const mislukt = useRef<{ van: string; invoer: MislukteInvoer } | null>(null);
+  if (mislukt.current?.van !== hh.ik) mislukt.current = { van: hh.ik, invoer: new MislukteInvoer() };
   const ctx: AppContext = {
+    mislukteInvoer: mislukt.current.invoer,
     ...data,
     huishouden: hh,
     vandaag,
@@ -440,7 +456,9 @@ function Schil({ klok, data, demo, huishouden: hh, voorkeuren, meldingen = null,
     openNotitie,
     agenda,
     zetAgenda,
+    agendaStijl,
     voorkeuren,
+    uiterlijk,
     instellingenPad,
     openInstellingen,
     meldingen,
@@ -456,6 +474,7 @@ function Schil({ klok, data, demo, huishouden: hh, voorkeuren, meldingen = null,
         <main ref={hoofd} tabIndex={-1} className="hoofd" aria-label={TITELS[scherm]}>
           {/* N2: loopt een scherm vast, dan een rustige melding; de navigatie blijft werken en een ander scherm begint opnieuw. */}
           <Foutgrens key={scherm} plek={TITELS[scherm]} omgeving={lokaal?.omgeving ?? 'demo'}>
+            <Laadpoort scherm={scherm} titel={TITELS[scherm]}>
             {scherm === 'vandaag' && <Vandaag />}
             {scherm === 'agenda' && <Agenda />}
             {scherm === 'boodschappen' && <Boodschappen />}
@@ -466,11 +485,13 @@ function Schil({ klok, data, demo, huishouden: hh, voorkeuren, meldingen = null,
             {scherm === 'evenementen' && <Evenementen />}
             {scherm === 'notities' && <Notities />}
             {scherm === 'instellingen' && <Instellingen />}
+            </Laadpoort>
           </Foutgrens>
         </main>
         {venster && (
           <Foutgrens plek="Toevoegen of aanpassen" omgeving={lokaal?.omgeving ?? 'demo'} sluit={sluitVenster}>
-            <ItemVenster opdracht={venster} sluit={sluitVenster} />
+            {/* Sluit alleen dít venster: een trage opslag die later klaar is, sluit geen venster dat je intussen opende. */}
+            <ItemVenster opdracht={venster} sluit={() => zetVenster(v => (v === venster ? null : v))} />
           </Foutgrens>
         )}
         {children}

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { kiesWeergave } from './hulp-agenda';
 
 // Mijn spullen & Documenten in de demo (docs/thuisplanner-spullen-documenten.md §9), op 360 px, 390 px en desktop (de
 // projecten), plus 320 px en donker. De demoflow: Meer → Spullen & documenten → de vaatwasser → de factuur → via de + een
@@ -450,7 +451,7 @@ test('privacy P12: persoonlijk maken waarschuwt eerst voor de taken; daarna zijn
   await v2.getByRole('button', { name: 'Opslaan', exact: true }).click();
   await expect(page.getByText('Nog geen taken bij dit spul, zoals onderhoud.')).toBeVisible();
   await page.getByRole('navigation', { name: 'Hoofdnavigatie' }).getByRole('link', { name: 'Agenda' }).click();
-  await page.getByRole('tab', { name: 'Week', exact: true }).click();
+  await kiesWeergave(page, 'Week');
   await page.getByRole('button', { name: /^Zonder datum · / }).click();
   const lijst = page.getByRole('list', { name: 'Taken zonder datum' });
   await expect(lijst).toContainText('Filter schoonmaken');

@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { kiesFilter } from './hulp-agenda';
+import { kiesFilter, weergaveIs, filterIs } from './hulp-agenda';
 
 // Review PR #55/#56 (P2): elke doorklik vanaf het Overzicht (de koppen "Agenda" en "Alle taken", de telregel van de taken
 // en de regel "Hele dag") toont het hele gezin, ook als er in de Agenda eerder een persoon gekozen was. Gewone navigatie
@@ -7,13 +7,6 @@ import { kiesFilter } from './hulp-agenda';
 const START = './?nu=2026-10-10T11:20';
 const navLink = (p: Page, naam: string) => p.getByRole('navigation', { name: 'Hoofdnavigatie' }).getByRole('link', { name: naam });
 const venster = (p: Page) => p.getByRole('dialog');
-
-/** Welk filter staat aan: op de telefoon via de naam van de knop, op de laptop via de ingedrukte keuze. */
-async function filterIs(p: Page, naam: string) {
-  const knop = p.getByRole('button', { name: /^Wiens agenda/ });
-  if (await knop.isVisible()) await expect(knop).toHaveAccessibleName(`Wiens agenda: ${naam}`);
-  else await expect(p.getByRole('group', { name: 'Wiens agenda' }).getByRole('button', { name: naam, exact: true })).toHaveAttribute('aria-pressed', 'true');
-}
 
 async function kiesInAgenda(p: Page, naam: string) {
   await navLink(p, 'Agenda').click();
@@ -47,7 +40,7 @@ for (const lid of ['Daan', 'Lotte', 'Thomas']) {
       if (d.weergave === 'Dag') await heleDag(page, 'Koningsdag');
       await kiesInAgenda(page, lid);
       await d.knop(page).click();
-      await expect(page.getByRole('tab', { name: d.weergave, exact: true })).toHaveAttribute('aria-selected', 'true');
+      await weergaveIs(page, d.weergave);
       await filterIs(page, 'Iedereen');
       if (d.weergave === 'Taken') {
         // Taken van verschillende gezinsleden en zonder persoon staan er weer allemaal.
@@ -75,6 +68,6 @@ test('toetsenbord: de doorklikken zijn te bereiken en met Enter te gebruiken', a
   await knop.focus();
   await expect(knop).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('tab', { name: 'Taken', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await weergaveIs(page, 'Taken');
   await filterIs(page, 'Iedereen');
 });

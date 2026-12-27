@@ -4,6 +4,8 @@ import {
   isStandaard, magUit, OVERZICHT_DELEN, type AgendaWie, type OverzichtDeel, type Sleutel, type Startscherm,
 } from '../lib/voorkeuren';
 import type { AgendaWeergave } from '../lib/context';
+import { AgendaStijlKeuze } from './agenda/AgendaStijlKeuze';
+import { isStandaardUiterlijk, MODI, PALETTEN } from '../lib/uiterlijk';
 import { Meldingen, MELDINGEN_DELEN, standTekst, type MeldingenDeel } from './Meldingen';
 
 /**
@@ -11,8 +13,8 @@ import { Meldingen, MELDINGEN_DELEN, standTekst, type MeldingenDeel } from './Me
  * de eigen weergave: niets hiervan verandert gedeelde gegevens of wat een ander ziet. Meldingen (pushmeldingen fase 1,
  * Meldingen.tsx) alleen met VITE_MELDINGEN=aan en als dit account meedoet; anders toont dit scherm er niets over.
  */
-export type InstellingenPad = '' | 'startscherm' | 'overzicht' | 'agenda' | 'meldingen' | `meldingen/${MeldingenDeel}`;
-export const INSTELLINGEN_PADEN: InstellingenPad[] = ['startscherm', 'overzicht', 'agenda', 'meldingen',
+export type InstellingenPad = '' | 'uiterlijk' | 'startscherm' | 'overzicht' | 'agenda' | 'meldingen' | `meldingen/${MeldingenDeel}`;
+export const INSTELLINGEN_PADEN: InstellingenPad[] = ['uiterlijk', 'startscherm', 'overzicht', 'agenda', 'meldingen',
   ...MELDINGEN_DELEN.map(d => `meldingen/${d}` as const)];
 
 const STARTSCHERMEN: { id: Startscherm; naam: string; sub: string }[] = [
@@ -33,22 +35,23 @@ const WEERGAVEN: { id: AgendaWeergave; naam: string }[] = [
 const WEERGAVE_NAAM: Record<AgendaWeergave, string> = { dag: 'Dag', week: 'Week', maand: 'Maand', taken: 'Taken' };
 
 export function Instellingen() {
-  const { voorkeuren, instellingenPad, openInstellingen, gaNaar, meldingen } = useApp();
+  const { voorkeuren, uiterlijk, instellingenPad, openInstellingen, gaNaar, meldingen } = useApp();
   if (!voorkeuren) return null;
-  // Zonder meldingen (schakelaar uit) is een meldingenadres gewoon het overzicht.
-  const pad = instellingenPad.startsWith('meldingen') && !meldingen ? '' : instellingenPad;
+  // Zonder meldingen of uiterlijk (schakelaar uit) is dat adres gewoon het overzicht.
+  const pad = (instellingenPad.startsWith('meldingen') && !meldingen) || (instellingenPad === 'uiterlijk' && !uiterlijk) ? '' : instellingenPad;
   const meldingDeel = pad.startsWith('meldingen/') ? pad.slice('meldingen/'.length) as MeldingenDeel : null;
   const terug = pad === ''
     ? <button type="button" className="terug-link" onClick={() => gaNaar('meer')}><IcLinks width={18} height={18} /> Meer</button>
     : meldingDeel
       ? <button type="button" className="terug-link" onClick={() => openInstellingen('meldingen')}><IcLinks width={18} height={18} /> Meldingen</button>
-      : <button type="button" className="terug-link" onClick={() => openInstellingen('')}><IcLinks width={18} height={18} /> Persoonlijk</button>;
+      : <button type="button" className="terug-link" onClick={() => openInstellingen('')}><IcLinks width={18} height={18} /> Persoonlijke instellingen</button>;
   return (
     <div className="scherm instellingen">
       <header className="kop">{terug}</header>
       {pad === 'meldingen' && <Meldingen deel="" />}
       {meldingDeel && <Meldingen deel={meldingDeel} />}
       {pad === '' && <Hub />}
+      {pad === 'uiterlijk' && <UiterlijkKeuze />}
       {pad === 'startscherm' && <StartschermKeuze />}
       {pad === 'overzicht' && <OverzichtKeuze />}
       {pad === 'agenda' && <AgendaKeuze />}
@@ -63,7 +66,7 @@ function Reden() {
 }
 
 function Hub() {
-  const { voorkeuren, openInstellingen, meldingen } = useApp();
+  const { voorkeuren, uiterlijk, openInstellingen, meldingen } = useApp();
   const v = voorkeuren!.voorkeuren;
   const aan = OVERZICHT_DELEN.filter(d => v.overzicht[d]).length;
   const regels: { pad: Exclude<InstellingenPad, ''>; naam: string; sub: string; waarde: string }[] = [
@@ -71,11 +74,12 @@ function Hub() {
     { pad: 'overzicht', naam: 'Overzicht', sub: 'Wat er op je Overzicht staat', waarde: `${aan} van 4` },
     { pad: 'agenda', naam: 'Agenda en taken', sub: 'Standaardweergave en wat je ziet', waarde: WEERGAVE_NAAM[v.agendaWeergave] },
   ];
+  if (uiterlijk) regels.unshift({ pad: 'uiterlijk', naam: 'Uiterlijk', sub: 'Kleur, licht of donker', waarde: PALETTEN.find(p => p.id === uiterlijk.uiterlijk.palet)!.naam });
   // Pushmeldingen (ontwerp §5.1): een vierde rij met de korte stand, alleen als dit account meedoet.
   if (meldingen?.zichtbaar) regels.push({ pad: 'meldingen', naam: 'Meldingen', sub: standTekst(meldingen), waarde: '' });
   return (
     <>
-      <h1>Persoonlijk</h1>
+      <h1>Persoonlijke instellingen</h1>
       <p className="kop-samenvatting">Dit verandert alleen jouw weergave. De rest van het gezin merkt er niets van.</p>
       <section className="blok" aria-label="Instellingen">
         <ul className="lijst">
@@ -92,7 +96,7 @@ function Hub() {
             </li>
           ))}
         </ul>
-        <p className="stil-tekst instellingen-voet">Wordt bewaard bij je account en geldt op al je toestellen.</p>
+        <p className="stil-tekst instellingen-voet">Wordt bewaard bij je account en geldt op al je toestellen.{uiterlijk?.bewaard && ' Alleen Uiterlijk geldt per toestel.'}</p>
       </section>
       <Herstellen />
     </>
@@ -100,20 +104,28 @@ function Hub() {
 }
 
 function Herstellen() {
-  const { voorkeuren, zetAgenda, meld } = useApp();
+  const { voorkeuren, uiterlijk, zetAgenda, meld } = useApp();
   const vk = voorkeuren!;
-  const standaard = isStandaard(vk.voorkeuren);
+  // Het uiterlijk staat op dit toestel: is alleen dat aangepast, dan kan herstellen ook zonder verbinding.
+  const weergave = isStandaard(vk.voorkeuren);
+  const standaard = weergave && (!uiterlijk || isStandaardUiterlijk(uiterlijk.uiterlijk));
   return (
     <section className="blok" aria-labelledby="h-herstel">
       <h2 id="h-herstel" className="sectie-kop">Standaard</h2>
-      <button type="button" className="knop stil" disabled={standaard || !vk.kanWijzigen}
+      {/* Alleen als er iets te herstellen is (K-8). */}
+      {!standaard && <button type="button" className="knop stil" disabled={!weergave && !vk.kanWijzigen}
         onClick={async () => {
-          if (await vk.herstel()) { zetAgenda({ weergave: 'week', filter: null }); meld('Standaardinstellingen hersteld'); }
+          if (!weergave) {
+            if (!await vk.herstel()) return;
+            zetAgenda({ weergave: 'week', filter: null });
+          }
+          uiterlijk?.herstel();
+          meld('Standaardinstellingen hersteld');
         }}>
         Standaardinstellingen herstellen
-      </button>
+      </button>}
       <p className="stil-tekst instellingen-voet">
-        {standaard ? 'Je gebruikt de standaardinstellingen.' : 'Zet startscherm en weergave terug.'}
+        {standaard ? 'Je gebruikt de standaardinstellingen.' : uiterlijk ? 'Zet uiterlijk, startscherm en weergave terug.' : 'Zet startscherm en weergave terug.'}
       </p>
       <Reden />
     </section>
@@ -121,17 +133,22 @@ function Herstellen() {
 }
 
 /** Eén keuze uit een lijst (radio's), voor startscherm en wiens agenda. */
-function Keuzes<T extends string>({ naam, label, opties, waarde, kies }: {
-  naam: string; label: string; opties: { id: T; naam: string; sub?: string }[]; waarde: T; kies: (w: T) => void;
+function Keuzes<T extends string>({ naam, label, opties, waarde, kies, opToestel = false }: {
+  naam: string; label: string; waarde: T; kies: (w: T) => void;
+  /** staal: de kleuren van een palet, als voorbeeld vóór de naam. */
+  opties: { id: T; naam: string; sub?: string; staal?: { vlak: string; accent: string } }[];
+  /** Staat op dit toestel (Uiterlijk): kan ook zonder verbinding. */
+  opToestel?: boolean;
 }) {
   const { voorkeuren } = useApp();
   return (
-    <fieldset className="instelling-groep" disabled={!voorkeuren!.kanWijzigen}>
+    <fieldset className="instelling-groep" disabled={!opToestel && !voorkeuren!.kanWijzigen}>
       <legend className="sectie-kop">{label}</legend>
       <ul className="lijst">
         {opties.map(o => (
           <li key={o.id} className="rij">
             <label className="instelling-regel">
+              {o.staal && <span className="palet-staal" style={{ background: o.staal.vlak }} aria-hidden="true"><span style={{ background: o.staal.accent }} /></span>}
               <span className="rij-inhoud">
                 <span className="rij-titel">{o.naam}</span>
                 {o.sub && <span className="rij-sub"><span className="plek">{o.sub}</span></span>}
@@ -142,6 +159,23 @@ function Keuzes<T extends string>({ naam, label, opties, waarde, kies }: {
         ))}
       </ul>
     </fieldset>
+  );
+}
+
+function UiterlijkKeuze() {
+  const { uiterlijk } = useApp();
+  const { uiterlijk: u, bewaard, zet } = uiterlijk!;
+  return (
+    <>
+      <h1>Uiterlijk</h1>
+      <p className="kop-samenvatting">Je ziet het meteen. Alleen voor jou, de rest van het gezin merkt er niets van.</p>
+      <Keuzes naam="palet" label="Kleur" opToestel waarde={u.palet} kies={palet => zet({ palet })}
+        opties={PALETTEN.map(p => ({ id: p.id, naam: p.naam, sub: p.sub, staal: { vlak: p.licht, accent: p.accent } }))} />
+      <Keuzes naam="modus" label="Licht of donker" opToestel waarde={u.modus} kies={modus => zet({ modus })} opties={MODI} />
+      <p className="stil-tekst instellingen-voet">
+        {bewaard ? 'Geldt op dit toestel, tot je uitlogt. Op een ander toestel kies je het apart.' : 'Demo: na herladen staat alles weer op de standaard.'}
+      </p>
+    </>
   );
 }
 
@@ -210,6 +244,7 @@ function AgendaKeuze() {
     <>
       <h1>Agenda en taken</h1>
       <p className="kop-samenvatting">Hoe de Agenda opent. Binnen de Agenda kun je altijd even iets anders kiezen.</p>
+      <AgendaStijlKeuze />
       <fieldset className="instelling-groep" disabled={!vk.kanWijzigen}>
         <legend className="sectie-kop">Standaardweergave</legend>
         <div className="segment vier" role="radiogroup" aria-label="Standaardweergave">

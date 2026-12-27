@@ -16,7 +16,7 @@ const taakZonder: TaakRij = { id: 't-1', title: null, due_date: null, assignee_m
 const boodZonder: BoodschapRij = { id: 'b-1', name: null, checked_at: null, version: 0, onzeker: true, inhoudNietBewaard: true };
 
 function opzet(items: Item[]) {
-  const herinvoeren = vi.fn(), toevoegen = vi.fn(), voegBoodschappenToe = vi.fn(), bijwerken = vi.fn();
+  const herinvoeren = vi.fn(async (..._a: unknown[]) => true), toevoegen = vi.fn(async (..._a: unknown[]) => []), voegBoodschappenToe = vi.fn(async (..._a: unknown[]) => []), bijwerken = vi.fn();
   const ctx = {
     staat: { scenario: 'gewoon', items, weggeklikt: new Set(), vorige: null, melding: null },
     huishouden: { naam: 'Familie De Boer', ik: EVA, leden: [{ id: EVA, naam: 'Eva', soort: 'volwassene', kleur: 'red', heeftAccount: true }] },

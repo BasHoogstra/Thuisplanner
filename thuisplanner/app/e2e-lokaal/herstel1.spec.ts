@@ -117,7 +117,8 @@ test('bevinding 4: privé-afspraak niet aangekomen, herladen, opnieuw invoeren m
   await expect(venster(eva).locator('#item-prive')).toBeDisabled();
   await venster(eva).locator('#item-titel').fill('Tandarts Eva');
   await venster(eva).getByRole('button', { name: 'Opslaan' }).click();
-  await expect(eva.getByText('Alles is door de server bevestigd.')).toBeVisible(SYNC);
+  await expect(eva.getByRole('heading', { level: 1, name: 'Meer' })).toBeVisible();
+  await expect(eva.getByRole('region', { name: 'Niet bevestigd' })).toHaveCount(0, SYNC);
 
   const rijen = await afspraak('Tandarts Eva');
   expect(rijen).toHaveLength(1);
@@ -138,7 +139,8 @@ test('bevinding 4: privé-afspraak wél aangekomen (antwoord weg), herladen: de 
   await agendaVandaag(eva);
   await expect(eva.getByRole('button', { name: /^Fysio Eva/ })).toBeVisible(SYNC);
   await nav(eva, 'Meer');
-  await expect(eva.getByText('Alles is door de server bevestigd.')).toBeVisible(SYNC);
+  await expect(eva.getByRole('heading', { level: 1, name: 'Meer' })).toBeVisible();
+  await expect(eva.getByRole('region', { name: 'Niet bevestigd' })).toHaveCount(0, SYNC);
   const rijen = await afspraak('Fysio Eva');
   expect(rijen.map(r => r.id)).toEqual([id]);
 });
@@ -185,7 +187,8 @@ test('screenshots herstelronde 1 @screenshot', async () => {
   await venster(eva).locator('#item-titel').fill('Huisarts Eva');
   await eva.screenshot({ path: pad('11-eva-prive-opnieuw-invoeren') });
   await venster(eva).getByRole('button', { name: 'Opslaan' }).click();
-  await expect(eva.getByText('Alles is door de server bevestigd.')).toBeVisible(SYNC);
+  await expect(eva.getByRole('heading', { level: 1, name: 'Meer' })).toBeVisible();
+  await expect(eva.getByRole('region', { name: 'Niet bevestigd' })).toHaveCount(0, SYNC);
   const [kamp] = await afspraak('Kamp Daan');
   await openInAgenda(eva, /^Kamp Daan, 18:00/, kamp.start_date as string);
   await eva.screenshot({ path: pad('12-eva-meerdaagse-afspraak-bewerken') });

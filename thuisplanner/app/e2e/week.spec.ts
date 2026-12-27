@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
-import { kiesDag } from './hulp-agenda';
+import { kiesDag, kiesWeergave, weergaveIs } from './hulp-agenda';
 
-// W2 in de demo: op iPhone en tablet de weekstrip met de gekozen dag (Agenda stap 4, vervangt D5), op desktop zeven
+// W2 in de demo: op iPhone en tablet één doorlopende weeklijst met de weekstrip erboven (Agenda 2.0, K2), op desktop zeven
 // compacte kolommen (D6, tot stap 5). Per rij alleen tijd, titel (hoogstens twee regels, zonder afbreekstreepjes) en één
 // persoonsmarkering; de rest staat in het detailvenster (W1). Vaste demo-klok: zaterdag 10 oktober 2026, 11:20; week 41
 // heeft vier lege dagen achter elkaar.
@@ -11,7 +11,7 @@ const isDesktop = (p: Page) => (p.viewportSize()?.width ?? 0) >= 960;
 
 async function naarWeek(p: Page) {
   await p.getByRole('navigation', { name: 'Hoofdnavigatie' }).getByRole('link', { name: 'Agenda' }).click();
-  await p.getByRole('tab', { name: 'Week', exact: true }).click();
+  await kiesWeergave(p, 'Week');
   await expect(p.getByText('5 – 11 oktober · week 41')).toBeVisible();
 }
 
@@ -58,13 +58,12 @@ test('een rij toont tijd, titel en één persoonsmarkering; plek en eindtijd sta
   await expect(venster(page).getByRole('textbox', { name: 'Wat?' })).toHaveValue('Ouderavond groep 4');
 });
 
-test('desktop: elke dag een eigen kolom; iPhone en tablet: alleen de gekozen dag, de andere via de weekstrip', async ({ page }) => {
+test('desktop: elke dag een eigen kolom; iPhone en tablet: alle dagen in één lijst', async ({ page }) => {
   if (isDesktop(page)) {
     await expect(page.locator('section.week-dag')).toHaveCount(7);
     await expect(page.getByRole('group', { name: 'Kies een dag' })).toHaveCount(0);
   } else {
-    // Agenda stap 4 (vervangt D5): geen samengevoegde lege dagen meer, maar één dag tegelijk.
-    await expect(page.locator('section.week-dag')).toHaveCount(1);
+    await expect(page.locator('section.week-dag')).toHaveCount(7);
     await expect(page.getByRole('group', { name: 'Kies een dag' }).getByRole('button')).toHaveCount(7);
   }
   // In beide gevallen: elke dag is te openen en heeft een + (precies één zichtbare).
@@ -75,7 +74,7 @@ test('desktop: elke dag een eigen kolom; iPhone en tablet: alleen de gekozen dag
   }
   await kiesDag(page, 'dinsdag 6 oktober');
   await page.getByRole('button', { name: 'Dagoverzicht dinsdag 6 oktober' }).click();
-  await expect(page.getByRole('tab', { name: 'Dag', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await weergaveIs(page, 'Dag');
 });
 
 test('de + van een lege dag opent de zin met die dag', async ({ page }) => {
@@ -101,4 +100,21 @@ test('een taak afvinken in de week, en terug', async ({ page }) => {
   await vink.click();
   await expect(vink).toHaveAttribute('aria-checked', 'false');
   await expect(page.getByRole('button', { name: /^1 afgerond op zaterdag 10 oktober/ })).toBeVisible();
+});
+
+test('een lange naam of een lang label wordt afgekort en schuift niet over de titel; gewone namen staan er helemaal', async ({ page }) => {
+  const afgekort = await page.locator('.week-wie-naam').evaluateAll(els => els.filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent));
+  expect(afgekort).toEqual([]);
+  await page.evaluate(() => {
+    for (const e of document.querySelectorAll('.week-wie-naam')) e.textContent = 'Anna-Wilhelmina Geertruida';
+    for (const e of document.querySelectorAll('.week .vakantie-label')) e.lastChild!.textContent = ' Schuur en zolder helemaal opruimen voor de verbouwing';
+  });
+  const fouten = await page.locator('.week-inhoud').evaluateAll(els => els.flatMap(el => {
+    const titel = el.querySelector('.week-rij-titel')!.getBoundingClientRect(), rij = el.closest('li')!.getBoundingClientRect();
+    return [...el.querySelectorAll('.week-wie, .vakantie-label')].map(x => x.getBoundingClientRect()).filter(r => r.width > 0)
+      .filter(r => r.right > rij.right + 0.5 || (r.left < titel.right - 0.5 && r.right > titel.left && r.top < titel.bottom - 0.5 && r.bottom > titel.top + 0.5))
+      .map(() => el.textContent);
+  }));
+  expect(fouten).toEqual([]);
+  await geenHorizontaleScroll(page);
 });
