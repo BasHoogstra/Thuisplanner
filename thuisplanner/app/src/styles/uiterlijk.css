@@ -1,0 +1,96 @@
+/* Uiterlijk: de kleurenpaletten van de app (Persoonlijke instellingen → Uiterlijk). Alleen variabelen op :root, nooit
+   regels voor een component: zo blijft het één app (tests/uiterlijk.test.ts bewaakt dat). Niet in ontwerp/tokens.css, want
+   dat bestand hoort ook bij de website. Zonder data-palet geldt tokens.css: Groen, precies zoals altijd.
+   --fout, --demo en de kleuren van de gezinsleden veranderen bewust niet mee. */
+
+/* Bordeaux: naar de stijl Samen uit het ontwerpprototype. */
+:root[data-palet="bordeaux"] {
+  --bg: #faf4e9;
+  --vlak: #fffaf2;
+  --vlak-2: #f4e7df;
+  --inkt: #482034;
+  --inkt-2: #654a58;
+  --inkt-3: #745b68;
+  --lijn: #ead9cf;
+  --lijn-sterk: #d3b9ae;
+  --accent: #812b50;
+  --accent-inkt: #ffffff;
+  --accent-zacht: #f4e0e4;
+  --schaduw: 0 1px 2px rgba(72, 32, 52, .05), 0 10px 28px rgba(72, 32, 52, .07);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-palet="bordeaux"]:not([data-theme="light"]) {
+    --bg: #2a1923;
+    --vlak: #382735;
+    --vlak-2: #4a3041;
+    --inkt: #fff5ee;
+    --inkt-2: #dac7d1;
+    --inkt-3: #c9b1be;
+    --lijn: #553c49;
+    --lijn-sterk: #7d5b6b;
+    --accent: #f4bcdb;
+    --accent-inkt: #422034;
+    --accent-zacht: #553547;
+    --schaduw: 0 1px 2px rgba(0, 0, 0, .3), 0 10px 28px rgba(0, 0, 0, .28);
+  }
+}
+:root[data-palet="bordeaux"][data-theme="dark"] {
+  --bg: #2a1923;
+  --vlak: #382735;
+  --vlak-2: #4a3041;
+  --inkt: #fff5ee;
+  --inkt-2: #dac7d1;
+  --inkt-3: #c9b1be;
+  --lijn: #553c49;
+  --lijn-sterk: #7d5b6b;
+  --accent: #f4bcdb;
+  --accent-inkt: #422034;
+  --accent-zacht: #553547;
+  --schaduw: 0 1px 2px rgba(0, 0, 0, .3), 0 10px 28px rgba(0, 0, 0, .28);
+}
+
+/* Blauw: naar de stijl Flow uit het ontwerpprototype. */
+:root[data-palet="blauw"] {
+  --bg: #edf3ff;
+  --vlak: #ffffff;
+  --vlak-2: #e1e9ff;
+  --inkt: #122451;
+  --inkt-2: #43557a;
+  --inkt-3: #526580;
+  --lijn: #cbd8ef;
+  --lijn-sterk: #a9bce0;
+  --accent: #2851c7;
+  --accent-inkt: #ffffff;
+  --accent-zacht: #dfe7fd;
+  --schaduw: 0 1px 2px rgba(18, 36, 81, .05), 0 10px 28px rgba(18, 36, 81, .07);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-palet="blauw"]:not([data-theme="light"]) {
+    --bg: #142348;
+    --vlak: #202f55;
+    --vlak-2: #293b66;
+    --inkt: #eef3ff;
+    --inkt-2: #c0cdef;
+    --inkt-3: #adbbe2;
+    --lijn: #3a4b78;
+    --lijn-sterk: #54679b;
+    --accent: #9eb8ff;
+    --accent-inkt: #162958;
+    --accent-zacht: #2c4178;
+    --schaduw: 0 1px 2px rgba(0, 0, 0, .3), 0 10px 28px rgba(0, 0, 0, .28);
+  }
+}
+:root[data-palet="blauw"][data-theme="dark"] {
+  --bg: #142348;
+  --vlak: #202f55;
+  --vlak-2: #293b66;
+  --inkt: #eef3ff;
+  --inkt-2: #c0cdef;
+  --inkt-3: #adbbe2;
+  --lijn: #3a4b78;
+  --lijn-sterk: #54679b;
+  --accent: #9eb8ff;
+  --accent-inkt: #162958;
+  --accent-zacht: #2c4178;
+  --schaduw: 0 1px 2px rgba(0, 0, 0, .3), 0 10px 28px rgba(0, 0, 0, .28);
+}
