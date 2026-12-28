@@ -30,8 +30,8 @@ wordt hier niet gewijzigd of aangevuld.
   tekst blijft staan; de aanvulling staat erbij.
 - Op 13 december 2026 is besluit 21 toegevoegd (Masterplan 2027: uitvoeringsplan, B1–B8). Er komt geen nieuwe gate bij;
   de beslissingen 1–20 zijn niet herschreven.
-- Op 27 december 2026 is besluit 20 aangevuld (uiterlijk). De oorspronkelijke tekst blijft staan; de aanvulling staat
-  erbij.
+- Op 27 december 2026 is besluit 20 aangevuld (uiterlijk) en daarna besluit 19 (stijlen en indelingen van het Overzicht).
+  De oorspronkelijke teksten blijven staan; de aanvullingen staan erbij.
 - De roadmap staat in `docs/roadmap.md`. De beslissingen hieronder gelden voor iedere versie ervan.
 
 ## Harde randvoorwaarden (gates)
@@ -431,6 +431,22 @@ Deze punten moeten aantoonbaar zijn opgelost of geborgd vóór het genoemde mome
   blijven, zodat bestaande links blijven werken.
 - **Volgorde:** als vervolg op PR #55 (Vandaag en Agenda rustiger), in een eigen PR. Geen databasewijziging.
   `PRODUCT_PRINCIPLES.md` is niet aangepast.
+- **Aanvulling van 27 december 2026: stijlen en indelingen** (bouwopdracht van de producteigenaar, UX-upgrade fase 2). Dit
+  is het eigen besluit dat besluit 20 vroeg voor meer stijlen en andere indelingen.
+  - **Vijf stijlen, elk met een eigen indeling:** Samen (Gezinshub), Helder (Dagritme), Flow (Weekplanner), Focus (Volgende
+    actie) en Blokken (Tegels). Stijl, indeling, kleur en licht of donker zijn los van elkaar te kiezen, op het Overzicht
+    zelf en in Persoonlijke instellingen. De keuze verandert alleen de eigen weergave en geldt voorlopig per toestel.
+  - **De Lijst van besluit 19 blijft de standaard.** Niemand krijgt vanzelf een andere indeling.
+  - **Bewuste uitzondering op de maxima.** Wie Dagritme, Weekplanner of Gezinshub kiest, ziet alle afspraken en taken van de
+    dag of de week, ook als dat er meer zijn dan 3 en 5. Gezinshub kort een volle kaart in, Weekplanner een volle dag
+    die niet open staat, met een telling. In Tegels blijven de maxima gelden; in Volgende actie staat de rest achter een tik.
+  - **Wat in elke indeling blijft gelden:** een leeg of verborgen onderdeel staat er niet, "Bezet" toont alleen wie en
+    wanneer, elk onderdeel linkt naar de volledige lijst, en er komen geen meldingen of badges bij. De voortgang ("2 van 5
+    geregeld vandaag") is van het hele gezin samen, nooit per persoon (principe 9).
+  - **Bijzondere dag.** In de vijf nieuwe indelingen staat een afspraak van vandaag die de hele dag duurt en elk jaar
+    terugkomt, of die verjaardag, jarig, trouwdag, jubileum of feestdag heet, op een eigen kaart. Nooit de privé-afspraak
+    van een ander. Er is geen aparte lijst met belangrijke dagen; dat blijft een eigen voorstel.
+  - **Niet hierin:** blokken verplaatsen, en een schakelaar "Ons gezin / Voor mij". Beide vragen een eigen besluit.
 
 ### 20. Persoonlijke instellingen en meldingen (24–25 november 2026)
 

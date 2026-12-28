@@ -1,0 +1,270 @@
+/* Stijlen (UX-upgrade 2027, fase 2): letters, vormen en vlakken. Net als uiterlijk.css alleen variabelen op :root, nooit
+   regels voor een component: elk scherm en elke indeling werkt daardoor in elke stijl (tests/uiterlijk.test.ts bewaakt
+   dat). De gewone kleuren komen uit het palet; hier staan alleen de nadruk (hero) en vier zachte vlakken (tegel a t/m d).
+   Zonder data-stijl gelden de waarden uit app.css en indelingen.css. */
+
+/* Samen */
+:root[data-stijl="samen"] {
+  --font-kop: Georgia, "Times New Roman", serif;
+  --radius: 14px 14px 4px 14px;
+  --radius-klein: 10px;
+  --kop-dikte: 500;
+  --kop-grootte: clamp(38px, 11.5vw, 46px);
+  --kop-spatie: -.035em;
+  --sectie-font: var(--font-kop);
+  --sectie-grootte: 20px;
+  --sectie-dikte: 500;
+  --sectie-spatie: -.01em;
+  --sectie-vorm: none;
+  --sectie-inkt: var(--inkt);
+  --hero-vlak: #e6d3b1;
+  --hero-inkt: #482034;
+  --hero-zacht: #5f3a48;
+  --hero-accent: #6b2742;
+  --tegel-a: #dfe8cc;
+  --tegel-a-inkt: #354c35;
+  --tegel-b: #f4dce4;
+  --tegel-b-inkt: #76394c;
+  --tegel-c: #e9dfbc;
+  --tegel-c-inkt: #654707;
+  --tegel-d: #eddfca;
+  --tegel-d-inkt: #552b3a;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-stijl="samen"]:not([data-theme="light"]) {
+    --hero-vlak: #5a4434;
+    --hero-inkt: #fff5ee;
+    --hero-zacht: #ecd9cc;
+    --hero-accent: #f7cfe2;
+    --tegel-a: #3d4a35;
+    --tegel-a-inkt: #e2eed3;
+    --tegel-b: #5b3547;
+    --tegel-b-inkt: #ffdfea;
+    --tegel-c: #54482a;
+    --tegel-c-inkt: #f6e6b4;
+    --tegel-d: #57442f;
+    --tegel-d-inkt: #fbe5cd;
+  }
+}
+:root[data-stijl="samen"][data-theme="dark"] {
+  --hero-vlak: #5a4434;
+  --hero-inkt: #fff5ee;
+  --hero-zacht: #ecd9cc;
+  --hero-accent: #f7cfe2;
+  --tegel-a: #3d4a35;
+  --tegel-a-inkt: #e2eed3;
+  --tegel-b: #5b3547;
+  --tegel-b-inkt: #ffdfea;
+  --tegel-c: #54482a;
+  --tegel-c-inkt: #f6e6b4;
+  --tegel-d: #57442f;
+  --tegel-d-inkt: #fbe5cd;
+}
+
+/* Helder */
+:root[data-stijl="helder"] {
+  --font-kop: var(--font);
+  --radius: 2px;
+  --radius-klein: 2px;
+  --lijst-vlak: transparent;
+  --lijst-rand: 1px 0;
+  --plus-radius: 10px;
+  --vink-radius: 4px;
+  --kop-dikte: 800;
+  --kop-grootte: clamp(28px, 8vw, 34px);
+  --kop-spatie: -.045em;
+  --sectie-font: var(--font);
+  --sectie-grootte: 17px;
+  --sectie-dikte: 750;
+  --sectie-spatie: -.02em;
+  --sectie-vorm: none;
+  --sectie-inkt: var(--inkt);
+  --hero-vlak: var(--vlak-2);
+  --hero-inkt: var(--inkt);
+  --hero-zacht: var(--inkt-2);
+  --hero-accent: var(--accent);
+  --tegel-a: var(--vlak-2);
+  --tegel-a-inkt: var(--inkt);
+  --tegel-b: var(--vlak-2);
+  --tegel-b-inkt: var(--inkt);
+  --tegel-c: var(--vlak-2);
+  --tegel-c-inkt: var(--inkt);
+  --tegel-d: var(--vlak-2);
+  --tegel-d-inkt: var(--inkt);
+}
+
+/* Flow */
+:root[data-stijl="flow"] {
+  --font-kop: var(--font);
+  --radius: 18px;
+  --radius-klein: 12px;
+  --kop-dikte: 780;
+  --kop-grootte: clamp(29px, 8.5vw, 34px);
+  --kop-spatie: -.035em;
+  --sectie-font: var(--font);
+  --sectie-grootte: 17px;
+  --sectie-dikte: 700;
+  --sectie-spatie: -.015em;
+  --sectie-vorm: none;
+  --sectie-inkt: var(--inkt);
+  --hero-vlak: var(--accent);
+  --hero-inkt: var(--accent-inkt);
+  --hero-zacht: var(--accent-inkt);
+  --hero-accent: var(--accent-inkt);
+  --tegel-a: #d6e8d8;
+  --tegel-a-inkt: #2c563c;
+  --tegel-b: #f0dcd5;
+  --tegel-b-inkt: #774e42;
+  --tegel-c: #eee6c7;
+  --tegel-c-inkt: #65542b;
+  --tegel-d: #dde6f2;
+  --tegel-d-inkt: #35506f;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-stijl="flow"]:not([data-theme="light"]) {
+    --hero-vlak: var(--accent-zacht);
+    --hero-inkt: var(--inkt);
+    --hero-zacht: var(--inkt);
+    --hero-accent: var(--accent);
+    --tegel-a: #2b4a37;
+    --tegel-a-inkt: #d6f0dc;
+    --tegel-b: #54393a;
+    --tegel-b-inkt: #fbdcd2;
+    --tegel-c: #4b4327;
+    --tegel-c-inkt: #f5e8b8;
+    --tegel-d: #2c3f55;
+    --tegel-d-inkt: #d5e5f8;
+  }
+}
+:root[data-stijl="flow"][data-theme="dark"] {
+  --hero-vlak: var(--accent-zacht);
+  --hero-inkt: var(--inkt);
+  --hero-zacht: var(--inkt);
+  --hero-accent: var(--accent);
+  --tegel-a: #2b4a37;
+  --tegel-a-inkt: #d6f0dc;
+  --tegel-b: #54393a;
+  --tegel-b-inkt: #fbdcd2;
+  --tegel-c: #4b4327;
+  --tegel-c-inkt: #f5e8b8;
+  --tegel-d: #2c3f55;
+  --tegel-d-inkt: #d5e5f8;
+}
+
+/* Focus */
+:root[data-stijl="focus"] {
+  --font-kop: var(--font);
+  --radius: 20px;
+  --radius-klein: 14px;
+  --kop-dikte: 780;
+  --kop-grootte: clamp(36px, 11vw, 44px);
+  --kop-spatie: -.05em;
+  --sectie-font: var(--font);
+  --sectie-grootte: 16px;
+  --sectie-dikte: 700;
+  --sectie-spatie: -.01em;
+  --sectie-vorm: none;
+  --sectie-inkt: var(--inkt);
+  --hero-vlak: #242725;
+  --hero-inkt: #ffffff;
+  --hero-zacht: #d9d7cc;
+  --hero-accent: #e7c684;
+  --tegel-a: #dce7d7;
+  --tegel-a-inkt: #3a5438;
+  --tegel-b: #e9d8d5;
+  --tegel-b-inkt: #704a4a;
+  --tegel-c: #e9dfc5;
+  --tegel-c-inkt: #66532a;
+  --tegel-d: #e7e0d1;
+  --tegel-d-inkt: #242725;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-stijl="focus"]:not([data-theme="light"]) {
+    --hero-vlak: #0f1210;
+    --hero-inkt: #ffffff;
+    --hero-zacht: #cbcdc0;
+    --hero-accent: #e7c684;
+    --tegel-a: #36452f;
+    --tegel-a-inkt: #dcecd3;
+    --tegel-b: #523a3a;
+    --tegel-b-inkt: #f8dcd8;
+    --tegel-c: #4c4227;
+    --tegel-c-inkt: #f3e4ba;
+    --tegel-d: #45403a;
+    --tegel-d-inkt: #f7f5e9;
+  }
+}
+:root[data-stijl="focus"][data-theme="dark"] {
+  --hero-vlak: #0f1210;
+  --hero-inkt: #ffffff;
+  --hero-zacht: #cbcdc0;
+  --hero-accent: #e7c684;
+  --tegel-a: #36452f;
+  --tegel-a-inkt: #dcecd3;
+  --tegel-b: #523a3a;
+  --tegel-b-inkt: #f8dcd8;
+  --tegel-c: #4c4227;
+  --tegel-c-inkt: #f3e4ba;
+  --tegel-d: #45403a;
+  --tegel-d-inkt: #f7f5e9;
+}
+
+/* Blokken */
+:root[data-stijl="blokken"] {
+  --font-kop: var(--font);
+  --radius: 10px;
+  --radius-klein: 8px;
+  --plus-radius: 14px;
+  --vink-radius: 7px;
+  --kop-dikte: 830;
+  --kop-grootte: clamp(31px, 9.5vw, 38px);
+  --kop-spatie: -.045em;
+  --sectie-font: var(--font);
+  --sectie-grootte: 17px;
+  --sectie-dikte: 750;
+  --sectie-spatie: -.02em;
+  --sectie-vorm: none;
+  --sectie-inkt: var(--inkt);
+  --hero-vlak: #eed2c4;
+  --hero-inkt: #6a3020;
+  --hero-zacht: #6a3020;
+  --hero-accent: #6a3020;
+  --tegel-a: #eed2c4;
+  --tegel-a-inkt: #6a3020;
+  --tegel-b: #f2dfb6;
+  --tegel-b-inkt: #694a1e;
+  --tegel-c: #d9e7db;
+  --tegel-c-inkt: #35543e;
+  --tegel-d: #e8dfec;
+  --tegel-d-inkt: #594264;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-stijl="blokken"]:not([data-theme="light"]) {
+    --hero-vlak: #633a2c;
+    --hero-inkt: #ffe3d8;
+    --hero-zacht: #ffe3d8;
+    --hero-accent: #ffe3d8;
+    --tegel-a: #633a2c;
+    --tegel-a-inkt: #ffe3d8;
+    --tegel-b: #57451f;
+    --tegel-b-inkt: #fbe6b8;
+    --tegel-c: #2f4a39;
+    --tegel-c-inkt: #d9f0df;
+    --tegel-d: #4b3a55;
+    --tegel-d-inkt: #efe0f6;
+  }
+}
+:root[data-stijl="blokken"][data-theme="dark"] {
+  --hero-vlak: #633a2c;
+  --hero-inkt: #ffe3d8;
+  --hero-zacht: #ffe3d8;
+  --hero-accent: #ffe3d8;
+  --tegel-a: #633a2c;
+  --tegel-a-inkt: #ffe3d8;
+  --tegel-b: #57451f;
+  --tegel-b-inkt: #fbe6b8;
+  --tegel-c: #2f4a39;
+  --tegel-c-inkt: #d9f0df;
+  --tegel-d: #4b3a55;
+  --tegel-d-inkt: #efe0f6;
+}
