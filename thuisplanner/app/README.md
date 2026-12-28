@@ -113,6 +113,10 @@ Besluit 20 (bouwvoorstel §5.3) en de pushproef van besluit 16. Wat er is:
   je toestel (`src/lib/uiterlijk.ts`, `src/styles/uiterlijk.css`). In de demo altijd; met een server alleen met
   `VITE_UITERLIJK=aan` samen met `VITE_VOORKEUREN=aan`. De keuze staat per account op het toestel, zonder migratie, en
   verdwijnt bij uitloggen.
+- Stijlen en indelingen van het Overzicht: met de knop *Weergave* op het Overzicht, of onder *Uiterlijk* (zelfde schakelaar).
+  Een stijl (`src/styles/stijlen.css`) zet alleen variabelen: letters, vormen en vlakken. Een indeling
+  (`src/screens/overzicht/`, `src/styles/indelingen.css`) kiest wat waar staat; de gegevens zijn voor elke indeling dezelfde
+  (`overzicht/gegevens.ts`). Een nieuwe indeling is één component, een regel in `INDELINGEN` en een regel in `Vandaag.tsx`.
 
 Nog **niet**: het plannen en versturen van echte herinneringen (spoor 1a en 1b), en afwijken per afspraak of taak (fase 4).
 

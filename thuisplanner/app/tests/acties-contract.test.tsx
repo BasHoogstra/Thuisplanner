@@ -7,7 +7,8 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { maakSync } from '../../sync/thuisplanner-sync.js';
+import { lokaleDatum, maakSync } from '../../sync/thuisplanner-sync.js';
+import { plusDagen } from '../src/lib/datum';
 import { useDemoStaat } from '../src/lib/store';
 import { statusVelden } from '../src/lib/plan';
 import { useLokaleStaat } from '../src/lib/lokaal/staat';
@@ -31,10 +32,8 @@ const ACTIES: (keyof Acties)[] = [
 const DEMO_EXTRA = ['kiesScenario', 'vervangAlles'];
 const LOKAAL_EXTRA = ['opnieuwProberen', 'herinvoeren', 'vergeten', 'syncMeldingWeg', 'keuze', 'sluitKeuze'];
 const VANDAAG = '2026-11-10';
-// Een vakantie of evenement in de toekomst, gerekend vanaf de echte datum: online laadt de sync-module de pakitems van een
-// voorbije vakantie niet (vakantieVoorbij), dus een vaste datum maakt deze test na die dag rood.
-const overDagen = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-const VERTREK = overDagen(30), TERUG = overDagen(37), EVENEMENT = overDagen(30), DEADLINE = overDagen(28);
+// Een evenement in de toekomst, gerekend vanaf de echte datum: een vaste datum verloopt.
+const EVENEMENT = plusDagen(lokaleDatum(new Date()), 30), DEADLINE = plusDagen(EVENEMENT, -2);
 const HH_DEMO: Huishouden = { naam: 'Demo', ik: 'm-eva', leden: [{ id: 'm-eva', naam: 'Eva', soort: 'volwassene', kleur: 'x', heeftAccount: true }] };
 
 const leegToestand = { status: 'verbonden', melding: null, laatstOpgehaald: null, opslagDuurzaam: true, lid: null, leden: [], boodschappen: [], taken: [],
@@ -103,7 +102,9 @@ async function contract(k: Kant, run: string) {
   // Een vakantie met een pakitem; verwijderen en ongedaan maken.
   const naam = `Contractvakantie ${run}`;
   let vid: string | null = null;
-  await doe(async a => { vid = await a.vakantieToevoegen({ naam, vertrek: VERTREK, terug: TERUG }); });
+  // Vanaf de echte datum: de sync haalt paklijsten alleen op zolang de vakantie niet voorbij is (een vaste datum verloopt).
+  const vertrek = plusDagen(lokaleDatum(new Date()), 40);
+  await doe(async a => { vid = await a.vakantieToevoegen({ naam, vertrek, terug: plusDagen(vertrek, 7) }); });
   expect(vid).toBeTruthy();
   await k.wachtOp('vakantie toegevoegd', s => s.vakanties.some(v => v.id === vid && v.naam === naam));
   await doe(a => a.pakitemToevoegen(vid!, k.ik, 'Zonnebrand'));
