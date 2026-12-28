@@ -103,6 +103,20 @@ describe('in de app', () => {
     expect(main().queryByText(/niets gepland/i)).toBeNull();   // verborgen is niet hetzelfde als leeg
   });
 
+  it('Tegels: een leeg onderdeel heeft geen tegel, en de tegel komt terug zodra er iets is', async () => {
+    const user = start();
+    await kies(user, 'Indeling van je Overzicht', 'Tegels');
+    const tegel = () => main().queryByRole('button', { name: /^Taken: / });
+    expect(tegel()).toBeInTheDocument();
+    for (let n = 0; n < 20 && tegel(); n++) await user.click(main().getAllByRole('checkbox', { checked: false })[0]);
+    expect(tegel()).toBeNull();
+    expect(document.querySelectorAll('.tegel').length).toBeGreaterThan(0);
+    for (const t of document.querySelectorAll('.tegel-getal strong')) expect(Number(t.textContent)).toBeGreaterThan(0);
+    await user.click(screen.getAllByRole('button', { name: 'Toevoegen' })[0]);
+    await user.type(screen.getByLabelText('Wat wil je regelen?'), 'Planten water geven vandaag{Enter}');
+    expect(tegel()).toBeInTheDocument();
+  });
+
   it('Volgende actie: altijd een link naar de hele agenda en alle taken', async () => {
     const user = start();
     await kies(user, 'Indeling van je Overzicht', 'Volgende actie');
