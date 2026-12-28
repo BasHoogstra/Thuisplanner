@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode, type RefObject } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { IcSluit } from './Iconen';
 
 /**
@@ -46,10 +46,24 @@ export function useVensterGedrag(venster: RefObject<HTMLElement | null>, sluit: 
 }
 
 /**
+ * De plek van een uitklapmenu: onder de knop, of erboven als daar meer ruimte is, en nooit buiten beeld. Eén keer bepaald
+ * bij het openen: de pagina staat daarna stil.
+ */
+function plekBij(knop: HTMLElement): CSSProperties {
+  const r = knop.getBoundingClientRect(), b = document.documentElement.clientWidth, h = window.innerHeight;
+  const breed = Math.min(360, b - 24);
+  const left = Math.max(12, Math.min(r.left + r.width / 2 < b / 2 ? r.left : r.right - breed, b - 12 - breed));
+  const onder = h - r.bottom - 8, boven = r.top - 8;
+  return onder >= 320 || onder >= boven
+    ? { position: 'absolute', width: breed, left, top: r.bottom + 8, maxHeight: Math.max(200, onder - 12) }
+    : { position: 'absolute', width: breed, left, bottom: h - r.top + 8, maxHeight: boven - 12 };
+}
+
+/**
  * Een rustig venster: onderaan op mobiel, in het midden op desktop. Escape en de sluitknop sluiten;
  * de focus blijft binnen het venster en gaat bij sluiten terug naar wat het opende.
  */
-export function Venster({ titel, sluit, children, terugNaar, vast = false }: {
+export function Venster({ titel, sluit, children, terugNaar, vast = false, bij }: {
   titel: string; sluit: () => void; children: ReactNode;
   /**
    * Opslaan loopt (vervolg op #140): de invoer ligt vast tot het antwoord er is. Anders bewaart de lopende poging de oude
@@ -58,18 +72,21 @@ export function Venster({ titel, sluit, children, terugNaar, vast = false }: {
   vast?: boolean;
   /** Waar de focus na het sluiten heen gaat, als dat niet het element is dat nu de focus heeft (bijv. na een wissel van venster). */
   terugNaar?: HTMLElement | null;
+  /** Een compact uitklapmenu bij deze knop, in plaats van een venster onderaan. Verder precies hetzelfde gedrag. */
+  bij?: HTMLElement | null;
 }) {
   const kopId = useId();
   const venster = useRef<HTMLDivElement>(null);
   useVensterGedrag(venster, sluit, terugNaar);
+  const [plek] = useState(() => (bij ? plekBij(bij) : undefined));
   // Zet het opslaan het veld met de focus vast, dan valt de focus weg: zet hem op het venster, zodat Tab erbinnen blijft.
   useEffect(() => {
     if (vast && !venster.current?.contains(document.activeElement)) venster.current?.focus();
   }, [vast]);
 
   return (
-    <div className="laag" onMouseDown={e => { if (e.target === e.currentTarget) sluit(); }}>
-      <div className="venster" role="dialog" aria-modal="true" aria-labelledby={kopId} ref={venster} tabIndex={-1}>
+    <div className={'laag' + (bij ? ' uitklap' : '')} onMouseDown={e => { if (e.target === e.currentTarget) sluit(); }}>
+      <div className={'venster' + (bij ? ' uitklapmenu' : '')} style={plek} role="dialog" aria-modal="true" aria-labelledby={kopId} ref={venster} tabIndex={-1}>
         <div className="venster-kop">
           <h2 id={kopId}>{titel}</h2>
           <button type="button" className="icoonknop" onClick={sluit} aria-label="Sluiten"><IcSluit /></button>

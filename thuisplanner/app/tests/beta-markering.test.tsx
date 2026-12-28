@@ -1,7 +1,7 @@
 // De bètamarkering (besluit O7, docs/thuisplanner-beta-voorbereiding.md §2.2 en §10): een rustige "Bèta" op het
 // inlogscherm en in Meer, niet bovenaan elk scherm, en nooit "Testomgeving · verzonnen gegevens". Productie: geen
 // markering. Staging en lokaal: precies zoals voorheen (tegenproef).
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { Inloggen, LokaleBalk } from '../src/components/Lokaal';
 import { Ctx, type AppContext } from '../src/lib/context';
 import type { LokaleConfig, Momentopname, Sessie } from '../src/lib/lokaal/sessie';
@@ -27,6 +27,7 @@ function ctx(omgeving: Soort): AppContext {
     huishouden: { naam: 'Ons huis', ik: 'l1', leden: [] },
     staat: { items: [], vakanties: [], pakitems: [] },
     gaNaar: () => {},
+    lid: () => undefined,
     lokaal: { omgeving, account: 'tester1@example.com', status: 'verbonden', opslagDuurzaam: true, syncMelding: null,
       syncMeldingWeg: () => {}, openstaand: [], plannen: false },
   } as unknown as AppContext;
@@ -57,11 +58,25 @@ describe('inlogscherm', () => {
 });
 
 describe('de balk bovenaan elk scherm', () => {
-  it('bèta en productie: geen omgevingslabel, wel wie je bent en de verbinding', () => {
+  it('bèta en productie: geen omgevingslabel; je adres en de verbinding staan in het accountmenu, niet in de balk', () => {
     for (const o of ['beta', 'productie'] as const) {
       const { unmount } = render(<Ctx.Provider value={ctx(o)}><LokaleBalk /></Ctx.Provider>);
-      expect(screen.getByRole('note')).toHaveTextContent('tester1@example.com · Verbonden');
+      expect(screen.queryByText('tester1@example.com')).toBeNull();
+      expect(screen.getByText('Verbonden')).toHaveClass('sr-only');
+      fireEvent.click(screen.getByRole('button', { name: 'Accountmenu' }));
+      expect(screen.getByRole('dialog')).toHaveTextContent('tester1@example.com' + 'Verbonden');
       expect(screen.queryByText(/Bèta|Testomgeving|Lokaal/)).toBeNull();
+      unmount();
+    }
+  });
+
+  it('een probleem met de verbinding en wat niet bevestigd is, staan wel in de balk', () => {
+    for (const [status, tekst] of [['offline', 'Geen verbinding'], ['geen-toegang', 'Geen toegang'], ['gestopt', 'Gestopt']] as const) {
+      const c = ctx('beta');
+      Object.assign(c.lokaal!, { status, openstaand: [{ id: 'x' }, { id: 'y' }] });
+      const { unmount } = render(<Ctx.Provider value={c}><LokaleBalk /></Ctx.Provider>);
+      expect(screen.getByText(tekst)).not.toHaveClass('sr-only');
+      expect(screen.getByText('2 niet bevestigd')).toBeInTheDocument();
       unmount();
     }
   });

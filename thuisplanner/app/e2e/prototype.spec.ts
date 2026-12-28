@@ -35,7 +35,7 @@ test('Vandaag: begroeting, samenvatting, één nadrukkaart, demo-markering, geen
   await expect(page.getByText('Vandaag nog: 3 afspraken en 4 taken.')).toBeVisible();   // om 11:20 is de zwemles voorbij
   await expect(page.locator('.straks')).toHaveCount(1);
   await expect(page.locator('.straks')).toContainText('Voetbal');
-  await expect(page.locator('.demobalk')).toContainText('Demo');
+  await expect(page.locator('.bovenbalk')).toContainText('Demo');
   await expect(page.getByText('Gymtas inpakken vanavond?')).toBeVisible();
   // Besluit 19: de 3 eerstvolgende afspraken; Bezet van een ander telt mee.
   await expect(sectie(page, 'Afspraken')).toContainText('Bezet');
