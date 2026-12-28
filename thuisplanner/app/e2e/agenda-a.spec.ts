@@ -142,7 +142,7 @@ test('Maand: vier dichtheden; een tik op een dag opent die dag en terug brengt j
 test('zonder ?agenda=a blijft B de Agenda', async ({ page }) => {
   await page.goto('./?nu=2026-10-10T11:20');
   await page.getByRole('navigation', { name: 'Hoofdnavigatie' }).getByRole('link', { name: 'Agenda' }).click();
-  await expect(page.getByRole('group', { name: 'Wiens agenda' })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Wiens agenda' }).or(page.getByRole('button', { name: /^Wiens agenda: / }))).toBeVisible();
   await expect(page.locator('.agenda-a')).toHaveCount(0);
 });
 

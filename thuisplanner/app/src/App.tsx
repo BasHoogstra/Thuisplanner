@@ -293,7 +293,7 @@ function Schil({ klok, data, demo, huishouden: hh, voorkeuren, uiterlijk = null,
   const [agenda, zetAgendaStand] = useState<AgendaStand>(() => {
     const v = voorkeuren?.bijStart ?? null;
     return {
-      weergave: start?.doel === 'taken' ? 'taken' : v?.agendaWeergave ?? 'week',
+      weergave: start?.doel === 'taken' ? 'taken' : v?.agendaWeergave ?? STANDAARD.agendaWeergave,
       datum: vandaag,
       filter: v?.agendaWie === 'ik' ? hh.ik : null,
     };

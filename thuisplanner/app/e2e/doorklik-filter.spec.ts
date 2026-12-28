@@ -27,8 +27,8 @@ async function heleDag(p: Page, titel: string) {
 
 test.beforeEach(async ({ page }) => { await page.goto(START); });
 
-const DOORKLIKKEN: { naam: string; knop: (p: Page) => Locator; weergave: 'Week' | 'Dag' | 'Taken' }[] = [
-  { naam: 'de kop "Agenda"', knop: p => p.getByRole('button', { name: 'Agenda', exact: true }), weergave: 'Week' },
+const DOORKLIKKEN: { naam: string; knop: (p: Page) => Locator; weergave: 'Maand' | 'Dag' | 'Taken' }[] = [
+  { naam: 'de kop "Agenda"', knop: p => p.getByRole('button', { name: 'Agenda', exact: true }), weergave: 'Maand' },
   { naam: 'de kop "Alle taken"', knop: p => p.getByRole('button', { name: 'Alle taken', exact: true }), weergave: 'Taken' },
   { naam: 'de telregel van de taken', knop: p => p.getByRole('button', { name: /^Nog .* · alle taken$/ }), weergave: 'Taken' },
   { naam: 'de regel "Hele dag"', knop: p => p.getByRole('button', { name: /^Hele dag, / }), weergave: 'Dag' },
@@ -48,6 +48,8 @@ for (const lid of ['Daan', 'Lotte', 'Thomas']) {
         await expect(page.getByRole('list', { name: 'Vandaag' })).toContainText('Cadeautje voor Noor kopen');   // Eva
         await expect(page.getByRole('list', { name: 'Komende dagen' })).toContainText('Fietsband Lotte plakken');   // Thomas
         await expect(page.getByRole('list', { name: 'Te laat' })).toContainText('Toestemmingsformulier schoolreis');   // niemand
+      } else if (d.weergave === 'Maand' && await page.getByRole('tablist', { name: 'Weergave' }).isVisible()) {
+        await expect(page.locator('.maand-dag.vandaag')).toContainText('nog 2');   // laptop: vier afspraken, twee titels
       } else {
         await expect(page.getByRole('button', { name: /^Voetbal, 13:00/ }).first()).toBeVisible();   // Lotte
         await expect(page.getByRole('button', { name: /^Bezet, 15:00/ }).first()).toBeVisible();   // Thomas, privé: alleen "Bezet"
