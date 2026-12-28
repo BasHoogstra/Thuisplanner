@@ -46,8 +46,8 @@ export function useVensterGedrag(venster: RefObject<HTMLElement | null>, sluit: 
 }
 
 /**
- * De plek van een uitklapmenu: onder de knop, of erboven als daar meer ruimte is, en nooit buiten beeld. Eén keer bepaald
- * bij het openen: de pagina staat daarna stil.
+ * De plek van een uitklapmenu: onder de knop, of erboven als daar meer ruimte is, en nooit buiten beeld. De pagina
+ * staat stil zolang het open is; alleen als het scherm van maat verandert (draaien) wordt de plek opnieuw bepaald.
  */
 function plekBij(knop: HTMLElement): CSSProperties {
   const r = knop.getBoundingClientRect(), b = document.documentElement.clientWidth, h = window.innerHeight;
@@ -78,7 +78,13 @@ export function Venster({ titel, sluit, children, terugNaar, vast = false, bij }
   const kopId = useId();
   const venster = useRef<HTMLDivElement>(null);
   useVensterGedrag(venster, sluit, terugNaar);
-  const [plek] = useState(() => (bij ? plekBij(bij) : undefined));
+  const [plek, zetPlek] = useState(() => (bij ? plekBij(bij) : undefined));
+  useEffect(() => {
+    if (!bij) return;
+    const opnieuw = () => zetPlek(plekBij(bij));
+    window.addEventListener('resize', opnieuw);
+    return () => window.removeEventListener('resize', opnieuw);
+  }, [bij]);
   // Zet het opslaan het veld met de focus vast, dan valt de focus weg: zet hem op het venster, zodat Tab erbinnen blijft.
   useEffect(() => {
     if (vast && !venster.current?.contains(document.activeElement)) venster.current?.focus();
