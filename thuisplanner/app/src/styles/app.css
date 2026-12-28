@@ -946,7 +946,7 @@ body.geen-scroll .melding-plek { opacity: 0; clip-path: inset(50%); }
 .winkelmodus .segment { margin-bottom: 14px; }
 .later { margin-top: 0; }
 /* Smal: de knop Nu kopen gaat voor op het snelmenu; aanpassen en verwijderen kan ook via de naam. */
-@media (max-width: 389px) { .later .rij-meer { display: none; } .later .rij-actie { margin-right: 10px; padding: 0 10px; } }
+@media (max-width: 389px) { .later .rij-meer { display: none; } .boodschappen .later .rij .rij-actie { margin: 0 8px 0 2px; padding: 0 8px; } .boodschappen .later .rij-open { padding: 7px 0 7px 4px; } }
 .mandje-leeg { min-height: 44px; }
 .later-uitleg { margin: 0 2px 8px; font-size: 14px; }
 .rij-actie { flex: 0 0 auto; align-self: center; min-height: 44px; margin: 0 4px 0 6px; padding: 0 14px; border: 1.5px solid var(--lijn-sterk);
