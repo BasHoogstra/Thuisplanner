@@ -40,12 +40,13 @@ export async function versieOpServer(haal: typeof fetch = fetch): Promise<string
 }
 
 /** Mag de app nu vanzelf herladen? Zonder opslag weten we niet of het net al gebeurde: dan nooit. */
-export function magVanzelf(nu: number, opslag: Pick<Storage, 'getItem'> = sessionStorage): boolean {
-  try { return nu - Number(opslag.getItem(SLEUTEL) ?? 0) >= PAUZE_MS; } catch { return false; }
+// sessionStorage staat bewust binnen de try: een browser die opslag blokkeert, geeft al bij het opvragen een fout.
+export function magVanzelf(nu: number): boolean {
+  try { return nu - Number(sessionStorage.getItem(SLEUTEL) ?? 0) >= PAUZE_MS; } catch { return false; }
 }
 /** Onthoudt het moment. Geeft false als dat niet lukt; herlaad dan niet vanzelf. */
-export function onthoudHerladen(nu: number, opslag: Pick<Storage, 'setItem'> = sessionStorage): boolean {
-  try { opslag.setItem(SLEUTEL, String(nu)); return true; } catch { return false; }
+export function onthoudHerladen(nu: number): boolean {
+  try { sessionStorage.setItem(SLEUTEL, String(nu)); return true; } catch { return false; }
 }
 
 const TEKSTVELDEN = 'textarea, input:not([type]), input[type="text"], input[type="search"], input[type="email"], input[type="number"], input[type="url"], input[type="tel"], input[type="password"]';

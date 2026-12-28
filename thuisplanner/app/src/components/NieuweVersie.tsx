@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { wachtTotOpgeslagen } from '../lib/onderweg';
 import { eigenVersie, ietsBezig, KIJK_MS, magVanzelf, onthoudHerladen, versieOpServer, WEG_MS } from '../lib/versie';
 
 /** Alleen in een echte build op een website; niet in de ontwikkelserver, de tests en het losse demobestand. */
 const AAN = import.meta.env.PROD && /^https?:$/.test(window.location.protocol);
 /** Terug in de app heeft een telefoon soms nog geen verbinding: dan nog één keer. */
 const NOG_EENS_MS = 4_000;
+/** Zo lang wacht bijwerken op een wijziging die nog naar de server onderweg is. */
+const OPSLAAN_MS = 10_000;
 
 /**
  * Houdt de app bij de tijd (zie lib/versie.ts). Kom je terug in de app en staat er een nieuwe versie, dan herlaadt hij
@@ -15,7 +18,8 @@ export function NieuweVersie({ openstaand, aan = AAN, herlaad = () => window.loc
   openstaand: () => boolean; aan?: boolean; herlaad?: () => void;
 }) {
   const [nieuw, zetNieuw] = useState(false);
-  const [zeker, zetZeker] = useState(false);
+  const [zeker, zetZeker] = useState<null | 'invoer' | 'onderweg'>(null);
+  const [wacht, zetWacht] = useState(false);
   const afh = useRef({ openstaand, herlaad });
   afh.current = { openstaand, herlaad };
 
@@ -34,8 +38,10 @@ export function NieuweVersie({ openstaand, aan = AAN, herlaad = () => window.loc
         return;
       }
       if (server === eigen) { zetNieuw(false); return; }
+      const opgeslagen = vanzelf && await wachtTotOpgeslagen(OPSLAAN_MS);
+      if (deze !== ronde || document.visibilityState !== 'visible') return;
       const nu = Date.now();
-      if (vanzelf && !aangeraakt && !ietsBezig() && !afh.current.openstaand() && magVanzelf(nu) && onthoudHerladen(nu)) afh.current.herlaad();
+      if (opgeslagen && !aangeraakt && !ietsBezig() && !afh.current.openstaand() && magVanzelf(nu) && onthoudHerladen(nu)) afh.current.herlaad();
       else zetNieuw(true);
     };
     const terug = (lang: boolean) => { aangeraakt = false; void kijk(lang); };
@@ -60,19 +66,25 @@ export function NieuweVersie({ openstaand, aan = AAN, herlaad = () => window.loc
     };
   }, [aan]);
 
-  const werkBij = useCallback(() => {
-    if (ietsBezig() || afh.current.openstaand()) zetZeker(true);
+  const werkBij = useCallback(async () => {
+    zetWacht(true);
+    const opgeslagen = await wachtTotOpgeslagen(OPSLAAN_MS);
+    zetWacht(false);
+    if (ietsBezig() || afh.current.openstaand()) zetZeker('invoer');
+    else if (!opgeslagen) zetZeker('onderweg');
     else afh.current.herlaad();
   }, []);
 
   if (!nieuw) return null;
   return (
     <div className="sync-waarschuwing nieuwe-versie" role="status">
-      <span>{zeker ? 'Er staat nog invoer open die niet is opgeslagen. Die kan verloren gaan als je nu bijwerkt.' : 'Er is een nieuwe versie van Thuisplanner.'}</span>
+      <span>{zeker === 'invoer' ? 'Er staat nog invoer open die niet is opgeslagen. Die kan verloren gaan als je nu bijwerkt.'
+        : zeker ? 'Je laatste wijziging is nog onderweg. Die kan verloren gaan als je nu bijwerkt.'
+          : 'Er is een nieuwe versie van Thuisplanner.'}</span>
       {zeker ? <>
-        <button type="button" className="melding-knop" onClick={() => zetZeker(false)}>Nog niet</button>
+        <button type="button" className="melding-knop" onClick={() => zetZeker(null)}>Nog niet</button>
         <button type="button" className="melding-knop" onClick={() => afh.current.herlaad()}>Toch bijwerken</button>
-      </> : <button type="button" className="melding-knop" onClick={werkBij}>Bijwerken</button>}
+      </> : <button type="button" className="melding-knop" disabled={wacht} onClick={() => void werkBij()}>{wacht ? 'Even opslaan…' : 'Bijwerken'}</button>}
     </div>
   );
 }

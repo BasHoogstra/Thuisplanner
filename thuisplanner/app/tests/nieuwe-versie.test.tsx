@@ -1,6 +1,7 @@
 // Bijwerken zonder nieuw beginschermicoon (lib/versie.ts, components/NieuweVersie.tsx).
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { NieuweVersie } from '../src/components/NieuweVersie';
+import { getelderFetch } from '../src/lib/onderweg';
 import { ietsBezig, versieOpServer, versieUitHtml, WEG_MS } from '../src/lib/versie';
 
 const html = (js: string, css = 'index-stijl.css') => `<!doctype html><script type="module" crossorigin src="./assets/${js}"></script><link rel="stylesheet" crossorigin href="./assets/${css}">`;
@@ -30,7 +31,7 @@ describe('bijwerken', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(server)));
   });
   afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); document.head.innerHTML = ''; });
-  const even = () => act(async () => { await vi.advanceTimersByTimeAsync(10); });
+  const even = () => act(async () => { await vi.advanceTimersByTimeAsync(100); });
   const toon = async (openstaand = false, extra?: React.ReactNode) => { render(<><NieuweVersie aan herlaad={herlaad} openstaand={() => openstaand} />{extra}</>); await even(); };
   const wegEnTerug = async (ms = WEG_MS) => {
     zicht = 'hidden'; fireEvent(document, new Event('visibilitychange'));
@@ -61,21 +62,58 @@ describe('bijwerken', () => {
     expect(herlaad).not.toHaveBeenCalled();
     await wegEnTerug(); fireEvent.pointerDown(document.body); await even();
     expect(herlaad).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Bijwerken' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Bijwerken' })); await even();
     expect(herlaad).toHaveBeenCalledTimes(1);
   });
   it('getypte tekst: niet vanzelf, en de knop waarschuwt eerst', async () => {
     await toon(false, <input aria-label="Product" defaultValue="melk" />); server = NIEUW;
     await wegEnTerug(); await even();
-    fireEvent.click(screen.getByRole('button', { name: 'Bijwerken' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Bijwerken' })); await even();
     expect(herlaad).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Nog niet' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Bijwerken' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Bijwerken' })); await even();
     fireEvent.click(screen.getByRole('button', { name: 'Toch bijwerken' }));
     expect(herlaad).toHaveBeenCalledTimes(1);
   });
   it('een opdracht die nog niet bevestigd is: niet vanzelf', async () => {
     await toon(true); server = NIEUW;
+    await wegEnTerug(); await even();
+    expect(herlaad).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Bijwerken' })).toBeVisible();
+  });
+  it('een wijziging die onderweg is: wacht erop en herlaadt pas daarna', async () => {
+    await toon(); server = NIEUW;
+    await wegEnTerug(5_000); await even();
+    let klaar!: (r: Response) => void;
+    vi.mocked(fetch).mockImplementationOnce(() => new Promise<Response>(r => { klaar = r; }));
+    const afvinken = getelderFetch('https://x/rest/v1/shopping_items?id=eq.1', { method: 'PATCH' });
+    fireEvent.click(screen.getByRole('button', { name: 'Bijwerken' })); await even();
+    expect(herlaad).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Even opslaan…' })).toBeDisabled();
+    klaar(new Response('[]')); await afvinken; await even();
+    expect(herlaad).toHaveBeenCalledTimes(1);
+  });
+  it('blijft een wijziging hangen: waarschuwt in plaats van te herladen; alleen lezen telt niet', async () => {
+    await toon(); server = NIEUW;
+    await wegEnTerug(5_000); await even();
+    let klaar!: (r: Response) => void;
+    vi.mocked(fetch).mockImplementationOnce(() => new Promise<Response>(r => { klaar = r; }));
+    const wijzigen = getelderFetch('https://x/rest/v1/rpc/set_packed', { method: 'POST' });
+    fireEvent.click(screen.getByRole('button', { name: 'Bijwerken' }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(10_500); });
+    expect(herlaad).not.toHaveBeenCalled();
+    expect(screen.getByRole('status')).toHaveTextContent('nog onderweg');
+    klaar(new Response('[]')); await wijzigen;
+    fireEvent.click(screen.getByRole('button', { name: 'Nog niet' }));
+    vi.mocked(fetch).mockImplementationOnce(() => new Promise<Response>(r => { klaar = r; }));
+    const lezen = getelderFetch('https://x/rest/v1/rpc/my_memberships', { method: 'POST' });
+    fireEvent.click(screen.getByRole('button', { name: 'Bijwerken' })); await even();
+    expect(herlaad).toHaveBeenCalledTimes(1);
+    klaar(new Response('[]')); await lezen;
+  });
+  it('browser blokkeert opslag helemaal: geen fout, wel de knop', async () => {
+    await toon(); server = NIEUW;
+    vi.spyOn(window, 'sessionStorage', 'get').mockImplementation(() => { throw new DOMException('dicht', 'SecurityError'); });
     await wegEnTerug(); await even();
     expect(herlaad).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Bijwerken' })).toBeVisible();
