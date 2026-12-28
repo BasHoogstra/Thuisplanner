@@ -16,6 +16,9 @@ export function Gezinshub({ o }: IndelingProps) {
     .map(l => ({ ...l, afspraken: toon.afspraken ? l.afspraken : [], taken: toon.taken ? l.taken : [] }));
   const vol = alle.filter(l => l.afspraken.length || l.taken.length);
   const vrij = alle.flatMap(l => (l.lid && !vol.includes(l) ? [l.lid.naam] : []));
+  // Alleen zeggen wat klopt: niet "niets gepland" als er al iets geweest of gedaan is, of als een onderdeel verborgen is.
+  const wat = toon.afspraken && toon.taken ? 'niets' : toon.afspraken ? 'geen afspraken' : 'geen taken';
+  const leeg = wat === 'niets' && !o.afsprakenVandaag.length && !o.klaar.length;
   return (
     <>
       <BijzondereDag o={o} />
@@ -30,8 +33,8 @@ export function Gezinshub({ o }: IndelingProps) {
           <AfsprakenKop o={o} titel="Ons gezin vandaag" />
           {vol.length > 0 && <div className="gezin">{vol.map(l => <LidKaart key={l.lid?.id ?? 'samen'} l={l} o={o} />)}</div>}
           {vol.length === 0
-            ? <p className="gezin-vrij">Vandaag staat er niets gepland.</p>
-            : vrij.length > 0 && <p className="gezin-vrij">Verder niets vandaag voor {opsomming(vrij)}</p>}
+            ? <p className="gezin-vrij">{leeg ? 'Vandaag staat er niets gepland.' : `Verder ${wat} vandaag.`}</p>
+            : vrij.length > 0 && <p className="gezin-vrij">Verder {wat} vandaag voor {opsomming(vrij)}</p>}
         </section>
       )}
       {toon.taken && <div className="taken-onder"><Voortgang o={o} /><TakenRest o={o} rest={o.restNaVandaag} altijd /><Afgerond o={o} /></div>}

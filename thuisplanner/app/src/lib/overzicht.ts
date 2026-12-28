@@ -46,9 +46,9 @@ export function weekVan(items: Item[], vandaag: Datum, verschuiving = 0): WeekDa
 
 /**
  * De open taken die níet op een van de getoonde dagen staan, per groep. "Deze week" in taakGroep is de komende zeven dagen,
- * dus op zaterdag hoort de taak van maandag hier wel bij. Staat vandaag in beeld, dan staat daar ook wat te laat is.
+ * dus op zaterdag hoort de taak van maandag hier wel bij. Wat te laat is, staat alleen bij vandaag, niet op de eigen dag.
  */
 export function takenBuiten(items: Item[], vandaag: Datum, getoond: readonly Datum[], opties: Omit<GroepOpties, 'dagen'> = {}): Record<TaakGroep, number> {
-  const inBeeld = (t: Taak) => t.datum !== null && (getoond.includes(t.datum) || (t.datum < vandaag && getoond.includes(vandaag)));
+  const inBeeld = (t: Taak) => t.datum !== null && getoond.includes(t.datum < vandaag ? vandaag : t.datum);
   return takenOverzicht(items.filter(i => !isTaak(i) || !inBeeld(i)), vandaag, 0, opties).rest;
 }

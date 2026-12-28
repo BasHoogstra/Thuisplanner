@@ -21,6 +21,8 @@ export function Weekplanner({ o }: IndelingProps) {
   const dagen = weekVan(items, vandaag, week).map(d => (toon.afspraken ? d : { ...d, afspraken: [] }));
   const open = gekozen ?? (week === 0 ? vandaag : dagen[0].datum);
   const takenVan = (d: Datum) => (!toon.taken ? [] : d === vandaag ? o.taken : takenOp(items, d).filter(t => !t.klaar && t.datum! >= vandaag));
+  // Wie een onderdeel verbergt, leest niet dat er niets is: alleen wat er wél staat telt mee in de tekst.
+  const leeg = toon.afspraken && toon.taken ? 'Niets gepland' : toon.afspraken ? 'Geen afspraken' : toon.taken ? 'Geen open taken' : '';
   const aantal = dagen.reduce((n, d) => n + d.afspraken.length, 0);
   const blader = (n: number) => { zetWeek(week + n); zetGekozen(null); };
   const kies = (d: Datum) => {
@@ -51,7 +53,7 @@ export function Weekplanner({ o }: IndelingProps) {
         <div className="week-held-dagen" role="group" aria-label="Kies een dag">
           {dagen.map(({ datum, afspraken }) => (
             <button key={datum} type="button" aria-pressed={datum === open} className={datum === vandaag ? 'vandaag' : undefined} onClick={() => kies(datum)}
-              aria-label={`${langeDatum(datum)}${datum === vandaag ? ', vandaag' : ''}: ${beschrijfDag(afspraken.length, takenVan(datum).length)}`}>
+              aria-label={`${langeDatum(datum)}${datum === vandaag ? ', vandaag' : ''}: ${afspraken.length || takenVan(datum).length ? beschrijfDag(afspraken.length, takenVan(datum).length) : leeg.toLowerCase()}`}>
               <span aria-hidden="true">{weekdagKort(datum)}</span>
               <strong aria-hidden="true">{vanDatum(datum).getDate()}</strong>
               <i aria-hidden="true">{afspraken.length > 0 && <b style={{ width: Math.min(afspraken.length, 4) * 5 }} />}</i>
@@ -80,7 +82,7 @@ export function Weekplanner({ o }: IndelingProps) {
                       {metGroep(taken, vandaag).map(({ taak, groep }) => <TaakRij key={taak.id} t={taak} teLaat={groep === 'te-laat'} extra={groep === 'te-laat' ? taakLabel(taak, groep, vandaag) : undefined} />)}
                     </ul>
                   )}
-                  {!afspraken.length && !taken.length && <p className="stil-tekst">Niets gepland.</p>}
+                  {!afspraken.length && !taken.length && leeg && <p className="stil-tekst">{leeg}.</p>}
                 </>
               ) : (
                 <>
@@ -99,7 +101,7 @@ export function Weekplanner({ o }: IndelingProps) {
                         {[afspraken.length > PER_DAG && `Nog ${afspraken.length - PER_DAG}`, taken.length > 0 && (taken.length === 1 ? '1 taak' : `${taken.length} taken`)].filter(Boolean).join(' · ')}
                       </button>
                     )}
-                    {!afspraken.length && !taken.length && <span className="week-plan-vrij">Niets gepland</span>}
+                    {!afspraken.length && !taken.length && <span className="week-plan-vrij">{leeg}</span>}
                   </div>
                 </>
               )}

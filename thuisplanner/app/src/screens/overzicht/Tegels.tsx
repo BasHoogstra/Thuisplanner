@@ -14,9 +14,9 @@ export function Tegels({ o }: IndelingProps) {
   const tegels = [
     toon.afspraken && { kleur: 'a', naam: 'Agenda', n: nogVandaag, een: 'afspraak', meer: 'afspraken', tekst: eerst(o.nadruk ?? komend.heleDag[0]), leeg: 'Vandaag vrij',
       naar: () => o.naarAgenda({ weergave: 'dag', datum: o.vandaag }) },
-    toon.taken && { kleur: 'b', naam: 'Taken', n: o.taken.length, een: 'open taak', meer: 'open taken', tekst: o.taken[0]?.titel, leeg: 'Niets voor vandaag',
+    toon.taken && { kleur: 'b', naam: 'Taken', n: o.taken.length, een: 'voor vandaag', meer: 'voor vandaag', tekst: o.taken[0]?.titel, leeg: 'Niets voor vandaag',
       naar: () => o.naarAgenda({ weergave: 'taken' }) },
-    toon.boodschappen && { kleur: 'c', naam: 'Boodschappen', n: o.boodschappen.length, een: 'te halen', meer: 'te halen', tekst: o.boodschappen[0]?.naam, leeg: 'Lijst is leeg',
+    toon.boodschappen && { kleur: 'c', naam: 'Boodschappen', n: o.boodschappen.length, een: 'te halen', meer: 'te halen', tekst: o.boodschappen[0]?.naam, leeg: 'Niets te halen',
       naar: () => app.gaNaar('boodschappen') },
     toon.afspraken && { kleur: 'd', naam: 'Morgen', n: o.morgen.length, een: 'afspraak', meer: 'afspraken', tekst: eerst(o.morgen[0]), leeg: 'Nog niets',
       naar: () => o.naarAgenda({ weergave: 'dag', datum: plusDagen(o.vandaag, 1) }) },

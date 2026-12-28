@@ -32,7 +32,7 @@ export function Volgende({ o }: IndelingProps) {
         <section aria-label="Afspraken">
           {eerste
             ? <Eerstvolgende o={o} k={eerste} soort="eerst-groot" kop="Eerstvolgende afspraak" />
-            : <p className="focus-leeg">Geen afspraken de komende week.</p>}
+            : <p className="focus-leeg">Geen afspraken met een tijd de komende week.</p>}
           <HeleDagRegel o={o} afspraken={heleDagZonderBijzonder(o)} />
           {overig.length > 0 && (
             <Uitklap titel={o.nadruk ? `Nog ${overig.length} vandaag` : `Daarna ${overig.length === 1 ? '1 afspraak' : `${overig.length} afspraken`}`}>

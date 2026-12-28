@@ -105,7 +105,7 @@
 .ind-dagritme .doorkijk-knop { flex-direction: row; justify-content: space-between; align-items: center; width: 100%; min-height: 50px; padding: 0 34px 0 2px; border: 0; border-bottom: 1px solid var(--lijn); border-radius: 0; background: none; }
 
 /* ---------- Weekplanner ---------- */
-.week-held { margin-top: 12px; padding: 16px 12px 12px; border-radius: calc(var(--radius) + 4px); background: var(--hero-vlak); color: var(--hero-inkt); }
+.week-held { margin-top: 12px; padding: 16px 12px 12px; border-radius: var(--radius); background: var(--hero-vlak); color: var(--hero-inkt); }
 .week-held-kop { display: flex; justify-content: space-between; gap: 8px; padding: 0 4px; }
 .week-held h2 { margin: 0; font-family: var(--font-kop); font-size: 23px; font-weight: 750; letter-spacing: -.02em; line-height: 1.2; }
 .week-held p { margin: 2px 0 0; font-size: 14px; color: var(--hero-zacht); }

@@ -34,6 +34,8 @@ describe('rekenregels', () => {
     expect(week(0)).toEqual({ 'te-laat': 0, vandaag: 0, week: 1, 'zonder-datum': 1, later: 1 });
     // Bladeren naar volgende week: dan staan te laat, vandaag en zondag niet meer in beeld.
     expect(week(1)).toEqual({ 'te-laat': 1, vandaag: 1, week: 1, 'zonder-datum': 1, later: 1 });
+    // Terugbladeren: wat te laat is, staat niet op de eigen dag, dus het telt mee.
+    expect(takenBuiten([taak('oud', { datum: '2026-10-01' })], V, weekVan([], V, -1).map(d => d.datum))['te-laat']).toBe(1);
   });
   it('de week loopt van maandag tot en met zondag, ook als je bladert', () => {
     const grenzen = (n: number) => { const w = weekVan([], V, n); return [w[0].datum, w[6].datum]; };
@@ -98,6 +100,7 @@ describe('in de app', () => {
     expect(main().queryByText(/te halen/)).toBeNull();
     expect(main().queryByLabelText('Meegedacht')).toBeNull();
     expect(main().queryByText(/Toestemmingsformulier/)).toBeNull();
+    expect(main().queryByText(/niets gepland/i)).toBeNull();   // verborgen is niet hetzelfde als leeg
   });
 
   it('Volgende actie: altijd een link naar de hele agenda en alle taken', async () => {
