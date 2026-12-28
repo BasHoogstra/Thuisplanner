@@ -3,7 +3,7 @@ import type { CSSProperties } from 'react';
 import { useApp } from '../lib/context';
 import { isBezetVanAnder } from '../lib/rechten';
 import type { Afspraak, Boodschap, LidId, Plan, Taak, Vakantie } from '../lib/types';
-import { IcHerhaal, IcKoffer, IcPijl, IcPlan, IcSlot, IcVink } from './Iconen';
+import { IcHerhaal, IcKoffer, IcMeer, IcPijl, IcPlan, IcSlot, IcVink } from './Iconen';
 import { SyncLabel } from './Lokaal';
 
 export function Wie({ ids, klein }: { ids: LidId[]; klein?: boolean }) {
@@ -238,8 +238,11 @@ export function NuKopenKnop({ b }: { b: Boodschap }) {
   );
 }
 
-/** vakanties: voor welke (niet voorbije) vakanties deze boodschap nu nodig is (F8). Bij "Later nodig": de knop Nu kopen. */
-export function BoodschapRij({ b, vakanties = [] }: { b: Boodschap; vakanties?: Vakantie[] }) {
+/**
+ * vakanties: voor welke (niet voorbije) vakanties deze boodschap nu nodig is (F8). Bij "Later nodig": de knop Nu kopen.
+ * meer: opent het snelmenu bij de knop met de drie punten; zonder is er geen knop (winkelmodus).
+ */
+export function BoodschapRij({ b, vakanties = [], meer }: { b: Boodschap; vakanties?: Vakantie[]; meer?: (bij: HTMLElement) => void }) {
   const { wissel, openItem } = useApp();
   const later = !!b.later && !b.afgevinkt;
   return (
@@ -253,9 +256,13 @@ export function BoodschapRij({ b, vakanties = [] }: { b: Boodschap; vakanties?: 
           <span className="rij-titel">{b.naam}</span>
           {(b.sync || vakanties.length > 0) && <span className="rij-sub"><VakantieLabel vakanties={vakanties} /><SyncLabel sync={b.sync} /></span>}
         </span>
-        {!later && <IcPijl className="rij-pijl" />}
       </button>
       {later && <NuKopenKnop b={b} />}
+      {meer && !b.sync && (
+        <button type="button" className="rij-meer" aria-haspopup="dialog" aria-label={`Meer voor ${b.naam}`} onClick={e => meer(e.currentTarget)}>
+          <IcMeer width={20} height={20} />
+        </button>
+      )}
     </li>
   );
 }

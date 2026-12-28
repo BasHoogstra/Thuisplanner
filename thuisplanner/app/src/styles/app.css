@@ -915,11 +915,39 @@ body.geen-scroll .melding-plek { opacity: 0; clip-path: inset(50%); }
 .paklijst-form .veld { margin-bottom: 12px; }
 .rij-knop.gekozen { background: var(--accent-zacht); }
 
-/* Boodschappen "Later nodig" (§18): een ingeklapte lijst onder Nu te kopen; één tik (Nu kopen) zet een boodschap op de
-   lijst. Dezelfde boodschappen; in Regelen een klein label met de status. */
-.later { margin-top: 20px; }
+/* Boodschappen: twee lijsten naast elkaar (Nu te kopen en Later nodig, §18), compacte regels met een snelmenu, en een
+   winkelmodus met grote regels. Dezelfde boodschappen; in Regelen een klein label met de status. */
+.boodschap-onder { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.boodschap-onder .kop-samenvatting { margin: 0; min-width: 0; }
+.boodschap-lijsten { margin-top: 8px; }
+.boodschap-lijsten .segment-knop { min-height: 44px; padding: 0 6px; }
+.boodschap-lijsten .segment-knop.aan { color: var(--accent); }
+.boodschap-lijsten .teller { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 99px; background: color-mix(in srgb, var(--inkt) 8%, transparent); color: inherit; font-size: 13px; }
+.boodschap-lijsten .aan .teller { background: var(--accent); color: var(--accent-inkt); }
+.boodschap-snel { position: relative; }
+.boodschap-snel input { padding-right: 58px; background: var(--vlak); box-shadow: var(--kaart-schaduw); }
+.boodschap-snel .knop { position: absolute; top: 3px; right: 3px; width: 44px; min-height: 44px; padding: 0; display: grid; place-items: center; border-radius: calc(var(--radius-klein) - 3px); }
+.boodschappen .categorie-kop { display: flex; align-items: baseline; color: var(--inkt-2); }
+.boodschappen .rij { min-height: 46px; }
+.boodschappen .vink-knop { align-items: center; padding: 0 6px 0 14px; min-width: 44px; }
+.boodschappen .vinkje { margin-top: 0; }
+.boodschappen .rij-open { align-items: center; min-height: 46px; padding: 7px 4px 7px 8px; }
+.boodschappen .rij .rij-actie { min-height: 44px; margin-right: 0; }
+.rij-meer { flex: 0 0 auto; display: grid; place-items: center; width: 44px; border: 0; background: none; color: var(--inkt-3); }
+.boodschap-leeg { margin-top: 18px; padding: 30px 20px 28px; text-align: center; background: var(--vlak); border: 1px solid var(--lijn); border-radius: var(--radius); box-shadow: var(--kaart-schaduw); }
+.boodschap-leeg .rust-cirkel { display: grid; place-items: center; color: var(--accent); background: var(--accent-zacht); }
+.winkel-stand { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; font-size: 14px; color: var(--inkt-2); }
+.winkelmodus .categorie-kop { font-size: 16px; }
+.winkelmodus .rij { min-height: 62px; }
+.winkelmodus .rij-open { min-height: 62px; }
+.winkelmodus .rij-titel { font-size: 19px; }
+.winkelmodus .vink-knop { min-width: 58px; }
+.winkelmodus .vinkje { width: 30px; height: 30px; }
+.winkelmodus .segment { margin-bottom: 14px; }
+.later { margin-top: 0; }
+/* Smal: de knop Nu kopen gaat voor op het snelmenu; aanpassen en verwijderen kan ook via de naam. */
+@media (max-width: 389px) { .later .rij-meer { display: none; } .later .rij-actie { margin-right: 10px; padding: 0 10px; } }
 .mandje-leeg { min-height: 44px; }
-.later-knop { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
 .later-uitleg { margin: 0 2px 8px; font-size: 14px; }
 .rij-actie { flex: 0 0 auto; align-self: center; min-height: 44px; margin: 0 4px 0 6px; padding: 0 14px; border: 1.5px solid var(--lijn-sterk);
   border-radius: 99px; background: var(--vlak); color: var(--accent); font: inherit; font-size: 14px; font-weight: 650; white-space: nowrap; }
