@@ -31,6 +31,10 @@ const ACTIES: (keyof Acties)[] = [
 const DEMO_EXTRA = ['kiesScenario', 'vervangAlles'];
 const LOKAAL_EXTRA = ['opnieuwProberen', 'herinvoeren', 'vergeten', 'syncMeldingWeg', 'keuze', 'sluitKeuze'];
 const VANDAAG = '2026-11-10';
+// Een vakantie of evenement in de toekomst, gerekend vanaf de echte datum: online laadt de sync-module de pakitems van een
+// voorbije vakantie niet (vakantieVoorbij), dus een vaste datum maakt deze test na die dag rood.
+const overDagen = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const VERTREK = overDagen(30), TERUG = overDagen(37), EVENEMENT = overDagen(30), DEADLINE = overDagen(28);
 const HH_DEMO: Huishouden = { naam: 'Demo', ik: 'm-eva', leden: [{ id: 'm-eva', naam: 'Eva', soort: 'volwassene', kleur: 'x', heeftAccount: true }] };
 
 const leegToestand = { status: 'verbonden', melding: null, laatstOpgehaald: null, opslagDuurzaam: true, lid: null, leden: [], boodschappen: [], taken: [],
@@ -99,7 +103,7 @@ async function contract(k: Kant, run: string) {
   // Een vakantie met een pakitem; verwijderen en ongedaan maken.
   const naam = `Contractvakantie ${run}`;
   let vid: string | null = null;
-  await doe(async a => { vid = await a.vakantieToevoegen({ naam, vertrek: '2026-12-20', terug: '2026-12-27' }); });
+  await doe(async a => { vid = await a.vakantieToevoegen({ naam, vertrek: VERTREK, terug: TERUG }); });
   expect(vid).toBeTruthy();
   await k.wachtOp('vakantie toegevoegd', s => s.vakanties.some(v => v.id === vid && v.naam === naam));
   await doe(a => a.pakitemToevoegen(vid!, k.ik, 'Zonnebrand'));
@@ -167,12 +171,12 @@ async function contract(k: Kant, run: string) {
   let eid: string | null = null, lid: string | null = null;
   const ev = () => k.staat().evenementen.find(e => e.id === eid)!;
   const evItem = (s: Staat, n: string) => s.evenementItems.find(i => i.lijstId === lid && i.naam === n);
-  await doe(async a => { eid = await a.evenementToevoegen({ naam: enaam, datum: '2026-12-20', gearchiveerdOp: null }); });
+  await doe(async a => { eid = await a.evenementToevoegen({ naam: enaam, datum: EVENEMENT, gearchiveerdOp: null }); });
   expect(eid).toBeTruthy();
-  await k.wachtOp('evenement toegevoegd', s => s.evenementen.some(e => e.id === eid && e.naam === enaam && e.datum === '2026-12-20' && !e.gearchiveerdOp));
-  await doe(async a => { lid = await a.evenementLijstToevoegen(eid!, 'Traktatie', '2026-12-18'); });
+  await k.wachtOp('evenement toegevoegd', s => s.evenementen.some(e => e.id === eid && e.naam === enaam && e.datum === EVENEMENT && !e.gearchiveerdOp));
+  await doe(async a => { lid = await a.evenementLijstToevoegen(eid!, 'Traktatie', DEADLINE); });
   expect(lid).toBeTruthy();
-  await k.wachtOp('lijst toegevoegd', s => s.evenementLijsten.some(l => l.id === lid && l.evenementId === eid && l.deadline === '2026-12-18'));
+  await k.wachtOp('lijst toegevoegd', s => s.evenementLijsten.some(l => l.id === lid && l.evenementId === eid && l.deadline === DEADLINE));
   const lijst = () => k.staat().evenementLijsten.find(l => l.id === lid)!;
   await doe(a => a.evenementItemToevoegen(lijst(), item1));
   await doe(a => a.evenementItemToevoegen(lijst(), item2));
