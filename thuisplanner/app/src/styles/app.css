@@ -60,9 +60,12 @@ a { color: var(--accent); }
 }
 
 /* ---------- De balk bovenaan: logo en account ---------- */
-.bovenbalk { display: flex; align-items: center; gap: 10px; max-width: 640px; min-height: 52px; margin: 0 auto; padding: 6px 16px 0; }
+.bovenbalk { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; max-width: 640px; min-height: 52px; margin: 0 auto; padding: 6px 16px 0; }
 .woordmerk { display: inline-flex; align-items: center; gap: 9px; min-height: 44px; color: var(--inkt); text-decoration: none; font-family: var(--merk-font); font-size: 20px; font-weight: var(--merk-dikte); letter-spacing: -.035em; }
 .logo { flex: 0 0 auto; display: block; }
+/* Smalle telefoon: het label of een verbindingsprobleem gaat voor op het woord naast het logo. */
+@media (max-width: 359px) { .bovenbalk:has(> .demo-label) .woordmerk > span { display: none; } }
+@media (max-width: 429px) { .bovenbalk:has(.sync-status:not(.sr-only), .balk-open) .woordmerk > span { display: none; } }
 .bovenbalk-rechts { display: flex; align-items: center; gap: 8px; margin-left: auto; min-width: 0; }
 .account-knop { flex: 0 0 auto; display: grid; place-items: center; width: 44px; height: 44px; margin-right: -4px; padding: 0; border: 0; border-radius: 50%; background: none; }
 .account-knop .lid-avatar { width: 34px; height: 34px; font-size: 15px; box-shadow: 0 0 0 2px var(--bg), 0 0 0 3px var(--lijn-sterk); }
@@ -668,7 +671,8 @@ body.geen-scroll .melding-plek { opacity: 0; clip-path: inset(50%); }
   .nav-lijst { display: flex; flex-direction: column; height: auto; gap: 2px; margin: 0; }
   .nav-icoon, .nav-item[aria-current="page"] .nav-icoon { width: auto; height: auto; background: none; box-shadow: none; }
   .nav-item { order: 0 !important; flex-direction: row; justify-content: flex-start; gap: 12px; min-height: 44px; padding: 10px 12px; border-radius: 12px; font-size: 15px; color: var(--inkt-2); }
-  .nav-item[aria-current="page"] { background: var(--nav-actief); color: var(--nav-actief-inkt); }
+  /* Hier krijgt de hele regel de achtergrond: dus de kleur die daarop hoort (die van het icoon). */
+  .nav-item[aria-current="page"] { background: var(--nav-actief); color: var(--nav-actief-icoon); }
   .nav-item:hover { background: var(--vlak-2); }
   .kop { padding-top: 28px; }
   .vandaag-raster { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 40px; align-items: start; }
