@@ -1,8 +1,16 @@
 @import '../../../ontwerp/tokens.css';
 @import './uiterlijk.css';
+@import './stijlen.css';
+@import './indelingen.css';
 /* Ontwerp: rustig, koel-groen neutraal; één nadruk (de eerstvolgende afspraak), verder alleen lijsten. De kleuren en
    vormen staan in thuisplanner/ontwerp/tokens.css (gedeeld met de website). */
-:root { --nav-hoogte: 68px; }
+:root {
+  --nav-hoogte: 68px;
+  /* Wat een stijl kan aanpassen (stijlen.css); dit zijn de waarden zonder stijl. */
+  --kop-dikte: 700; --kop-grootte: clamp(28px, 7.5vw, 36px); --kop-spatie: -.025em;
+  --sectie-font: var(--font); --sectie-grootte: 13px; --sectie-dikte: 700; --sectie-spatie: .06em; --sectie-vorm: uppercase; --sectie-inkt: var(--inkt-2);
+  --lijst-vlak: var(--vlak); --lijst-rand: 1px; --plus-radius: 50%; --vink-radius: 50%;
+}
 
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
@@ -57,7 +65,7 @@ a { color: var(--accent); }
 .nav-item[aria-current="page"] { color: var(--accent); }
 .nav-plus {
   position: absolute; left: 50%; top: 0; transform: translate(-50%, -38%);
-  width: 58px; height: 58px; border-radius: 50%; border: 0;
+  width: 58px; height: 58px; border-radius: var(--plus-radius); border: 0;
   display: grid; place-items: center;
   background: var(--accent); color: var(--accent-inkt);
   box-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 40%, transparent), 0 0 0 5px var(--bg);
@@ -68,14 +76,14 @@ a { color: var(--accent); }
 /* ---------- Koppen en tekst ---------- */
 .kop { padding: 20px 2px 8px; }
 .kop h1 {
-  margin: 0; font-family: var(--font-kop); font-weight: 700;
-  font-size: clamp(28px, 7.5vw, 36px); line-height: 1.15; letter-spacing: -.025em; text-wrap: balance;
+  margin: 0; font-family: var(--font-kop); font-weight: var(--kop-dikte);
+  font-size: var(--kop-grootte); line-height: 1.15; letter-spacing: var(--kop-spatie); text-wrap: balance;
 }
 .kop-datum { margin: 0 0 4px; color: var(--inkt-2); font-size: 14px; }
 .kop-datum::first-letter { text-transform: uppercase; }
 .kop-samenvatting { margin: 8px 0 0; color: var(--inkt-2); }
 .kop-sub { color: var(--inkt-3); font-weight: 400; }
-.sectie-kop { margin: 28px 2px 10px; font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--inkt-2); }
+.sectie-kop { margin: 28px 2px 10px; font-family: var(--sectie-font); font-size: var(--sectie-grootte); font-weight: var(--sectie-dikte); letter-spacing: var(--sectie-spatie); text-transform: var(--sectie-vorm); color: var(--sectie-inkt); }
 .sectie-label { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--inkt-3); }
 .stil-tekst { margin: 0; color: var(--inkt-3); font-size: 15px; }
 /* Opstartscherm (EvenGeduld): rustig het pictogram; de tekst pas na een korte pauze, zodat een snelle start niet flitst. */
@@ -106,7 +114,7 @@ a { color: var(--accent); }
 .rust-tekst { margin: 6px 0 0; color: var(--inkt-2); }
 
 /* ---------- Lijsten en rijen ---------- */
-.lijst { list-style: none; margin: 0; padding: 0; background: var(--vlak); border-radius: var(--radius); border: 1px solid var(--lijn); overflow: hidden; }
+.lijst { list-style: none; margin: 0; padding: 0; background: var(--lijst-vlak); border-radius: var(--radius); border: solid var(--lijn); border-width: var(--lijst-rand); overflow: hidden; }
 .rij { display: flex; align-items: stretch; min-height: 52px; }
 .rij + .rij { border-top: 1px solid var(--lijn); }
 .rij.lid { align-items: center; gap: 12px; padding: 13px 16px; }
@@ -135,7 +143,7 @@ a.rij-knop { text-decoration: none; }   /* Meer → Feedback of hulp: een link d
 .wie-lid { display: inline-flex; align-items: center; gap: 6px; }
 .stip { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; }
 .vinkje {
-  flex: 0 0 auto; width: 22px; height: 22px; margin-top: 1px; border-radius: 50%;
+  flex: 0 0 auto; width: 22px; height: 22px; margin-top: 1px; border-radius: var(--vink-radius);
   --ring: var(--lijn-sterk); /* de rij kan dit zetten op de kleur van het lid (Agenda, A6) */
   border: 1.8px solid var(--ring); display: grid; place-items: center; transition: background .15s, border-color .15s;
 }
@@ -493,9 +501,9 @@ a.rij-knop { text-decoration: none; }   /* Meer → Feedback of hulp: een link d
 .dagblok .afgerond .lijst { margin-top: 0; border-top: 1px solid var(--lijn); }
 .agenda .dagblok-leeg { margin-top: 16px; color: var(--inkt-2); }
 /* Voorbij in de Agenda: rustiger door kleur in plaats van doorzichtigheid (≥ 4,5:1), zoals in de week. */
-.agenda .rij.voorbij { opacity: 1; }
-.agenda .rij.voorbij .rij-titel, .agenda .rij.voorbij .rij-tijd, .agenda .rij.voorbij .rij-tijd small { color: var(--inkt-2); font-weight: 500; }
-.agenda .rij.voorbij .rij-streep { opacity: .4; }
+:is(.agenda, .overzicht) .rij.voorbij { opacity: 1; }
+:is(.agenda, .overzicht) .rij.voorbij :is(.rij-titel, .rij-tijd, .rij-tijd small) { color: var(--inkt-2); font-weight: 500; }
+:is(.agenda, .overzicht) .rij.voorbij .rij-streep { opacity: .4; }
 .agenda .plek, .agenda .rij-tijd small { color: var(--inkt-2); }
 .week-afgerond .afgerond-knop { padding: 8px 2px 8px 71px; font-size: 14px; }
 /* Agenda (stap 3, A8): taken zonder datum standaard ingeklapt, met een altijd zichtbare telling. */

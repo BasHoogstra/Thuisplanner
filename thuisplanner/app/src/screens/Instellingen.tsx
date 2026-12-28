@@ -5,7 +5,8 @@ import {
 } from '../lib/voorkeuren';
 import type { AgendaWeergave } from '../lib/context';
 import { AgendaStijlKeuze } from './agenda/AgendaStijlKeuze';
-import { isStandaardUiterlijk, MODI, PALETTEN } from '../lib/uiterlijk';
+import { IndelingKeuze, KLEUREN, StijlKeuze } from '../components/Weergave';
+import { isStandaardUiterlijk, MODI, paletKleuren, STIJLEN } from '../lib/uiterlijk';
 import { Meldingen, MELDINGEN_DELEN, standTekst, type MeldingenDeel } from './Meldingen';
 
 /**
@@ -74,7 +75,7 @@ function Hub() {
     { pad: 'overzicht', naam: 'Overzicht', sub: 'Wat er op je Overzicht staat', waarde: `${aan} van 4` },
     { pad: 'agenda', naam: 'Agenda en taken', sub: 'Standaardweergave en wat je ziet', waarde: WEERGAVE_NAAM[v.agendaWeergave] },
   ];
-  if (uiterlijk) regels.unshift({ pad: 'uiterlijk', naam: 'Uiterlijk', sub: 'Kleur, licht of donker', waarde: PALETTEN.find(p => p.id === uiterlijk.uiterlijk.palet)!.naam });
+  if (uiterlijk) regels.unshift({ pad: 'uiterlijk', naam: 'Uiterlijk', sub: 'Stijl, indeling, kleur, licht of donker', waarde: STIJLEN.find(s => s.id === uiterlijk.uiterlijk.stijl)!.naam });
   // Pushmeldingen (ontwerp §5.1): een vierde rij met de korte stand, alleen als dit account meedoet.
   if (meldingen?.zichtbaar) regels.push({ pad: 'meldingen', naam: 'Meldingen', sub: standTekst(meldingen), waarde: '' });
   return (
@@ -169,8 +170,10 @@ function UiterlijkKeuze() {
     <>
       <h1>Uiterlijk</h1>
       <p className="kop-samenvatting">Je ziet het meteen. Alleen voor jou, de rest van het gezin merkt er niets van.</p>
+      <StijlKeuze />
+      <IndelingKeuze />
       <Keuzes naam="palet" label="Kleur" opToestel waarde={u.palet} kies={palet => zet({ palet })}
-        opties={PALETTEN.map(p => ({ id: p.id, naam: p.naam, sub: p.sub, staal: { vlak: p.licht, accent: p.accent } }))} />
+        opties={KLEUREN(paletKleuren(STIJLEN.find(s => s.id === u.stijl)!.palet)).map(k => ({ id: k.id, naam: k.naam, staal: k }))} />
       <Keuzes naam="modus" label="Licht of donker" opToestel waarde={u.modus} kies={modus => zet({ modus })} opties={MODI} />
       <p className="stil-tekst instellingen-voet">
         {bewaard ? 'Geldt op dit toestel, tot je uitlogt. Op een ander toestel kies je het apart.' : 'Demo: na herladen staat alles weer op de standaard.'}

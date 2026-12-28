@@ -7,7 +7,8 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { maakSync } from '../../sync/thuisplanner-sync.js';
+import { lokaleDatum, maakSync } from '../../sync/thuisplanner-sync.js';
+import { plusDagen } from '../src/lib/datum';
 import { useDemoStaat } from '../src/lib/store';
 import { statusVelden } from '../src/lib/plan';
 import { useLokaleStaat } from '../src/lib/lokaal/staat';
@@ -97,7 +98,9 @@ async function contract(k: Kant, run: string) {
   // Een vakantie met een pakitem; verwijderen en ongedaan maken.
   const naam = `Contractvakantie ${run}`;
   let vid: string | null = null;
-  await doe(async a => { vid = await a.vakantieToevoegen({ naam, vertrek: '2026-12-20', terug: '2026-12-27' }); });
+  // Vanaf de echte datum: de sync haalt paklijsten alleen op zolang de vakantie niet voorbij is (een vaste datum verloopt).
+  const vertrek = plusDagen(lokaleDatum(new Date()), 40);
+  await doe(async a => { vid = await a.vakantieToevoegen({ naam, vertrek, terug: plusDagen(vertrek, 7) }); });
   expect(vid).toBeTruthy();
   await k.wachtOp('vakantie toegevoegd', s => s.vakanties.some(v => v.id === vid && v.naam === naam));
   await doe(a => a.pakitemToevoegen(vid!, k.ik, 'Zonnebrand'));
