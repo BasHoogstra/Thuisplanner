@@ -44,6 +44,10 @@ test('laptop: de gekozen bestemming is leesbaar in elke stijl, licht en donker',
     await menu.getByRole('radio', { name: modus, exact: true }).evaluate((e: HTMLElement) => e.click());
     await menu.getByRole('button', { name: 'Sluiten' }).click();
     await expect.poll(() => contrast(page, '.nav-item[aria-current="page"]'), { message: `${stijl} ${modus}` }).toBeGreaterThanOrEqual(4.5);
+    // Ook met de muis erop.
+    await page.locator('.nav-item[aria-current="page"]').hover();
+    await page.waitForTimeout(200);
+    expect(await contrast(page, '.nav-item[aria-current="page"]'), `${stijl} ${modus}, muis erop`).toBeGreaterThanOrEqual(4.5);
   }
 });
 
@@ -61,6 +65,20 @@ test('320 px: ook met "Testomgeving" en een verbindingsprobleem blijven status e
       expect(v.x, `${k} op ${width}`).toBeGreaterThanOrEqual(0);
       expect(v.x + v.width, `${k} op ${width}`).toBeLessThanOrEqual(width);
     }
+  }
+});
+
+test('draai je de telefoon met een open menu, dan blijft het menu helemaal in beeld', async ({ page }) => {
+  if (page.viewportSize()!.width >= 960) return;
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto(START);
+  await page.locator('.account-knop').click();
+  for (const [width, height] of [[390, 844], [320, 640], [844, 390]]) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(async () => {
+      const v = (await page.getByRole('dialog').boundingBox())!;
+      return v.x >= 0 && v.y >= 0 && v.x + v.width <= width && v.y + v.height <= height;
+    }, { message: `${width}x${height}` }).toBe(true);
   }
 });
 

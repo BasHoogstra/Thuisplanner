@@ -673,7 +673,7 @@ body.geen-scroll .melding-plek { opacity: 0; clip-path: inset(50%); }
   .nav-item { order: 0 !important; flex-direction: row; justify-content: flex-start; gap: 12px; min-height: 44px; padding: 10px 12px; border-radius: 12px; font-size: 15px; color: var(--inkt-2); }
   /* Hier krijgt de hele regel de achtergrond: dus de kleur die daarop hoort (die van het icoon). */
   .nav-item[aria-current="page"] { background: var(--nav-actief); color: var(--nav-actief-icoon); }
-  .nav-item:hover { background: var(--vlak-2); }
+  .nav-item:not([aria-current="page"]):hover { background: var(--vlak-2); }
   .kop { padding-top: 28px; }
   .vandaag-raster { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 40px; align-items: start; }
   .kolom-zij > .blok:first-child .sectie-kop { margin-top: 16px; }
