@@ -290,6 +290,12 @@ export const SCHEMA_PER_STAND = Object.freeze({
     Object.freeze({ schema: 'private', relaties: 19, functies: 197, policies: 0 }),
     Object.freeze({ schema: 'public', relaties: 29, functies: 68, policies: 68 }),
   ]),
+  // Plus de indeling van de agenda (Agenda 2.0, 20261215120000; nog niet online): voorkeur_geldig en reset_preferences
+  // zijn vervangen, verder niets. De aantallen zijn dus die van Notities; de nacontrole op de lokale stack (CI) toetst het.
+  '20261215120000': Object.freeze([
+    Object.freeze({ schema: 'private', relaties: 19, functies: 197, policies: 0 }),
+    Object.freeze({ schema: 'public', relaties: 29, functies: 68, policies: 68 }),
+  ]),
 });
 
 // De opslag (Storage) per stand: tot en met migratie 27 niets; vanaf migratie 29 precies de privé-bucket "documenten" en

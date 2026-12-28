@@ -86,6 +86,8 @@ test('de referenties per stand: staging (16 migraties) ongewijzigd; Vakanties pr
   const [p14, u14] = SCHEMA_PER_STAND['20261213120000'];
   assert.deepEqual([p14.relaties - p13.relaties, p14.functies - p13.functies, p14.policies - p13.policies], [0, 10, 0]);
   assert.deepEqual([u14.relaties - u13.relaties, u14.functies - u13.functies, u14.policies - u13.policies], [4, 0, 12]);
+  // De indeling van de agenda: twee functies vervangen, geen relatie, functie of policy erbij.
+  assert.deepEqual(SCHEMA_PER_STAND['20261215120000'], SCHEMA_PER_STAND['20261213120000']);
   // Elke referentie hoort bij een migratie die in de repository staat, en een onbekende stand is een fout.
   for (const v of Object.keys(SCHEMA_PER_STAND)) assert.ok(repoVersies().includes(v), `referentie voor onbekende migratie ${v}`);
   assert.throws(() => verwachtSchemaVoor(['20261009120000']), /geen schemareferentie/);

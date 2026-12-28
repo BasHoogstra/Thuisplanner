@@ -32,7 +32,8 @@ die eerder online gaan. Een eenmaal toegepaste migratie wordt nooit herschreven 
 | `20261202120000` | Besloten bèta, de Codex-review van PR #64: een telregister voor R4 dat niet met het huishouden verdwijnt, `uitleg_op` terug na een mislukte uitlegmail, en de storingsstand (`k1_verzending`, `k1_storing`); alleen additief | nummer gereserveerd door de regie (2 december); op `claude/p2-codex-reparaties`; lokaal getest; nog niet toegepast (eigen akkoord). **Eerst deze migratie, dan de merge.** |
 | `20261203120000` | Pushmeldingen fase 1, spoor 1a (nummer gereserveerd door de regie, 4 december): toestellen, eigen herinneringen, de wachtrij voor toewijzingen, het logboek, de noodschakelaar (standaard uit), de planner en de ronde van elke minuut | op `claude/pushmeldingen-1a-database` (#99); alleen lokaal getest, bovenop P2 (`20261202120000`) opnieuw gemeten op 13 december; nog niet toegepast (akkoord 4, niet vóór 14 december). Let op: #103 (evenementen) heeft al `20261211120000`. Komt die eerder online dan deze, dan staat deze migratie online buiten de volgorde op nummer (een oudere versie na een nieuwere). Dan eerst met de regie beslissen: deze eerst toepassen, of deze migratie een nieuw nummer na `20261211120000` geven (bestandsnaam, `SCHEMA_PER_STAND`, `MELDINGEN_STAND`, de tests en deze tabel gaan dan mee) |
 | `20261211120000` | Evenementen V1: `occasions`, `occasion_lists` en `occasion_items` met RLS per huishouden; alleen additief (docs/thuisplanner-evenementen.md) | nummer gereserveerd door de regie (11 december; volgorde P2 → push 1a → evenementen); op `claude/evenementen-v1`; nog niet toegepast (eigen akkoord, ná de verhuizing, K3 A). **Eerst deze migratie, dan de merge.** |
-| `20261213120000` | Notities (besluit 22): `notes`, `note_items`, `note_links`, `note_pins`, eigen dagelijkse opruimronde; alleen additief | op `claude/thuisplanner-notities-982743` (#112); nog niet toegepast (eigen akkoord). **Eerst deze migratie, dan de merge.** **Laatste in de repository** (32 migraties) |
+| `20261213120000` | Notities (besluit 22): `notes`, `note_items`, `note_links`, `note_pins`, eigen dagelijkse opruimronde; alleen additief | op `claude/thuisplanner-notities-982743` (#112); nog niet toegepast (eigen akkoord). **Eerst deze migratie, dan de merge.** (32 migraties) |
+| `20261215120000` | Agenda 2.0: de persoonlijke voorkeur `agenda.stijl` (A of B); vervangt `voorkeur_geldig` en `reset_preferences` uit `20261203120000`, verder niets | nummer gereserveerd door de regie (15 december); op `claude/agenda2-8-migratie`, gestapeld op #99; alleen lokaal getest; nog niet toegepast (eigen akkoord, na de verhuizing). Overgenomen in de integratiebranch (28 december, akkoord Bas). **Laatste in de repository** (33 migraties). Verandert #99 een van beide functies nog, dan gaat dat hier mee |
 
 ## Eén databaseronde: push, Evenementen en Notities samen (integratiebranch, 15 december 2026)
 
@@ -40,11 +41,11 @@ Voorbereid op `claude/integratie-database-ronde`, zodat na de verhuizing van 21 
 gecontroleerde ronde op staging en de bèta mogelijk is. Er is nog niets toegepast; elke uitrol vraagt Bas' akkoord.
 
 **Volgorde, in één `db push` per project:** `20261202120000` (P2, als die er nog niet staat), `20261203120000` (push 1a,
-#99), `20261211120000` (Evenementen, #103), `20261213120000` (Notities, #112). De repository telt dan **32 migraties** en
-`$VerwachtAantal` is 32. Deze reeks is oplopend, dus de waarschuwing bij `20261203120000` over "buiten de volgorde" speelt
-niet zolang de vier samen gaan. De Edge Function `stuur-meldingen` (#96) is geen migratie en heeft een eigen uitrolstap.
+#99), `20261211120000` (Evenementen, #103), `20261213120000` (Notities, #112), `20261215120000` (indeling van de agenda, #136).
+De repository telt dan **33 migraties** en `$VerwachtAantal` is 33. Deze reeks is oplopend, dus de waarschuwing bij `20261203120000` over "buiten de volgorde" speelt
+niet zolang de vijf samen gaan. De Edge Function `stuur-meldingen` (#96) is geen migratie en heeft een eigen uitrolstap.
 
-**Samengevoegd in de volgorde** staging `caf63d0` (met #124 en #125), #99 `a9b3469`, #96 `a4338fe`, #103 `c5fa10e`, #112 `ec6b728`, #131 `099a419`. De vier
+**Samengevoegd in de volgorde** staging `caf63d0` (met #124 en #125), #99 `a9b3469`, #96 `a4338fe`, #103 `c5fa10e`, #112 `ec6b728`, #131 `099a419`, en op 28 december #136 `a634354`. Deze
 branches zelf zijn niet gewijzigd. Krijgt een ervan nog een commit, dan moet die ook in deze branch.
 
 **Alleen hier hersteld.** Een toevoeging waarvan de rij intussen door een ander is verwijderd, telt niet meer als geslaagd.
