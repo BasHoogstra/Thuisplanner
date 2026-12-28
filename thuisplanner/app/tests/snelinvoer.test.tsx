@@ -11,6 +11,7 @@ const EVA = 'm-eva', LOTTE = 'm-lotte', LYNN = 'm-lynn', V = '2026-10-20';   // 
 
 function opzet(opdracht: VensterOpdracht = { type: 'nieuw' }, items: Item[] = []) {
   const toevoegen = vi.fn(async (..._a: any[]): Promise<string[]> => []), voegBoodschappenToe = vi.fn(async (..._a: any[]): Promise<string[]> => []), sluit = vi.fn();
+  const notitieToevoegen = vi.fn(async (..._a: any[]): Promise<string | null> => 'n1');
   const ctx = {
     staat: { scenario: 'gewoon', items, weggeklikt: new Set(), vorige: null, melding: null },
     huishouden: { naam: 'Familie De Boer', ik: EVA, leden: [
@@ -19,11 +20,11 @@ function opzet(opdracht: VensterOpdracht = { type: 'nieuw' }, items: Item[] = []
       { id: LYNN, naam: 'Lynn', soort: 'kind', kleur: 'green', heeftAccount: false }] },
     vandaag: V, nu: '09:00', uur: 9,
     lid: (id: string) => ({ id, naam: id, soort: 'volwassene', kleur: 'red', heeftAccount: true }),
-    toevoegen, voegBoodschappenToe, bijwerken: vi.fn(), meld: vi.fn(),
+    toevoegen, voegBoodschappenToe, notitieToevoegen, bijwerken: vi.fn(), meld: vi.fn(),
   } as unknown as AppContext;
   render(<Ctx.Provider value={ctx}><ItemVenster opdracht={opdracht} sluit={sluit} /></Ctx.Provider>);
   const dialoog = () => within(screen.getByRole('dialog'));
-  return { toevoegen, voegBoodschappenToe, sluit, d: dialoog, user: userEvent.setup() };
+  return { toevoegen, voegBoodschappenToe, notitieToevoegen, sluit, d: dialoog, user: userEvent.setup() };
 }
 type O = ReturnType<typeof opzet>;
 const typ = async (o: O, zin: string) => o.user.type(o.d().getByLabelText('Wat wil je regelen?'), zin);
@@ -279,4 +280,17 @@ it('"elke dinsdag en donderdag": wekelijks op dinsdag, met de melding over de an
   expect(o.d().getByText(/Herhalen op meer dagen kan nog niet/)).toBeInTheDocument();
   await o.user.click(knop(o, 'Toevoegen'));
   expect(o.toevoegen.mock.calls[0][0][0]).toMatchObject({ titel: 'Training', datum: '2026-10-27', herhaling: { freq: 'wekelijks' } });
+});
+
+it('een notitie die niet is opgeslagen: de zin blijft staan, met de melding; opnieuw proberen stuurt dezelfde notitie', async () => {
+  const o = opzet();
+  o.notitieToevoegen.mockImplementationOnce(async () => null);
+  await typ(o, 'notitie kamperen: tent, lamp');
+  await o.user.click(knop(o, 'Toevoegen'));
+  expect(o.sluit).not.toHaveBeenCalled();
+  expect(o.d().getByRole('alert')).toHaveTextContent('Opslaan lukte niet');
+  expect(o.d().getByLabelText('Wat wil je regelen?')).toHaveValue('notitie kamperen: tent, lamp');
+  await o.user.click(knop(o, 'Toevoegen'));
+  expect(o.notitieToevoegen.mock.calls[1]).toEqual(o.notitieToevoegen.mock.calls[0]);
+  expect(o.sluit).toHaveBeenCalled();
 });

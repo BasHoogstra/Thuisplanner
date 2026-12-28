@@ -179,11 +179,12 @@ export function SnelInvoer({ standaard, sluit, allesInvullen, terugNaar }: {
   // Wacht op het antwoord, één keer tegelijk; pas als alles veilig is, sluit het vel.
   const { bezig, bewaar: toevoegen } = useEenKeer(opslaan);
   async function opslaan() {
-    // Een notitie (besluit 22): niet opgeslagen, dan blijft de invoer staan (de sync-module meldt waarom).
+    // Een notitie (besluit 22): niet opgeslagen, dan blijft de invoer staan, met dezelfde melding als hieronder.
     if (notitie) {
       if (!notitie.titel) { veld.current?.focus(); return; }
       const id = await app.notitieToevoegen({ titel: notitie.titel, regels: notitie.regels, zichtbaarheid: notitiePrive ? 'prive' : 'huishouden' });
-      if (id) sluit();
+      if (!id) { zetMislukt(true); return; }
+      sluit();
       return;
     }
     // Een vraag voegt niets toe: het antwoord staat op de kaart (een actie erbij kies je daar zelf).
@@ -440,7 +441,7 @@ export function SnelInvoer({ standaard, sluit, allesInvullen, terugNaar }: {
           )}
           <label className="sr-only" htmlFor="snel-zin">Wat wil je regelen?</label>
           <div className="snel-zin">
-            {/* Alleen beeld: schermlezers horen de kaart. Een vraag ("waar is het paspoort?") of een bijlage licht niets op. */}
+            {/* Alleen beeld: schermlezers horen de kaart. Een vraag ("waar is het paspoort?"), een notitie of een bijlage licht niets op. */}
             <div className="snel-spiegel" aria-hidden="true" ref={spiegel}>
               {stukken.map((x, i) => x.onderdeel && !notitie && !alsVraagKaart && !bijlage && !gekozen.has(x.onderdeel)
                 ? <mark key={i}>{x.tekst}</mark> : x.tekst)}{'\u200b'}
