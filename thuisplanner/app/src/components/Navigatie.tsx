@@ -1,17 +1,18 @@
 import { useEffect, useState } from 'react';
 import { useApp, type Scherm } from '../lib/context';
 import { SnelMenu } from '../screens/MeerTegels';
-import { IcAgenda, IcBoodschappen, IcHuis, IcMeer, IcPlus, Logo } from './Iconen';
+import { IcNavAgenda, IcNavBoodschappen, IcNavOverzicht, IcNavMeer, IcPlus, Logo } from './Iconen';
 
-const ITEMS: { id: Scherm; label: string; Icoon: typeof IcHuis }[] = [
-  { id: 'vandaag', label: 'Overzicht', Icoon: IcHuis },   // besluit 19: het startscherm heet Overzicht
-  { id: 'agenda', label: 'Agenda', Icoon: IcAgenda },
-  { id: 'boodschappen', label: 'Boodschappen', Icoon: IcBoodschappen },
-  { id: 'meer', label: 'Meer', Icoon: IcMeer },
+const ITEMS: { id: Scherm; label: string; Icoon: typeof IcNavOverzicht }[] = [
+  { id: 'vandaag', label: 'Overzicht', Icoon: IcNavOverzicht },   // besluit 19: het startscherm heet Overzicht
+  { id: 'agenda', label: 'Agenda', Icoon: IcNavAgenda },
+  { id: 'boodschappen', label: 'Boodschappen', Icoon: IcNavBoodschappen },
+  { id: 'meer', label: 'Meer', Icoon: IcNavMeer },
 ];
 
 /**
- * Mobiel: een tabbalk onderaan met de toevoegknop in het midden; hoe die eruitziet, hangt van de stijl af (--nav-* en --plus-*).
+ * Mobiel: een tabbalk onderaan met de toevoegknop in het midden; zwevend glas, in elke stijl dezelfde vorm
+ * met de kleuren van het thema (--nav-* in app.css). De pagina loopt er zichtbaar achter en onder door.
  * Desktop: dezelfde vier bestemmingen als zijbalk, met de toevoegknop bovenaan.
  */
 export function Navigatie({ actief }: { actief: Scherm }) {

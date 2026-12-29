@@ -5,14 +5,14 @@
 /* Ontwerp: rustig, koel-groen neutraal; één nadruk (de eerstvolgende afspraak), verder alleen lijsten. De kleuren en
    vormen staan in thuisplanner/ontwerp/tokens.css (gedeeld met de website). */
 :root {
-  --nav-hoogte: 64px;
-  /* De onderbalk en de plusknop. Een stijl kan ze aanpassen; met --nav-marge en --nav-onder zweeft de balk los van de rand,
-     boven de veilige rand van de iPhone; anders loopt het vlak eronder door (--nav-binnen). */
-  --nav-marge: 0px; --nav-onder: 0px; --nav-binnen: env(safe-area-inset-bottom); --nav-radius: 0px; --nav-vlak: color-mix(in srgb, var(--vlak) 94%, transparent); --nav-rand: 1px 0 0; --nav-lijn: var(--lijn);
-  --nav-schaduw: 0 -6px 24px color-mix(in srgb, var(--inkt) 5%, transparent);
-  --nav-actief: var(--accent-zacht); --nav-actief-inkt: var(--accent); --nav-actief-icoon: var(--nav-actief-inkt); --nav-actief-radius: 99px; --nav-streep: transparent;
-  --nav-ruimte: calc(var(--nav-hoogte) + var(--nav-onder) + var(--nav-binnen));
-  --plus-vlak: var(--accent); --plus-inkt: var(--accent-inkt); --plus-maat: 48px;
+  /* De navigatiebalk (goedgekeurd ontwerp, 29 december 2026): zwevend glas, in elke stijl dezelfde vorm. Een stijl past alleen
+     kleuren aan (--nav-actief*, --plus-*). De maten komen uit het ontwerp op 393 px breed. Onder en naast de balk ligt niets:
+     de pagina loopt eromheen door. --nav-onder houdt hem boven de streep van de iPhone. */
+  --nav-hoogte: 59px; --nav-marge: 9px; --nav-onder: max(9px, calc(env(safe-area-inset-bottom) + 3px)); --nav-radius: 30px; --nav-dekking: 86%;
+  --nav-schaduw: 0 6px 22px color-mix(in srgb, #0a1c18 13%, transparent);
+  --nav-actief: var(--accent-zacht); --nav-actief-inkt: var(--accent);
+  --nav-ruimte: calc(var(--nav-hoogte) + var(--nav-onder));
+  --plus-vlak: var(--accent); --plus-inkt: var(--accent-inkt); --plus-maat: 44px;
   --plus-schaduw: 0 4px 14px color-mix(in srgb, var(--accent) 32%, transparent);
   /* Het logo, de gloed achter de pagina en de diepte van een kaart. */
   --merk-vlak: var(--accent); --merk-inkt: var(--accent-inkt); --merk-font: var(--font-kop); --merk-dikte: 750;
@@ -25,7 +25,7 @@
 }
 
 * { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; scroll-padding-bottom: calc(var(--nav-ruimte) + 12px); }
 body {
   margin: 0;
   background: var(--bg);
@@ -89,33 +89,33 @@ a { color: var(--accent); }
 
 /* ---------- Navigatie (mobiel: onderaan) ---------- */
 .nav {
-  position: fixed; z-index: 10; left: var(--nav-marge); right: var(--nav-marge);
-  bottom: var(--nav-onder);
-  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 60px minmax(0, 1.35fr) minmax(0, 1fr); align-items: center;
-  padding: 0 max(4px, calc((100% - 560px) / 2)) var(--nav-binnen); min-height: calc(var(--nav-hoogte) + var(--nav-binnen));
-  background: var(--nav-vlak); backdrop-filter: blur(18px) saturate(1.4); -webkit-backdrop-filter: blur(18px) saturate(1.4);
-  border: solid var(--nav-lijn); border-width: var(--nav-rand); border-radius: var(--nav-radius); box-shadow: var(--nav-schaduw);
+  position: fixed; z-index: 10; left: max(var(--nav-marge), calc((100vw - 460px) / 2)); right: max(var(--nav-marge), calc((100vw - 460px) / 2));
+  bottom: var(--nav-onder); height: var(--nav-hoogte); padding: 0 6px;
+  display: grid; grid-template-columns: minmax(0, 76fr) minmax(0, 76fr) 60px minmax(0, 88fr) minmax(0, 61fr); align-items: center;
+  background: color-mix(in srgb, var(--vlak) var(--nav-dekking), transparent); backdrop-filter: blur(14px) saturate(1.5); -webkit-backdrop-filter: blur(14px) saturate(1.5);
+  border: 1px solid color-mix(in srgb, var(--accent) 7%, var(--lijn)); border-radius: var(--nav-radius); box-shadow: var(--nav-schaduw);
 }
+@media (prefers-reduced-transparency: reduce) { .nav { background: var(--vlak); } }
 .nav-merk { display: none; }
 /* De plus staat in de html vooraan (toetsenbord) en op het scherm in het midden. Boodschappen is het langste label: die
    kolom is iets breder, zodat ook een breed systeemlettertype past. */
 .nav-lijst { display: contents; }
 .nav-item {
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-  min-width: 0; min-height: 52px; color: var(--inkt-2); text-decoration: none; -webkit-tap-highlight-color: transparent;
-  font-size: 10.5px; font-weight: 600; letter-spacing: -.025em;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+  min-width: 0; height: 44px; padding-bottom: 4px; border-radius: 16px; color: var(--inkt-2); text-decoration: none; -webkit-tap-highlight-color: transparent;
+  font-size: 10px; font-weight: 500; line-height: 1.3; letter-spacing: -.01em;
 }
 .nav-item:nth-child(-n+2) { order: 1; }
 .nav-item:nth-child(n+3) { order: 3; }
-.nav-icoon { display: grid; place-items: center; width: 46px; height: 28px; border-radius: var(--nav-actief-radius); box-shadow: inset 0 2px transparent; }
+.nav-icoon { display: grid; place-items: center; height: 20px; }
+.nav-icoon svg { width: 23px; height: 23px; }
 .nav-naam { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.nav-item[aria-current="page"] { color: var(--nav-actief-inkt); font-weight: 750; }
-.nav-item[aria-current="page"] .nav-icoon { background: var(--nav-actief); color: var(--nav-actief-icoon); box-shadow: inset 0 2px var(--nav-streep); }
+.nav-item[aria-current="page"] { background: var(--nav-actief); color: var(--nav-actief-inkt); font-weight: 750; }
 .nav-plus {
-  order: 2; justify-self: center; width: var(--plus-maat); height: var(--plus-maat); padding: 0; border-radius: var(--plus-radius); border: 0;
+  order: 2; justify-self: center; width: var(--plus-maat); height: var(--plus-maat); padding: 0; border-radius: 50%; border: 0;
   display: grid; place-items: center; background: var(--plus-vlak); color: var(--plus-inkt); box-shadow: var(--plus-schaduw);
 }
-.nav-plus svg { width: 24px; height: 24px; }
+.nav-plus svg { width: 28px; height: 28px; stroke-width: 1.4; }
 .nav-plus-tekst { display: none; }
 
 /* ---------- Koppen en tekst ---------- */
@@ -655,8 +655,8 @@ body.geen-scroll .melding-plek { opacity: 0; clip-path: inset(50%); }
   .bovenbalk { max-width: 1040px; padding: 14px 40px 0; }
   .bovenbalk .woordmerk { display: none; }   /* het logo staat in de zijbalk */
   .nav {
-    inset: 0 auto 0 0; width: 248px; margin: 0; padding: 24px 16px; border-width: 0 1px 0 0; border-color: var(--lijn); border-radius: 0;
-    display: flex; flex-direction: column; align-items: stretch; gap: 22px; background: var(--vlak); box-shadow: none;
+    inset: 0 auto 0 0; width: 248px; height: auto; margin: 0; padding: 24px 16px; border-width: 0 1px 0 0; border-color: var(--lijn); border-radius: 0;
+    display: flex; flex-direction: column; align-items: stretch; gap: 22px; background: var(--vlak); box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none;
   }
   .nav-merk { display: flex; align-items: center; gap: 10px; padding: 0 8px; }
   .nav-merk .logo { width: 36px; height: 36px; }
@@ -666,13 +666,11 @@ body.geen-scroll .melding-plek { opacity: 0; clip-path: inset(50%); }
     order: 0; width: 100%; height: 46px; border-radius: min(var(--plus-radius), 14px);
     display: flex; align-items: center; gap: 8px; justify-content: center; box-shadow: none; font-weight: 600;
   }
-  .nav-plus svg { width: 20px; height: 20px; }
+  .nav-plus svg { width: 20px; height: 20px; stroke-width: 1.8; }
   .nav-plus-tekst { display: inline; }
   .nav-lijst { display: flex; flex-direction: column; height: auto; gap: 2px; margin: 0; }
-  .nav-icoon, .nav-item[aria-current="page"] .nav-icoon { width: auto; height: auto; background: none; box-shadow: none; }
-  .nav-item { order: 0 !important; flex-direction: row; justify-content: flex-start; gap: 12px; min-height: 44px; padding: 10px 12px; border-radius: 12px; font-size: 15px; color: var(--inkt-2); }
-  /* Hier krijgt de hele regel de achtergrond: dus de kleur die daarop hoort (die van het icoon). */
-  .nav-item[aria-current="page"] { background: var(--nav-actief); color: var(--nav-actief-icoon); }
+  .nav-icoon { height: auto; }
+  .nav-item { order: 0 !important; flex-direction: row; justify-content: flex-start; gap: 12px; height: auto; min-height: 44px; padding: 10px 12px; border-radius: 12px; font-size: 15px; color: var(--inkt-2); }
   .nav-item:not([aria-current="page"]):hover { background: var(--vlak-2); }
   .kop { padding-top: 28px; }
   .vandaag-raster { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 40px; align-items: start; }

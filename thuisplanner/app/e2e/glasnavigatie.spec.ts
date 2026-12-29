@@ -1,0 +1,75 @@
+import { expect, test, type Page } from '@playwright/test';
+
+// De zwevende glazen navigatiebalk (goedgekeurd ontwerp van 29 december 2026): de pagina loopt er zichtbaar achter en omheen
+// door, nergens een dichte strook, en niets blijft onbereikbaar.
+const smal = (p: Page) => p.viewportSize()!.width < 960;
+const veilig = async (p: Page, bottom: number) => (await p.context().newCDPSession(p)).send('Emulation.setSafeAreaInsetsOverride' as never, { insets: { top: 0, bottom, left: 0, right: 0 } } as never);
+const SCHERMEN = ['vandaag', 'agenda', 'boodschappen', 'meer', 'plannen', 'vakanties', 'spullen', 'instellingen/uiterlijk'];
+
+test('maten uit het ontwerp op 393 px, en boven de veilige zone van de iPhone', async ({ page }) => {
+  test.skip(!smal(page), 'op een groot scherm is het een zijbalk');
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.goto('./?nu=2026-10-10T11:20#/meer');
+  const kader = async (k: string) => (await page.locator(k).boundingBox())!;
+  let balk = await kader('.nav');
+  expect(balk).toMatchObject({ x: 9, width: 375, height: 59 });
+  expect(852 - balk.y - balk.height).toBe(9);
+  await veilig(page, 34);
+  await expect.poll(async () => { balk = await kader('.nav'); return 852 - balk.y - balk.height; }).toBe(37);
+  const actief = await kader('.nav-item[aria-current="page"]'), plus = await kader('.nav-plus');
+  expect([Math.round(actief.width), actief.height, plus.width, plus.height]).toEqual([61, 44, 44, 44]);
+  // Glas: doorschijnend met vervaging.
+  const stijl = await page.locator('.nav').evaluate(e => { const s = getComputedStyle(e); return [s.backgroundColor, s.backdropFilter]; });
+  expect(stijl[0]).toMatch(/(\/ 0\.|, 0\.)\d+\)$/);
+  expect(stijl[1]).toContain('blur');
+});
+
+test('naast en onder de balk ligt de pagina zelf, en onderaan is alles op elk scherm bereikbaar', async ({ page }) => {
+  test.skip(!smal(page), 'op een groot scherm is het een zijbalk');
+  await page.goto('./?nu=2026-10-10T11:20#/vandaag');
+  await veilig(page, 34);
+  for (const s of SCHERMEN) {
+    await page.evaluate(h => { location.hash = '#/' + h; }, s);
+    await expect(page.locator('main')).toBeVisible();
+    await page.waitForTimeout(150);
+    const uit = await page.evaluate(() => {
+      const b = document.querySelector('.nav')!.getBoundingClientRect();
+      // Net buiten de balk ligt alleen de pagina: links, rechts, eronder en in de ronde hoeken.
+      const punten: [number, number][] = [[3, b.top + 30], [innerWidth - 3, b.top + 30], [innerWidth / 2, b.bottom + 6], [b.left + 3, b.bottom - 3]];
+      const strook = punten.some(([x, y]) => {
+        const e = document.elementFromPoint(x, y);
+        for (let n = e; n && n !== document.body && !n.closest('main'); n = n.parentElement) if (getComputedStyle(n).position === 'fixed') return true;
+        return false;
+      });
+      scrollTo(0, document.documentElement.scrollHeight);
+      const laatste = [...document.querySelectorAll('main button, main a, main input, main p, main li')].filter(e => e.getClientRects().length && !e.closest('.vandaag-zwevend'))
+        .reduce((m, e) => Math.max(m, e.getBoundingClientRect().bottom), 0);
+      return { strook, over: b.top - laatste };
+    });
+    expect(uit.strook, `${s}: strook`).toBe(false);
+    expect(uit.over, `${s}: laatste onderdeel boven de balk`).toBeGreaterThanOrEqual(0);
+  }
+});
+
+test('leesbaar in elke stijl, ook als er puur zwart of wit achter het glas schuift', async ({ page }) => {
+  test.skip(!smal(page), 'op een groot scherm is het een zijbalk');
+  await page.goto('./?nu=2026-10-10T11:20#/vandaag');
+  for (const stijl of ['Standaard', 'Samen', 'Helder', 'Flow', 'Focus', 'Blokken']) for (const modus of ['Licht', 'Donker']) {
+    await page.getByRole('button', { name: /^Weergave: / }).click();
+    const menu = page.getByRole('dialog', { name: 'Weergave' });
+    await menu.getByRole('group', { name: 'Stijl' }).getByRole('radio', { name: new RegExp(`^${stijl}`) }).evaluate((e: HTMLElement) => e.click());
+    await menu.getByRole('radio', { name: modus, exact: true }).evaluate((e: HTMLElement) => e.click());
+    await menu.getByRole('button', { name: 'Sluiten' }).click();
+    await expect.poll(() => page.evaluate(() => {
+      const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+      const kleur = (l: string[]) => { c.clearRect(0, 0, 1, 1); for (const x of l) { c.fillStyle = x; c.fillRect(0, 0, 1, 1); } return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+      const licht = (k: number[]) => { const [r, g, b] = k.map(x => x / 255).map(x => (x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4)); return .2126 * r + .7152 * g + .0722 * b; };
+      const glas = getComputedStyle(document.querySelector('.nav')!).backgroundColor;
+      return Math.min(...[...document.querySelectorAll('.nav-item')].flatMap(e => ['#000', '#fff'].map(achter => {
+        const s = getComputedStyle(e), onder = [achter, glas, s.backgroundColor];
+        const [a, b] = [licht(kleur([...onder, s.color])), licht(kleur(onder))].sort((x, y) => y - x);
+        return (a + .05) / (b + .05);
+      })));
+    }), { message: `${stijl} ${modus}` }).toBeGreaterThanOrEqual(4.5);
+  }
+});
