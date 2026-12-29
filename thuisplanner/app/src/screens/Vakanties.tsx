@@ -47,17 +47,15 @@ function VakantieBeeld({ v }: { v: Vakantie }) {
 }
 
 /** Wat er nog te doen is: "3 te regelen" en "7/40 ingepakt"; niets als er niets is. */
-function Stand({ v }: { v: Vakantie }) {
+function useStand(v: Vakantie | undefined): { regelen?: string; ingepakt?: string; voorlezen: string } {
   const { staat } = useApp();
-  const taken = staat.items.filter(isTaak).filter(t => t.vakantieId === v.id), open = taken.filter(t => !t.klaar).length;
-  const pak = staat.pakitems.filter(p => p.vakantieId === v.id), ingepakt = pak.filter(p => p.ingepakt).length;
-  if (!taken.length && !pak.length) return null;
-  return (
-    <span className="vak-stand">
-      {taken.length > 0 && <span><IcVink width={16} height={16} />{open ? `${open} te regelen` : 'Alles geregeld'}</span>}
-      {pak.length > 0 && <span><IcKoffer width={16} height={16} />{ingepakt}/{pak.length} ingepakt</span>}
-    </span>
-  );
+  const taken = staat.items.filter(isTaak).filter(t => t.vakantieId === v?.id && v), open = taken.filter(t => !t.klaar).length;
+  const pak = staat.pakitems.filter(p => p.vakantieId === v?.id), ingepakt = pak.filter(p => p.ingepakt).length;
+  const regelen = taken.length ? (open ? `${open} te regelen` : 'Alles geregeld') : undefined;
+  return {
+    regelen, ingepakt: pak.length ? `${ingepakt}/${pak.length} ingepakt` : undefined,
+    voorlezen: [regelen, pak.length && `${ingepakt} van ${pak.length} ingepakt`].filter(Boolean).map(t => `, ${t}`).join(''),
+  };
 }
 
 /** De aftelling als groot getal ("9 dagen") of als korte tekst ("morgen", "dag 3 van 15"). */
@@ -78,9 +76,9 @@ function VakantieLijst({ nietGevonden }: { nietGevonden: boolean }) {
   const [nieuw, zetNieuw] = useState(false);
   const [toonEerder, zetToonEerder] = useState(false);
   const { nu, komend, eerder } = groepen(staat.vakanties, vandaag);
-  const naam = (v: Vakantie) => {
+  const naam = (v: Vakantie, stand = '') => {
     const a = aftelling(v, vandaag);
-    return `${v.naam}, ${periode(v, vandaag)}${a ? `, ${a.toLowerCase()}` : ''}. Openen`;
+    return `${v.naam}, ${periode(v, vandaag)}${a ? `, ${a.toLowerCase()}` : ''}${stand}. Openen`;
   };
   const kaart = (v: Vakantie, isNu = false) => (
     <li key={v.id}>
@@ -98,15 +96,21 @@ function VakantieLijst({ nietGevonden }: { nietGevonden: boolean }) {
   );
   // De eerste vakantie waar je naartoe leeft krijgt een grote kaart; de andere blijven compact.
   const eerste = nu[0] ?? komend.find(v => v.vertrek);
+  const stand = useStand(eerste);
   const groteKaart = (v: Vakantie, isNu: boolean) => (
     <li key={v.id}>
-      <button type="button" className={'vak-kaart groot' + (isNu ? ' nu' : '')} onClick={() => openVakantie(v.id)} aria-label={naam(v)}>
+      <button type="button" className={'vak-kaart groot' + (isNu ? ' nu' : '')} onClick={() => openVakantie(v.id)} aria-label={naam(v, stand.voorlezen)}>
         <span className="vak-omslag"><Landschap soort={tafereelVan(v)} id={`groot-${v.id}`} /><span className="vak-omslag-label">{aftelling(v, vandaag)}</span></span>
         <span className="vak-kaart-tekst">
           {isNu && <span className="vak-kaart-label">Nu op vakantie</span>}
           <span className="vak-kaart-naam">{v.naam}</span>
           <span className="vak-kaart-periode">{v.bestemming && <span className="vak-kaart-bestemming">{v.bestemming}</span>}{periode(v, vandaag)}<SyncLabel sync={v.sync} /></span>
-          <Stand v={v} />
+          {stand.voorlezen && (
+            <span className="vak-stand">
+              {stand.regelen && <span><IcVink width={16} height={16} />{stand.regelen}</span>}
+              {stand.ingepakt && <span><IcKoffer width={16} height={16} />{stand.ingepakt}</span>}
+            </span>
+          )}
         </span>
       </button>
     </li>

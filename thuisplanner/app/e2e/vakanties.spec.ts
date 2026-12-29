@@ -459,6 +459,7 @@ test('de eerstvolgende vakantie heeft een grote kaart met aftellen en wat er nog
   await expect(kaart).toContainText('Nog 9 dagen');
   await expect(kaart).toContainText('3 te regelen');
   await expect(kaart).toContainText('7/40 ingepakt');
+  await expect(kaart).toHaveAccessibleName(/nog 9 dagen, 3 te regelen, 7 van 40 ingepakt\. Openen$/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
   await kaart.click();
   await expect(page.getByRole('heading', { level: 1, name: 'Frankrijk' })).toBeVisible();
