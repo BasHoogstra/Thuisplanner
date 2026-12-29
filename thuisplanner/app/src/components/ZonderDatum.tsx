@@ -1,6 +1,7 @@
 import { useApp } from '../lib/context';
 import { taakPast } from '../lib/filter';
 import { plannenMetTaken } from '../lib/plan';
+import type { Taak } from '../lib/types';
 import { TAAKWEERGAVE_STANDAARD } from '../lib/vakantie';
 import { takenZonderDatum } from '../lib/vandaag';
 import { Afgerond } from './DagBlok';
@@ -11,11 +12,12 @@ import { TaakRij } from './Rijen';
  * Taken zonder datum in de Agenda (A8, docs/thuisplanner-agenda.md): standaard ingeklapt, met een altijd zichtbare
  * telling ("Zonder datum · 2 open"), zodat ze nooit uit beeld verdwijnen. Open of dicht blijft staan tijdens het
  * navigeren (AgendaStand), niet na herladen. Afgeronde taken zijn apart in te klappen.
+ * meer: het snelmenu per taak (alleen in de weergave Taken).
  * zij: in de zijkolom van de laptop-Dag; daar staat de lijst altijd open (CSS, vanaf 960 px) en is de knop een kopje.
  * Plan-taken (besluit 18, docs/thuisplanner-plannen.md §4.9) staan apart in de inklapbare groep "Taken uit plannen", zodat
  * ze vindbaar blijven zonder de lijst over te nemen. Afgeronde plan-taken staan alleen bij hun plan.
  */
-export function ZonderDatum({ zij }: { zij?: boolean }) {
+export function ZonderDatum({ zij, meer }: { zij?: boolean; meer?: (t: Taak, bij: HTMLElement) => void }) {
   const { agenda, zetAgenda, staat, openPlan, vandaag } = useApp();
   // P7c: een voorbereiding zonder datum staat hier pas vanaf haar moment, en niet meer na de vakantie (B8). Geen telregel
   // "nog 4 verborgen": de vakantie zelf toont ze al.
@@ -38,7 +40,7 @@ export function ZonderDatum({ zij }: { zij?: boolean }) {
         {zij && <span className="zd-titel">Zonder datum <span className="zd-telling">{telling}</span></span>}
       </h2>
       <div id="zd-inhoud" className="zd-inhoud">
-        {open.length > 0 && <ul className="lijst" aria-label="Taken zonder datum">{open.map(t => <TaakRij key={t.id} t={t} metLidKleur />)}</ul>}
+        {open.length > 0 && <ul className="lijst" aria-label="Taken zonder datum">{open.map(t => <TaakRij key={t.id} t={t} metLidKleur meer={meer} />)}</ul>}
         <Afgerond taken={taken.filter(t => t.klaar)} naam="Afgerond zonder datum" />
         {uitPlannen.length > 0 && (
           <div className="zd-plannen">
@@ -51,7 +53,7 @@ export function ZonderDatum({ zij }: { zij?: boolean }) {
                   <span>{plan.titel} <span className="zd-telling">· {vanPlan.length} open</span></span>
                   <IcPijl width={16} height={16} />
                 </button>
-                <ul className="lijst" aria-label={`Taken uit ${plan.titel}`}>{vanPlan.map(t => <TaakRij key={t.id} t={t} metLidKleur zonderPlan />)}</ul>
+                <ul className="lijst" aria-label={`Taken uit ${plan.titel}`}>{vanPlan.map(t => <TaakRij key={t.id} t={t} metLidKleur zonderPlan meer={meer} />)}</ul>
               </div>
             ))}
           </div>

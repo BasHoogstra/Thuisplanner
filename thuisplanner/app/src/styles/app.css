@@ -924,9 +924,9 @@ body.geen-scroll .melding-plek { opacity: 0; clip-path: inset(50%); }
 .boodschap-lijsten .segment-knop.aan { color: var(--accent); }
 .boodschap-lijsten .teller { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 99px; background: color-mix(in srgb, var(--inkt) 8%, transparent); color: inherit; font-size: 13px; }
 .boodschap-lijsten .aan .teller { background: var(--accent); color: var(--accent-inkt); }
-.boodschap-snel { position: relative; }
-.boodschap-snel input { padding-right: 58px; background: var(--vlak); box-shadow: var(--kaart-schaduw); }
-.boodschap-snel .knop { position: absolute; top: 3px; right: 3px; width: 44px; min-height: 44px; padding: 0; display: grid; place-items: center; border-radius: calc(var(--radius-klein) - 3px); }
+:is(.boodschap-snel, .taak-snel) { position: relative; }
+:is(.boodschap-snel, .taak-snel) input { padding-right: 58px; background: var(--vlak); box-shadow: var(--kaart-schaduw); }
+:is(.boodschap-snel, .taak-snel) .knop { position: absolute; top: 3px; right: 3px; width: 44px; min-height: 44px; padding: 0; display: grid; place-items: center; border-radius: calc(var(--radius-klein) - 3px); }
 .boodschappen .categorie-kop { display: flex; align-items: baseline; color: var(--inkt-2); }
 .boodschappen .rij { min-height: 46px; }
 .boodschappen .vink-knop { align-items: center; padding: 0 6px 0 14px; min-width: 44px; }
@@ -935,8 +935,8 @@ body.geen-scroll .melding-plek { opacity: 0; clip-path: inset(50%); }
 .boodschappen .rij .rij-actie { min-height: 44px; margin-right: 0; }
 .rij-acties { flex: 0 0 auto; display: flex; margin-left: auto; }
 .rij-meer { flex: 0 0 auto; display: grid; place-items: center; width: 44px; min-height: 44px; border: 0; background: none; color: var(--inkt-3); }
-.boodschap-leeg { margin-top: 18px; padding: 30px 20px 28px; text-align: center; background: var(--vlak); border: 1px solid var(--lijn); border-radius: var(--radius); box-shadow: var(--kaart-schaduw); }
-.boodschap-leeg .rust-cirkel { display: grid; place-items: center; color: var(--accent); background: var(--accent-zacht); }
+.leeg-kaart { margin-top: 18px; padding: 30px 20px 28px; text-align: center; background: var(--vlak); border: 1px solid var(--lijn); border-radius: var(--radius); box-shadow: var(--kaart-schaduw); }
+.leeg-kaart .rust-cirkel { display: grid; place-items: center; color: var(--accent); background: var(--accent-zacht); }
 .winkel-stand { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; font-size: 14px; color: var(--inkt-2); }
 .winkelmodus .categorie-kop { font-size: 16px; }
 .winkelmodus .rij { min-height: 62px; }
@@ -1375,3 +1375,16 @@ body:has(.melding) .vandaag-zwevend { visibility: hidden; }
 
 /* Omhulsel om de invoer tijdens het opslaan vast te zetten (inert, Venster en SnelInvoer); de opmaak blijft gelijk. */
 .invoer-vast { display: contents; min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+
+/* ---------- Taken in de Agenda: tellers naar de groep, snel toevoegen, en verzetten zonder venster ---------- */
+.taken-tellers { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; margin: 12px 0; }
+.taken-teller { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-height: 68px; padding: 10px 12px; border: 1px solid var(--lijn);
+  border-radius: var(--radius-klein); background: var(--vlak); box-shadow: var(--kaart-schaduw); color: var(--inkt); font: inherit; font-size: 14px; line-height: 1.25; text-align: left; }
+.taken-teller strong { font-family: var(--font-kop); font-size: 26px; font-weight: 750; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.taken-teller.nu { background: var(--accent-zacht); border-color: transparent; }
+.taken-teller.nu strong { color: var(--accent); }
+.taken-teller.laat strong, .taken-groep.laat .sectie-kop { color: var(--fout); }
+@media (hover: hover) { .taken-teller:hover { border-color: var(--lijn-sterk); } }
+.taken-groep { scroll-margin-top: 84px; }
+.taken-groep .sectie-kop:focus { outline: none; }
+.taken-weergave .rij-open { padding-right: 4px; }
