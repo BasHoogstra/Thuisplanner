@@ -71,9 +71,12 @@ test('de maten uit het ontwerp, en op 320 px past alles', async ({ page }) => {
   test.skip(page.viewportSize()!.width >= 960, 'het ontwerp is voor de telefoon');
   await page.setViewportSize({ width: 393, height: 852 });
   await page.goto(START);
+  // Een korte naam, zoals in het ontwerp: een lange naam loopt door op een tweede regel en maakt de kaart hoger.
+  await spul(page, 'Oven', 'Bijkeuken');
   const maat = async (k: string) => { const v = (await page.locator(k).first().boundingBox())!; return [Math.round(v.x), Math.round(v.width), Math.round(v.height)]; };
   expect(await maat('.sp-zoek input')).toEqual([18, 357, 45]);
   expect(await maat('.vak-tabs')).toEqual([18, 357, 51]);
+  await expect(kaarten(page).first()).toHaveText('Oven');
   expect(await maat('.sp-kaart')).toEqual([18, 357, 87]);
   expect((await maat('.sp-foto')).slice(1)).toEqual([62, 62]);
   expect((await maat('.balk-pil'))[2]).toBe(44);
