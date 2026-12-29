@@ -8,10 +8,11 @@ import { SpullenTegel } from './Spullen';
 import { VakantiesTegel } from './Vakanties';
 
 function TakenTegel() {
-  const { staat, vandaag, zetAgenda, gaNaar } = useApp();
+  const { staat, vandaag, zetAgenda, gaNaar, lokaal } = useApp();
   const b = takenBeeld(staat, null, vandaag);
   const sub = [b.teLaat.length && `${b.teLaat.length} te laat`, b.vandaag.length && `${b.vandaag.length} vandaag`].filter(Boolean).join(' · ')
-    || (b.leeg ? 'Alles gedaan' : 'Vandaag niets');
+    // Nog nooit iets opgehaald (Meer zit niet achter de laadpoort): dan zegt een lege lijst niets.
+    || (lokaal && !lokaal.opgehaald ? 'Wat er te doen is' : b.leeg ? 'Alles gedaan' : 'Vandaag niets');
   return <MeerTegel icoon={<IcVink />} vlak="a" titel="Taken" sub={sub} doe={() => { zetAgenda({ weergave: 'taken', filter: null }); gaNaar('agenda'); }} />;
 }
 

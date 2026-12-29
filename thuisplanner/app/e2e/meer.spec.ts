@@ -50,3 +50,15 @@ test('snelmenu: de terugknop van de telefoon laat het niet over een ander scherm
   await page.goForward();
   await expect(page.getByRole('dialog', { name: 'Snel naar' })).toHaveCount(0);
 });
+
+test('Uiterlijk: met het toetsenbord zie je bij kleur en licht of donker waar je bent', async ({ page }) => {
+  await page.goto(START + '#/instellingen/uiterlijk');
+  for (const groep of ['Kleur', 'Licht of donker']) {
+    const rondje = page.getByRole('group', { name: groep }).getByRole('radio', { checked: true });
+    await rondje.focus();
+    await page.keyboard.press('ArrowRight');
+    const actief = page.getByRole('group', { name: groep }).locator('.keuze:has(input:focus)');
+    await expect(actief).toHaveCSS('outline-style', 'solid');
+    await expect(actief).toHaveCSS('outline-width', '2px');
+  }
+});
