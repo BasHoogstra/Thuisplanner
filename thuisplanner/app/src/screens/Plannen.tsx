@@ -35,7 +35,8 @@ function PlanKaart({ p }: { p: Plan }) {
   const voorJou = p.afgerondOp ? 0 : taken.filter(t => !t.klaar && taakMensen(t).includes(huishouden.ik)).length;
   const naam = [p.titel, stand, totaal ? `${klaar} van ${totaal} klaar` : null, eind].filter(Boolean).join(', ');
   const volgende = p.afgerondOp ? undefined : openTakenOpVolgorde(taken)[0];
-  const mensen = (volgende && taakMensen(volgende).length ? taakMensen(volgende) : p.wie).flatMap(id => lid(id) ?? []);
+  // Bij de volgende stap staat alleen wie díé taak doet; het gezelschap van het plan pas als er geen open taak is.
+  const mensen = (volgende ? taakMensen(volgende) : p.wie).flatMap(id => lid(id) ?? []);
   // Een eigen zacht vlak per plan, zodat je ze herkent; het hoort bij de plek in de lijst en wordt niet bewaard.
   const vlak = VLAKKEN[Math.max(0, staat.plannen.indexOf(p)) % VLAKKEN.length];
   return (
@@ -58,7 +59,7 @@ function PlanKaart({ p }: { p: Plan }) {
         {!p.afgerondOp && (
           <span className="plan-volgende">
             <span className="plan-volgende-tekst">
-              {volgende ? <><small>Volgende stap</small>{volgende.titel}</> : totaal ? 'Alles is klaar. Afronden?' : 'Zet de eerste taak erin'}
+              {volgende ? <><small>Volgende stap{taakMensen(volgende).length ? '' : ' · nog niemand'}</small>{volgende.titel}</> : totaal ? 'Alles is klaar. Afronden?' : 'Zet de eerste taak erin'}
               {voorJou > 0 && <span className="plan-voorjou">{voorJou} voor jou</span>}
             </span>
             <span className="plan-mensen" aria-hidden="true">
