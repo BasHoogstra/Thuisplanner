@@ -969,7 +969,8 @@ body.geen-scroll .melding-plek { opacity: 0; clip-path: inset(50%); }
 .boodschappen .vinkje { margin-top: 0; }
 .boodschappen .rij-open { align-items: center; min-height: 46px; padding: 7px 4px 7px 8px; }
 .boodschappen .rij .rij-actie { min-height: 44px; margin-right: 0; }
-.rij-meer { flex: 0 0 auto; display: grid; place-items: center; width: 44px; border: 0; background: none; color: var(--inkt-3); }
+.rij-acties { flex: 0 0 auto; display: flex; margin-left: auto; }
+.rij-meer { flex: 0 0 auto; display: grid; place-items: center; width: 44px; min-height: 44px; border: 0; background: none; color: var(--inkt-3); }
 .boodschap-leeg { margin-top: 18px; padding: 30px 20px 28px; text-align: center; background: var(--vlak); border: 1px solid var(--lijn); border-radius: var(--radius); box-shadow: var(--kaart-schaduw); }
 .boodschap-leeg .rust-cirkel { display: grid; place-items: center; color: var(--accent); background: var(--accent-zacht); }
 .winkel-stand { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; font-size: 14px; color: var(--inkt-2); }
@@ -981,8 +982,17 @@ body.geen-scroll .melding-plek { opacity: 0; clip-path: inset(50%); }
 .winkelmodus .vinkje { width: 30px; height: 30px; }
 .winkelmodus .segment { margin-bottom: 14px; }
 .later { margin-top: 0; }
-/* Smal: de knop Nu kopen gaat voor op het snelmenu; aanpassen en verwijderen kan ook via de naam. */
-@media (max-width: 389px) { .later .rij-meer { display: none; } .boodschappen .later .rij .rij-actie { margin: 0 8px 0 2px; padding: 0 8px; } .boodschappen .later .rij-open { padding: 7px 0 7px 4px; } }
+/* Past het langste woord niet naast de knop Nu kopen, wat van het scherm en het lettertype afhangt, dan zakken de knoppen samen
+   naar de volgende regel; een woord breekt niet af. Smal gaat Nu kopen voor op het snelmenu: aanpassen kan ook via de naam. */
+.boodschappen .later .rij { flex-wrap: wrap; }
+.boodschappen .later .rij-open { flex: 1 1 155px; flex-basis: min-content; }
+.boodschappen .later .rij-titel { overflow-wrap: break-word; }
+.boodschappen .later .rij .rij-actie { margin-block: 6px; }
+@media (max-width: 389px) {
+  .later .rij-meer { display: none; }
+  .boodschappen .later .rij-open { padding: 7px 0 7px 4px; }
+  .boodschappen .later .rij .rij-actie { margin-right: 8px; padding: 0 8px; }
+}
 .mandje-leeg { min-height: 44px; }
 .later-uitleg { margin: 0 2px 8px; font-size: 14px; }
 .rij-actie { flex: 0 0 auto; align-self: center; min-height: 44px; margin: 0 4px 0 6px; padding: 0 14px; border: 1.5px solid var(--lijn-sterk);

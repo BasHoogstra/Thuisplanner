@@ -257,11 +257,15 @@ export function BoodschapRij({ b, vakanties = [], meer }: { b: Boodschap; vakant
           {(b.sync || vakanties.length > 0) && <span className="rij-sub"><VakantieLabel vakanties={vakanties} /><SyncLabel sync={b.sync} /></span>}
         </span>
       </button>
-      {later && <NuKopenKnop b={b} />}
-      {meer && !b.sync && (
-        <button type="button" className="rij-meer" aria-haspopup="dialog" aria-label={`Meer voor ${b.naam}`} onClick={e => meer(e.currentTarget)}>
-          <IcMeer width={20} height={20} />
-        </button>
+      {(later || (meer && !b.sync)) && (
+        <span className="rij-acties">
+          {later && <NuKopenKnop b={b} />}
+          {meer && !b.sync && (
+            <button type="button" className="rij-meer" aria-haspopup="dialog" aria-label={`Meer voor ${b.naam}`} onClick={e => meer(e.currentTarget)}>
+              <IcMeer width={20} height={20} />
+            </button>
+          )}
+        </span>
       )}
     </li>
   );
