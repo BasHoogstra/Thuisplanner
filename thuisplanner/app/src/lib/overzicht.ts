@@ -71,3 +71,11 @@ export function takenBuiten(items: Item[], vandaag: Datum, getoond: readonly Dat
   const inBeeld = (t: Taak) => t.datum !== null && getoond.includes(t.datum < vandaag ? vandaag : t.datum);
   return takenOverzicht(items.filter(i => !isTaak(i) || !inBeeld(i)), vandaag, 0, opties).rest;
 }
+
+/**
+ * Staat er iets wat een indeling kan laten zien? Een afspraak van deze week of later (ook een hele dag, ook een reeks), een taak
+ * die open is of vandaag klaar kwam, of een open boodschap. Zo nee, dan nodigt het Overzicht uit om te beginnen.
+ */
+export const ietsGepland = (items: Item[], vandaag: Datum): boolean => items.some(i => i.soort === 'afspraak'
+  ? !!i.herhaling || (i.eindDatum ?? i.datum) >= plusDagen(vandaag, -7)
+  : i.soort === 'taak' ? !i.klaar || i.klaarOp === vandaag : !i.afgevinkt);

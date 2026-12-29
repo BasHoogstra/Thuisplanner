@@ -2,7 +2,7 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App } from '../src/App';
-import { aankomendeDag, bijzondereDagen, overTijd, takenBuiten, vandaagPerLid, weekVan } from '../src/lib/overzicht';
+import { aankomendeDag, bijzondereDagen, ietsGepland, overTijd, takenBuiten, vandaagPerLid, weekVan } from '../src/lib/overzicht';
 import { Begin } from '../src/screens/overzicht/delen';
 import type { Overzicht } from '../src/screens/overzicht/gegevens';
 import type { Afspraak, Item, Lid, Taak } from '../src/lib/types';
@@ -49,6 +49,13 @@ describe('rekenregels', () => {
     rerender(<Begin o={o(true)} />);
     for (const n of ['Afspraak', 'Taak', 'Boodschap']) await userEvent.click(screen.getByRole('button', { name: n }));
     expect(openToevoegen.mock.calls).toEqual([['afspraak'], ['taak'], ['boodschap']]);
+  });
+  it('leeg is pas leeg: ook een hele dag morgen, een reeks of een taak zonder datum telt (review PR #161)', () => {
+    expect(ietsGepland([afspraak('Studiedag', { datum: '2026-10-11' })], V)).toBe(true);
+    expect(ietsGepland([afspraak('Gym', { datum: '2026-01-05', herhaling: { freq: 'wekelijks' } })], V)).toBe(true);
+    expect(ietsGepland([taak('ooit', { datum: null })], V)).toBe(true);
+    expect(ietsGepland([], V)).toBe(false);
+    expect(ietsGepland([afspraak('lang geleden', { datum: '2026-05-01' }), taak('oud', { klaar: true, klaarOp: '2026-05-01' })], V)).toBe(false);
   });
   it('de telregel telt elke open taak die niet in beeld staat, ook die van maandag op een zaterdag', () => {
     const items: Item[] = [taak('laat', { datum: '2026-10-08' }), taak('nu'), taak('zondag', { datum: '2026-10-11' }), taak('maandag', { datum: '2026-10-12' }), taak('ooit', { datum: null }), taak('ver', { datum: '2026-11-20' })];
