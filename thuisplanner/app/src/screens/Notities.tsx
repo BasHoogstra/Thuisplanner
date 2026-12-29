@@ -199,12 +199,20 @@ function useAutoBewaren(n: Notitie) {
 export function RegelRij({ r }: { r: NotitieRegel }) {
   const app = useApp();
   const [bewerk, zetBewerk] = useState<string | null>(null);
+  // De regel sluit meteen; mislukt het opslaan, dan staat de nieuwe tekst eronder, ook na wegnavigeren (review PR #127).
+  // Alleen de laatste aanpassing telt: mislukt een eerdere pas daarna, dan is die al vervangen.
+  const laatste = useRef(0);
+  const invoer = useInvoerRij(`regel:${r.id}`, async ([naam]) => {
+    const nr = ++laatste.current;
+    return (await app.notitieRegelHernoemen(r, naam)) === 'ok' || nr !== laatste.current;
+  });
   const klaar = () => {
     const t = bewerk?.trim().replace(/\s+/g, ' ');
-    if (t && t !== r.naam) app.notitieRegelHernoemen(r, t);
+    if (t && t !== r.naam) { invoer.laatVallen(); invoer.bewaar([t]); }
     zetBewerk(null);
   };
   return (
+    <>
     <li className={'rij' + (r.afgevinkt ? ' klaar' : '')}>
       {/* Uit zolang de regel synchroniseert (review PR #127): zo kunnen afvinken en heropenen elkaar niet inhalen. */}
       <button type="button" className="vink-knop" onClick={() => app.notitieRegelWissel(r)} aria-pressed={r.afgevinkt} disabled={!!r.sync}
@@ -220,10 +228,12 @@ export function RegelRij({ r }: { r: NotitieRegel }) {
           <input autoFocus value={bewerk} maxLength={MAX_REGEL} aria-label="Regel aanpassen"
             onChange={e => zetBewerk(e.target.value)} onBlur={klaar} onKeyDown={e => { if (e.key === 'Escape') zetBewerk(null); }} />
           <button type="button" className="icoonknop klein" aria-label={`${r.naam} verwijderen`}
-            onMouseDown={e => e.preventDefault()} onClick={() => { zetBewerk(null); app.notitieRegelVerwijderen(r); }}><IcSluit /></button>
+            onMouseDown={e => e.preventDefault()} onClick={() => { zetBewerk(null); invoer.laatVallen(); app.notitieRegelVerwijderen(r); }}><IcSluit /></button>
         </form>
       )}
     </li>
+    {invoer.rij.length > 0 && <li><NietOpgeslagen invoer={invoer} laat="Niet wijzigen" /></li>}
+    </>
   );
 }
 

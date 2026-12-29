@@ -56,7 +56,7 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
   const hhRef = useRef(huishouden);
   // Een nieuwe notitie die niet helemaal is opgeslagen: dezelfde invoer opnieuw gebruikt dezelfde UUID's (niets dubbel).
   // Losse regels die niet zeker zijn opgeslagen: dezelfde invoer opnieuw gebruikt dezelfde UUID's, tot de uitkomst bevestigd is.
-  const onafRegels = useRef(new Map<string, string[]>());
+  const onafRegels = useRef(new Map<string, string[][]>());
   const onafNotitie = useRef(new Map<string, { id: string; regels: string[]; koppeling: string }>());
   // Een plan, onderdeel, evenement, lijst of item waarvan niet zeker is of het is opgeslagen, houdt bij opnieuw proberen zijn
   // UUID (lib/vaste-id.ts).
@@ -115,14 +115,17 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
       : doel.soort === 'plan' ? { target: 'plan' as const, plan_id: doel.id } : { target: 'shopping' as const });
     const regelsErbij = async (notitieId: string, namen: string[], ids?: string[]): Promise<boolean> => {
       const poging = `${notitieId}\n${namen.join('\n')}`;
-      const vast = ids ?? onafRegels.current.get(poging) ?? namen.map(() => uuidV4());
-      if (!ids) onafRegels.current.set(poging, vast);
+      // De UUID's van een eerdere, mislukte poging. Een poging die nog loopt staat er niet bij: bewust twee keer dezelfde
+      // regel toevoegen blijft twee (zoals lib/vaste-id.ts). Mislukken er twee, dan houdt elk haar eigen UUID's.
+      const wachtend = onafRegels.current.get(poging) ?? [];
+      const vast = ids ?? wachtend.shift() ?? namen.map(() => uuidV4());
+      const mislukt = () => { if (!ids) onafRegels.current.set(poging, [...(onafRegels.current.get(poging) ?? []), vast]); return false; };
       const eigen = (t()?.notitieRegels ?? []).filter(r => r.note_id === notitieId);
       const basis = Math.max(0, ...eigen.map(r => r.position));
       // Ook wat dit toestel al kent gaat bij opnieuw proberen mee: alleen de server weet of het er nog staat.
       const nieuw = namen.map((name, i) => ({ id: vast[i] ?? uuidV4(), name, position: basis + i + 1 }));
-      if (!nieuw.length) { onafRegels.current.delete(poging); return true; }
-      if (nieuw.filter(x => !eigen.some(r => r.id === x.id)).length > MAX_REGELS - eigen.length) { meld(`Een notitie heeft hoogstens ${MAX_REGELS} regels.`); return false; }
+      if (!nieuw.length) return true;
+      if (nieuw.filter(x => !eigen.some(r => r.id === x.id)).length > MAX_REGELS - eigen.length) { meld(`Een notitie heeft hoogstens ${MAX_REGELS} regels.`); return mislukt(); }
       let r = await a()?.regelsToevoegen(notitieId, nieuw);
       if (r?.verwijderd) {
         // Opgeslagen bij een eerdere poging en intussen verwijderd: alleen die regels opnieuw, onder een nieuwe UUID.
@@ -133,8 +136,7 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
         });
         r = await a()?.regelsToevoegen(notitieId, over);
       }
-      if (r?.ok) onafRegels.current.delete(poging);
-      return !!r?.ok;
+      return r?.ok ? true : mislukt();
     };
     /**
      * Na een versieconflict: staat op de server precies wat je probeerde op te slaan (je eigen eerdere poging, waarvan het
@@ -710,13 +712,13 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
       },
       notitieRegelsToevoegen: regelsErbij,
       notitieRegelWissel: (regel: NotitieRegel) => { const r = regelRij(regel.id); if (r) void na(a()?.regelAfvinken(r)); },
-      notitieRegelHernoemen: (regel: NotitieRegel, naam: string) => {
+      // Mislukt het, dan houdt de regel zelf de nieuwe tekst vast, met "Opnieuw proberen" (RegelRij).
+      notitieRegelHernoemen: async (regel: NotitieRegel, naam: string): Promise<Opgeslagen> => {
         const r = regelRij(regel.id);
-        if (!r) return;
-        void (async () => {
-          const u = await a()?.regelHernoemen(r, naam, regel.versie);
-          if (u && !u.ok) meld(`‘${naam}’ is niet opgeslagen. Pas de regel nog eens aan.`);
-        })();
+        if (!r) return 'fout';
+        const u = await a()?.regelHernoemen(r, naam, regel.versie);
+        if (u?.ok) return 'ok';
+        return alOpServer(u?.melding?.soort === 'conflict' ? 'conflict' : 'fout', () => regelRij(regel.id), { name: naam }, undefined, regel.versie);
       },
       notitieRegelVerwijderen: (regel: NotitieRegel) => {
         const r = regelRij(regel.id);

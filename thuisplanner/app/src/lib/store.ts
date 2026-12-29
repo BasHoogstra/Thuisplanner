@@ -532,7 +532,7 @@ export function useDemoStaat(vandaag: Datum) {
       return true;
     },
     notitieRegelWissel: (r: NotitieRegel) => notitie(s => ({ ...geraakt(s, r.notitieId), notitieRegels: s.notitieRegels.map(x => (x.id === r.id ? { ...x, afgevinkt: !x.afgevinkt } : x)) })),
-    notitieRegelHernoemen: (r: NotitieRegel, naam: string) => notitie(s => ({ ...geraakt(s, r.notitieId), notitieRegels: s.notitieRegels.map(x => (x.id === r.id ? { ...x, naam } : x)) })),
+    notitieRegelHernoemen: async (r: NotitieRegel, naam: string): Promise<Opgeslagen> => { notitie(s => ({ ...geraakt(s, r.notitieId), notitieRegels: s.notitieRegels.map(x => (x.id === r.id ? { ...x, naam } : x)) })); return 'ok'; },
     notitieRegelVerwijderen: (r: NotitieRegel) => notitie(s => ({ ...geraakt(s, r.notitieId), notitieRegels: s.notitieRegels.filter(x => x.id !== r.id) }), `${r.naam} verwijderd`),
     notitieKoppelen: (notitieId: string, doel: NotitieDoel) => notitie(s => (s.notitieKoppelingen.some(k => k.notitieId === notitieId && zelfdeNotitieDoel(k.doel, doel)) ? {}
       : { notitieKoppelingen: [...s.notitieKoppelingen, { id: nieuwId('nk'), notitieId, doel }] })),

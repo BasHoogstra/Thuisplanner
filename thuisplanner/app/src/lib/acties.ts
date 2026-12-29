@@ -135,7 +135,7 @@ export interface Acties {
   /** false: niet opgeslagen (de invoer blijft staan). */
   notitieRegelsToevoegen: (notitieId: string, namen: string[]) => Promise<boolean>;
   notitieRegelWissel: (r: NotitieRegel) => void;
-  notitieRegelHernoemen: (r: NotitieRegel, naam: string) => void;
+  notitieRegelHernoemen: (r: NotitieRegel, naam: string) => Promise<Opgeslagen>;
   notitieRegelVerwijderen: (r: NotitieRegel) => void;
   notitieKoppelen: (notitieId: string, doel: NotitieDoel) => void;
   notitieOntkoppelen: (k: NotitieKoppeling) => void;

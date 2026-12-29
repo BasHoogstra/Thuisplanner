@@ -26,13 +26,13 @@ export function useInvoerRij(plek: string, opslaan: (namen: string[]) => Promise
   };
 }
 
-export function NietOpgeslagen({ invoer }: { invoer: ReturnType<typeof useInvoerRij> }) {
+export function NietOpgeslagen({ invoer, laat = 'Niet toevoegen' }: { invoer: ReturnType<typeof useInvoerRij>; laat?: string }) {
   if (!invoer.rij.length) return null;
   return (
     <div className="niet-opgeslagen" role="alert">
       <p>Niet opgeslagen: {invoer.rij.flatMap(m => m.namen).join(', ')}</p>
       <button type="button" className="knop klein" onClick={invoer.opnieuw}>Opnieuw proberen</button>
-      <button type="button" className="knop klein stil" onClick={invoer.laatVallen}>Niet toevoegen</button>
+      <button type="button" className="knop klein stil" onClick={invoer.laatVallen}>{laat}</button>
     </div>
   );
 }

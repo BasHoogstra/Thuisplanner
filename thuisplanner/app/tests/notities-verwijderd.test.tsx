@@ -19,7 +19,7 @@ afterEach(() => { for (const s of gestart.splice(0)) void s.stop(); });
 
 async function opzet() {
   const rijen = new Map<string, Rij>();
-  const net = { verlies: '' };   // tabel waarvan het eerstvolgende schrijfantwoord verloren gaat
+  const net = { verlies: '', altijd: '' };   // tabel waarvan het eerstvolgende schrijfantwoord verloren gaat
   const koppelSleutel = (r: Record<string, unknown>) => [r.note_id, r.target, r.trip_id ?? r.plan_id ?? ''].join();
   const schrijf = (tabel: string, nieuw: Rij[]) => {
     for (const n of nieuw) if (n.note_id && rijen.get(n.note_id as string)?.deleted_at !== null) return fout('42501', 403);
@@ -27,6 +27,7 @@ async function opzet() {
     if (tabel === 'note_links' && [...rijen.values()].some(r => r.tabel === tabel && !r.deleted_at && koppelSleutel(r) === koppelSleutel(nieuw[0]))) return fout('23505', 409);
     for (const n of nieuw) rijen.set(n.id, { ...n, tabel, version: 1, deleted_at: null, created_at: '2026-12-15T10:00:00Z', updated_at: '2026-12-15T10:00:00Z' });
     if (net.verlies === tabel) { net.verlies = ''; return WEG; }
+    if (net.altijd === tabel) return WEG;
     return { data: nieuw.map(n => ({ id: n.id, version: 1 })), error: null, status: 201 };
   };
   const keten = (tabel: string) => {
@@ -70,6 +71,8 @@ async function opzet() {
     ander: (tabel: string, welke: (r: Rij) => boolean = () => true) => { for (const r of van(tabel)) if (welke(r)) r.deleted_at = '2026-12-15T12:00:00Z'; },
     notitie: (n: Partial<NieuweNotitie> = {}) => doe(h => h.notitieToevoegen({ titel: 'Camping', zichtbaarheid: 'huishouden', ...n } as NieuweNotitie)),
     regels: (id: string, namen: string[]) => doe(h => h.notitieRegelsToevoegen(id, namen)),
+    /** Twee keer dezelfde regel, de tweede terwijl de eerste nog onderweg is. */
+    regelTweeKeer: (id: string, naam: string) => doe(h => Promise.all([h.notitieRegelsToevoegen(id, [naam]), h.notitieRegelsToevoegen(id, [naam])])),
   };
 }
 const namen = (rijen: Rij[]) => rijen.map(r => r.name).sort();
@@ -123,6 +126,24 @@ describe('regels na een verloren antwoord', () => {
     await o.regels(id, ['Tent', 'Lamp']);
     expect(await o.regels(id, ['Tent', 'Lamp'])).toBe(true);
     expect(namen(o.actief('note_items'))).toEqual(['Lamp', 'Tent']);
+  });
+});
+
+describe('twee keer dezelfde regel (Codex-review #127, 1b44fb8)', () => {
+  it('bewust nog eens toegevoegd terwijl de eerste nog onderweg is: het blijven er twee', async () => {
+    const o = await opzet();
+    const id = (await o.notitie())!;
+    expect(await o.regelTweeKeer(id, 'Tent')).toEqual([true, true]);
+    expect(namen(o.actief('note_items'))).toEqual(['Tent', 'Tent']);
+  });
+  it('vallen beide antwoorden weg, dan houdt elke poging haar eigen UUID: opnieuw proberen maakt er geen drie van', async () => {
+    const o = await opzet();
+    const id = (await o.notitie())!;
+    o.net.altijd = 'note_items';
+    expect(await o.regelTweeKeer(id, 'Tent')).toEqual([false, false]);
+    o.net.altijd = '';
+    expect(await o.regelTweeKeer(id, 'Tent')).toEqual([true, true]);
+    expect(namen(o.actief('note_items'))).toEqual(['Tent', 'Tent']);
   });
 });
 
