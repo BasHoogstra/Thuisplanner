@@ -178,6 +178,20 @@ describe('in de app', () => {
     expect(screen.getByText('0 van 2 klaar')).toBeInTheDocument();
   });
 
+  it('een volgende taak zonder verantwoordelijke toont op de kaart niet de mensen van het plan', async () => {
+    naar('#/plannen/plan-schuur');
+    const user = userEvent.setup();
+    render(<App />);
+    const main = screen.getByRole('main');
+    for (const v of main.querySelectorAll<HTMLElement>('.rij.taak:not(.klaar) .vink-knop')) await user.click(v);
+    await user.type(within(main).getAllByPlaceholderText('Taak toevoegen…')[0]!, 'Haakjes ophangen{Enter}');
+    await user.click(screen.getByRole('button', { name: 'Plannen' }));
+    const kaart = screen.getByRole('button', { name: /^Schuur opruimen,/ });
+    expect(kaart).toHaveTextContent('nog niemand');
+    expect(kaart).toHaveTextContent('Haakjes ophangen');
+    expect(kaart.querySelector('.lid-avatar')).toBeNull();
+  });
+
   it('omschrijving, einddatum en wie zijn optioneel, en te wijzigen', async () => {
     naar('#/plannen/plan-schuur');
     const user = userEvent.setup();
