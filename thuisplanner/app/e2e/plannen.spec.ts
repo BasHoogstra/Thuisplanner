@@ -59,3 +59,16 @@ test('de tikvlakken zijn groot genoeg en het vel past op het scherm', async ({ p
   await expect(dialoog.getByRole('button', { name: 'Plan en taken' })).toBeVisible();
   await geenHorizontaleScroll(page, 'venster');
 });
+
+test('de kaart noemt de volgende stap; is alles gedaan, dan nodigt ze uit om af te ronden; past op 320 px', async ({ page }) => {
+  await naarPlannen(page);
+  if (page.viewportSize()!.width < 960) await page.setViewportSize({ width: 320, height: 700 });
+  const kaart = page.getByRole('button', { name: /^Schuur opruimen,/ });
+  await expect(kaart).toContainText('Volgende stapSpullen naar de kringloop');
+  await geenHorizontaleScroll(page, 'kaarten');
+  await kaart.click();
+  const open = page.locator('.rij.taak:not(.klaar) .vink-knop');
+  for (let n = await open.count(); n > 0; n--) { await open.first().click(); await expect(open).toHaveCount(n - 1); }
+  await page.getByRole('button', { name: 'Plannen', exact: true }).click();
+  await expect(page.getByRole('button', { name: /^Schuur opruimen, Alles klaar/ })).toContainText('Alles is klaar. Afronden?');
+});
