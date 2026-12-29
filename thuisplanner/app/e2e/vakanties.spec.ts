@@ -449,3 +449,16 @@ test('slimme +: "voor Frankrijk" koppelt een boodschap (Later nodig) en een taak
     await geenHorizontaleScroll(page, `regelen ${breed ?? ''}`);
   }
 });
+
+test('de eerstvolgende vakantie heeft een grote kaart met aftellen en wat er nog te doen is; past op 320 px', async ({ page }) => {
+  await page.goto('./?nu=2026-10-10T11:20#/vakanties');
+  if (page.viewportSize()!.width < 960) await page.setViewportSize({ width: 320, height: 700 });
+  const kaart = page.locator('.vak-kaart.groot');
+  await expect(kaart).toHaveCount(1);
+  await expect(kaart).toContainText('Nog 9 dagen');
+  await expect(kaart).toContainText('3 te regelen');
+  await expect(kaart).toContainText('7/40 ingepakt');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
+  await kaart.click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Frankrijk' })).toBeVisible();
+});
