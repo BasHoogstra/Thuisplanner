@@ -92,12 +92,14 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
 
     /**
      * "Ongedaan maken" van een toevoeging: haalt precies weg wat er net bij kwam. Eerst de actuele stand ophalen. Is iets
-     * intussen gewijzigd (ook afgevinkt, door wie dan ook), dan blijft alles staan: niemands wijziging gaat stil verloren.
+     * intussen gewijzigd (ook afgevinkt, of aan een vakantie gekoppeld, door wie dan ook), dan blijft alles staan: niemands wijziging gaat stil verloren.
      */
-    const toevoegingTerug = async (ids: string[]) => {
+    const toevoegingTerug = async (ids: string[], vakantieId?: string) => {
       await sessie.syncObject?.vernieuw?.();
       const rijen = ids.map(id => ({ taak: rij(t()?.taken, id), boodschap: rij(t()?.boodschappen, id), afspraak: rij(t()?.afspraken, id) }));
-      if (rijen.some(r => Object.values(r).some(x => x && x.version !== 1))) { meld('Dit is intussen aangepast en blijft daarom staan'); return; }
+      // Een koppeling verhoogt de versie van de boodschap niet; alleen de vakantie waarvoor ze net gemaakt is, telt niet mee.
+      const gekoppeld = (t()?.vakantieKoppelingen ?? []).some(k => ids.includes(k.shopping_item_id) && k.trip_id !== vakantieId);
+      if (gekoppeld || rijen.some(r => Object.values(r).some(x => x && x.version !== 1))) { meld('Dit is intussen aangepast en blijft daarom staan'); return; }
       let alles = true;
       for (const r of rijen) {
         const u = r.taak ? await a()?.taakVerwijderen(r.taak) : r.boodschap ? await a()?.boodschapVerwijderen(r.boodschap)
@@ -231,7 +233,7 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
           }
           const bestaand = uitkomst.alOpLijst.length + uitkomst.terug.length + uitkomst.naarNu.length;
           // Terug kan alleen als alles echt nieuw was: van een boodschap die er al stond, is de oude stand niet precies te herstellen.
-          if (uitkomst.nieuw.length && !bestaand) meldMetTerug(boodschappenMelding(uitkomst, later), () => void toevoegingTerug(nieuwIds));
+          if (uitkomst.nieuw.length && !bestaand) meldMetTerug(boodschappenMelding(uitkomst, later), () => void toevoegingTerug(nieuwIds, vakantieId));
           else if (bestaand) meld(boodschappenMelding(uitkomst, later));
           return niet;
         })();

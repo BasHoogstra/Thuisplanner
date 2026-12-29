@@ -115,16 +115,15 @@ export function SnelInvoer({ standaard: vanScherm, sluit, allesInvullen, eigenVe
   // F8: alleen lopende en komende vakanties zijn te kiezen (en te herkennen).
   const kiesbaar = useMemo(() => kiesbareVakanties(staat.vakanties ?? [], vandaag), [staat.vakanties, vandaag]);
   const vakanties = useMemo(() => kiesbaar.map(x => ({ id: x.id, naam: x.naam })), [kiesbaar]);
-  // Een snelactie zegt wat het wordt; een dag waar je vandaan komt, blijft gelden.
-  const standaard = useMemo(() => (actie?.soort ? { ...vanScherm, soort: actie.soort } : vanScherm), [actie, vanScherm]);
-  const zinCtx = useMemo(() => ({ vandaag, leden: huishouden.leden, bekendeBoodschappen: bekend, standaard, vakanties, geleerd: geheugen }),
-    [vandaag, huishouden.leden, bekend, standaard, vakanties, geheugen]);
+  const zinCtx = useMemo(() => ({ vandaag, leden: huishouden.leden, bekendeBoodschappen: bekend, standaard: vanScherm, vakanties, geleerd: geheugen }),
+    [vandaag, huishouden.leden, bekend, vanScherm, vakanties, geheugen]);
+  // Een snelactie is een eigen keuze voor de soort en gaat dus vóór wat de zin doet vermoeden; op de kaart is ze te wijzigen.
   // Bij Verjaardagen hoef je het woord niet te typen ("Oma 12 maart"); de naam van een gezinslid blijft in de titel staan.
   const vulAan = beeld === 'verjaardagen' && !!tekst.trim() && !JARIG.test(tekst);
   const v = useMemo(() => {
-    const uit = begrijp(vulAan ? `Verjaardag ${tekst.trim()}` : tekst, zinCtx, { soort: keuze.soort, negeer: beeld === 'verjaardagen' ? new Set([...negeer, 'wie' as const]) : negeer });
+    const uit = begrijp(vulAan ? `Verjaardag ${tekst.trim()}` : tekst, zinCtx, { soort: keuze.soort ?? actie?.soort, viaActie: !keuze.soort && !!actie?.soort, negeer: beeld === 'verjaardagen' ? new Set([...negeer, 'wie' as const]) : negeer });
     return vulAan ? { ...uit, onderdeelPerWoord: uit.onderdeelPerWoord.slice(1) } : uit;
-  }, [tekst, vulAan, beeld, zinCtx, keuze.soort, negeer]);
+  }, [tekst, vulAan, beeld, zinCtx, keuze.soort, actie, negeer]);
   // Agenda 2.0, B: wat herkend is, licht op onder de getypte letters. Wat je zelf koos (een andere dag, tijd, persoon of
   // vakantie), komt niet meer uit de zin: dat licht dan niet op.
   const stukken = useMemo(() => markeer(tekst, v), [tekst, v]);
@@ -198,7 +197,7 @@ export function SnelInvoer({ standaard: vanScherm, sluit, allesInvullen, eigenVe
   const nogTeDoen = rest?.tekst === tekst ? rest.namen : v.boodschappen;
   function voorinvulling(): Voorinvulling {
     // Leeg veld: het formulier zoals het was (een afspraak, of wat de knop in de Agenda meegaf); je kiest daar zelf de soort.
-    if (leeg) return { soort: standaard?.soort ?? 'afspraak', titel: '', datum: standaard?.datum ?? null, wie: [], prive: false };
+    if (leeg) return { soort: (actie?.soort ? { ...vanScherm, soort: actie.soort } : vanScherm)?.soort ?? 'afspraak', titel: '', datum: standaard?.datum ?? null, wie: [], prive: false };
     return { soort, titel: soort === 'boodschap' ? nogTeDoen.join(', ') : v.titel, datum, start, eind, wie, plek: v.plek, prive, herhaling: v.herhaling,
       // Alleen als er iets te bewaren is: een gewone boodschap of taak opent het formulier zoals altijd.
       ...(vakantieId ? { vakantieId } : {}), ...(soort === 'boodschap' && (vakantieId || later) ? { later } : {}) };
