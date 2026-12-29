@@ -68,8 +68,11 @@ for (const stijl of ['Standaard', 'Samen', 'Helder', 'Flow', 'Focus', 'Blokken']
     await menu.getByRole('group', { name: 'Stijl' }).getByRole('radio', { name: new RegExp(`^${stijl}`) }).evaluate((e: HTMLElement) => e.click());
     await menu.getByRole('button', { name: 'Sluiten' }).click();
     await page.getByRole('navigation', { name: 'Hoofdnavigatie' }).getByRole('link', { name: 'Boodschappen' }).click();
-    for (const width of page.viewportSize()!.width < 960 ? [page.viewportSize()!.width, 320] : [1280]) {
+    const maten = page.viewportSize()!.width < 960 ? [page.viewportSize()!.width, 320] : [1280];
+    // Ook met een breder lettertype: elk toestel heeft zijn eigen letter, dus krap passen telt niet.
+    for (const ruim of [false, true]) for (const width of maten) {
       await page.setViewportSize({ width, height: 800 });
+      if (ruim) await page.addStyleTag({ content: '.rij-titel, .rij-sub, .rij-actie { letter-spacing: .06em !important; }' });
       for (const l of [/^Nu te kopen/, /^Later nodig/]) {
         await lijst(page, l).click();
         // De titel zelf (niet het blok) blijft binnen de kop, en geen naam breekt midden in een woord.
@@ -78,10 +81,9 @@ for (const stijl of ['Standaard', 'Samen', 'Helder', 'Flow', 'Focus', 'Blokken']
           const t = e.firstChild!, regels = (a: number, b: number) => { const r = document.createRange(); r.setStart(t, a); r.setEnd(t, b); return r.getClientRects().length; };
           return [...e.textContent!.matchAll(/\S+/g)].some(m => regels(m.index, m.index + m[0].length) > 1);
         }).map(e => e.textContent))).toEqual([]);
-        for (const k of await page.locator('.boodschappen .vink-knop, .rij-meer:visible, .rij-actie, .boodschap-lijsten button, .boodschap-snel button').all()) {
-          const v = (await k.boundingBox())!;
-          expect(Math.min(v.width, v.height)).toBeGreaterThanOrEqual(43.5);
-        }
+        expect(await page.locator('.boodschappen .vink-knop, .rij-meer, .rij-actie, .boodschap-lijsten button, .boodschap-snel button').evaluateAll(els => els
+          .map(e => ({ naam: e.getAttribute('aria-label') ?? e.textContent, v: e.getBoundingClientRect() }))
+          .filter(({ v }) => v.width > 0 && Math.min(v.width, v.height) < 43.5).map(x => x.naam))).toEqual([]);
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       }
     }
