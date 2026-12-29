@@ -2,7 +2,7 @@
 // staat; welke afspraken en taken meetellen, "Bezet", en welke onderdelen iemand verborgen heeft, wordt hier één keer bepaald.
 import { useApp, type AgendaStand } from '../../lib/context';
 import { begroeting, korteDag, plusDagen } from '../../lib/datum';
-import { aankomendeDag, bijzondereDagen, takenBuiten } from '../../lib/overzicht';
+import { aankomendeDag, bijzondereDagen, ietsGepland, takenBuiten } from '../../lib/overzicht';
 import { TAAKWEERGAVE_STANDAARD, vakantieVoorVandaag } from '../../lib/vakantie';
 import {
   achterstand, afgerondVandaag, afsprakenOp, isVoorbij, komendeAfspraken, meedenker, openBoodschappen, samenvatting,
@@ -41,7 +41,7 @@ export function useOverzicht() {
   const aankomend = aankomendeDag(items, vandaag, huishouden.ik);
   return {
     /** Er is echt niets om te laten zien (ook niets wat iemand verborgen heeft): dan een uitnodiging om te beginnen. */
-    niets: ![afsprakenVandaag, komend.eerst, komend.heleDag, overzicht.zichtbaar, klaar, boodschappen].some(l => l.length) && !vakantie && !aankomend,
+    niets: !ietsGepland(items, vandaag) && !vakantie,
     /** De eerste bijzondere dag na vandaag, bijvoorbeeld een verjaardag over vijf dagen. */
     aankomend,
     app, vandaag, nu, ik: huishouden.ik,
