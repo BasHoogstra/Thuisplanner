@@ -197,7 +197,7 @@ export function SnelInvoer({ standaard: vanScherm, sluit, allesInvullen, eigenVe
   const nogTeDoen = rest?.tekst === tekst ? rest.namen : v.boodschappen;
   function voorinvulling(): Voorinvulling {
     // Leeg veld: het formulier zoals het was (een afspraak, of wat de knop in de Agenda meegaf); je kiest daar zelf de soort.
-    if (leeg) return { soort: (actie?.soort ? { ...vanScherm, soort: actie.soort } : vanScherm)?.soort ?? 'afspraak', titel: '', datum: standaard?.datum ?? null, wie: [], prive: false };
+    if (leeg) return { soort: actie?.soort ?? vanScherm?.soort ?? 'afspraak', titel: '', datum: vanScherm?.datum ?? null, wie: [], prive: false };
     return { soort, titel: soort === 'boodschap' ? nogTeDoen.join(', ') : v.titel, datum, start, eind, wie, plek: v.plek, prive, herhaling: v.herhaling,
       // Alleen als er iets te bewaren is: een gewone boodschap of taak opent het formulier zoals altijd.
       ...(vakantieId ? { vakantieId } : {}), ...(soort === 'boodschap' && (vakantieId || later) ? { later } : {}) };
