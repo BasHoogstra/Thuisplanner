@@ -3,7 +3,7 @@
 // met wat Thuisplanner begrijpt. Toevoegen verwerkt het meteen, zonder bevestigingsscherm; alleen bij twijfel of als er iets
 // nodigs ontbreekt, komt er eerst één vraag. Privé staat bij een afspraak altijd in beeld.
 import { metMensen } from '../lib/mensen';
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useApp, type Soort } from '../lib/context';
 import { dagLabel } from '../lib/datum';
 import { OPSLAAN_MISLUKT, useEenKeer } from '../lib/een-keer';
@@ -24,7 +24,7 @@ import { useSpullen } from '../lib/spullen/opslag';
 import { herkenIntentie } from '../lib/intentie';
 import { beantwoordSpullen } from '../lib/vraag/spullen';
 import { AntwoordKaart, BijlageKeuze } from './AntwoordKaart';
-import { useVensterGedrag } from './Venster';
+import { useVeegWeg, useVensterGedrag } from './Venster';
 
 /** De snelacties die in dit venster zelf verdergaan met vrije invoer. */
 type InvoerActie = 'boodschappen' | 'agenda' | 'taken' | 'verjaardagen';
@@ -489,26 +489,4 @@ export function SnelInvoer({ standaard: vanScherm, sluit, allesInvullen, eigenVe
       </div>
     </div>
   );
-}
-
-/** Omlaag vegen aan de bovenkant sluit het venster. Een tik op een knop daar blijft een tik. */
-function useVeegWeg(vel: RefObject<HTMLDivElement | null>, sluit: () => void) {
-  const begin = useRef<{ y: number; t: number } | null>(null);
-  const zet = (dy: number | null) => { if (vel.current) vel.current.style.transform = dy ? `translateY(${dy}px)` : ''; };
-  const klaar = (e: PointerEvent<HTMLElement>) => {
-    const b = begin.current;
-    begin.current = null;
-    zet(null);
-    const dy = b ? e.clientY - b.y : 0;
-    if (b && e.type === 'pointerup' && (dy > 90 || (dy > 40 && dy / Math.max(1, e.timeStamp - b.t) > .6))) sluit();
-  };
-  return {
-    onPointerDown: (e: PointerEvent<HTMLElement>) => {
-      if (!e.isPrimary || e.button !== 0 || (e.target as Element).closest('button')) return;
-      (e.target as Element).setPointerCapture?.(e.pointerId);
-      begin.current = { y: e.clientY, t: e.timeStamp };
-    },
-    onPointerMove: (e: PointerEvent<HTMLElement>) => { if (begin.current) zet(Math.max(0, e.clientY - begin.current.y)); },
-    onPointerUp: klaar, onPointerCancel: klaar,
-  };
 }

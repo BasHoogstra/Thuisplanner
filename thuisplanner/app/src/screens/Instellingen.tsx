@@ -100,7 +100,7 @@ function Hub() {
             </li>
           ))}
         </ul>
-        <p className="stil-tekst instellingen-voet">Wordt bewaard bij je account en geldt op al je toestellen.{uiterlijk?.bewaard && ' Alleen Uiterlijk geldt per toestel.'}</p>
+        <p className="stil-tekst instellingen-voet">Wordt bewaard bij je account en geldt op al je toestellen.{uiterlijk?.bewaard && (uiterlijk.opAccount ? ' Alleen stijl en kleur gelden per toestel.' : ' Alleen Uiterlijk geldt per toestel.')}</p>
       </section>
       <Herstellen />
     </>
@@ -164,7 +164,7 @@ function Keuzes<T extends string>({ naam, label, opties, waarde, kies }: {
 
 function UiterlijkKeuze() {
   const { uiterlijk } = useApp();
-  const { bewaard } = uiterlijk!;
+  const { bewaard, opAccount } = uiterlijk!;
   return (
     <>
       <h1>Uiterlijk</h1>
@@ -174,7 +174,7 @@ function UiterlijkKeuze() {
       <KleurKeuze />
       <ModusKeuze />
       <p className="stil-tekst instellingen-voet">
-        {bewaard ? 'Geldt op dit toestel, tot je uitlogt. Op een ander toestel kies je het apart.' : 'Demo: na herladen staat alles weer op de standaard.'}
+        {opAccount ? 'De indeling geldt op al je toestellen. Stijl en kleur kies je per toestel.' : bewaard ? 'Geldt op dit toestel, tot je uitlogt. Op een ander toestel kies je het apart.' : 'Demo: na herladen staat alles weer op de standaard.'}
       </p>
     </>
   );

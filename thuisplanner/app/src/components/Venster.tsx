@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode, type RefObject } from 'react';
 import { IcSluit } from './Iconen';
 
 /**
@@ -101,4 +101,26 @@ export function Venster({ titel, sluit, children, terugNaar, vast = false, bij }
       </div>
     </div>
   );
+}
+
+/** Omlaag vegen aan de bovenkant sluit het venster. Een tik op een knop daar blijft een tik. */
+export function useVeegWeg(vel: RefObject<HTMLDivElement | null>, sluit: () => void) {
+  const begin = useRef<{ y: number; t: number } | null>(null);
+  const zet = (dy: number | null) => { if (vel.current) vel.current.style.transform = dy ? `translateY(${dy}px)` : ''; };
+  const klaar = (e: PointerEvent<HTMLElement>) => {
+    const b = begin.current;
+    begin.current = null;
+    zet(null);
+    const dy = b ? e.clientY - b.y : 0;
+    if (b && e.type === 'pointerup' && (dy > 90 || (dy > 40 && dy / Math.max(1, e.timeStamp - b.t) > .6))) sluit();
+  };
+  return {
+    onPointerDown: (e: PointerEvent<HTMLElement>) => {
+      if (!e.isPrimary || e.button !== 0 || (e.target as Element).closest('button')) return;
+      (e.target as Element).setPointerCapture?.(e.pointerId);
+      begin.current = { y: e.clientY, t: e.timeStamp };
+    },
+    onPointerMove: (e: PointerEvent<HTMLElement>) => { if (begin.current) zet(Math.max(0, e.clientY - begin.current.y)); },
+    onPointerUp: klaar, onPointerCancel: klaar,
+  };
 }

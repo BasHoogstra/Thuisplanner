@@ -1,10 +1,12 @@
 // Uiterlijk (UX-upgrade 2027): licht of donker, het kleurenpalet, de stijl en de indeling van het Overzicht. Alleen de
-// eigen weergave, per account en voorlopig alleen op dit toestel: er is geen databasewijziging.
+// eigen weergave, per account en op dit toestel. De indeling en Mijn Vandaag gaan daarnaast mee met het account
+// (lib/overzicht-opslag.ts); modus, palet en stijl niet.
 //
 // Vier losse keuzes. Modus, palet en stijl staan als data-theme, data-palet en data-stijl op <html>; de waarden staan in
 // ontwerp/tokens.css, styles/uiterlijk.css en styles/stijlen.css. Componenten weten niet welk palet of welke stijl geldt.
 // Alleen de indeling kiest een andere opbouw (screens/overzicht). Zonder keuze is alles zoals altijd.
-import { useCallback, useLayoutEffect, useMemo, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { isMijnStandaard, leesMijn, MIJN_STANDAARD, type MijnKaart } from './mijn-vandaag';
 
 export type Modus = 'toestel' | 'licht' | 'donker';
 /** 'stijl': de kleur die bij de gekozen stijl hoort (bij Standaard is dat Groen). */
@@ -12,10 +14,11 @@ export type Palet = 'stijl' | 'groen' | 'bordeaux' | 'blauw';
 /** Een palet zoals het in de CSS staat; de laatste vier komen alleen mee met een stijl. */
 export type PaletKleur = Exclude<Palet, 'stijl'> | 'leisteen' | 'salie' | 'zand' | 'terracotta';
 export type Stijl = 'standaard' | 'samen' | 'helder' | 'flow' | 'focus' | 'blokken';
-export type IndelingSoort = 'lijst' | 'gezinshub' | 'dagritme' | 'weekplanner' | 'volgende' | 'tegels';
+export type IndelingSoort = 'tijdlijn' | 'gezinsfocus' | 'compact' | 'mijn' | 'lijst' | 'gezinshub' | 'dagritme' | 'weekplanner' | 'volgende' | 'tegels';
 /** 'stijl': de indeling die bij de gekozen stijl hoort. Een eigen keuze blijft staan als je van stijl wisselt. */
 export type Indeling = 'stijl' | IndelingSoort;
-export interface Uiterlijk { modus: Modus; palet: Palet; stijl: Stijl; indeling: Indeling }
+export interface Uiterlijk { modus: Modus; palet: Palet; stijl: Stijl; indeling: Indeling;
+  /** De kaarten van de indeling Mijn Vandaag. */ mijn: readonly MijnKaart[] }
 
 export const MODI: { id: Modus; naam: string; sub?: string }[] = [
   { id: 'toestel', naam: 'Volgt je toestel', sub: 'Donker als je telefoon of computer donker staat' },
@@ -49,6 +52,11 @@ export const STIJLEN: { id: Stijl; naam: string; sub: string; palet: PaletKleur;
   { id: 'blokken', naam: 'Blokken', sub: 'Alles in tegels', palet: 'terracotta', indeling: 'tegels' },
 ];
 export const INDELINGEN: { id: IndelingSoort; naam: string; sub: string }[] = [
+  // De vier van het Vandaag Designlab (29 december 2026); daaronder de indelingen van de stijlen.
+  { id: 'tijdlijn', naam: 'Tijdlijn', sub: 'Je dag van vroeg naar laat' },
+  { id: 'gezinsfocus', naam: 'Gezinsfocus', sub: 'Eerst wat aandacht vraagt' },
+  { id: 'compact', naam: 'Compact', sub: 'Meer in beeld, korte regels' },
+  { id: 'mijn', naam: 'Mijn Vandaag', sub: 'Kies zelf je kaarten' },
   { id: 'lijst', naam: 'Lijst', sub: 'Afspraken en taken onder elkaar' },
   { id: 'gezinshub', naam: 'Gezinshub', sub: 'Vandaag per gezinslid' },
   { id: 'dagritme', naam: 'Dagritme', sub: 'De dag op volgorde van tijd' },
@@ -62,10 +70,10 @@ const stijlVan = (id: Stijl) => STIJLEN.find(s => s.id === id)!;
 export const geldendPalet = (u: Uiterlijk): PaletKleur => (u.palet === 'stijl' ? stijlVan(u.stijl).palet : u.palet);
 export const geldendeIndeling = (u: Uiterlijk): IndelingSoort => (u.indeling === 'stijl' ? stijlVan(u.stijl).indeling : u.indeling);
 
-export const UITERLIJK_STANDAARD: Uiterlijk = Object.freeze({ modus: 'toestel', palet: 'stijl', stijl: 'standaard', indeling: 'stijl' });
+export const UITERLIJK_STANDAARD: Uiterlijk = Object.freeze({ modus: 'toestel', palet: 'stijl', stijl: 'standaard', indeling: 'stijl', mijn: MIJN_STANDAARD });
 
 export const isStandaardUiterlijk = (u: Uiterlijk): boolean =>
-  (Object.keys(UITERLIJK_STANDAARD) as (keyof Uiterlijk)[]).every(k => u[k] === UITERLIJK_STANDAARD[k]);
+  isMijnStandaard(u.mijn) && (['modus', 'palet', 'stijl', 'indeling'] as const).every(k => u[k] === UITERLIJK_STANDAARD[k]);
 
 /**
  * Wat er bewaard is → een geldige keuze. Onbekend of ongeldig = de standaard. Een keuze van vóór de stijlen (zonder `stijl`)
@@ -78,6 +86,7 @@ export function leesUiterlijk(ruw: unknown): Uiterlijk {
     palet: o.palet === 'groen' && !('stijl' in o) ? 'stijl' : PALETTEN.find(p => p.id === o.palet)?.id ?? UITERLIJK_STANDAARD.palet,
     stijl: STIJLEN.find(s => s.id === o.stijl)?.id ?? UITERLIJK_STANDAARD.stijl,
     indeling: INDELINGEN.find(i => i.id === o.indeling)?.id ?? UITERLIJK_STANDAARD.indeling,
+    mijn: leesMijn(o.mijn),
   };
 }
 
@@ -102,6 +111,8 @@ export function pasUiterlijkToe(u: Uiterlijk): void {
 // ---------------------------------------------------------------------------------------------
 const VOORVOEGSEL = 'thuisplanner-uiterlijk:';
 const LAATST = VOORVOEGSEL + 'laatst';
+/** De indeling van dit account moet nog naar de server (lib/overzicht-opslag.ts); verdwijnt ook bij uitloggen. */
+export const NOG_BEWAREN = VOORVOEGSEL + 'nog:';
 
 function lees(sleutel: string): Uiterlijk {
   try { return leesUiterlijk(JSON.parse(globalThis.localStorage?.getItem(sleutel) ?? 'null')); } catch { return UITERLIJK_STANDAARD; }
@@ -126,6 +137,8 @@ export interface UiterlijkToegang {
   uiterlijk: Uiterlijk;
   /** Wordt de keuze op dit toestel bewaard? Niet in de demo. */
   bewaard: boolean;
+  /** Staan de indeling en Mijn Vandaag bij het account, dus ook op andere toestellen? */
+  opAccount?: boolean;
   zet: (deel: Partial<Uiterlijk>) => void;
   herstel: () => void;
 }
@@ -145,11 +158,15 @@ export function useUiterlijk(account: string | null, aan: boolean): UiterlijkToe
     if (account) bewaar(LAATST, u);
   }, [aan, account, u]);
 
+  // Twee wijzigingen vlak na elkaar: de tweede bouwt voort op de eerste, ook als React er nog niet tussen tekende.
+  const nu = useRef(u);
+  nu.current = u;
   const zetAlles = useCallback((n: Uiterlijk) => {
+    nu.current = n;
     if (account) bewaar(VOORVOEGSEL + account, n);
     zetStand({ account, u: n });
   }, [account]);
   return useMemo(() => (aan ? {
-    uiterlijk: u, bewaard: account !== null, zet: deel => zetAlles({ ...u, ...deel }), herstel: () => zetAlles(UITERLIJK_STANDAARD),
+    uiterlijk: u, bewaard: account !== null, zet: deel => zetAlles({ ...nu.current, ...deel }), herstel: () => zetAlles(UITERLIJK_STANDAARD),
   } : null), [aan, account, u, zetAlles]);
 }

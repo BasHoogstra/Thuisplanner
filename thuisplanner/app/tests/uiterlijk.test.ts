@@ -119,7 +119,9 @@ describe('stijlen', () => {
     expect(geldendeIndeling({ ...u, indeling: 'tegels' })).toBe('tegels');
     expect(geldendeIndeling({ ...u, stijl: 'flow', indeling: 'tegels' })).toBe('tegels');
     expect(geldendPalet({ ...u, palet: 'groen' })).toBe('groen');
-    expect(new Set(STIJLEN.map(s => s.indeling))).toEqual(new Set(INDELINGEN.map(i => i.id)));
+    // De vier van het Vandaag Designlab kies je zelf; ze horen bij geen stijl, dus niemand krijgt ze ongevraagd.
+    const eigen = new Set(STIJLEN.map(s => s.indeling));
+    expect(INDELINGEN.map(i => i.id).filter(i => !eigen.has(i))).toEqual(['tijdlijn', 'gezinsfocus', 'compact', 'mijn']);
   });
   it('wie al iets had gekozen, ziet na de update precies hetzelfde', () => {
     const oud = (o: object) => { const u = leesUiterlijk(o); return [u.modus, geldendPalet(u), u.stijl, geldendeIndeling(u)]; };
