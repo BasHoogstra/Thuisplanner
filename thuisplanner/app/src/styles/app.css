@@ -1006,8 +1006,9 @@ body.geen-scroll .melding-plek { opacity: 0; clip-path: inset(50%); }
 /* ---------- Mijn spullen & Documenten (docs/thuisplanner-spullen-documenten.md §5) ---------- */
 .vak-tabs.twee { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .sp-noot { margin: 4px 0 8px; font-size: 14px; color: var(--inkt-2); }
-.sp-zoek { display: block; margin: 12px 0 4px; }
-.sp-zoek input { width: 100%; min-height: 48px; padding: 0 14px; border-radius: var(--radius-klein); border: 1.5px solid var(--lijn-sterk);
+.sp-zoek { position: relative; display: block; margin: 12px 0 4px; }
+.sp-zoek > svg { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--inkt-2); pointer-events: none; }
+.sp-zoek input { width: 100%; min-height: 50px; padding: 0 14px 0 44px; border-radius: var(--radius-klein); border: 1.5px solid var(--lijn-sterk);
   background: var(--vlak); color: var(--inkt); font-size: 16px; }
 .sp-zoek input:focus { outline: none; border-color: var(--accent); }
 .sp-lijst { margin-top: 12px; }
@@ -1412,3 +1413,13 @@ body:has(.melding) .vandaag-zwevend { visibility: hidden; }
 .plan-kaart.af { gap: 10px; box-shadow: none; background: none; }
 .plan-leeg-icoon { display: grid; place-items: center; color: var(--accent); background: var(--accent-zacht); }
 .vak-blok .vak-lijst.lijst { box-shadow: none; }
+
+/* ---------- Spullen & documenten: herkenbare tegels, en wat erbij hoort als label ---------- */
+.sp-tegel { flex: 0 0 auto; display: grid; place-items: center; width: 46px; height: 46px; border-radius: var(--radius-klein); }
+.sp-tegel.groot { width: 56px; height: 56px; }
+.sp-kop { display: flex; align-items: center; gap: 14px; }
+.sp-kop h1 { min-width: 0; }
+.sp-labels { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.sp-labels > span { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 99px; background: var(--vlak-2); color: var(--inkt-2); font-size: 13px; font-weight: 600; }
+.sp-leeg-icoon { display: grid; place-items: center; color: var(--accent); background: var(--accent-zacht); }
+.vak-tabs.twee .vak-tab { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; }
