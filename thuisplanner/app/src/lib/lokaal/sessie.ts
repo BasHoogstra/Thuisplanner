@@ -14,6 +14,7 @@ import { bewaarAanvraagVooraf, bewaarToestel, controleerBijServer, leesToestel, 
 import { isOnlineOmgeving, onlineFouten, type OnlineOmgeving } from '../omgeving';
 import { vergeetCaches as vergeetVoorkeuren } from '../voorkeuren';
 import { vergeetUiterlijk } from '../uiterlijk';
+import { vergeetRecent } from '../zoeken';
 import { serverApi } from '../meldingen/api';
 import { afmeldenToestel } from '../meldingen/afmelden';
 import { browserToestel } from '../meldingen/toestel';
@@ -577,6 +578,7 @@ export class Sessie {
     vergeetToestellen();
     vergeetVoorkeuren();   // besluit 20: de kopie van de persoonlijke voorkeuren hoort niet op een afgemeld toestel
     vergeetUiterlijk();
+    vergeetRecent();
     const g = ++this.generatie;
     this.zet({ ...LEEG, fase: 'uitgelogd' });
     this.log({ soort: 'afgemeld', reden: 'gebruiker-overal' });
@@ -670,6 +672,7 @@ export class Sessie {
     if (wissen) this.wisOnbevestigd();
     vergeetVoorkeuren();   // besluit 20: de kopie van de persoonlijke voorkeuren hoort niet op een afgemeld toestel
     vergeetUiterlijk();
+    vergeetRecent();
     const g = ++this.generatie;
     this.zet({ ...LEEG, fase: 'uitgelogd' });
     // Het afmelden direct in de auth-rij zetten, vóór het (mogelijk trage) stoppen van de sync. Anders kan een
