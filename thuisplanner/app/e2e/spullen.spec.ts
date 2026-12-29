@@ -1,3 +1,4 @@
+import { naarMeer } from './hulp-meer';
 import { expect, test, type Page } from '@playwright/test';
 import { kiesWeergave } from './hulp-agenda';
 
@@ -31,7 +32,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('Meer → Spullen & documenten: één rij, twee tabbladen, het dossier met garantie-uitleg', async ({ page }) => {
-  await page.getByRole('link', { name: 'Meer' }).click();
+  await naarMeer(page);
   await page.getByRole('button', { name: /^Spullen & documenten:/ }).click();
   await expect(page.getByRole('heading', { name: 'Spullen & documenten', level: 1 })).toBeVisible();
   await expect(page.getByText('Voorbeeldgegevens. Er wordt niets echt bewaard, ook geen bestanden.')).toBeVisible();

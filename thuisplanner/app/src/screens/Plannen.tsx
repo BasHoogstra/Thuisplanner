@@ -8,6 +8,7 @@ import { nieuwId } from '../lib/store';
 import { eindRest, eindTekst, onderdelenVan, openTakenOpVolgorde, planStand, planTaakPast, sorteerPlannen, takenPerOnderdeel, takenVan, voortgang, type PlanFilter } from '../lib/plan';
 import { taakMensen } from '../lib/mensen';
 import type { Plan, PlanOnderdeel, Taak } from '../lib/types';
+import { MeerTegel } from '../components/MeerTegel';
 import { TaakRij, Wie } from '../components/Rijen';
 import { IcLinks, IcPijl, IcPlan, IcPlus, IcPunten, IcVink } from '../components/Iconen';
 import { OnderdeelVenster, PlanVenster } from '../components/PlanVensters';
@@ -305,25 +306,10 @@ function PlanPagina({ p }: { p: Plan }) {
 // ---------------------------------------------------------------- Ingang in Meer
 
 /** Voor Meer: één rij naar Plannen. Voorlopige plek (besluit 18): na gebruikerstesten opnieuw beoordelen. */
-export function PlannenRij() {
+export function PlannenTegel() {
   const { staat, openPlan } = useApp();
   const actief = sorteerPlannen(staat.plannen.filter(p => !p.afgerondOp));
   const sub = !actief.length ? 'Wat jullie samen aanpakken'
     : actief.length === 1 ? actief[0].titel : `${actief[0].titel} en nog ${actief.length - 1}`;
-  return (
-    <section aria-label="Plannen" className="blok meer-vakanties">
-      <ul className="lijst">
-        <li className="rij">
-          <button type="button" className="rij-knop" onClick={() => openPlan(null)} aria-label={`Plannen: ${sub}`}>
-            <span className="lid-avatar vak-icoon" aria-hidden="true"><IcPlan width={20} height={20} /></span>
-            <span className="rij-inhoud">
-              <span className="rij-titel">Plannen</span>
-              <span className="rij-sub"><span className="plek">{sub}</span></span>
-            </span>
-            <IcPijl className="rij-pijl" />
-          </button>
-        </li>
-      </ul>
-    </section>
-  );
+  return <MeerTegel icoon={<IcPlan />} vlak="c" titel="Plannen" sub={sub} doe={() => openPlan(null)} />;
 }

@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react';
 import { useApp, type Scherm } from '../lib/context';
+import { SnelMenu } from '../screens/MeerTegels';
 import { IcAgenda, IcBoodschappen, IcHuis, IcMeer, IcPlus, Logo } from './Iconen';
 
 const ITEMS: { id: Scherm; label: string; Icoon: typeof IcHuis }[] = [
@@ -14,14 +16,21 @@ const ITEMS: { id: Scherm; label: string; Icoon: typeof IcHuis }[] = [
  */
 export function Navigatie({ actief }: { actief: Scherm }) {
   const { gaNaar, openToevoegen, huishouden } = useApp();
+  const [menu, zetMenu] = useState<HTMLElement | null>(null);
+  // Wissel je van scherm, ook met de terugknop, dan gaat het menu dicht.
+  useEffect(() => { zetMenu(null); }, [actief]);
+  // Op de telefoon opent Meer eerst het snelmenu; op het scherm Meer zelf en op een groot scherm gaat de knop er gewoon heen.
+  const metMenu = (id: Scherm) => id === 'meer' && actief !== 'meer' && !!window.matchMedia?.('(max-width: 959px)').matches;
   const link = ({ id, label, Icoon }: (typeof ITEMS)[number]) => (
     <a key={id} href={`#/${id}`} className="nav-item" aria-current={actief === id || (id === 'meer' && (actief === 'vakanties' || actief === 'spullen' || actief === 'plannen' || actief === 'instellingen')) ? 'page' : undefined}
-      onClick={e => { e.preventDefault(); gaNaar(id); }}>
+      aria-haspopup={id === 'meer' ? 'dialog' : undefined} aria-expanded={id === 'meer' ? !!menu : undefined}
+      onClick={e => { e.preventDefault(); if (metMenu(id)) zetMenu(e.currentTarget); else gaNaar(id); }}>
       <i className="nav-icoon"><Icoon /></i>
       <span className="nav-naam">{label}</span>
     </a>
   );
   return (
+    <>
     <nav className="nav" aria-label="Hoofdnavigatie">
       <div className="nav-merk" aria-hidden="true">
         <Logo />
@@ -38,5 +47,7 @@ export function Navigatie({ actief }: { actief: Scherm }) {
         {link(ITEMS[3])}
       </div>
     </nav>
+    {menu && <SnelMenu bij={menu} sluit={() => zetMenu(null)} />}
+    </>
   );
 }

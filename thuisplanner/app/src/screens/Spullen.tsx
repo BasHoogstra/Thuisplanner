@@ -11,6 +11,7 @@ import { useSpullen, type SpullenContext } from '../lib/spullen/opslag';
 import type { Document, Spul, SpulVeld } from '../lib/spullen/types';
 import { IcDocument, IcDoos, IcLinks, IcMap, IcPijl, IcPlus, IcZoek } from '../components/Iconen';
 import { DocumentVenster, KoppelVenster, SpulVenster } from '../components/SpullenVensters';
+import { MeerTegel } from '../components/MeerTegel';
 import { TaakRij } from '../components/Rijen';
 import { nieuwId } from '../lib/store';
 import { isTaak } from '../lib/vandaag';
@@ -35,30 +36,15 @@ export function Spullen() {
   return <Overzicht sp={sp} tab={soort === 'documenten' ? 'documenten' : 'spullen'} kiesTab={t => openSpullen(t === 'documenten' ? 'documenten' : '')} />;
 }
 
-/** De rij in Meer. Zonder opslag (de lokale modus, nog niet gebouwd) toont Meer niets van spullen. */
-export function SpullenRij() {
+/** De tegel in Meer. Zonder opslag (de lokale modus, nog niet gebouwd) toont Meer niets van spullen. */
+export function SpullenTegel() {
   const sp = useSpullen();
   const { openSpullen } = useApp();
   if (!sp) return null;
   const n = sp.gegevens.spullen.filter(s => !s.verwijderdOp).length;
   const d = sp.gegevens.documenten.filter(x => !x.verwijderdOp).length;
   const sub = n || d ? `${n} ${n === 1 ? 'spul' : 'spullen'} · ${d} ${d === 1 ? 'document' : 'documenten'}` : 'Aankopen, bonnen en garanties';
-  return (
-    <section aria-label="Spullen en documenten" className="blok meer-vakanties">
-      <ul className="lijst">
-        <li className="rij">
-          <button type="button" className="rij-knop" onClick={() => openSpullen('')} aria-label={`Spullen & documenten: ${sub}`}>
-            <span className="lid-avatar vak-icoon" aria-hidden="true"><IcMap width={20} height={20} /></span>
-            <span className="rij-inhoud">
-              <span className="rij-titel">Spullen &amp; documenten</span>
-              <span className="rij-sub"><span className="plek">{sub}</span></span>
-            </span>
-            <IcPijl className="rij-pijl" />
-          </button>
-        </li>
-      </ul>
-    </section>
-  );
+  return <MeerTegel icoon={<IcMap />} vlak="d" titel="Spullen & documenten" sub={sub} doe={() => openSpullen('')} />;
 }
 
 function DemoNoot({ sp }: { sp: SpullenContext }) {
