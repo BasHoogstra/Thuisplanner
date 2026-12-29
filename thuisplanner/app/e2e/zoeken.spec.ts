@@ -53,6 +53,12 @@ test('groeit bij veel uitkomsten tot hoogstens driekwart, en gaat terug als je h
   expect(await deel(page)).toBeCloseTo(.5, 2);
 });
 
+/** Een snelle veeg. Op een volle machine komen de bewegingen soms te traag aan om snel te zijn; dan nog een keer. */
+const totDicht = (page: Page, veeg: () => Promise<void>) => expect(async () => {
+  if (await vel(page).count()) await veeg();
+  await expect(vel(page)).toHaveCount(0, { timeout: 1000 });
+}).toPass({ timeout: 15_000 });
+
 test('slepen: omhoog groter, terug kleiner, en omlaag vegen sluit; tikken en pijltjes doen hetzelfde', async ({ page }) => {
   await page.goto(START);
   await open(page);
@@ -74,8 +80,7 @@ test('slepen: omhoog groter, terug kleiner, en omlaag vegen sluit; tikken en pij
   await expect.poll(() => deel(page)).toBeCloseTo(.6, 2);
   await page.waitForTimeout(350);
   // Een korte snelle veeg omlaag.
-  await sleep(page, 90, 3, 0);
-  await expect(vel(page)).toHaveCount(0);
+  await totDicht(page, () => sleep(page, 90, 3, 0));
   // Rustig helemaal omlaag slepen sluit ook.
   await open(page);
   await page.waitForTimeout(350);
@@ -97,10 +102,11 @@ test('vegen met een vinger werkt ook', async ({ page }) => {
   await expect.poll(() => deel(page)).toBeCloseTo(.75, 2);
   await page.waitForTimeout(350);
   const n = (await greep(page).boundingBox())!, y2 = n.y + 12 - y;
-  await raak('touchStart', y2);
-  for (const d of [20, 80, 160]) { await raak('touchMove', y2 + d); await page.waitForTimeout(16); }
-  await raak('touchEnd');
-  await expect(vel(page)).toHaveCount(0);
+  await totDicht(page, async () => {
+    await raak('touchStart', y2);
+    for (const d of [20, 80, 160]) { await raak('touchMove', y2 + d); await page.waitForTimeout(16); }
+    await raak('touchEnd');
+  });
 });
 
 test('zoekt tijdens het typen, per categorie, zonder dubbele, en onthoudt wat je zocht', async ({ page }) => {

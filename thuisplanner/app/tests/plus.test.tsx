@@ -133,6 +133,20 @@ it('wat er nu staat, gaat voor wat iemand eerder koos', () => {
   expect(begrijp('jas passen met Lyn', ctx)).toMatchObject({ titel: 'Jas passen', wie: [LYNN], suggesties: [] });
 });
 
+it('een snelactie is een eigen keuze voor de soort, en laat een tijdstip of verjaardag niet vallen (review PR #170)', () => {
+  const ctx = { vandaag: V, leden: LEDEN }, via = (tekst: string, soort: 'taak' | 'boodschap' | 'afspraak') => begrijp(tekst, ctx, { soort, viaActie: true });
+  expect(via('container morgen om 09:00', 'taak')).toMatchObject({ soort: 'taak', titel: 'Container om 09:00', start: undefined });
+  expect(via('kaas halen morgen', 'taak')).toMatchObject({ soort: 'taak', titel: 'Kaas halen' });
+  expect(via('kaas halen morgen', 'afspraak')).toMatchObject({ soort: 'afspraak', titel: 'Kaas halen' });
+  expect(via('kaas halen', 'boodschap')).toMatchObject({ soort: 'boodschap', boodschappen: ['Kaas'] });
+  expect(via('Oma jarig 12 maart', 'afspraak')).toMatchObject({ soort: 'afspraak', herhaling: { freq: 'jaarlijks' } });
+});
+
+it('een geleerde naam blijft ook staan bij meer mensen op een taak (review PR #170)', () => {
+  const ctx = { vandaag: V, leden: LEDEN, geleerd: { soort: {}, naam: { lyn: LYNN } } };
+  expect(begrijp('schoenen passen met Lyn en Eva', ctx)).toMatchObject({ soort: 'taak', titel: 'Schoenen passen met Lyn en Eva', wie: [] });
+});
+
 it('op het toestel per gezinslid; kapotte opslag telt niet, en afmelden wist alles', () => {
   leerSoort(EVA, 'kaarsen', 'boodschap', true);
   leerNaam(EVA, 'Lyn', LYNN, true);
