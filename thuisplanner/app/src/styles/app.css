@@ -1417,8 +1417,6 @@ body:has(.melding) .vandaag-zwevend { visibility: hidden; }
 .sp-tegel.groot { width: 56px; height: 56px; }
 .sp-kop { display: flex; align-items: center; gap: 14px; }
 .sp-kop h1 { min-width: 0; }
-.sp-labels { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-.sp-labels > span { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 99px; background: var(--vlak-2); color: var(--inkt-2); font-size: 13px; font-weight: 600; }
 .sp-leeg-icoon { display: grid; place-items: center; color: var(--accent); background: var(--accent-zacht); }
 .vak-tabs.twee .vak-tab { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; }
 

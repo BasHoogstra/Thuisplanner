@@ -133,3 +133,20 @@ export const IcNavBoodschappen = (p: SVGProps<SVGSVGElement>) => (
 export const IcNavMeer = (p: SVGProps<SVGSVGElement>) => (
   <svg {...basis(p)}><g fill="currentColor" stroke="none"><circle cx="4.6" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19.4" cy="12" r="1.6" /></g></svg>
 );
+
+// Iconen uit het goedgekeurde ontwerp van Spullen & documenten.
+export const IcBel = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...basis(p)} strokeWidth={1.6}><path d="M12 2.6v2M3.8 18.6h16.4M5.8 18.6c.9-1.4 1.2-3 1.2-6.4 0-4.4 1.8-7.2 5-7.200s5 2.8 5 7.200c0 3.4.3 5 1.2 6.400M12 18.600v2.8" /></svg>
+);
+export const IcTerug = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...basis(p)} strokeWidth={1.7}><path d="M20.5 12h-17M9.5 5.5 3.5 12l6 6.5" /></svg>
+);
+export const IcSpullen = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...basis(p)} strokeWidth={1.6}><path d="M5.6 3.400h12.800L21 8v11.200a1.4 1.4 0 0 1-1.4 1.400H4.400A1.4 1.4 0 0 1 3 19.200V8ZM3 8h18M12 3.400V8M9.6 12.200h4.8" /></svg>
+);
+export const IcSchuiven = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...basis(p)} strokeWidth={1.7}><path d="M3 8h3.600M11.8 8H21M3 16.400h10.200M18.4 16.400H21" /><circle cx="9.2" cy="8" r="2.6" /><circle cx="15.8" cy="16.4" r="2.6" /></svg>
+);
+export const IcOmlaag = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...basis(p)}><path d="m6 9.5 6 6 6-6" /></svg>
+);
