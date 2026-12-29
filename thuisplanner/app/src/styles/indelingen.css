@@ -361,3 +361,50 @@
 @media (hover: hover) { .zoek-rij:hover { background: color-mix(in srgb, var(--accent-zacht) 70%, transparent); } }
 /* Groot scherm: hetzelfde venster, in het midden; op zijn grootst (driekwart) staat er boven en onder evenveel ruimte. */
 @media (min-width: 960px) { .laag.zoek-laag { align-items: flex-end; padding-bottom: 12.5vh; } }
+
+/* De centrale + (Plus Designlab, variant B; 29 december 2026): een compact zwevend venster van hetzelfde glas als Zoeken. De
+   hoogte volgt de inhoud, tot driekwart van het scherm; boven het toetsenbord blijft de knop Toevoegen altijd in beeld. */
+.laag.snel-laag { padding: 0 max(10px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); background: color-mix(in srgb, #10261e 16%, transparent); }
+.snel-laag.met-toetsenbord { padding-bottom: 8px; }
+.snel-vel { display: flex; flex-direction: column; overflow-y: auto; width: 100%; max-width: 560px; max-height: min(100%, 76vh); padding: 0 14px 14px; border: 1px solid color-mix(in srgb, var(--vlak) 80%, var(--lijn)); border-radius: 27px; outline: none; color: var(--inkt); box-shadow: 0 8px 35px rgba(20, 40, 30, .26);
+  background: linear-gradient(155deg, color-mix(in srgb, var(--vlak) 97%, transparent), color-mix(in srgb, color-mix(in srgb, var(--accent-zacht) 60%, var(--vlak)) 95%, transparent)); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); animation: omhoog .25s ease-out; }
+.met-toetsenbord .snel-vel { max-height: 100%; }
+@media (max-height: 480px) { .snel-vel { max-height: 100%; } }
+@media (prefers-reduced-transparency: reduce) { .snel-vel { background: var(--vlak); } }
+.plus-greepvlak { flex: 0 0 auto; touch-action: none; user-select: none; -webkit-user-select: none; }
+.plus-greep { display: block; width: 36px; height: 4px; margin: 11px auto 9px; border-radius: 6px; background: color-mix(in srgb, var(--accent) 45%, var(--vlak)); }
+.plus-kop { display: flex; align-items: center; gap: 10px; min-height: 32px; margin-bottom: 9px; }
+.plus-kop h2 { flex: 1; min-width: 0; margin: 0; font-family: var(--font-kop); font-size: 23px; line-height: 1.15; font-weight: 700; letter-spacing: -.6px; }
+.plus-rond { position: relative; flex: 0 0 auto; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: var(--accent-zacht); color: var(--inkt); }
+.plus-rond::after { content: ""; position: absolute; inset: -6px; }
+.plus-uitleg { flex: 0 0 auto; margin: 0 0 9px; font-size: 13px; line-height: 1.4; color: var(--inkt-2); }
+.plus-invoer { flex: 0 0 auto; display: flex; align-items: flex-start; gap: 9px; padding: 9px 5px 5px 11px; border: 1px solid color-mix(in srgb, var(--accent) 18%, var(--lijn)); border-radius: 15px; background: var(--vlak); }
+.plus-invoer:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.plus-vonk { flex: 0 0 auto; margin-top: 4px; color: var(--accent); }
+.plus-hulp { flex: 0 0 auto; align-self: flex-end; display: flex; }
+.plus-hulpknop { display: grid; place-items: center; width: 40px; height: 44px; padding: 0; border: 0; border-radius: 12px; background: none; color: var(--inkt-2); }
+.plus-uitkomst { flex: 0 1 auto; min-height: 0; margin-top: 9px; overflow-y: auto; overscroll-behavior: contain; }
+.plus-uitkomst .snel-kaart { border: 1px solid color-mix(in srgb, var(--accent) 10%, var(--lijn)); border-radius: 15px; background: color-mix(in srgb, var(--vlak) 80%, transparent); }
+.plus-verstuur { flex: 0 0 auto; width: 100%; min-height: 44px; margin-top: 9px; padding: 0 14px; border: 0; border-radius: 13px; background: var(--accent); color: var(--accent-inkt); font: inherit; font-size: 15px; font-weight: 700; }
+.plus-verstuur:disabled { opacity: .48; -webkit-text-fill-color: var(--accent-inkt); }
+.plus-rest { flex: 0 1 auto; min-height: 0; margin: 0 -14px; padding: 2px 14px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.plus-rest::-webkit-scrollbar { display: none; }
+.plus-tussenkop { display: flex; align-items: center; justify-content: space-between; min-height: 34px; margin-top: 5px; }
+.plus-tussenkop h3 { margin: 0; font-family: var(--font); font-size: 13px; font-weight: 750; letter-spacing: 0; }
+.plus-link { min-height: 44px; margin: -5px -6px -5px 0; padding: 0 6px; border: 0; background: none; color: var(--accent); font: inherit; font-size: 12.5px; font-weight: 650; }
+.plus-tegels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+.plus-tegel { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 64px; padding: 8px 2px; border: 1px solid color-mix(in srgb, var(--accent) 10%, var(--lijn)); border-radius: 14px; background: color-mix(in srgb, var(--vlak) 80%, transparent); color: var(--accent); }
+.plus-tegel span { max-width: 100%; overflow-wrap: anywhere; font-size: 11.5px; line-height: 1.2; font-weight: 600; color: var(--inkt); }
+.plus-voorbeelden { display: flex; flex-wrap: wrap; gap: 0 6px; margin-top: 5px; }
+.plus-voorbeeld { max-width: 100%; min-height: 44px; padding: 5px 0; border: 0; background: none; color: var(--inkt-2); }
+.plus-voorbeeld span { display: block; padding: 7px 11px; border: 1px solid color-mix(in srgb, var(--accent) 14%, var(--lijn)); border-radius: 15px; background: color-mix(in srgb, var(--vlak) 60%, transparent); font-size: 12px; line-height: 1.4; text-align: left; overflow-wrap: anywhere; }
+.plus-keuzelijst { overflow: hidden; border: 1px solid color-mix(in srgb, var(--accent) 10%, var(--lijn)); border-radius: 15px; background: color-mix(in srgb, var(--vlak) 80%, transparent); }
+.plus-keuzerij { display: flex; align-items: center; gap: 11px; min-height: 48px; padding: 0 13px; font-size: 15px; }
+.plus-keuzerij + .plus-keuzerij { border-top: 1px solid var(--lijn); }
+.plus-keuzerij span { flex: 1; min-width: 0; }
+.plus-keuzerij svg { flex: 0 0 auto; color: var(--accent); }
+.plus-keuzerij input { width: 22px; height: 22px; margin: 0; accent-color: var(--accent); }
+.plus-keuzelijst + .plus-uitleg { margin: 9px 2px 0; }
+.plus-uitkomst input[type="date"], .plus-uitkomst input[type="time"] { min-height: 44px; padding: 0 12px; border: 1px solid var(--lijn-sterk); border-radius: 12px; background: var(--vlak); color: var(--inkt); font: inherit; font-size: 16px; }
+@media (hover: hover) { .plus-tegel:hover { background: color-mix(in srgb, var(--accent-zacht) 70%, transparent); } .plus-hulpknop:hover { color: var(--accent); } }
+@media (min-width: 960px) { .laag.snel-laag { align-items: flex-end; padding-bottom: 12.5vh; } }

@@ -49,7 +49,7 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
   const toestand = snap.toestand;
   const items = useMemo<Item[]>(() => (toestand ? naarItems(toestand) : []), [toestand]);
   const vak = useMemo(() => (toestand ? naarVakantieGegevens(toestand) : { vakanties: [], pakitems: [], paklijsten: [], koppelingen: [] }), [toestand]);
-  // Wat "Ongedaan maken" bij de huidige melding terugdraait (alleen vakantiehandelingen).
+  // Wat "Ongedaan maken" bij de huidige melding terugdraait (null: dat kan niet veilig).
   const terug = useRef<(() => void) | null>(null);
   const hhRef = useRef(huishouden);
   // Een plan of onderdeel waarvan niet zeker is of het is opgeslagen, houdt bij opnieuw proberen zijn UUID (lib/vaste-id.ts).
@@ -68,10 +68,10 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
   const rij = useCallback(<T extends { id: string }>(lijst: T[] | undefined, id: string) => lijst?.find(x => x.id === id), []);
 
   // Na een actie: gelukt → onze melding; mogelijk dubbel → een keuze; anders meldt de sync-module het.
-  const na = useCallback(async (p: Promise<Resultaat> | undefined, gelukt?: string, herhaal?: (bewustNieuw: boolean) => void): Promise<Opgeslagen> => {
+  const na = useCallback(async (p: Promise<Resultaat> | undefined, gelukt?: string, herhaal?: (bewustNieuw: boolean) => void, terugdraaien?: () => void): Promise<Opgeslagen> => {
     if (!p) return 'fout';
     const r = await p;
-    if (r.ok) { if (gelukt) meld(gelukt); return 'ok'; }
+    if (r.ok) { if (gelukt) { if (terugdraaien) meldMetTerug(gelukt, terugdraaien); else meld(gelukt); } return 'ok'; }
     if (r.mogelijkDubbel && herhaal) {
       const id = r.mogelijkDubbel;
       zetKeuze({
@@ -81,7 +81,7 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
       });
     }
     return r.melding?.soort === 'conflict' ? 'conflict' : 'fout';
-  }, [meld, sessie]);
+  }, [meld, meldMetTerug, sessie]);
 
   // Hetzelfde contract als de demo (acties.ts); geen scenario's en geen "alles vervangen" online.
   const acties = useMemo((): Acties & LokaleExtra & { ongedaan: () => void } => {
@@ -90,7 +90,24 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
     const hh = (): Huishouden => hhRef.current ?? { naam: '', ik: '', leden: [] };
     const lijsten = (): Paklijst[] => (t()?.paklijsten ?? []).map(naarPaklijst).filter((l): l is Paklijst => l !== null);
 
-    const voegToe = async (item: Item, melding?: string, bewustNieuw = false): Promise<boolean> => {
+    /**
+     * "Ongedaan maken" van een toevoeging: haalt precies weg wat er net bij kwam. Eerst de actuele stand ophalen. Is iets
+     * intussen gewijzigd (ook afgevinkt, door wie dan ook), dan blijft alles staan: niemands wijziging gaat stil verloren.
+     */
+    const toevoegingTerug = async (ids: string[]) => {
+      await sessie.syncObject?.vernieuw?.();
+      const rijen = ids.map(id => ({ taak: rij(t()?.taken, id), boodschap: rij(t()?.boodschappen, id), afspraak: rij(t()?.afspraken, id) }));
+      if (rijen.some(r => Object.values(r).some(x => x && x.version !== 1))) { meld('Dit is intussen aangepast en blijft daarom staan'); return; }
+      let alles = true;
+      for (const r of rijen) {
+        const u = r.taak ? await a()?.taakVerwijderen(r.taak) : r.boodschap ? await a()?.boodschapVerwijderen(r.boodschap)
+          : r.afspraak ? await a()?.afspraakVerwijderen(r.afspraak) : undefined;
+        if (u && !u.ok) alles = false;
+      }
+      if (alles) meld('Teruggezet');
+    };
+
+    const voegToe = async (item: Item, melding?: string, bewustNieuw = false, alleen = true): Promise<boolean> => {
       let p: Promise<Resultaat> | undefined;
       if (item.soort === 'afspraak') p = a()?.afspraakBewaren(naarNieuweAfspraak(item, null), { bewustNieuw });
       else if (item.soort === 'taak') {
@@ -98,7 +115,8 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
         p = a()?.taakToevoegen(title, velden, { bewustNieuw });
       } else p = a()?.boodschapToevoegen(item.naam, { bewustNieuw });
       const r = await p;
-      void na(r && Promise.resolve(r), melding, b => void voegToe(item, melding, b));
+      const id = alleen && r?.ok ? r.id : undefined;
+      void na(r && Promise.resolve(r), melding, b => void voegToe(item, melding, b, alleen), id ? () => void toevoegingTerug([id]) : undefined);
       return veilig(r);
     };
 
@@ -130,7 +148,7 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
 
     return {
       toevoegen: async (nieuw: Item[], melding?: string) => {
-        const veiligOp = await Promise.all(nieuw.map(i => voegToe(i, melding)));
+        const veiligOp = await Promise.all(nieuw.map(i => voegToe(i, melding, false, nieuw.length === 1)));
         return nieuw.filter((_, k) => !veiligOp[k]);
       },
       // De versie van het item is die van het moment waarop het venster openging: wijzigde iemand anders het intussen, dan
@@ -192,6 +210,7 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
       voegBoodschappenToe: (namen: string[], vakantieId?: string, gekozen?: boolean) => {
         return (async () => {
           const niet: string[] = [];
+          const nieuwIds: string[] = [];
           const uitkomst = { nieuw: [] as string[], alOpLijst: [] as string[], terug: [] as string[], naarNu: [] as string[] };
           // Vanuit een vakantie standaard bij "Later nodig" (de sync-module geeft p_later mee; zelfde regels als de demo).
           const later = gekozen ?? !!vakantieId;
@@ -203,14 +222,17 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
             if (!veilig(r)) niet.push(naam);
             if (!r) continue;
             if (!r.ok) { if (r.mogelijkDubbel) void na(Promise.resolve(r), undefined, () => void a()?.boodschapToevoegen(naam, { ...opties, bewustNieuw: true })); continue; }
-            const rijen = (r.data as { name: string; outcome: string }[] | undefined) ?? [];
+            const rijen = (r.data as { id: string; name: string; outcome: string }[] | undefined) ?? [];
             for (const x of rijen) {
               if (x.outcome === 'terug') uitkomst.terug.push(x.name);
               else if (x.outcome === 'al_op_lijst') (wasLater ? uitkomst.naarNu : uitkomst.alOpLijst).push(x.name);
-              else uitkomst.nieuw.push(x.name);
+              else { uitkomst.nieuw.push(x.name); nieuwIds.push(x.id); }
             }
           }
-          if (uitkomst.nieuw.length + uitkomst.alOpLijst.length + uitkomst.terug.length + uitkomst.naarNu.length) meld(boodschappenMelding(uitkomst, later));
+          const bestaand = uitkomst.alOpLijst.length + uitkomst.terug.length + uitkomst.naarNu.length;
+          // Terug kan alleen als alles echt nieuw was: van een boodschap die er al stond, is de oude stand niet precies te herstellen.
+          if (uitkomst.nieuw.length && !bestaand) meldMetTerug(boodschappenMelding(uitkomst, later), () => void toevoegingTerug(nieuwIds));
+          else if (bestaand) meld(boodschappenMelding(uitkomst, later));
           return niet;
         })();
       },

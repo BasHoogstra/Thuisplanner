@@ -1,8 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
+import { inElkeStijl, leesbaarOpGlas } from './hulp-stijl';
 
 // Centraal zoeken: het zwevende zoekvenster (Zoek Designlab, variant B, goedgekeurd op 29 december 2026).
 const START = './?nu=2026-10-10T11:20#/vandaag';
-const STIJLEN = ['Standaard', 'Samen', 'Helder', 'Flow', 'Focus', 'Blokken'];
 const smal = (p: Page) => p.viewportSize()!.width < 960;
 const knop = (p: Page) => p.getByRole('button', { name: 'Zoeken', exact: true });
 const vel = (p: Page) => p.getByRole('dialog', { name: 'Zoeken' });
@@ -179,35 +179,10 @@ test('320 px, lange tekst en een liggende telefoon: niets valt buiten beeld', as
 test('elke stijl, licht en donker: tekst in het zoekvenster is leesbaar', async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto(START);
-  for (const stijl of STIJLEN) for (const modus of ['Licht', 'Donker']) {
-    await page.getByRole('button', { name: /^Weergave: / }).click();
-    const menu = page.getByRole('dialog', { name: 'Weergave' });
-    await menu.getByRole('group', { name: 'Stijl' }).getByRole('radio', { name: new RegExp(`^${stijl}`) }).evaluate((e: HTMLElement) => e.click());
-    await menu.getByRole('radio', { name: modus, exact: true }).evaluate((e: HTMLElement) => e.click());
-    await menu.getByRole('button', { name: 'Sluiten' }).click();
+  await inElkeStijl(page, async naam => {
     await open(page);
     await veld(page).fill('fi');
-    await page.waitForTimeout(300);
-    const laagst = await vel(page).evaluate(v => {
-      const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
-      const kleur = (lagen: string[]) => { c.clearRect(0, 0, 1, 1); for (const l of lagen) { c.fillStyle = l; c.fillRect(0, 0, 1, 1); } return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3); };
-      const licht = (k: number[]) => { const [r, g, b] = k.map(x => x / 255).map(x => (x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4)); return .2126 * r + .7152 * g + .0722 * b; };
-      // De donkerste en lichtste kant van het glas, met de pagina eronder.
-      const body = getComputedStyle(document.body).backgroundColor;
-      const glas = getComputedStyle(v).backgroundImage.match(/(?:color|rgba?)\([^()]*\)/g)!;
-      let min = 99, wie = '';
-      for (const e of v.querySelectorAll<HTMLElement>('h2, h3, .zoek-chip > span, .zoek-tussenkop > span, .zoek-tekst b, .zoek-tekst small, .zoek-tegel')) for (const g of glas) {
-        const lagen: string[] = [];
-        for (let x: HTMLElement | null = e; x && x !== v; x = x.parentElement) lagen.unshift(getComputedStyle(x).backgroundColor);
-        const onder = [body, g, ...lagen];
-        const [a, b] = [licht(kleur([...onder, getComputedStyle(e).color])), licht(kleur(onder))].sort((p, q) => q - p);
-        const k = (a + .05) / (b + .05);
-        if (k < min) { min = k; wie = e.className + ' ' + e.textContent; }
-      }
-      return { min, wie, glas: glas.length };
-    });
-    expect(laagst.glas).toBe(2);
-    expect(laagst.min, `${stijl} ${modus}: ${laagst.wie}`).toBeGreaterThanOrEqual(4.5);
+    await leesbaarOpGlas(vel(page), 'h2, h3, .zoek-chip > span, .zoek-tussenkop > span, .zoek-tekst b, .zoek-tekst small, .zoek-tegel', naam);
     await page.keyboard.press('Escape');
-  }
+  });
 });

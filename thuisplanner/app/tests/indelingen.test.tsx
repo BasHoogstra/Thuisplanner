@@ -146,7 +146,7 @@ describe('in de app', () => {
     await kies(user, 'Indeling van je Overzicht', 'Gezinshub');
     for (const naam of ['Een', 'Twee', 'Drie']) {
       await user.click(screen.getAllByRole('button', { name: 'Toevoegen' })[0]);
-      await user.type(screen.getByLabelText('Wat wil je regelen?'), `${naam} vandaag{Enter}`);
+      await user.type(screen.getByLabelText('Wat wil je toevoegen?'), `${naam} vandaag{Enter}`);
     }
     await user.click(main().getByRole('button', { name: 'Nog 1 taak' }));
     expect(main().getByRole('checkbox', { name: 'Toestemmingsformulier schoolreis' })).toBeInTheDocument();

@@ -150,6 +150,13 @@ export const IcSchuiven = (p: SVGProps<SVGSVGElement>) => (
 export const IcOmlaag = (p: SVGProps<SVGSVGElement>) => (
   <svg {...basis(p)}><path d="m6 9.5 6 6 6-6" /></svg>
 );
+/** Een sterretje: vertel het in je eigen woorden (de +). */
+export const IcVonk = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...basis(p)}><path d="M11 4.500c.7 4 2.500 5.800 6.500 6.500-4 .7-5.800 2.500-6.500 6.500-.7-4-2.500-5.800-6.500-6.500 4-.7 5.800-2.500 6.500-6.500Z" /><path d="M18.500 15.500v4M16.500 17.500h4" /></svg>
+);
+export const IcTaart = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...basis(p)}><path d="M4 20h16M5.500 20v-7a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v7" /><path d="M5.500 15.500c1.100 0 1.100 1 2.200 1s1.100-1 2.150-1 1.100 1 2.150 1 1.100-1 2.150-1 1.100 1 2.150 1 1.100-1 2.200-1M12 11V8M12 5.200v.1" /></svg>
+);
 /** Een taak: een vakje met een vinkje (het zoekvenster). */
 export const IcTaak = (p: SVGProps<SVGSVGElement>) => (
   <svg {...basis(p)}><rect x="4" y="4" width="16" height="16" rx="4" /><path d="m8.3 12.300 2.500 2.500 5-5.200" /></svg>

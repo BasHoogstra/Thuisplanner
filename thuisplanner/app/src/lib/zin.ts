@@ -22,6 +22,8 @@ export interface Context {
   standaard?: { soort?: Soort; datum?: Datum };
   /** Vakanties die je kunt kiezen (lopend en komend; zie kiesbareVakanties). Alleen "voor <volledige naam>" telt. */
   vakanties?: { id: string; naam: string }[];
+  /** Wat iemand eerder koos (lib/plus.ts): de soort bij een omschrijving, en een lid (of niemand) bij een bijna-naam. */
+  geleerd?: { soort: Record<string, Soort>; naam: Record<string, LidId | null> };
 }
 
 export interface Opties {
@@ -67,6 +69,10 @@ export interface Voorstel {
   vakantieSuggestie?: { woord: string; naam: string };
   /** "Boodschappen halen" zonder te noemen wat (U2): de klus zelf, dus een taak. Het scherm biedt "Toch als boodschap". */
   boodschappenklus: boolean;
+  /** De omschrijving zoals een eerdere keuze eronder bewaard wordt (Context.geleerd). */
+  sleutel: string;
+  /** De soort komt van een eerdere keuze. */
+  geleerd: boolean;
   /** Per woord van de zin (na splitsen op witruimte): het onderdeel dat de kaart ermee gebruikt, of null. Voor de
    *  markering tijdens het typen (lib/markering.ts). */
   onderdeelPerWoord: (Onderdeel | null)[];
@@ -104,6 +110,8 @@ interface Token { ruw: string; w: string; gebruikt: boolean; van?: Onderdeel }
 
 const zonderAccent = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '');
 const norm = (s: string) => zonderAccent(s.toLowerCase()).replace(/^[("'“‘]+/, '').replace(/[,.;:!?)"'”’]+$/, '');
+/** Een omschrijving of woord zoals het onthouden wordt: zonder hoofdletters, accenten en leestekens eromheen. */
+export const sleutelVan = (s: string) => norm(s.trim());
 const twee = (n: number) => String(n).padStart(2, '0');
 
 function afstand(a: string, b: string): number {
@@ -495,6 +503,14 @@ export function begrijp(tekst: string, ctx: Context, opties: Opties = {}): Voors
       // Bijna een lid, na "met" of "voor": alleen een voorstel.
       if ((w(i - 1) === 'met' || w(i - 1) === 'voor') && w(i).length >= 3) {
         const bijna = leden.find(x => x.k.length >= 3 && afstand(x.k, w(i)) === 1);
+        // Eerder beantwoord: niet nog eens vragen.
+        const eerder = bijna ? ctx.geleerd?.naam[w(i)] : undefined;
+        if (eerder === null) continue;
+        if (eerder && leden.some(x => x.l.id === eerder)) {
+          if (!wie.includes(eerder)) wie.push(eerder);
+          neem(i - 1, i);
+          continue;
+        }
         if (bijna && !suggesties.some(s => s.lid === bijna.l.id)) {
           suggesties.push({ woord: tokens[i].ruw.replace(/[,.;:!?]+$/, ''), lid: bijna.l.id, naam: bijna.l.naam });
           meld({ soort: 'onbekende-naam', tekst: `"${tokens[i].ruw.replace(/[,.;:!?]+$/, '')}" is geen lid van het huishouden; het blijft in de titel.` });
@@ -564,8 +580,13 @@ export function begrijp(tekst: string, ctx: Context, opties: Opties = {}): Voors
   // een bekende boodschap, anders een taak.
   const aangenomen: Voorstel['aangenomen'] = [];
   const bekend = new Set((ctx.bekendeBoodschappen ?? []).map(b => norm(b.trim())));
+  const sleutel = sleutelVan(titelVan(new Set()));
+  // Wat iemand eerder zelf koos, gaat voor onze eigen inschatting, maar niet voor wat er nu staat (een tijd, plek of
+  // herhaling) of voor waar de + vandaan komt.
+  const eerder = start || plek || herhaling || jarigWoord || ctx.standaard?.soort ? undefined : ctx.geleerd?.soort[sleutel];
   let soort: Soort;
   if (opties.soort) soort = opties.soort;
+  else if (eerder) soort = eerder;
   else if (soortwoord) soort = 'boodschap';
   else if (boodschappenklus && !start && !herhaling) soort = 'taak';
   else if (start || plek || herhaling || jarigWoord) soort = 'afspraak';
@@ -637,7 +658,7 @@ export function begrijp(tekst: string, ctx: Context, opties: Opties = {}): Voors
 
   return {
     soort, titel, datum, start, eind, wie: wieUit, plek, herhaling, prive, boodschappen,
-    herkend: [...herkend], aangenomen, meldingen, suggesties, vakantie, vakantieKeuze, vakantieSuggestie, boodschappenklus, ritmeKanNiet,
+    herkend: [...herkend], aangenomen, meldingen, suggesties, vakantie, vakantieKeuze, vakantieSuggestie, boodschappenklus, ritmeKanNiet, sleutel, geleerd: !opties.soort && !!eerder,
     onderdeelPerWoord,
   };
 }

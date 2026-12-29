@@ -73,13 +73,13 @@ test('taak: toevoegen bij Eva, afvinken bij Thomas, afgevinkt bij Eva', async ()
 
 test('de centrale + in één zin (B2) en boodschappen per categorie (C1): Eva typt, Thomas ziet het', async () => {
   await eva.locator('.nav-plus').click();
-  await venster(eva).getByLabel('Wat wil je regelen?').fill('vandaag om 19:00 met Lotte naar de bieb');
+  await venster(eva).getByLabel('Wat wil je toevoegen?').fill('vandaag om 19:00 met Lotte naar de bieb');
   await venster(eva).getByRole('button', { name: 'Toevoegen' }).click();
   // In de Agenda bij vandaag: het Overzicht toont hoogstens 3 komende afspraken, en hoe vol het is hangt af van de klok.
   await agendaVandaag(thomas);
   await expect(thomas.getByText('Naar de bieb').first()).toBeVisible(SYNC);
   await eva.locator('.nav-plus').click();
-  await venster(eva).getByLabel('Wat wil je regelen?').fill('melk, bananen en luiers');
+  await venster(eva).getByLabel('Wat wil je toevoegen?').fill('melk, bananen en luiers');
   await venster(eva).getByRole('button', { name: 'Toevoegen' }).click();
   await nav(thomas, 'Boodschappen');
   await expect(thomas.getByRole('region', { name: 'Baby & kind' }).getByRole('checkbox', { name: 'Luiers' })).toBeVisible(SYNC);

@@ -1,8 +1,9 @@
-// De centrale + (docs/thuisplanner-snelinvoer.md §4 en §10). Een invoerbalk die vlak boven het toetsenbord staat, met de
-// verzendknop in de balk: openen en direct typen. Daarboven, pas na het typen, één rustige kaart met wat Thuisplanner
-// begrijpt; corrigeren op verzoek. Privé staat bij een afspraak altijd in beeld. "Formulier" opent het bestaande formulier.
+// De centrale + (Plus Designlab, variant B; regels in docs/thuisplanner-snelinvoer.md §4 en §10). Een compact zwevend
+// venster: vrije invoer met daaronder je eigen snelacties. Zodra je typt, maken de snelacties plaats voor één rustige kaart
+// met wat Thuisplanner begrijpt. Toevoegen verwerkt het meteen, zonder bevestigingsscherm; alleen bij twijfel of als er iets
+// nodigs ontbreekt, komt er eerst één vraag. Privé staat bij een afspraak altijd in beeld.
 import { metMensen } from '../lib/mensen';
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from 'react';
 import { useApp, type Soort } from '../lib/context';
 import { dagLabel } from '../lib/datum';
 import { OPSLAAN_MISLUKT, useEenKeer } from '../lib/een-keer';
@@ -16,12 +17,25 @@ import type { Afspraak, Datum, Frequentie, LidId, Taak } from '../lib/types';
 import { begrijp, type Onderdeel } from '../lib/zin';
 import { markeer } from '../lib/markering';
 import { useZichtbaarScherm } from '../lib/scherm';
-import { IcAgenda, IcBijlage, IcBoodschappen, IcFormulier, IcPijl, IcSlot, IcVerstuur, IcVink } from './Iconen';
+import { bewaarSnelacties, leerNaam, leerSoort, leesGeheugen, leesSnelacties, SNELACTIES, wisGeheugen, type SnelactieId } from '../lib/plus';
+import { IcAgenda, IcBijlage, IcBoodschappen, IcFormulier, IcPijl, IcSlot, IcSluit, IcTerug, IcVink, IcVonk } from './Iconen';
+import { SnelactiesKiezen, SnelactieTegels } from './Snelacties';
 import { useSpullen } from '../lib/spullen/opslag';
 import { herkenIntentie } from '../lib/intentie';
 import { beantwoordSpullen } from '../lib/vraag/spullen';
 import { AntwoordKaart, BijlageKeuze } from './AntwoordKaart';
 import { useVensterGedrag } from './Venster';
+
+/** De snelacties die in dit venster zelf verdergaan met vrije invoer. */
+type InvoerActie = 'boodschappen' | 'agenda' | 'taken' | 'verjaardagen';
+type Beeld = 'begin' | 'kiezen' | 'documenten' | InvoerActie;
+const ACTIE: Record<InvoerActie, { soort?: Soort; titel: string; uitleg: string; plaats: string; voorbeelden: string[] }> = {
+  boodschappen: { soort: 'boodschap', titel: 'Boodschappen', uitleg: 'Meer tegelijk kan: zet er een komma tussen.', plaats: 'Wat moet er gekocht worden?', voorbeelden: ['Melk, brood en kaas'] },
+  agenda: { soort: 'afspraak', titel: 'Agenda', uitleg: 'Schrijf erbij wanneer het is, en met wie.', plaats: 'Wat staat er te gebeuren?', voorbeelden: ['Tandarts morgen om 15:00'] },
+  taken: { soort: 'taak', titel: 'Taken', uitleg: 'Een dag of een naam erbij mag, maar hoeft niet.', plaats: 'Wat moet er gebeuren?', voorbeelden: ['Container morgen aan de weg'] },
+  verjaardagen: { titel: 'Verjaardagen', uitleg: 'Van wie, en op welke dag? Hij komt elk jaar terug.', plaats: 'Bijvoorbeeld: Oma 12 maart', voorbeelden: [] },
+};
+const JARIG = /(^|\s)(jarig|verjaardag)\b/i;
 
 const NAAM: Record<Soort, string> = { afspraak: 'Afspraak', taak: 'Taak', boodschap: 'Boodschap' };
 
@@ -45,14 +59,21 @@ export interface Voorinvulling {
 interface Keuze { soort?: Soort; datum?: Datum | null; start?: string | null; wie?: LidId[]; prive?: boolean; vakantie?: string | null; later?: boolean }
 type Paneel = 'soort' | 'datum' | 'tijd' | 'wie' | 'plek' | 'herhaling' | 'vakantie' | 'lijst' | null;
 
-export function SnelInvoer({ standaard, sluit, allesInvullen, terugNaar }: {
+export function SnelInvoer({ standaard: vanScherm, sluit, allesInvullen, eigenVenster, terugNaar }: {
   standaard?: { soort?: Soort; datum?: Datum };
   terugNaar?: HTMLElement | null;
   sluit: () => void;
   allesInvullen: (v: Voorinvulling) => void;
+  /** Een snelactie met een eigen venster. */
+  eigenVenster: (welk: 'spul' | 'vakantie') => void;
 }) {
   const app = useApp();
   const { vandaag, huishouden, staat } = app;
+  const ik = huishouden.ik, toestel = !!app.lokaal;
+  const [beeld, zetBeeld] = useState<Beeld>('begin');
+  const actie = beeld === 'boodschappen' || beeld === 'agenda' || beeld === 'taken' || beeld === 'verjaardagen' ? ACTIE[beeld] : null;
+  const [snelacties, zetSnelacties] = useState(() => leesSnelacties(ik, toestel));
+  const [geheugen, zetGeheugen] = useState(() => leesGeheugen(ik, toestel));
   const [tekst, zetTekst] = useState('');
   // Opslaan lukte niet (offline, of de server weigerde): de zin blijft staan, met deze uitleg (vervolg op #140).
   const [mislukt, zetMislukt] = useState(false);
@@ -71,13 +92,13 @@ export function SnelInvoer({ standaard, sluit, allesInvullen, terugNaar }: {
   const sp = useSpullen();
   const [alsActie, zetAlsActie] = useState(false);
   const [gekozenSpul, zetGekozenSpul] = useState<string | undefined>(undefined);
-  const [bijlage, zetBijlage] = useState(false);
   const veld = useRef<HTMLTextAreaElement>(null);
   const spiegel = useRef<HTMLDivElement>(null);
   const vel = useRef<HTMLDivElement>(null);
   useVensterGedrag(vel, sluit, terugNaar);
   const zichtbaar = useZichtbaarScherm();
-  useEffect(() => { veld.current?.focus(); }, []);
+  // Openen en direct typen; ook na een snelactie. In een beeld zonder veld gaat de focus naar het venster zelf.
+  useEffect(() => { (veld.current ?? vel.current)?.focus(); }, [beeld]);
   // Een melding van een vorige toevoeging mag een nieuwe invoer nooit hinderen: weg zodra de + opent.
   const openMelding = useRef(staat.melding?.id);
   useEffect(() => { if (openMelding.current != null) app.meldingWeg(openMelding.current); }, [app]);
@@ -88,15 +109,22 @@ export function SnelInvoer({ standaard, sluit, allesInvullen, terugNaar }: {
     el.style.height = 'auto';
     el.style.height = `${el.scrollHeight + 2}px`;
     if (spiegel.current) spiegel.current.scrollTop = el.scrollTop;
-  }, [tekst]);
+  }, [tekst, beeld]);
 
   const bekend = useMemo(() => staat.items.filter(isBoodschap).map(b => b.naam), [staat.items]);
   // F8: alleen lopende en komende vakanties zijn te kiezen (en te herkennen).
   const kiesbaar = useMemo(() => kiesbareVakanties(staat.vakanties ?? [], vandaag), [staat.vakanties, vandaag]);
   const vakanties = useMemo(() => kiesbaar.map(x => ({ id: x.id, naam: x.naam })), [kiesbaar]);
-  const zinCtx = useMemo(() => ({ vandaag, leden: huishouden.leden, bekendeBoodschappen: bekend, standaard, vakanties }),
-    [vandaag, huishouden.leden, bekend, standaard, vakanties]);
-  const v = useMemo(() => begrijp(tekst, zinCtx, { soort: keuze.soort, negeer }), [tekst, zinCtx, keuze.soort, negeer]);
+  // Een snelactie zegt wat het wordt; een dag waar je vandaan komt, blijft gelden.
+  const standaard = useMemo(() => (actie?.soort ? { ...vanScherm, soort: actie.soort } : vanScherm), [actie, vanScherm]);
+  const zinCtx = useMemo(() => ({ vandaag, leden: huishouden.leden, bekendeBoodschappen: bekend, standaard, vakanties, geleerd: geheugen }),
+    [vandaag, huishouden.leden, bekend, standaard, vakanties, geheugen]);
+  // Bij Verjaardagen hoef je het woord niet te typen ("Oma 12 maart"); de naam van een gezinslid blijft in de titel staan.
+  const vulAan = beeld === 'verjaardagen' && !!tekst.trim() && !JARIG.test(tekst);
+  const v = useMemo(() => {
+    const uit = begrijp(vulAan ? `Verjaardag ${tekst.trim()}` : tekst, zinCtx, { soort: keuze.soort, negeer: beeld === 'verjaardagen' ? new Set([...negeer, 'wie' as const]) : negeer });
+    return vulAan ? { ...uit, onderdeelPerWoord: uit.onderdeelPerWoord.slice(1) } : uit;
+  }, [tekst, vulAan, beeld, zinCtx, keuze.soort, negeer]);
   // Agenda 2.0, B: wat herkend is, licht op onder de getypte letters. Wat je zelf koos (een andere dag, tijd, persoon of
   // vakantie), komt niet meer uit de zin: dat licht dan niet op.
   const stukken = useMemo(() => markeer(tekst, v), [tekst, v]);
@@ -121,6 +149,9 @@ export function SnelInvoer({ standaard, sluit, allesInvullen, terugNaar }: {
   // Boodschap: standaard Later nodig met een vakantie, anders Nu te kopen; de knop wint.
   const later = soort === 'boodschap' && (keuze.later ?? !!vakantieId);
   const leeg = !tekst.trim();
+  // "Luiers halen vanmiddag": een boodschap kan nog geen dag hebben. Dan kiest de gebruiker, en dat onthouden we.
+  const metDag = v.meldingen.some(m => m.soort === 'boodschap-dag') && keuze.soort === undefined && !v.geleerd
+    ? begrijp(tekst, zinCtx, { soort: 'taak', negeer }).datum : null;
   const geenTitel = v.meldingen.some(m => m.soort === 'geen-titel');
   const meldingen = v.meldingen.filter(m => m.soort !== 'geen-titel' && (m.soort !== 'vakantie-twijfel' || twijfel));
   // Wat er met bestaande items gebeurt, vooraf in gewone taal (één item: niets dubbel).
@@ -149,6 +180,9 @@ export function SnelInvoer({ standaard, sluit, allesInvullen, terugNaar }: {
   useEffect(() => { zetGekozenSpul(undefined); }, [tekst]);
   useEffect(() => { if (leeg) zetAlsActie(false); }, [leeg]);
   const aanname = (o: 'soort' | 'datum') => v.aangenomen.includes(o) && (o === 'soort' ? keuze.soort === undefined : keuze.datum === undefined);
+  // Een afspraak zonder dag: vandaag aannemen kan alleen als dat tijdstip nog komt. Anders ontbreekt er iets wezenlijks.
+  const mistDag = soort === 'afspraak' && !leeg && aanname('datum') && !vanScherm?.datum
+    && (JARIG.test(tekst) || beeld === 'verjaardagen' || (!v.herhaling && (!start || start <= app.nu)));
   const lid = (id: LidId) => huishouden.leden.find(l => l.id === id);
   const kies = (k: Keuze) => { zetKeuze(x => ({ ...x, ...k })); zetPaneel(null); };
   const terugInTitel = (o: Onderdeel) => {
@@ -174,7 +208,7 @@ export function SnelInvoer({ standaard, sluit, allesInvullen, terugNaar }: {
   const { bezig, bewaar: toevoegen } = useEenKeer(opslaan);
   async function opslaan() {
     // Een vraag voegt niets toe: het antwoord staat op de kaart (een actie erbij kies je daar zelf).
-    if (leeg || geenTitel || twijfel || alsVraagKaart) { veld.current?.focus(); return; }
+    if (!kanToevoegen) { veld.current?.focus(); return; }
     if (soort === 'boodschap') {
       // Dezelfde handeling als op de Boodschappen- en vakantiepagina: één item, eventueel gekoppeld.
       const namen = nogTeDoen;
@@ -198,6 +232,8 @@ export function SnelInvoer({ standaard, sluit, allesInvullen, terugNaar }: {
       const niet = await app.toevoegen([a], a.herhaling ? `${v.titel} staat in de agenda (${herhalingTekst(d, a.herhaling).toLowerCase()})` : `${v.titel} staat in de agenda (${wanneer})`);
       if (niet.length) { zetMislukt(true); return; }
     }
+    // Alleen een uitdrukkelijke keuze telt, en nooit de omschrijving van iets dat privé is.
+    if (keuze.soort && !prive) leerSoort(ik, v.sleutel, keuze.soort, toestel);
     sluit();
   }
 
@@ -212,19 +248,28 @@ export function SnelInvoer({ standaard, sluit, allesInvullen, terugNaar }: {
 
   // Eén vraag tegelijk, alleen bij twijfel; de standaard blijft wat de zin zegt (behalve bij twee gelijke vakanties).
   const middag = v.meldingen.find(m => m.soort === 'middag');
-  const vraag: { tekst: string; keuzes: { label: string; aan?: boolean; kies: () => void }[] } | null =
-    twijfel ? {
+  const noemer = (dag: Datum) => dagLabel(dag, vandaag).toLowerCase();
+  const vraag: { tekst: string; keuzes: { label: string; aan?: boolean; kies: () => void }[]; dag?: boolean } | null =
+    metDag ? {
+      tekst: 'Een dag bij een boodschap kan nog niet. Wat wil je?',
+      keuzes: [
+        { label: `Taak voor ${noemer(metDag)}`, kies: () => kies({ soort: 'taak' }) },
+        { label: 'Op de boodschappenlijst, zonder dag', kies: () => kies({ soort: 'boodschap' }) },
+      ],
+    }
+    : mistDag ? { tekst: 'Op welke dag?', keuzes: [], dag: true }
+    : twijfel ? {
       tekst: 'Voor welke vakantie?',
       keuzes: [
         ...kiesbaar.filter(x => v.vakantieKeuze.includes(x.id)).map(x => ({ label: `${x.naam} (${periode(x, vandaag)})`, kies: () => kies({ vakantie: x.id }) })),
         { label: 'Geen vakantie', kies: () => kies({ vakantie: null }) },
       ],
     }
-    : v.suggesties.length && !afgewezen.has(`lid:${v.suggesties[0].woord}`) ? {
+    : v.suggesties.length ? {
       tekst: `Bedoel je ${v.suggesties[0].naam}?`,
       keuzes: [
-        { label: v.suggesties[0].naam, kies: () => zetTekst(t => t.replace(v.suggesties[0].woord, v.suggesties[0].naam)) },
-        { label: 'Nee', kies: () => zetAfgewezen(a => new Set([...a, `lid:${v.suggesties[0].woord}`])) },
+        { label: v.suggesties[0].naam, kies: () => zetGeheugen(leerNaam(ik, v.suggesties[0].woord, v.suggesties[0].lid, toestel)) },
+        { label: 'Nee', kies: () => zetGeheugen(leerNaam(ik, v.suggesties[0].woord, null, toestel)) },
       ],
     }
     : v.vakantieSuggestie && !afgewezen.has(`vak:${v.vakantieSuggestie.woord}`) ? {
@@ -244,8 +289,8 @@ export function SnelInvoer({ standaard, sluit, allesInvullen, terugNaar }: {
     }
     : null;
   // Toelichting: hooguit één regel op de kaart; de rest staat onder Aanpassen. Niets gaat verloren.
-  const alsVraag = new Set(['geen-titel', 'vakantie-twijfel', 'middag', ...(v.suggesties.length ? ['onbekende-naam'] : []), ...(v.vakantieSuggestie ? ['onbekende-vakantie'] : [])]);
-  const toelichting = [...meldingen.filter(m => !alsVraag.has(m.soort)).map(m => m.tekst), ...vooraf];
+  const alsVraag = new Set(['geen-titel', 'vakantie-twijfel', 'middag', ...(metDag ? ['boodschap-dag'] : []), ...(v.suggesties.length ? ['onbekende-naam'] : []), ...(v.vakantieSuggestie ? ['onbekende-vakantie'] : [])]);
+  const toelichting = [...(v.geleerd ? [`${NAAM[soort]}, zoals je eerder koos.`] : []), ...meldingen.filter(m => !alsVraag.has(m.soort)).map(m => m.tekst), ...vooraf];
 
   const opener = (p: Exclude<Paneel, null>) => { zetPaneel(paneel === p ? null : p); };
   const rij = (p: Exclude<Paneel, null>, label: string, waarde: string, inhoud: ReactNode) => (
@@ -274,7 +319,7 @@ export function SnelInvoer({ standaard, sluit, allesInvullen, terugNaar }: {
             ? <p className="kaart-regel">{soort === 'boodschap' ? 'Wat moet er gekocht worden?' : 'Wat moet er gebeuren?'}</p>
             : <>
               <p className="kaart-titel">{b.titel}</p>
-              <p className="kaart-regel">{soort === 'taak' && !vakantie ? `Taak · ${b.regel}` : b.regel}</p>
+              <p className="kaart-regel">{mistDag ? 'In de agenda, nog zonder dag' : soort === 'taak' && !vakantie ? `Taak · ${b.regel}` : b.regel}</p>
             </>}
           {soort === 'afspraak' && !geenTitel && (
             // Privé of gedeeld: bij een afspraak altijd in beeld en met één tik te wisselen (snelinvoer §4.4).
@@ -292,6 +337,7 @@ export function SnelInvoer({ standaard, sluit, allesInvullen, terugNaar }: {
           <div className="keuzes">
             {vraag.keuzes.map(k => <button key={k.label} type="button" className={'keuze' + (k.aan ? ' aan' : '')} onClick={k.kies}>{k.label}</button>)}
           </div>
+          {vraag.dag && <DatumKeuze vandaag={vandaag} datum={null} geenDatum={false} kies={d => kies({ datum: d })} kop="Op welke dag" />}
         </div>
       )}
       {!geenTitel && (
@@ -366,53 +412,103 @@ export function SnelInvoer({ standaard, sluit, allesInvullen, terugNaar }: {
 
   // Enter ("Gereed" op de telefoon) voegt toe; een nieuwe regel is niet nodig.
   const opToets = (e: KeyboardEvent<HTMLTextAreaElement>) => { if (e.key === 'Enter' && !e.shiftKey) toevoegen(e); };
-  const kanToevoegen = !leeg && !geenTitel && !twijfel && !alsVraagKaart;
+  const kanToevoegen = !leeg && !geenTitel && !twijfel && !metDag && !mistDag && !alsVraagKaart;
   const plekStijl = zichtbaar ? { top: zichtbaar.top, height: zichtbaar.hoogte, bottom: 'auto' } : undefined;
+  const mogelijk = SNELACTIES.map(a => a.id).filter(id => sp || (id !== 'spullen' && id !== 'documenten'));
+  const kiesActie = (id: SnelactieId) => {
+    if (id === 'spullen') eigenVenster('spul');
+    else if (id === 'vakantie') eigenVenster('vakantie');
+    else { zetKeuze({}); zetBeeld(id); }
+  };
+  const terug = () => { zetKeuze({}); zetBeeld('begin'); };
+  const kop = actie ? actie.titel : beeld === 'kiezen' ? 'Mijn snelacties' : beeld === 'documenten' ? 'Documenten' : 'Iets toevoegen';
+  // Voorbeelden om van te leren hoe je het zegt; een vakantie alleen als die er echt is.
+  const voorbeelden = actie ? actie.voorbeelden : ['Luiers halen vanmiddag', ...(kiesbaar[0] ? [`Vignet regelen voor ${kiesbaar[0].naam}`] : []), 'Cadeau voor oma'];
+  const veeg = useVeegWeg(vel, sluit);
 
   return (
     <div className={'laag snel-laag' + (zichtbaar?.toetsenbord ? ' met-toetsenbord' : '')} style={plekStijl}
       onMouseDown={e => { if (e.target === e.currentTarget) sluit(); }}>
-      <div className="snel-vel" role="dialog" aria-modal="true" aria-label="Toevoegen" ref={vel} tabIndex={-1}>
-        {/* Geen kopregel: de invoer staat centraal. Sluiten = buiten tikken of Escape; deze knop is er voor schermlezers. */}
-        <button type="button" className="sr-only" onClick={sluit}>Sluiten</button>
-        {/* Zolang de opslag loopt, ligt de invoer vast: een correctie zou anders na het sluiten ongemerkt verdwijnen. */}
-        <fieldset className="invoer-vast" disabled={bezig} inert={bezig} aria-busy={bezig || undefined}>
-        {bijlage && sp ? <BijlageKeuze sp={sp} sluit={sluit} />
-          : alsVraagKaart ? <AntwoordKaart antwoord={antwoord} vervolgvraag={intentie.soort === 'onduidelijk' ? intentie.vervolgvraag : undefined}
-            kiesSpul={zetGekozenSpul} tochToevoegen={() => { zetAlsActie(true); veld.current?.focus(); }} sluit={sluit} />
-            : kaart}
-        </fieldset>
-        {mislukt && <p className="veld-fout snel-fout" role="alert">{OPSLAAN_MISLUKT}</p>}
-        <form className="snel-balk" onSubmit={toevoegen} noValidate>
-          {/* Het formulier: klein en rustig links in de balk (zoals de knop naast het veld in Berichten). */}
-          <button type="button" className="snel-formulier" aria-label="Formulier" title="Formulier" disabled={bezig} onClick={() => allesInvullen(voorinvulling())}>
-            <IcFormulier /><span className="snel-knoptekst" aria-hidden="true">Formulier</span>
-          </button>
-          {sp && (
-            <button type="button" className="snel-bijlage" aria-label="Bijlage: foto of PDF" title="Foto of PDF" aria-expanded={bijlage} disabled={bezig}
-              onClick={() => zetBijlage(x => !x)}>
-              <IcBijlage /><span className="snel-knoptekst" aria-hidden="true">Foto</span>
-            </button>
-          )}
-          <label className="sr-only" htmlFor="snel-zin">Wat wil je regelen?</label>
-          <div className="snel-zin">
-            {/* Alleen beeld: schermlezers horen de kaart. Een vraag ("waar is het paspoort?") of een bijlage licht niets op. */}
-            <div className="snel-spiegel" aria-hidden="true" ref={spiegel}>
-              {stukken.map((x, i) => x.onderdeel && !alsVraagKaart && !bijlage && !gekozen.has(x.onderdeel)
-                ? <mark key={i}>{x.tekst}</mark> : x.tekst)}{'\u200b'}
-            </div>
-            <textarea ref={veld} id="snel-zin" rows={1} value={tekst} readOnly={bezig} onChange={e => { zetTekst(e.target.value); zetMislukt(false); }} onKeyDown={opToets}
-              onFocus={() => { zetAanpassen(false); zetPaneel(null); }}
-              onScroll={e => { if (spiegel.current) spiegel.current.scrollTop = e.currentTarget.scrollTop; }}
-              autoComplete="off" maxLength={200} enterKeyHint="done"
-              placeholder={standaard?.soort === 'boodschap' ? 'Wat moet er gekocht worden?' : 'Wat moet er gebeuren?'} />
+      <div className="snel-vel" role="dialog" aria-modal="true" aria-label={kop} ref={vel} tabIndex={-1}>
+        <div className="plus-greepvlak" {...veeg}>
+          <span className="plus-greep" aria-hidden="true" />
+          <div className="plus-kop">
+            {beeld !== 'begin' && <button type="button" className="plus-rond" aria-label="Terug" disabled={bezig} onClick={terug}><IcTerug width={18} height={18} /></button>}
+            <h2>{kop}</h2>
+            <button type="button" className="plus-rond" aria-label="Sluiten" onClick={sluit}><IcSluit width={18} height={18} /></button>
           </div>
-          <button type="submit" className="snel-verstuur" aria-label="Toevoegen" disabled={!kanToevoegen || bezig} onClick={toevoegen}>
-            <IcVerstuur />
-          </button>
-        </form>
+        </div>
+        {beeld === 'kiezen' ? (
+          <SnelactiesKiezen gekozen={snelacties} mogelijk={mogelijk}
+            bewaar={lijst => { zetSnelacties(lijst); bewaarSnelacties(ik, lijst, toestel); terug(); }}
+            vergeet={Object.keys(geheugen.soort).length + Object.keys(geheugen.naam).length ? () => { wisGeheugen(ik, toestel); zetGeheugen(leesGeheugen(ik, toestel)); vel.current?.focus(); } : undefined} />
+        ) : beeld === 'documenten' && sp ? <div className="plus-rest"><BijlageKeuze sp={sp} sluit={sluit} /></div> : (
+          <>
+            {actie && <p className="plus-uitleg">{actie.uitleg}</p>}
+            <form className="plus-invoer" onSubmit={toevoegen} noValidate>
+              <IcVonk className="plus-vonk" width={22} height={22} />
+              <label className="sr-only" htmlFor="snel-zin">Wat wil je toevoegen?</label>
+              <div className="snel-zin">
+                {/* Alleen beeld: schermlezers horen de kaart. Een vraag ("waar is het paspoort?") licht niets op. */}
+                <div className="snel-spiegel" aria-hidden="true" ref={spiegel}>
+                  {stukken.map((x, i) => x.onderdeel && !alsVraagKaart && !gekozen.has(x.onderdeel)
+                    ? <mark key={i}>{x.tekst}</mark> : x.tekst)}{'\u200b'}
+                </div>
+                <textarea ref={veld} id="snel-zin" rows={1} value={tekst} readOnly={bezig} onChange={e => { zetTekst(e.target.value); zetMislukt(false); }} onKeyDown={opToets}
+                  onFocus={() => { zetAanpassen(false); zetPaneel(null); }}
+                  onScroll={e => { if (spiegel.current) spiegel.current.scrollTop = e.currentTarget.scrollTop; }}
+                  autoComplete="off" maxLength={200} enterKeyHint="done"
+                  placeholder={actie ? actie.plaats : vanScherm?.soort === 'boodschap' ? 'Wat moet er gekocht worden?' : 'Vertel wat er nodig is…'} />
+              </div>
+              <div className="plus-hulp">
+                {sp && <button type="button" className="plus-hulpknop" aria-label="Bijlage: foto of PDF" title="Foto of PDF" disabled={bezig} onClick={() => zetBeeld('documenten')}><IcBijlage /></button>}
+                <button type="button" className="plus-hulpknop" aria-label="Formulier" title="Formulier" disabled={bezig} onClick={() => allesInvullen(voorinvulling())}><IcFormulier /></button>
+              </div>
+            </form>
+            {mislukt && <p className="veld-fout snel-fout" role="alert">{OPSLAAN_MISLUKT}</p>}
+            {/* Zolang de opslag loopt, ligt de invoer vast: een correctie zou anders na het sluiten ongemerkt verdwijnen. */}
+            {!leeg && (
+              <div className="plus-uitkomst"><fieldset className="invoer-vast" disabled={bezig} inert={bezig} aria-busy={bezig || undefined}>
+                {alsVraagKaart ? <AntwoordKaart antwoord={antwoord} vervolgvraag={intentie.soort === 'onduidelijk' ? intentie.vervolgvraag : undefined}
+                  kiesSpul={zetGekozenSpul} tochToevoegen={() => { zetAlsActie(true); veld.current?.focus(); }} sluit={sluit} /> : kaart}
+              </fieldset></div>
+            )}
+            <button type="button" className="plus-verstuur" disabled={!kanToevoegen || bezig} onClick={toevoegen}>Toevoegen</button>
+            {leeg && (
+              <div className="plus-rest">
+                {!actie && <SnelactieTegels acties={snelacties.filter(id => mogelijk.includes(id))} kies={kiesActie} aanpassen={() => zetBeeld('kiezen')} />}
+                {voorbeelden.length > 0 && (
+                  <div className="plus-voorbeelden" role="group" aria-label="Voorbeelden">
+                    {voorbeelden.map(x => <button key={x} type="button" className="plus-voorbeeld" onClick={() => { zetTekst(x); veld.current?.focus(); }}><span>{x}</span></button>)}
+                  </div>
+                )}
+              </div>
+            )}
+          </>
+        )}
       </div>
     </div>
   );
 }
 
+/** Omlaag vegen aan de bovenkant sluit het venster. Een tik op een knop daar blijft een tik. */
+function useVeegWeg(vel: RefObject<HTMLDivElement | null>, sluit: () => void) {
+  const begin = useRef<{ y: number; t: number } | null>(null);
+  const zet = (dy: number | null) => { if (vel.current) vel.current.style.transform = dy ? `translateY(${dy}px)` : ''; };
+  const klaar = (e: PointerEvent<HTMLElement>) => {
+    const b = begin.current;
+    begin.current = null;
+    zet(null);
+    const dy = b ? e.clientY - b.y : 0;
+    if (b && e.type === 'pointerup' && (dy > 90 || (dy > 40 && dy / Math.max(1, e.timeStamp - b.t) > .6))) sluit();
+  };
+  return {
+    onPointerDown: (e: PointerEvent<HTMLElement>) => {
+      if (!e.isPrimary || e.button !== 0 || (e.target as Element).closest('button')) return;
+      (e.target as Element).setPointerCapture?.(e.pointerId);
+      begin.current = { y: e.clientY, t: e.timeStamp };
+    },
+    onPointerMove: (e: PointerEvent<HTMLElement>) => { if (begin.current) zet(Math.max(0, e.clientY - begin.current.y)); },
+    onPointerUp: klaar, onPointerCancel: klaar,
+  };
+}

@@ -165,7 +165,7 @@ function FotoKeuze({ foto, zet }: { foto?: string; zet: (f?: string) => void }) 
   );
 }
 
-export function SpulVenster({ bestaand, sluit, opBewaard }: { bestaand?: Spul; sluit: () => void; opBewaard?: (id: string) => void }) {
+export function SpulVenster({ bestaand, sluit, opBewaard, terugNaar }: { bestaand?: Spul; sluit: () => void; opBewaard?: (id: string) => void; terugNaar?: HTMLElement | null }) {
   const sp = useSpullen();
   const app = useApp();
   const v = useVelden(veldenVan(bestaand ?? {}), bestaand?.status);
@@ -207,7 +207,7 @@ export function SpulVenster({ bestaand, sluit, opBewaard }: { bestaand?: Spul; s
   // Taken zijn voor iedereen zichtbaar: bij opslaan verliezen ze hun koppeling met dit spul (ook de database doet dat).
   const losTaken = wordtPersoonlijk ? app.staat.items.filter(t => t.soort === 'taak' && t.spulId === bestaand.id) : [];
   return (
-    <Venster titel={bestaand ? 'Spul aanpassen' : 'Nieuw spul'} sluit={sluit} vast={bezig}>
+    <Venster titel={bestaand ? 'Spul aanpassen' : 'Nieuw spul'} sluit={sluit} vast={bezig} terugNaar={terugNaar}>
       <form onSubmit={bewaar} noValidate>
         <Veld veld="naam" verplicht {...p} />
         {sp.ruimtes && <Veld veld="ruimte" keuzes={perRuimte(sp.gegevens.spullen).filter(r => r.sleutel).map(r => r.naam)} {...p} />}
