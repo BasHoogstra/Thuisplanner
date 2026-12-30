@@ -101,8 +101,9 @@ test('vegen met een vinger werkt ook', async ({ page }) => {
   await raak('touchEnd');
   await expect.poll(() => deel(page)).toBeCloseTo(.75, 2);
   await page.waitForTimeout(350);
-  const n = (await greep(page).boundingBox())!, y2 = n.y + 12 - y;
   await totDicht(page, async () => {
+    // Elke keer opnieuw meten: een te trage veeg maakt het venster kleiner, en dan staat de greep lager.
+    const y2 = (await greep(page).boundingBox())!.y + 12 - y;
     await raak('touchStart', y2);
     for (const d of [20, 80, 160]) { await raak('touchMove', y2 + d); await page.waitForTimeout(16); }
     await raak('touchEnd');
