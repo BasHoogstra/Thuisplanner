@@ -8,7 +8,9 @@ test('Meer: tegels met wat er speelt; Taken opent de takenlijst', async ({ page 
   await page.goto(START);
   await naarMeer(page);
   const tegels = page.getByRole('list', { name: 'Onderdelen' });
-  await expect(tegels.getByRole('button')).toHaveCount(4);
+  // Taken, Vakanties, Plannen, Notities (besluit 22) en Spullen.
+  await expect(tegels.getByRole('button')).toHaveCount(5);
+  await expect(tegels.getByRole('button', { name: /^Notities: / })).toBeVisible();
   await expect(tegels.getByRole('button', { name: /^Vakanties: Frankrijk · nog 9 dagen/ })).toBeVisible();
   await tegels.getByRole('button', { name: /^Taken: / }).click();
   await expect(page).toHaveURL(/#\/agenda$/);
