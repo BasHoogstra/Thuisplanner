@@ -15,7 +15,7 @@ it('via Meer naar het overzicht: komend, en eerder ingeklapt', async () => {
   expect(screen.getByRole('heading', { level: 1, name: 'Vakanties' })).toBeInTheDocument();
   const komend = screen.getByRole('heading', { name: 'Komend' }).closest('section')!;
   expect(within(komend).getAllByRole('button').map(b => b.getAttribute('aria-label'))).toEqual([
-    'Frankrijk, 30 okt – 13 nov, nog 9 dagen. Openen', 'Kerst op Texel, vertrek 24 dec, nog 64 dagen. Openen', 'Noorwegen, nog geen datum. Openen',
+    'Frankrijk, 30 okt – 13 nov, nog 9 dagen, 3 te regelen, 7 van 40 ingepakt. Openen', 'Kerst op Texel, vertrek 24 dec, nog 64 dagen. Openen', 'Noorwegen, nog geen datum. Openen',
   ]);
   expect(screen.queryByRole('button', { name: /Italië/ })).not.toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: /Eerder/ }));

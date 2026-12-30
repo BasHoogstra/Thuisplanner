@@ -758,16 +758,14 @@ body.geen-scroll .melding-plek { opacity: 0; clip-path: inset(50%); }
 .uitklap-pijl { transition: transform .15s; }
 .uitklap-pijl.open { transform: rotate(90deg); }
 
-/* Een klein landschap (zon en heuvels) als rustig beeld per vakantie; geen externe afbeelding. */
-.vak-beeld { position: relative; overflow: hidden; flex: 0 0 56px; width: 56px; height: 56px; border-radius: 16px;
-  background: linear-gradient(180deg, var(--accent-zacht), color-mix(in srgb, var(--accent-zacht) 55%, var(--vlak))); }
-.vak-beeld-zon { position: absolute; top: 22%; right: 20%; width: 28%; height: 28%; border-radius: 50%; background: var(--lid-1); opacity: .9; }
-.vak-beeld::before, .vak-beeld-heuvel { content: ""; position: absolute; border-radius: 50% 50% 0 0; }
-.vak-beeld::before { left: -30%; right: 25%; bottom: -30%; height: 72%; background: color-mix(in srgb, var(--accent) 55%, var(--vlak)); }
-.vak-beeld-heuvel { left: 20%; right: -35%; bottom: -38%; height: 70%; background: var(--accent); }
-.vak-beeld.groot { flex-basis: 72px; width: 72px; height: 72px; border-radius: 20px; }
-@media (max-width: 959px) { .vak-held .vak-beeld.groot { flex-basis: 60px; width: 60px; height: 60px; border-radius: 18px; } }
-.rust .vak-beeld.groot { margin: 0 auto 18px; display: block; }
+/* Een getekend landschap per vakantie (components/Landschap.tsx); geen externe afbeelding. Een waas in de achtergrondkleur
+   dempt het in donker en laat het bij elke stijl passen. */
+.vak-beeld, .vak-omslag { position: relative; display: block; overflow: hidden; background: var(--accent-zacht); }
+.vak-beeld { flex: 0 0 60px; width: 60px; height: 60px; border-radius: var(--radius-klein); }
+.landschap { display: block; width: 100%; height: 100%; }
+:is(.vak-beeld, .vak-omslag)::after { content: ""; position: absolute; inset: 0; background: var(--bg); opacity: .16; pointer-events: none; }
+.vak-omslag-label { position: absolute; z-index: 1; left: 12px; top: 12px; padding: 5px 12px; border-radius: 99px; background: var(--vlak); color: var(--inkt); font-size: 14px; font-weight: 700; box-shadow: var(--schaduw); }
+.rust .vak-omslag { height: 130px; margin: 0 0 20px; border-radius: var(--radius-klein); }
 
 /* Overzicht: een kaart per vakantie; Nu duidelijk gemarkeerd; Eerder compact en ingeklapt. */
 .vak-kaarten { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
@@ -789,19 +787,27 @@ body.geen-scroll .melding-plek { opacity: 0; clip-path: inset(50%); }
   font-size: 13px; font-weight: 650; text-align: center; }
 .vak-teller-tekst.nu { background: var(--accent); color: var(--accent-inkt); }
 .vak-teller-tekst.stil { background: var(--vlak-2); color: var(--inkt-3); font-weight: 500; }
+/* De eerstvolgende (of lopende) vakantie: een grote kaart met het landschap bovenaan. */
+.vak-kaart.groot { flex-direction: column; align-items: stretch; gap: 0; padding: 0; overflow: hidden; }
+.vak-kaart.groot .vak-omslag { height: clamp(140px, 40vw, 210px); }
+.vak-kaart.groot .vak-kaart-tekst { gap: 3px; padding: 14px 16px 16px; }
+.vak-kaart.groot .vak-kaart-naam { font-size: 24px; }
+.vak-stand { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.vak-stand > span { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 99px; background: var(--vlak-2); color: var(--inkt); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.vak-stand svg { color: var(--accent); }
 .vak-eerder { margin-top: 6px; }
 .vak-eerder-lijst .rij-titel { color: var(--inkt-2); }
 
 /* Eén vakantie: een duidelijke kop, de aftelling als accent, en tabbladen met een goed zichtbare actieve keuze. */
 .vak-navigatie { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 4px; }
-.vak-held { display: flex; align-items: center; gap: 14px; margin-top: 2px; padding: 14px; border: 1px solid var(--lijn);
-  border-radius: var(--radius); background: linear-gradient(160deg, var(--accent-zacht), var(--vlak) 70%); }
-.vak-held-tekst { min-width: 0; flex: 1 1 auto; }
+.vak-held { margin-top: 2px; overflow: hidden; border: 1px solid var(--lijn); border-radius: var(--radius); background: var(--vlak); box-shadow: var(--kaart-schaduw); }
+.vak-held .vak-omslag { height: clamp(104px, 30vw, 168px); }
+.vak-held-tekst { padding: 14px 16px 16px; }
 .vak-held h1 { margin: 0; font-family: var(--font-kop); font-size: clamp(28px, 8vw, 38px); font-weight: 750; line-height: 1.1;
   letter-spacing: -.025em; overflow-wrap: anywhere; }
 .vak-held-sub { margin: 2px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; color: var(--inkt-2); font-size: 15px; font-variant-numeric: tabular-nums; }
 .vak-held-bestemming { margin: 4px 0 0; font-size: 17px; font-weight: 650; color: var(--inkt); overflow-wrap: anywhere; }
-.vak-aftelling { display: inline-flex; margin: 8px 0 0; padding: 5px 12px; border-radius: 99px; background: var(--accent); color: var(--accent-inkt);
+.vak-aftelling { position: absolute; z-index: 1; left: 12px; bottom: 12px; margin: 0; padding: 5px 12px; border-radius: 99px; background: var(--accent); color: var(--accent-inkt);
   font-size: 15px; font-weight: 700; }
 .vak-aftelling.voorbij { background: var(--vlak-2); color: var(--inkt-2); font-weight: 600; }
 .vak-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 12px 0 4px; padding: 5px;

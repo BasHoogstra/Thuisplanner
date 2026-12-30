@@ -15,7 +15,8 @@ import {
 import { MomentKeuze } from '../components/Keuzepanelen';
 import { NuKopenKnop, TaakRij, Vinkje } from '../components/Rijen';
 import { SyncLabel } from '../components/Lokaal';
-import { IcKoffer, IcLabel, IcLinks, IcPijl, IcPlus, IcPunten } from '../components/Iconen';
+import { IcKoffer, IcLabel, IcLinks, IcPijl, IcPlus, IcPunten, IcVink } from '../components/Iconen';
+import { Landschap, tafereelVan } from '../components/Landschap';
 import { NietOpgeslagen, useInvoerRij } from '../components/NietOpgeslagen';
 import {
   OpnieuwVenster, OvernemenVenster, PakitemVenster, PaklijstVenster, VakantieBoodschapVenster, VakantieVenster,
@@ -39,9 +40,21 @@ export function Voortgang({ klaar, totaal, label, klein }: { klaar: number; tota
   );
 }
 
-/** Een klein, rustig beeld per vakantie: een landschap van zon en heuvels in de tokens. Geen externe afbeelding. */
-function VakantieBeeld({ groot }: { groot?: boolean }) {
-  return <span className={'vak-beeld' + (groot ? ' groot' : '')} aria-hidden="true"><span className="vak-beeld-zon" /><span className="vak-beeld-heuvel" /></span>;
+/** Een klein getekend landschap naast een vakantie. */
+function VakantieBeeld({ v }: { v: Vakantie }) {
+  return <span className="vak-beeld" aria-hidden="true"><Landschap soort={tafereelVan(v)} id={`klein-${v.id}`} /></span>;
+}
+
+/** Wat er nog te doen is: "3 te regelen" en "7/40 ingepakt"; niets als er niets is. */
+function useStand(v: Vakantie | undefined): { regelen?: string; ingepakt?: string; voorlezen: string } {
+  const { staat } = useApp();
+  const taken = staat.items.filter(isTaak).filter(t => t.vakantieId === v?.id && v), open = taken.filter(t => !t.klaar).length;
+  const pak = staat.pakitems.filter(p => p.vakantieId === v?.id), ingepakt = pak.filter(p => p.ingepakt).length;
+  const regelen = taken.length ? (open ? `${open} te regelen` : 'Alles geregeld') : undefined;
+  return {
+    regelen, ingepakt: pak.length ? `${ingepakt}/${pak.length} ingepakt` : undefined,
+    voorlezen: [regelen, pak.length && `${ingepakt} van ${pak.length} ingepakt`].filter(Boolean).map(t => `, ${t}`).join(''),
+  };
 }
 
 /** De aftelling als groot getal ("9 dagen") of als korte tekst ("morgen", "dag 3 van 15"). */
@@ -62,14 +75,14 @@ function VakantieLijst({ nietGevonden }: { nietGevonden: boolean }) {
   const [nieuw, zetNieuw] = useState(false);
   const [toonEerder, zetToonEerder] = useState(false);
   const { nu, komend, eerder } = groepen(staat.vakanties, vandaag);
-  const naam = (v: Vakantie) => {
+  const naam = (v: Vakantie, stand = '') => {
     const a = aftelling(v, vandaag);
-    return `${v.naam}, ${periode(v, vandaag)}${a ? `, ${a.toLowerCase()}` : ''}. Openen`;
+    return `${v.naam}, ${periode(v, vandaag)}${a ? `, ${a.toLowerCase()}` : ''}${stand}. Openen`;
   };
   const kaart = (v: Vakantie, isNu = false) => (
     <li key={v.id}>
       <button type="button" className={'vak-kaart' + (isNu ? ' nu' : '')} onClick={() => openVakantie(v.id)} aria-label={naam(v)}>
-        <VakantieBeeld />
+        <VakantieBeeld v={v} />
         <span className="vak-kaart-tekst">
           {isNu && <span className="vak-kaart-label">Nu op vakantie</span>}
           <span className="vak-kaart-naam">{v.naam}</span>
@@ -80,6 +93,28 @@ function VakantieLijst({ nietGevonden }: { nietGevonden: boolean }) {
       </button>
     </li>
   );
+  // De eerste vakantie waar je naartoe leeft krijgt een grote kaart; de andere blijven compact.
+  const eerste = nu[0] ?? komend.find(v => v.vertrek);
+  const stand = useStand(eerste);
+  const groteKaart = (v: Vakantie, isNu: boolean) => (
+    <li key={v.id}>
+      <button type="button" className={'vak-kaart groot' + (isNu ? ' nu' : '')} onClick={() => openVakantie(v.id)} aria-label={naam(v, stand.voorlezen)}>
+        <span className="vak-omslag"><Landschap soort={tafereelVan(v)} id={`groot-${v.id}`} /><span className="vak-omslag-label">{aftelling(v, vandaag)}</span></span>
+        <span className="vak-kaart-tekst">
+          {isNu && <span className="vak-kaart-label">Nu op vakantie</span>}
+          <span className="vak-kaart-naam">{v.naam}</span>
+          <span className="vak-kaart-periode">{v.bestemming && <span className="vak-kaart-bestemming">{v.bestemming}</span>}{periode(v, vandaag)}<SyncLabel sync={v.sync} /></span>
+          {stand.voorlezen && (
+            <span className="vak-stand">
+              {stand.regelen && <span><IcVink width={16} height={16} />{stand.regelen}</span>}
+              {stand.ingepakt && <span><IcKoffer width={16} height={16} />{stand.ingepakt}</span>}
+            </span>
+          )}
+        </span>
+      </button>
+    </li>
+  );
+  const lijst = (vs: Vakantie[], isNu = false) => <ul className="vak-kaarten">{vs.map(v => (v === eerste ? groteKaart(v, isNu) : kaart(v, isNu)))}</ul>;
   return (
     <div className="scherm vakanties">
       <header className="kop">
@@ -93,7 +128,7 @@ function VakantieLijst({ nietGevonden }: { nietGevonden: boolean }) {
 
       {!staat.vakanties.length ? (
         <section className="rust" aria-label="Nog geen vakanties">
-          <VakantieBeeld groot />
+          <span className="vak-omslag"><Landschap soort="kust" id="leeg" /></span>
           <p className="rust-titel">Nog geen vakanties.</p>
           <p className="rust-tekst">Plan je eerste vakantie: de paklijst kun je daarna steeds hergebruiken.</p>
           <button type="button" className="knop vak-eerste" onClick={() => zetNieuw(true)}>Vakantie toevoegen</button>
@@ -103,13 +138,13 @@ function VakantieLijst({ nietGevonden }: { nietGevonden: boolean }) {
           {nu.length > 0 && (
             <section aria-labelledby="h-vak-nu">
               <h2 id="h-vak-nu" className="sectie-kop">Nu</h2>
-              <ul className="vak-kaarten">{nu.map(v => kaart(v, true))}</ul>
+              {lijst(nu, true)}
             </section>
           )}
           {komend.length > 0 && (
             <section aria-labelledby="h-vak-komend">
               <h2 id="h-vak-komend" className="sectie-kop">Komend</h2>
-              <ul className="vak-kaarten">{komend.map(v => kaart(v))}</ul>
+              {lijst(komend)}
             </section>
           )}
           {eerder.length > 0 && (
@@ -174,12 +209,14 @@ function VakantiePagina({ v }: { v: Vakantie }) {
         <button type="button" className="icoonknop" aria-label={`${v.naam} aanpassen`} onClick={() => zetAanpassen(true)}><IcPunten /></button>
       </div>
       <header className="vak-held">
-        <VakantieBeeld groot />
+        <div className="vak-omslag">
+          <Landschap soort={tafereelVan(v)} id={`kop-${v.id}`} />
+          {a && <p className={'vak-aftelling' + (voorbij ? ' voorbij' : '') + (fase(v, vandaag) === 'nu' ? ' nu' : '')}>{a}</p>}
+        </div>
         <div className="vak-held-tekst">
           <h1>{v.naam}</h1>
           {v.bestemming && <p className="vak-held-bestemming">{v.bestemming}</p>}
           <p className="vak-held-sub"><span>{periode(v, vandaag)}</span><SyncLabel sync={v.sync} /></p>
-          {a && <p className={'vak-aftelling' + (voorbij ? ' voorbij' : '') + (fase(v, vandaag) === 'nu' ? ' nu' : '')}>{a}</p>}
         </div>
       </header>
 
