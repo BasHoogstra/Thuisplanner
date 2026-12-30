@@ -73,3 +73,26 @@ test('leesbaar in elke stijl, ook als er puur zwart of wit achter het glas schui
     }), { message: `${stijl} ${modus}` }).toBeGreaterThanOrEqual(4.5);
   }
 });
+
+test('de plusknop staat precies in het midden, bij elke breedte, stijl, modus, lettergrootte en tekstlengte', async ({ page }) => {
+  test.skip(!smal(page), 'op een groot scherm is het een zijbalk');
+  await page.goto('./?nu=2026-10-10T11:20#/vandaag');
+  await expect(page.locator('.nav-plus')).toBeVisible();
+  const naast = () => page.evaluate(() => Math.max(...['.nav-plus', '.nav-plus svg'].map(k => {
+    const r = document.querySelector(k)!.getBoundingClientRect();
+    return Math.abs(r.left + r.width / 2 - document.documentElement.clientWidth / 2);
+  })));
+  for (const stijl of ['', 'samen', 'helder', 'flow', 'focus', 'blokken']) for (const modus of ['light', 'dark']) {
+    await page.evaluate(([s, m]) => { const e = document.documentElement; if (s) e.dataset.stijl = s; else delete e.dataset.stijl; e.dataset.theme = m; }, [stijl, modus]);
+    for (const width of [320, 360, 375, 393, 430, 600, 767]) {
+      await page.setViewportSize({ width, height: 800 });
+      expect(await naast(), `${stijl} ${modus} ${width}`).toBeLessThanOrEqual(.1);
+    }
+  }
+  await page.addStyleTag({ content: 'html { font-size: 28px !important; } .nav-item { font-size: 20px !important; }' });
+  for (const [i, tekst] of ['Een heel erg lang label', 'X'].entries()) for (const width of [320, 393, 767]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.locator('.nav-naam').nth(i ? 0 : 3).evaluate((e, t) => { e.textContent = t; }, tekst);
+    expect(await naast(), `${tekst} ${width}`).toBeLessThanOrEqual(.1);
+  }
+});
