@@ -53,13 +53,15 @@ test('garantiemelding, ruimtefilter, volgorde en zoeken werken op de echte lijst
 
 test('de balk bovenaan: zoeken, weergave en account; ook vanuit een dossier', async ({ page }) => {
   await page.goto(START);
-  const zoek = page.getByRole('searchbox', { name: 'Zoeken' }), knop = page.getByRole('button', { name: 'Zoeken', exact: true });
-  await knop.click();
-  await expect(zoek).toBeFocused();
+  // De zoekknop opent het centrale zoekvenster (e2e/zoeken.spec.ts); het zoekveld in de lijst blijft voor de lijst zelf.
+  const knop = page.getByRole('button', { name: 'Zoeken', exact: true }), venster = page.getByRole('dialog', { name: 'Zoeken' });
   await page.getByRole('button', { name: /^Afwasser 3000/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: /Afwasser/ })).toBeVisible();
   await knop.click();
-  await expect(zoek).toBeFocused();
+  await expect(venster).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(venster).toHaveCount(0);
+  await expect(knop).toBeFocused();
   await page.getByRole('button', { name: 'Weergave', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Weergave' })).toBeVisible();
   await page.keyboard.press('Escape');

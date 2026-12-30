@@ -150,3 +150,7 @@ export const IcSchuiven = (p: SVGProps<SVGSVGElement>) => (
 export const IcOmlaag = (p: SVGProps<SVGSVGElement>) => (
   <svg {...basis(p)}><path d="m6 9.5 6 6 6-6" /></svg>
 );
+/** Een taak: een vakje met een vinkje (het zoekvenster). */
+export const IcTaak = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...basis(p)}><rect x="4" y="4" width="16" height="16" rx="4" /><path d="m8.3 12.300 2.500 2.500 5-5.200" /></svg>
+);
