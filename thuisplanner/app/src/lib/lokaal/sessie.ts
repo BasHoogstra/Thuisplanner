@@ -205,6 +205,8 @@ function limietMelding(e: { message?: string; code?: string }): string {
 }
 function aanvraagFout(e: { status?: number; message?: string; code?: string; name?: string }): string {
   if (e.message && EIGEN_MELDING.test(e.message)) return e.message;
+  // Een storing aan onze kant (5xx) is geen probleem met het internet van de gebruiker; auth-js noemt beide "retryable".
+  if ((e.status ?? 0) >= 500) return 'Versturen lukt nu niet. Probeer het over een paar minuten opnieuw.';
   if (isNetwerkfout(e)) return 'Geen verbinding. Controleer je internet en probeer het opnieuw.';
   if (e.status === 429) return limietMelding(e);
   if (e.code === 'captcha_failed') return 'Bevestig eerst dat je geen robot bent, en probeer het dan opnieuw.';

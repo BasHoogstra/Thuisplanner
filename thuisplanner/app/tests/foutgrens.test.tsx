@@ -47,6 +47,12 @@ it('meldLink: alleen een korte naam van het soort fout, anders "Error"', () => {
   expect(decodeURIComponent(meldLink({ moment: m, plek: 'Vandaag', soort: 'TypeError' }))).not.toContain('Omgeving:');
 });
 
+it('meldLink: gaat naar het feedbackadres uit de build; zonder adres kiest de gebruiker zelf', () => {
+  const m = new Date(2026, 9, 26, 9, 5);
+  expect(meldLink({ moment: m, plek: 'Vandaag', soort: 'TypeError', adres: 'hulp@example.com' })).toMatch(/^mailto:hulp@example\.com\?subject=/);
+  expect(meldLink({ moment: m, plek: 'Vandaag', soort: 'TypeError', adres: null })).toMatch(/^mailto:\?subject=/);
+});
+
 it('in de app: de Agenda loopt vast, de navigatie blijft werken en een ander scherm begint opnieuw', async () => {
   const user = userEvent.setup();
   render(<App />);
