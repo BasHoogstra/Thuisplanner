@@ -1,11 +1,12 @@
 // Uiterlijk (UX-upgrade 2027): licht of donker, het kleurenpalet, de stijl en de indeling van het Overzicht. Alleen de
 // eigen weergave, per account en op dit toestel. De indeling en Mijn Vandaag gaan daarnaast mee met het account
-// (lib/overzicht-opslag.ts); modus, palet, stijl en de weergave van Taken niet.
+// (lib/overzicht-opslag.ts); modus, palet, stijl en de weergaven van Taken en Boodschappen niet.
 //
 // Vier losse keuzes. Modus, palet en stijl staan als data-theme, data-palet en data-stijl op <html>; de waarden staan in
 // ontwerp/tokens.css, styles/uiterlijk.css en styles/stijlen.css. Componenten weten niet welk palet of welke stijl geldt.
 // Alleen de indeling kiest een andere opbouw (screens/overzicht). Zonder keuze is alles zoals altijd.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { isMijnBoodschappenStandaard, leesMijnBoodschappen, MIJN_BOODSCHAPPEN_STANDAARD, type MijnBoodschappen } from './boodschappen-vorm';
 import { isMijnStandaard, leesMijn, MIJN_STANDAARD, type MijnKaart } from './mijn-vandaag';
 
 export type Modus = 'toestel' | 'licht' | 'donker';
@@ -19,8 +20,11 @@ export type IndelingSoort = 'tijdlijn' | 'gezinsfocus' | 'compact' | 'mijn' | 'l
 export type Indeling = 'stijl' | IndelingSoort;
 /** De weergave van Taken (Taken Designlab, 30 december 2026). 'lijst': zoals altijd. */
 export type TakenVorm = 'lijst' | 'focus' | 'onderwerp' | 'voortgang';
+/** De weergave van Boodschappen (Boodschappen Designlab, 30 december 2026). 'zelf': de keuze die er al was (screens/Boodschappen.tsx). */
+export type BoodschappenVorm = 'zelf' | 'route' | 'nulater' | 'overzicht' | 'mijn';
 export interface Uiterlijk { modus: Modus; palet: Palet; stijl: Stijl; indeling: Indeling;
-  /** De kaarten van de indeling Mijn Vandaag. */ mijn: readonly MijnKaart[]; taken: TakenVorm }
+  /** De kaarten van de indeling Mijn Vandaag. */ mijn: readonly MijnKaart[]; taken: TakenVorm; boodschappen: BoodschappenVorm;
+  /** De indeling van de weergave Mijn boodschappen. */ mijnBoodschappen: MijnBoodschappen }
 
 export const MODI: { id: Modus; naam: string; sub?: string }[] = [
   { id: 'toestel', naam: 'Volgt je toestel', sub: 'Donker als je telefoon of computer donker staat' },
@@ -74,15 +78,23 @@ export const TAKENVORMEN: { id: TakenVorm; naam: string; sub: string }[] = [
   { id: 'voortgang', naam: 'Voortgang', sub: 'Van te doen naar klaar' },
 ];
 
+export const BOODSCHAPPENVORMEN: { id: Exclude<BoodschappenVorm, 'zelf'>; naam: string; sub: string }[] = [
+  { id: 'route', naam: 'Winkelroute', sub: 'Per categorie, met je voortgang' },
+  { id: 'nulater', naam: 'Nu & later', sub: 'Wat nu mee moet en wat kan wachten' },
+  { id: 'overzicht', naam: 'Overzicht', sub: 'Categorieën als tegels' },
+  { id: 'mijn', naam: 'Mijn boodschappen', sub: 'Kies zelf je indeling' },
+];
+
 const stijlVan = (id: Stijl) => STIJLEN.find(s => s.id === id)!;
 /** Het palet en de indeling die echt gelden. */
 export const geldendPalet = (u: Uiterlijk): PaletKleur => (u.palet === 'stijl' ? stijlVan(u.stijl).palet : u.palet);
 export const geldendeIndeling = (u: Uiterlijk): IndelingSoort => (u.indeling === 'stijl' ? stijlVan(u.stijl).indeling : u.indeling);
 
-export const UITERLIJK_STANDAARD: Uiterlijk = Object.freeze({ modus: 'toestel', palet: 'stijl', stijl: 'standaard', indeling: 'stijl', mijn: MIJN_STANDAARD, taken: 'lijst' });
+export const UITERLIJK_STANDAARD: Uiterlijk = Object.freeze({ modus: 'toestel', palet: 'stijl', stijl: 'standaard', indeling: 'stijl', mijn: MIJN_STANDAARD, taken: 'lijst',
+  boodschappen: 'zelf', mijnBoodschappen: MIJN_BOODSCHAPPEN_STANDAARD });
 
 export const isStandaardUiterlijk = (u: Uiterlijk): boolean =>
-  isMijnStandaard(u.mijn) && (['modus', 'palet', 'stijl', 'indeling', 'taken'] as const).every(k => u[k] === UITERLIJK_STANDAARD[k]);
+  isMijnStandaard(u.mijn) && isMijnBoodschappenStandaard(u.mijnBoodschappen) && (['modus', 'palet', 'stijl', 'indeling', 'taken', 'boodschappen'] as const).every(k => u[k] === UITERLIJK_STANDAARD[k]);
 
 /**
  * Wat er bewaard is → een geldige keuze. Onbekend of ongeldig = de standaard. Een keuze van vóór de stijlen (zonder `stijl`)
@@ -97,6 +109,8 @@ export function leesUiterlijk(ruw: unknown): Uiterlijk {
     indeling: INDELINGEN.find(i => i.id === o.indeling)?.id ?? UITERLIJK_STANDAARD.indeling,
     mijn: leesMijn(o.mijn),
     taken: TAKENVORMEN.find(v => v.id === o.taken)?.id ?? UITERLIJK_STANDAARD.taken,
+    boodschappen: BOODSCHAPPENVORMEN.find(v => v.id === o.boodschappen)?.id ?? UITERLIJK_STANDAARD.boodschappen,
+    mijnBoodschappen: leesMijnBoodschappen(o.mijnBoodschappen),
   };
 }
 

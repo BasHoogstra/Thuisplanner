@@ -145,11 +145,11 @@ export function categorieVolgorde(): Categorie[] {
   return CATEGORIEEN;
 }
 
-/** Groepen voor het scherm, in de volgorde van categorieVolgorde(); alleen categorieën waar iets in staat. */
-export function perCategorie<T extends { naam: string }>(items: T[]): { categorie: Categorie; items: T[] }[] {
+/** Groepen voor het scherm, in de volgorde van categorieVolgorde() of een eigen volgorde; alleen categorieën waar iets in staat. */
+export function perCategorie<T extends { naam: string }>(items: T[], volgorde = categorieVolgorde().map(c => c.sleutel) as readonly CategorieSleutel[]): { categorie: Categorie; items: T[] }[] {
   const groepen = new Map<CategorieSleutel, T[]>();
   for (const it of items) { const k = categorie(it.naam); groepen.set(k, [...(groepen.get(k) ?? []), it]); }
-  return categorieVolgorde().filter(c => groepen.has(c.sleutel)).map(c => ({ categorie: c, items: groepen.get(c.sleutel)! }));
+  return volgorde.filter(s => groepen.has(s)).map(s => ({ categorie: CATEGORIEEN.find(c => c.sleutel === s)!, items: groepen.get(s)! }));
 }
 
 export const categorieNaam = (s: CategorieSleutel) => CATEGORIEEN.find(c => c.sleutel === s)?.naam ?? 'Overig';
