@@ -101,6 +101,7 @@ it('een bijna-naam: het antwoord wordt onthouden en is weer te vergeten', async 
   const o = opzet();
   await typ(o, 'schoenen passen met Lyn');
   await o.user.click(knop('Nee'));
+  await o.user.click(knop('Toevoegen'));
   o.unmount();
   const p = opzet();
   await typ(p, 'jas passen met Lyn');
@@ -111,6 +112,32 @@ it('een bijna-naam: het antwoord wordt onthouden en is weer te vergeten', async 
   await p.user.click(knop('Terug'));
   await typ(p, 'jas passen met Lyn');
   expect(d().getByRole('group', { name: 'Bedoel je Lynn?' })).toBeInTheDocument();
+});
+
+it('een naam wordt pas onthouden na opslaan, en nooit van een privé-afspraak (review PR #170)', async () => {
+  const o = opzet();
+  await typ(o, 'schoenen passen met Lyn morgen om 15:00 privé');
+  await o.user.click(within(d().getByRole('group', { name: 'Bedoel je Lynn?' })).getByRole('button', { name: 'Lynn' }));
+  expect(d().queryByRole('group', { name: 'Bedoel je Lynn?' })).not.toBeInTheDocument();   // in dit venster geldt het meteen
+  await o.user.click(knop('Toevoegen'));
+  expect(o.toevoegen.mock.calls[0][0][0]).toMatchObject({ titel: 'Schoenen passen', wie: [LYNN], zichtbaarheid: 'prive' });
+  expect(leesGeheugen(EVA, false).naam).toEqual({});
+  o.unmount();
+  const p = opzet();
+  await typ(p, 'jas passen met Lyn');
+  await p.user.click(within(d().getByRole('group', { name: 'Bedoel je Lynn?' })).getByRole('button', { name: 'Lynn' }));
+  expect(leesGeheugen(EVA, false).naam).toEqual({});   // weggaan zonder opslaan laat niets achter
+  await p.user.click(knop('Toevoegen'));
+  expect(leesGeheugen(EVA, false).naam).toEqual({ lyn: LYNN });
+});
+
+it('Verjaardagen en meteen Formulier: ook dan elk jaar (review PR #170)', async () => {
+  const o = opzet();
+  await o.user.click(knop('Verjaardagen'));
+  await o.user.click(knop('Formulier'));
+  await o.user.type(d().getAllByRole('textbox')[0], 'Verjaardag Oma');
+  await o.user.click(d().getByRole('button', { name: /^(Toevoegen|Opslaan|Bewaren)$/ }));
+  expect(o.toevoegen.mock.calls[0][0][0]).toMatchObject({ soort: 'afspraak', titel: 'Verjaardag Oma', herhaling: { freq: 'jaarlijks' } });
 });
 
 it('een privé-afspraak wordt nooit onthouden', async () => {

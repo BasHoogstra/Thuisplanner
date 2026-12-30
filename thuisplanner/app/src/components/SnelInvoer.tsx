@@ -14,7 +14,7 @@ import { nieuwId } from '../lib/store';
 import { isBoodschap, isTaak } from '../lib/vandaag';
 import { kiesbareVakanties, periode, vakantiesVoorBoodschap } from '../lib/vakantie';
 import type { Afspraak, Datum, Frequentie, LidId, Taak } from '../lib/types';
-import { begrijp, type Onderdeel } from '../lib/zin';
+import { begrijp, sleutelVan, type Onderdeel } from '../lib/zin';
 import { markeer } from '../lib/markering';
 import { useZichtbaarScherm } from '../lib/scherm';
 import { bewaarSnelacties, leerNaam, leerSoort, leesGeheugen, leesSnelacties, SNELACTIES, wisGeheugen, type SnelactieId } from '../lib/plus';
@@ -73,7 +73,12 @@ export function SnelInvoer({ standaard: vanScherm, sluit, allesInvullen, eigenVe
   const [beeld, zetBeeld] = useState<Beeld>('begin');
   const actie = beeld === 'boodschappen' || beeld === 'agenda' || beeld === 'taken' || beeld === 'verjaardagen' ? ACTIE[beeld] : null;
   const [snelacties, zetSnelacties] = useState(() => leesSnelacties(ik, toestel));
-  const [geheugen, zetGeheugen] = useState(() => leesGeheugen(ik, toestel));
+  const [onthouden, zetOnthouden] = useState(() => leesGeheugen(ik, toestel));
+  // Een antwoord op "Bedoel je Lynn?" geldt meteen in dit venster, maar wordt pas onthouden als er iets is opgeslagen dat niet
+  // privé is: van een privé-afspraak, of van een zin die je weggooit, blijft niets achter.
+  const [namen, zetNamen] = useState<{ woord: string; lid: LidId | null }[]>([]);
+  const geheugen = useMemo(() => ({ ...onthouden, naam: { ...onthouden.naam, ...Object.fromEntries(namen.map(n => [sleutelVan(n.woord), n.lid])) } }), [onthouden, namen]);
+  const kiesNaam = (woord: string, lid: LidId | null) => zetNamen(x => [...x.filter(n => n.woord !== woord), { woord, lid }]);
   const [tekst, zetTekst] = useState('');
   // Opslaan lukte niet (offline, of de server weigerde): de zin blijft staan, met deze uitleg (vervolg op #140).
   const [mislukt, zetMislukt] = useState(false);
@@ -197,7 +202,8 @@ export function SnelInvoer({ standaard: vanScherm, sluit, allesInvullen, eigenVe
   const nogTeDoen = rest?.tekst === tekst ? rest.namen : v.boodschappen;
   function voorinvulling(): Voorinvulling {
     // Leeg veld: het formulier zoals het was (een afspraak, of wat de knop in de Agenda meegaf); je kiest daar zelf de soort.
-    if (leeg) return { soort: actie?.soort ?? vanScherm?.soort ?? 'afspraak', titel: '', datum: vanScherm?.datum ?? null, wie: [], prive: false };
+    if (leeg) return { soort: actie?.soort ?? vanScherm?.soort ?? 'afspraak', titel: '', datum: vanScherm?.datum ?? null, wie: [], prive: false,
+      ...(beeld === 'verjaardagen' ? { herhaling: { freq: 'jaarlijks' as const, tot: null } } : {}) };
     return { soort, titel: soort === 'boodschap' ? nogTeDoen.join(', ') : v.titel, datum, start, eind, wie, plek: v.plek, prive, herhaling: v.herhaling,
       // Alleen als er iets te bewaren is: een gewone boodschap of taak opent het formulier zoals altijd.
       ...(vakantieId ? { vakantieId } : {}), ...(soort === 'boodschap' && (vakantieId || later) ? { later } : {}) };
@@ -232,7 +238,11 @@ export function SnelInvoer({ standaard: vanScherm, sluit, allesInvullen, eigenVe
       if (niet.length) { zetMislukt(true); return; }
     }
     // Alleen een uitdrukkelijke keuze telt, en nooit de omschrijving van iets dat privé is.
-    if (keuze.soort && !prive) leerSoort(ik, v.sleutel, keuze.soort, toestel);
+    if (!prive) {
+      if (keuze.soort) leerSoort(ik, v.sleutel, keuze.soort, toestel);
+      const woorden = new Set(tekst.split(/\s+/).map(sleutelVan));   // alleen namen die er nog staan
+      for (const n of namen) if (woorden.has(sleutelVan(n.woord))) leerNaam(ik, n.woord, n.lid, toestel);
+    }
     sluit();
   }
 
@@ -267,8 +277,8 @@ export function SnelInvoer({ standaard: vanScherm, sluit, allesInvullen, eigenVe
     : v.suggesties.length ? {
       tekst: `Bedoel je ${v.suggesties[0].naam}?`,
       keuzes: [
-        { label: v.suggesties[0].naam, kies: () => zetGeheugen(leerNaam(ik, v.suggesties[0].woord, v.suggesties[0].lid, toestel)) },
-        { label: 'Nee', kies: () => zetGeheugen(leerNaam(ik, v.suggesties[0].woord, null, toestel)) },
+        { label: v.suggesties[0].naam, kies: () => kiesNaam(v.suggesties[0].woord, v.suggesties[0].lid) },
+        { label: 'Nee', kies: () => kiesNaam(v.suggesties[0].woord, null) },
       ],
     }
     : v.vakantieSuggestie && !afgewezen.has(`vak:${v.vakantieSuggestie.woord}`) ? {
@@ -440,7 +450,7 @@ export function SnelInvoer({ standaard: vanScherm, sluit, allesInvullen, eigenVe
         {beeld === 'kiezen' ? (
           <SnelactiesKiezen gekozen={snelacties} mogelijk={mogelijk}
             bewaar={lijst => { zetSnelacties(lijst); bewaarSnelacties(ik, lijst, toestel); terug(); }}
-            vergeet={Object.keys(geheugen.soort).length + Object.keys(geheugen.naam).length ? () => { wisGeheugen(ik, toestel); zetGeheugen(leesGeheugen(ik, toestel)); vel.current?.focus(); } : undefined} />
+            vergeet={Object.keys(geheugen.soort).length + Object.keys(geheugen.naam).length ? () => { wisGeheugen(ik, toestel); zetOnthouden(leesGeheugen(ik, toestel)); zetNamen([]); vel.current?.focus(); } : undefined} />
         ) : beeld === 'documenten' && sp ? <div className="plus-rest"><BijlageKeuze sp={sp} sluit={sluit} /></div> : (
           <>
             {actie && <p className="plus-uitleg">{actie.uitleg}</p>}

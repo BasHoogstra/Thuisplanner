@@ -53,10 +53,9 @@ export function leerSoort(lid: LidId, omschrijving: string, soort: Soort, toeste
   const g = leesGeheugen(lid, toestel);
   if (omschrijving) schrijf(GELEERD + lid, { ...g, soort: met(g.soort, omschrijving, soort) }, toestel);
 }
-export function leerNaam(lid: LidId, woord: string, wie: LidId | null, toestel: boolean): Geheugen {
-  const g = leesGeheugen(lid, toestel), nieuw = { ...g, naam: met(g.naam, sleutelVan(woord), wie) };
-  schrijf(GELEERD + lid, nieuw, toestel);
-  return nieuw;
+export function leerNaam(lid: LidId, woord: string, wie: LidId | null, toestel: boolean): void {
+  const g = leesGeheugen(lid, toestel);
+  schrijf(GELEERD + lid, { ...g, naam: met(g.naam, sleutelVan(woord), wie) }, toestel);
 }
 export const wisGeheugen = (lid: LidId, toestel: boolean): void => schrijf(GELEERD + lid, null, toestel);
 
