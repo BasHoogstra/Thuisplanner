@@ -88,6 +88,16 @@ export const IcPalet = (p: SVGProps<SVGSVGElement>) => (
 export const IcTandwiel = (p: SVGProps<SVGSVGElement>) => (
   <svg {...basis(p)}><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2.1" /><circle cx="9" cy="17" r="2.1" /></svg>
 );
+/** Later nodig. */
+export const IcKlok = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...basis(p)}><circle cx="12" cy="12" r="8" /><path d="M12 7.5V12l3 2" /></svg>
+);
+export const IcPotlood = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...basis(p)}><path d="m5 19 .8-3.600L15.500 5.700a1.800 1.800 0 0 1 2.600 0l.2.2a1.800 1.800 0 0 1 0 2.600L8.600 18.200 5 19Z" /></svg>
+);
+export const IcPrullenbak = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...basis(p)}><path d="M5 7.500h14M9.500 7.500V5.500h5v2M7 7.500l.8 11a1.500 1.500 0 0 0 1.500 1.500h5.400a1.500 1.500 0 0 0 1.500-1.500l.8-11" /></svg>
+);
 /** Een bijzondere dag (verjaardag, trouwdag, feestdag). */
 export const IcSter = (p: SVGProps<SVGSVGElement>) => (
   <svg {...basis(p)} fill="currentColor"><path d="m12 3.800 2.500 5.200 5.700.8-4.100 4 1 5.700-5.100-2.700-5.100 2.700 1-5.700-4.100-4 5.700-.8Z" /></svg>

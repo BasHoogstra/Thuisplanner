@@ -309,7 +309,7 @@ test('Later nodig: ingeklapt, één tik naar Nu te kopen, gelijk bij de vakantie
     const nu = page.locator('section', { has: page.getByRole('heading', { name: /^Nu te kopen \d+$/ }) });
     const aantal = await nu.getByRole('checkbox').count();
     const knop = page.getByRole('button', { name: /^Later nodig 4/ });
-    await expect(knop).toHaveAttribute('aria-expanded', 'false');
+    await expect(knop).toHaveAttribute('aria-pressed', 'false');
     await expect(page.getByRole('list', { name: 'Later nodig' })).toHaveCount(0);
     await knop.click();
     const later = page.getByRole('list', { name: 'Later nodig' });
@@ -318,6 +318,7 @@ test('Later nodig: ingeklapt, één tik naar Nu te kopen, gelijk bij de vakantie
     expect((await nuKopen.boundingBox())!.height, 'Nu kopen lager dan 44 px').toBeGreaterThanOrEqual(44);
     await geenHorizontaleScroll(page, `later nodig ${breed ?? ''}`);
     await nuKopen.click();
+    await page.getByRole('button', { name: /^Nu te kopen/ }).click();
     await expect(nu.getByRole('checkbox')).toHaveCount(aantal + 1);
     await expect(nu.getByRole('checkbox', { name: 'Zonnebrand factor 50' })).toBeVisible();
     // Afvinken op de gewone lijst geldt ook bij de vakantie (één boodschap).
