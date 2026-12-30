@@ -76,3 +76,26 @@ export const IcBijlage = (p: SVGProps<SVGSVGElement>) => (
 export const IcMensen = (p: SVGProps<SVGSVGElement>) => (
   <svg {...basis(p)}><circle cx="9" cy="8.5" r="3.2" /><path d="M3 19a6 6 0 0 1 12 0M15.5 5.6a3.2 3.2 0 0 1 0 5.8M17.5 14.2A6 6 0 0 1 21 19" /></svg>
 );
+export const IcHuis = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...basis(p)}><path d="M3.5 11 12 4l8.5 7" /><path d="M5.5 9.5V18a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V9.5" /><path d="M10 20v-5h4v5" /></svg>
+);
+export const IcAccount = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...basis(p)}><circle cx="12" cy="8.5" r="3.7" /><path d="M4.8 20c.8-3.6 3.6-5.4 7.2-5.4s6.4 1.8 7.2 5.4" /></svg>
+);
+export const IcPalet = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...basis(p)}><path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.4 0 2-.9 2-1.8 0-1.3-1-1.5-1-2.6 0-.9.7-1.6 1.7-1.600h2.300a3.5 3.5 0 0 0 3.5-3.600C20.5 6.7 16.7 3.5 12 3.500Z" /><path d="M7.7 12.500h.01M9 8.300h.01M13.5 7.300h.01" strokeWidth={2.6} /></svg>
+);
+export const IcTandwiel = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...basis(p)}><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2.1" /><circle cx="9" cy="17" r="2.1" /></svg>
+);
+/** Het logo (ontwerp/logo.svg), in de kleur van de gekozen stijl. */
+export const Logo = () => (
+  <svg className="logo" width="30" height="30" viewBox="0 0 64 64" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect width="64" height="64" rx="18" fill="var(--merk-vlak)" />
+    <g stroke="var(--merk-inkt)">
+      <path d="M16.5 31.5 32 19l15.5 12.5" strokeWidth="4.5" />
+      <path d="M21 29.500V43a3.5 3.5 0 0 0 3.5 3.500h15A3.5 3.5 0 0 0 43 43V29.5" strokeWidth="4.5" />
+      <path d="m26.5 37.5 4 4 7.5-8.5" strokeWidth="4" />
+    </g>
+  </svg>
+);

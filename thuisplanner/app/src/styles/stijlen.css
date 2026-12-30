@@ -1,10 +1,17 @@
 /* Stijlen (UX-upgrade 2027, fase 2): letters, vormen en vlakken. Net als uiterlijk.css alleen variabelen op :root, nooit
    regels voor een component: elk scherm en elke indeling werkt daardoor in elke stijl (tests/uiterlijk.test.ts bewaakt
-   dat). De gewone kleuren komen uit het palet; hier staan alleen de nadruk (hero) en vier zachte vlakken (tegel a t/m d).
+   dat). De gewone kleuren komen uit het palet; hier staan alleen de nadruk (hero) en vier zachte vlakken (tegel a t/m d),
+   en wat een stijl anders heeft dan de basis: onderbalk (nav), plusknop, logo (merk), gloed en diepte van een kaart.
    Zonder data-stijl gelden de waarden uit app.css en indelingen.css. */
 
 /* Samen */
 :root[data-stijl="samen"] {
+  --nav-radius: 22px 22px 0 0;
+  --nav-actief-radius: 12px;
+  --nav-schaduw: 0 -8px 28px color-mix(in srgb, var(--accent) 9%, transparent);
+  --merk-font: var(--font-kop);
+  --merk-dikte: 600;
+  --kaart-schaduw: 0 8px 24px color-mix(in srgb, var(--accent) 7%, transparent);
   --font-kop: Georgia, "Times New Roman", serif;
   --radius: 14px 14px 4px 14px;
   --radius-klein: 10px;
@@ -63,6 +70,21 @@
 
 /* Helder */
 :root[data-stijl="helder"] {
+  --nav-vlak: var(--bg);
+  --nav-rand: 2px 0 0;
+  --nav-lijn: var(--inkt);
+  --nav-schaduw: none;
+  --nav-actief: transparent;
+  --nav-actief-radius: 0px;
+  --nav-streep: var(--accent);
+  --plus-vlak: var(--inkt);
+  --plus-inkt: var(--bg);
+  --plus-maat: 44px;
+  --plus-schaduw: none;
+  --merk-vlak: var(--inkt);
+  --merk-inkt: var(--bg);
+  --gloed: transparent;
+  --kaart-schaduw: none;
   --font-kop: var(--font);
   --radius: 2px;
   --radius-klein: 2px;
@@ -95,6 +117,14 @@
 
 /* Flow */
 :root[data-stijl="flow"] {
+  --nav-marge: 10px;
+  --nav-onder: max(10px, calc(env(safe-area-inset-bottom) - 6px));
+  --nav-binnen: 0px;
+  --nav-radius: 30px;
+  --nav-rand: 1px;
+  --nav-schaduw: 0 10px 30px color-mix(in srgb, #0a1c18 18%, transparent);
+  --gloed: color-mix(in srgb, var(--accent) 22%, transparent);
+  --kaart-schaduw: 0 6px 20px color-mix(in srgb, var(--accent) 8%, transparent);
   --font-kop: var(--font);
   --radius: 18px;
   --radius-klein: 12px;
@@ -153,6 +183,20 @@
 
 /* Focus */
 :root[data-stijl="focus"] {
+  --nav-vlak: var(--bg);
+  --nav-rand: 0;
+  --nav-schaduw: none;
+  --nav-actief: var(--inkt);
+  --nav-actief-inkt: var(--inkt);
+  --nav-actief-icoon: var(--bg);
+  --plus-vlak: var(--inkt);
+  --plus-inkt: var(--bg);
+  --plus-maat: 52px;
+  --plus-schaduw: none;
+  --merk-vlak: var(--inkt);
+  --merk-inkt: var(--bg);
+  --gloed: transparent;
+  --kaart-schaduw: none;
   --font-kop: var(--font);
   --radius: 20px;
   --radius-klein: 14px;
@@ -211,6 +255,13 @@
 
 /* Blokken */
 :root[data-stijl="blokken"] {
+  --nav-actief: var(--tegel-a);
+  --nav-actief-inkt: var(--tegel-a-inkt);
+  --nav-actief-radius: 8px;
+  --nav-schaduw: none;
+  --plus-schaduw: 0 3px 0 color-mix(in srgb, var(--accent) 45%, var(--bg));
+  --gloed: transparent;
+  --kaart-schaduw: 0 3px 0 color-mix(in srgb, var(--lijn) 80%, transparent);
   --font-kop: var(--font);
   --radius: 10px;
   --radius-klein: 8px;

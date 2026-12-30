@@ -82,7 +82,7 @@ describe('stijlen', () => {
     const selectors = [...stijlCss.matchAll(/([^{}]+)\{/g)].map(m => m[1].trim()).filter(s => !s.startsWith('@media'));
     for (const s of selectors) expect(s).toMatch(/^:root\[data-stijl="[a-z]+"\](:not\(\[data-theme="light"\]\)|\[data-theme="dark"\])?$/);
     expect([...stijlCss.matchAll(/^\s+([a-z-]+):/gm)].map(m => m[1]).filter(n => !n.startsWith('--'))).toEqual([]);
-    const vorm = /^--(lijst-|plus-|vink-)/;   // alleen waar een stijl afwijkt
+    const vorm = /^--(lijst-|plus-|vink-|nav-|merk-|kaart-|gloed)/;   // alleen waar een stijl afwijkt
     const sets = stijlen.map(s => Object.keys(blok(stijlCss, `:root[data-stijl="${s.id}"]`)).filter(k => !vorm.test(k)).sort());
     for (const s of sets) expect(s).toEqual(sets[0]);
   });

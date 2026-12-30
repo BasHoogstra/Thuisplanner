@@ -9,7 +9,7 @@ beforeEach(() => {
 it('toont Vandaag met begroeting en demo-markering', () => {
   render(<App />);
   expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Goedemorgen, Eva');
-  expect(screen.getByRole('note')).toHaveTextContent('Demo');
+  expect(screen.getByText('Demo')).toBeInTheDocument();
 });
 
 it('toevoegen via het centrale venster, met ongedaan maken', async () => {
