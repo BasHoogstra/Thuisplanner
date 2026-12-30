@@ -578,3 +578,50 @@
 .tv-stap:disabled { opacity: .6; }
 @media (hover: hover) { button.tv-kop:hover b { text-decoration: underline; text-underline-offset: 3px; } .tv-stap:hover > span:first-child { background: var(--vlak-2); } }
 @media (min-width: 960px) { .wie-strook { flex-wrap: wrap; } }
+
+/* Mijn taken (variant D): de kaarten van Mijn Vandaag met de rijen van Taken. */
+.mijn-kaart-kop h3 .mt-tel { margin-left: 2px; font-weight: 600; color: var(--inkt-2); font-variant-numeric: tabular-nums; }
+.mijn-kaart-kop .tv-icoon { width: 30px; height: 30px; margin-right: 6px; border-radius: 10px; }
+.mijn-kaart.laat h3 { color: var(--fout); }
+.mt-snel { grid-column: 1 / -1; min-width: 0; }
+.mt-snel .taak-snel { margin: 0; }
+.mijn-taken .dag-eerst + .dag-lijst { border-top: 0; }
+.mijn-taken .mijn-kaart.half { padding-bottom: 6px; }
+.mijn-kaart.half .dag-lijst { margin: 0 -12px 0 -10px; border: 0; }
+.mijn-kaart.half .dag-lijst:last-child { margin-bottom: 0; }
+.mijn-kaart.half .dag-rij { min-height: 44px; border: 0; }
+.mijn-kaart.half .dag-rij .dag-open { min-height: 44px; padding: 5px 8px 5px 0; }
+.mijn-kaart.half .dag-rij .vink-knop { min-height: 44px; padding: 0; }
+.mijn-kaart.half .dag-rij b { font-size: 13.5px; font-weight: 600; line-height: 1.25; hyphens: auto; }
+.mt-leeg { margin: 0 0 6px; font-size: 13.5px; color: var(--inkt-2); }
+.mt-alles { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px; margin-top: 14px; padding: 8px 12px; border: 1px solid var(--lijn); border-radius: 15px; background: none; color: var(--inkt); font: inherit; text-align: left; }
+.mt-alles span { flex: 1; min-width: 0; font-size: 13px; line-height: 1.35; color: var(--inkt-2); }
+.mt-alles b { display: block; font-size: 14px; font-weight: 650; color: var(--accent); }
+.mt-alles svg { flex: 0 0 auto; }
+.mt-terug { display: flex; align-items: center; gap: 6px; min-height: 44px; margin-top: 6px; padding: 0 8px 0 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: 14.5px; font-weight: 650; }
+/* Compact: één regel per taak, zonder schaduw. */
+.mijn-taken.compact .mijn-raster { gap: 6px; }
+.mijn-taken.compact .mijn-kaart { padding: 0 12px 6px; border-radius: 13px; box-shadow: none; }
+.mijn-taken.compact .mijn-kaart.dicht { padding-bottom: 0; }
+.mijn-taken.compact .dag-lijst:last-child { margin-bottom: -6px; }
+.mijn-taken.compact .mijn-kaart.half .dag-lijst:last-child { margin-bottom: 0; }
+.mijn-taken.compact :is(.dag-rij, .dag-open, .dag-rij .vink-knop) { min-height: 44px; }
+.mijn-taken.compact .dag-open { padding-block: 4px; }
+.mijn-taken.compact .dag-tekst { flex-direction: row; align-items: center; gap: 8px; }
+.mijn-taken.compact .dag-tekst b { flex: 1; min-width: 0; font-size: 14px; }
+.mijn-taken.compact .dag-tekst small { flex: 0 1 auto; margin: 0; }
+.mijn-taken.compact .dag-eerst { padding: 10px 12px; border-radius: 12px; box-shadow: none; }
+.mijn-taken.compact .dag-eerst-titel { font-size: 18px; }
+/* Het venster. */
+.mt-vorm { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0 2px 10px; }
+.mt-vorm > b { flex: 1; font-size: 14.5px; font-weight: 650; }
+.mt-vorm .segment.twee { flex: 0 1 214px; margin: 0; }
+.mt-vorm .segment-knop { min-height: 44px; font-size: 14px; }
+.mt-opties { display: flex; flex-wrap: wrap; gap: 8px; margin-left: 44px; }
+.mt-opties .segment.twee { flex: 1 1 120px; margin: 0; padding: 0 2px; border-radius: 12px; }
+.mt-opties .segment-knop { min-height: 44px; border: 2px solid transparent; border-radius: 12px; background-clip: padding-box; font-size: 13.5px; box-shadow: none; }
+.mt-dicht { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 11px; border: 1px solid var(--lijn-sterk); border-radius: 12px; background: var(--vlak); color: var(--inkt); font: inherit; font-size: 13.5px; font-weight: 600; }
+.mt-dicht[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-zacht); }
+.mijn-keuze.uit:not(:has(select)):not(.vast) { padding-bottom: 2px; background: none; }
+.mijn-keuze.uit:not(:has(select)) label { color: var(--inkt-2); }
+.mijn-keuze label .mt-bij { margin-left: auto; font-size: 12.5px; font-weight: 500; color: var(--inkt-2); }

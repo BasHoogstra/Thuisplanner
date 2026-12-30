@@ -28,6 +28,12 @@ export function takenOverzicht(staat: Bron, filter: GezinsFilter, vandaag: Datum
   };
 }
 
+/**
+ * Wat vandaag is afgerond en bij vandaag hoort. Een taak van een latere dag die al af is telt niet mee, en een taak zonder datum
+ * ook niet.
+ */
+export const klaarVoorVandaag = (o: TakenOverzicht, vandaag: Datum): Taak[] => o.klaarVandaag.filter(t => t.datum && t.datum <= vandaag);
+
 export type Onderwerp = 'vakanties' | 'plannen' | 'spullen' | 'overig';
 export const ONDERWERPEN: { id: Onderwerp; naam: string }[] = [
   { id: 'overig', naam: 'Gewone taken' }, { id: 'vakanties', naam: 'Vakanties' }, { id: 'plannen', naam: 'Plannen' }, { id: 'spullen', naam: 'Spullen' },

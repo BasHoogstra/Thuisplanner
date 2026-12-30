@@ -6,6 +6,7 @@
 // ontwerp/tokens.css, styles/uiterlijk.css en styles/stijlen.css. Componenten weten niet welk palet of welke stijl geldt.
 // Alleen de indeling kiest een andere opbouw (screens/overzicht). Zonder keuze is alles zoals altijd.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { isTakenStandaard, leesMijnTaken, TAKEN_STANDAARD, type MijnTaken } from './mijn-taken';
 import { isMijnStandaard, leesMijn, MIJN_STANDAARD, type MijnKaart } from './mijn-vandaag';
 
 export type Modus = 'toestel' | 'licht' | 'donker';
@@ -18,9 +19,10 @@ export type IndelingSoort = 'tijdlijn' | 'gezinsfocus' | 'compact' | 'mijn' | 'l
 /** 'stijl': de indeling die bij de gekozen stijl hoort. Een eigen keuze blijft staan als je van stijl wisselt. */
 export type Indeling = 'stijl' | IndelingSoort;
 /** De weergave van Taken (Taken Designlab, 30 december 2026). 'lijst': zoals altijd. */
-export type TakenVorm = 'lijst' | 'focus' | 'onderwerp' | 'voortgang';
+export type TakenVorm = 'lijst' | 'focus' | 'onderwerp' | 'voortgang' | 'mijn';
 export interface Uiterlijk { modus: Modus; palet: Palet; stijl: Stijl; indeling: Indeling;
-  /** De kaarten van de indeling Mijn Vandaag. */ mijn: readonly MijnKaart[]; taken: TakenVorm }
+  /** De kaarten van de indeling Mijn Vandaag. */ mijn: readonly MijnKaart[]; taken: TakenVorm;
+  /** De onderdelen van de weergave Mijn taken. */ mijnTaken: MijnTaken }
 
 export const MODI: { id: Modus; naam: string; sub?: string }[] = [
   { id: 'toestel', naam: 'Volgt je toestel', sub: 'Donker als je telefoon of computer donker staat' },
@@ -72,6 +74,7 @@ export const TAKENVORMEN: { id: TakenVorm; naam: string; sub: string }[] = [
   { id: 'focus', naam: 'Focus', sub: 'Wat vandaag aandacht vraagt' },
   { id: 'onderwerp', naam: 'Per onderwerp', sub: 'Bij elkaar wat bij elkaar hoort' },
   { id: 'voortgang', naam: 'Voortgang', sub: 'Van te doen naar klaar' },
+  { id: 'mijn', naam: 'Mijn taken', sub: 'Kies zelf je onderdelen' },
 ];
 
 const stijlVan = (id: Stijl) => STIJLEN.find(s => s.id === id)!;
@@ -79,10 +82,10 @@ const stijlVan = (id: Stijl) => STIJLEN.find(s => s.id === id)!;
 export const geldendPalet = (u: Uiterlijk): PaletKleur => (u.palet === 'stijl' ? stijlVan(u.stijl).palet : u.palet);
 export const geldendeIndeling = (u: Uiterlijk): IndelingSoort => (u.indeling === 'stijl' ? stijlVan(u.stijl).indeling : u.indeling);
 
-export const UITERLIJK_STANDAARD: Uiterlijk = Object.freeze({ modus: 'toestel', palet: 'stijl', stijl: 'standaard', indeling: 'stijl', mijn: MIJN_STANDAARD, taken: 'lijst' });
+export const UITERLIJK_STANDAARD: Uiterlijk = Object.freeze({ modus: 'toestel', palet: 'stijl', stijl: 'standaard', indeling: 'stijl', mijn: MIJN_STANDAARD, taken: 'lijst', mijnTaken: TAKEN_STANDAARD });
 
 export const isStandaardUiterlijk = (u: Uiterlijk): boolean =>
-  isMijnStandaard(u.mijn) && (['modus', 'palet', 'stijl', 'indeling', 'taken'] as const).every(k => u[k] === UITERLIJK_STANDAARD[k]);
+  isMijnStandaard(u.mijn) && isTakenStandaard(u.mijnTaken) && (['modus', 'palet', 'stijl', 'indeling', 'taken'] as const).every(k => u[k] === UITERLIJK_STANDAARD[k]);
 
 /**
  * Wat er bewaard is → een geldige keuze. Onbekend of ongeldig = de standaard. Een keuze van vóór de stijlen (zonder `stijl`)
@@ -97,6 +100,7 @@ export function leesUiterlijk(ruw: unknown): Uiterlijk {
     indeling: INDELINGEN.find(i => i.id === o.indeling)?.id ?? UITERLIJK_STANDAARD.indeling,
     mijn: leesMijn(o.mijn),
     taken: TAKENVORMEN.find(v => v.id === o.taken)?.id ?? UITERLIJK_STANDAARD.taken,
+    mijnTaken: leesMijnTaken(o.mijnTaken),
   };
 }
 
