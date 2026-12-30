@@ -138,7 +138,7 @@ a { color: var(--accent); }
 @keyframes opstart-verschijn { to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .opstart-tekst { animation-duration: 1ms; } }
 .demo-noot { margin: 28px 2px 0; color: var(--inkt-3); font-size: 13px; }
-.nog { color: var(--inkt-3); }
+.nog { color: var(--inkt-3); white-space: pre-wrap; } .boodschappen-kort .nog { display: inline-block; }
 
 /* ---------- Straks: de enige nadruk op Vandaag ---------- */
 .straks {
@@ -973,12 +973,6 @@ body.geen-scroll .melding-plek { opacity: 0; clip-path: inset(50%); }
 /* Vandaag: één rustige kaart rond en tijdens een vakantie (zijkolom). */
 .vakantie-kaart { margin-top: 28px; }
 @media (min-width: 960px) { .kolom-zij > .vakantie-kaart:first-child { margin-top: 16px; } }
-.vakantie-kaart-knop { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 14px 16px; border: 1px solid var(--lijn);
-  border-radius: var(--radius); background: var(--vlak); color: inherit; font: inherit; text-align: left; }
-.vakantie-kaart-titel { display: inline-flex; align-items: center; gap: 8px; font-weight: 650; }
-.vakantie-kaart-titel svg { color: var(--accent); flex: 0 0 auto; }
-.vakantie-kaart-sub { color: var(--inkt-2); font-size: 14px; padding-left: 26px; }
-@media (hover: hover) { .vakantie-kaart-knop:hover { border-color: var(--lijn-sterk); } }
 
 /* Agenda en rijen: de vakantie als dunne regel en klein label. */
 .week-vakantie { display: flex; align-items: center; gap: 6px; width: 100%; margin: 2px 0 4px; padding: 3px 8px; border: 0;
@@ -1129,12 +1123,14 @@ body.geen-scroll .melding-plek { opacity: 0; clip-path: inset(50%); }
 .meedenker .meedenker-vraag { margin: 0 0 2px; font-size: 16px; }
 .meedenker .meedenker-knoppen { margin-top: 0; }
 .verder .sectie-kop { margin-top: 24px; }
-.verder .boodschappen-kort { padding: 2px 2px 0; background: none; border: 0; border-radius: 0; color: var(--inkt-2); }
+.verder .boodschappen-kort { color: var(--inkt-2); box-shadow: var(--kaart-schaduw); }
 .verder .vooruit { padding: 0 2px; background: none; border: 0; border-radius: 0; }
 .verder .vooruit li { padding: 6px 0; font-size: 15px; }
 .verder .vooruit-dag { flex-basis: 4.6em; font-weight: 600; color: var(--inkt); }
 .verder .vooruit-wat { display: block; color: var(--inkt-2); }
+.verder .aankomend { margin-top: 24px; }
 .verder .vakantie-kaart { margin-top: 24px; }
+.verder .aankomend + .vakantie-kaart { margin-top: 12px; }
 
 /* Agenda: de periode met pijlen en de weergaveknop in één rij (laptop: de vier weergaven op een eigen regel). */
 .agenda-kop { padding-top: 12px; }

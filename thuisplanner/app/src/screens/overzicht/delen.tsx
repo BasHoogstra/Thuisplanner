@@ -1,10 +1,11 @@
 // Onderdelen die meer indelingen van het Overzicht gebruiken.
 import { useState, type ReactNode } from 'react';
-import { IcKoffer, IcPijl } from '../../components/Iconen';
+import { IcAgenda, IcBoodschappen, IcKoffer, IcPijl, IcSter, IcVink } from '../../components/Iconen';
 import { UitnodigingMelding } from '../../components/Onboarding';
 import { AfspraakRij, TaakRij, Wie, tijdTekst } from '../../components/Rijen';
 import { useApp } from '../../lib/context';
-import { plusDagen } from '../../lib/datum';
+import { langeDatumHoofdletter, plusDagen, verschilInDagen } from '../../lib/datum';
+import { overTijd } from '../../lib/overzicht';
 import { plekVoor, titelVoor } from '../../lib/rechten';
 import { nieuwId } from '../../lib/store';
 import type { Afspraak, Datum, Taak } from '../../lib/types';
@@ -38,9 +39,51 @@ export function Uitnodigingen() {
   );
 }
 
-/** De bijzondere dag van vandaag ("Oma jarig"), bovenaan in de vijf nieuwe indelingen. */
+/** Een teller op een kaart: hoeveel dagen nog, of de hoeveelste dag het is. */
+const Teller = ({ n, woord }: { n: number; woord: string }) => (
+  <span className="aftel" aria-hidden="true"><strong>{n}</strong><small>{woord}</small></span>
+);
+
+/** De eerstvolgende verjaardag of andere bijzondere dag, met aftellen. Eén kaart, alleen als het binnen twee weken is. */
+export function Aankomend({ o: { aankomend: k, toon, app } }: IndelingProps) {
+  if (!toon.afspraken || !k) return null;
+  const wanneer = k.dagen === 1 ? 'morgen' : `over ${k.dagen} dagen`;
+  return (
+    <section className="aankomend" aria-label="Om naar uit te kijken">
+      <button type="button" className="aankomend-knop" onClick={() => app.openItem(k.afspraak.id)} aria-label={`${k.afspraak.titel}, ${wanneer}. Openen`}>
+        <Teller n={k.dagen} woord={k.dagen === 1 ? 'dag' : 'dagen'} />
+        <span className="aankomend-inhoud">
+          <span className="aankomend-label"><IcSter width={13} height={13} /> Om naar uit te kijken</span>
+          <span className="aankomend-titel">{k.afspraak.titel}</span>
+          <span className="aankomend-sub">{langeDatumHoofdletter(k.datum)}</span>
+        </span>
+        <IcPijl className="aankomend-pijl" />
+      </button>
+    </section>
+  );
+}
+
+/** Nog niets gepland, nergens: een vriendelijk begin in plaats van een leeg scherm. */
+export function Begin({ o }: IndelingProps) {
+  if (!o.niets) return null;
+  const knop = (naam: string, soort: 'afspraak' | 'taak' | 'boodschap', icoon: ReactNode) => (
+    <button type="button" className="begin-knop" onClick={() => o.app.openToevoegen(soort)}>{icoon}{naam}</button>
+  );
+  return (
+    <section className="begin" aria-labelledby="h-begin">
+      <h2 id="h-begin">Alle ruimte voor jullie plannen</h2>
+      <p>Zet er iets in, dan vult dit scherm zich vanzelf.</p>
+      <div className="begin-knoppen">
+        {knop('Afspraak', 'afspraak', <IcAgenda />)}{knop('Taak', 'taak', <IcVink />)}{knop('Boodschap', 'boodschap', <IcBoodschappen />)}
+      </div>
+    </section>
+  );
+}
+
+/** De bijzondere dag van vandaag ("Oma jarig"), bovenaan in de vijf nieuwe indelingen; anders de eerstvolgende. */
 export function BijzondereDag({ o }: IndelingProps) {
-  if (!o.toon.afspraken || !o.bijzonder.length) return null;
+  if (!o.toon.afspraken) return null;
+  if (!o.bijzonder.length) return <Aankomend o={o} />;
   return (
     <section className="bijzonder" aria-label="Bijzondere dag">
       <span className="bijzonder-label">Bijzondere dag</span>
@@ -74,15 +117,19 @@ export const heleDagZonderBijzonder = (o: Overzicht): Afspraak[] =>
 export const wanneerWoord = (o: Overzicht, k: KomendeAfspraak): string =>
   k.datum !== o.vandaag ? dagKort(k.datum, o.vandaag) : loopt(k.afspraak, o.nu) ? 'Nu' : 'Straks';
 
+/** "over 1 u 40", alleen voor een afspraak van vandaag die nog moet beginnen. */
+export const overStart = (o: Overzicht, k: KomendeAfspraak): string =>
+  k.datum === o.vandaag && k.afspraak.start ? overTijd(o.nu, k.afspraak.start) : '';
+
 /** De eerstvolgende afspraak als grote knop; de indeling bepaalt met CSS hoe die eruitziet. */
 export function Eerstvolgende({ o, k, soort, kop }: IndelingProps & { k: KomendeAfspraak; soort: string; kop?: string }) {
-  const a = k.afspraak, titel = titelVoor(a, o.ik), plek = plekVoor(a, o.ik), wanneer = wanneerWoord(o, k);
+  const a = k.afspraak, titel = titelVoor(a, o.ik), plek = plekVoor(a, o.ik), wanneer = wanneerWoord(o, k), over = overStart(o, k);
   return (
     <button type="button" className={`eerst ${soort}`} onClick={() => o.app.openItem(a.id)}
       aria-label={`${kop ? `${kop}: ` : ''}${wanneer}, ${titel}, ${tijdTekst(a)}. Openen`}>
       <span className="eerst-tijd">{a.start}</span>
       <span className="eerst-inhoud">
-        <span className="eerst-wanneer">{kop ? `${kop} · ${wanneer.toLowerCase()}` : wanneer}</span>
+        <span className="eerst-wanneer">{kop ? `${kop} · ${wanneer.toLowerCase()}` : wanneer}{over && <span className="eerst-over">{over}</span>}</span>
         <span className="eerst-titel">{titel}</span>
         <span className="eerst-sub"><Wie ids={a.wie} />{plek && <span>{plek}</span>}</span>
       </span>
@@ -211,15 +258,21 @@ export function VakantieKaart({ id }: { id: string }) {
   const open = staat.items.filter(isTaak).filter(t => t.vakantieId === v.id && !t.klaar).length;
   const pak = staat.pakitems.filter(p => p.vakantieId === v.id);
   const ingepakt = pak.filter(p => p.ingepakt).length;
-  const wanneer = wanneerKort(v, vandaag);
+  const wanneer = wanneerKort(v, vandaag), tot = v.vertrek ? verschilInDagen(vandaag, v.vertrek) : 0;
   const delen = [open ? `${open} ${open === 1 ? 'voorbereiding' : 'voorbereidingen'} open` : '', pak.length ? `ingepakt ${ingepakt}/${pak.length}` : ''];
   const sub = delen.filter(Boolean).join(' · ');
   return (
     <section className="vakantie-kaart" aria-label="Vakantie">
-      <button type="button" className="vakantie-kaart-knop" onClick={() => { kaartOnderdeel(v, vandaag); openVakantie(v.id); }}
+      <button type="button" className="aankomend-knop" onClick={() => { kaartOnderdeel(v, vandaag); openVakantie(v.id); }}
         aria-label={`${v.naam}, ${wanneer}${sub ? `, ${sub}` : ''}. Openen`}>
-        <span className="vakantie-kaart-titel"><IcKoffer width={18} height={18} /> {v.naam} · {wanneer}</span>
-        {sub && <span className="vakantie-kaart-sub">{sub}</span>}
+        {v.vertrek && (tot > 0 ? <Teller n={tot} woord={tot === 1 ? 'dag' : 'dagen'} /> : <Teller n={1 - tot} woord={tot === 0 ? 'vertrek' : 'dag'} />)}
+        <span className="aankomend-inhoud">
+          <span className="aankomend-label"><IcKoffer width={14} height={14} /> {wanneer ? wanneer.charAt(0).toUpperCase() + wanneer.slice(1) : 'Vakantie'}</span>
+          <span className="aankomend-titel">{v.naam}</span>
+          {sub && <span className="aankomend-sub">{delen.filter(Boolean).map((d, i, alle) => <span key={d} className="heel">{d}{i < alle.length - 1 && ' · '}</span>)}</span>}
+          {pak.length > 0 && <span className="vakantie-balk" aria-hidden="true"><span style={{ width: `${(100 * ingepakt) / pak.length}%` }} /></span>}
+        </span>
+        <IcPijl className="aankomend-pijl" />
       </button>
     </section>
   );

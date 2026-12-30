@@ -3,7 +3,7 @@ import { WeergaveKnop } from '../components/Weergave';
 import { langeDatum } from '../lib/datum';
 import { geldendeIndeling, type IndelingSoort } from '../lib/uiterlijk';
 import { Dagritme } from './overzicht/Dagritme';
-import type { IndelingProps } from './overzicht/delen';
+import { Begin, type IndelingProps } from './overzicht/delen';
 import { useOverzicht } from './overzicht/gegevens';
 import { Gezinshub } from './overzicht/Gezinshub';
 import { Lijst } from './overzicht/Lijst';
@@ -32,6 +32,7 @@ export function Vandaag() {
         {uiterlijk && <WeergaveKnop />}
       </div>
       <Indeling o={o} />
+      <Begin o={o} />
     </div>
   );
 }
