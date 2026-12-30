@@ -3,11 +3,7 @@ import { HuishoudenBeheer } from '../components/HuishoudenBeheer';
 import type { Scenario } from '../data/demo';
 import { BetaMarkering, HerstelKnoppen } from '../components/Lokaal';
 import { Account } from '../components/Account';
-import { VakantiesRij } from './Vakanties';
-import { SpullenRij } from './Spullen';
-import { PlannenRij } from './Plannen';
-import { NotitiesRij } from './Notities';
-import { notitiesAan } from '../lib/notitie';
+import { MeerTegels } from './MeerTegels';
 import { InstellingenRij } from './Instellingen';
 import type { Item, SyncVelden } from '../lib/types';
 import { feedbackAdres, feedbackLink } from '../lib/feedback';
@@ -36,10 +32,7 @@ export function Meer() {
         <p className="kop-samenvatting">{huishouden.naam}</p>
       </header>
 
-      <VakantiesRij />
-      <PlannenRij />
-      <NotitiesRij />
-      <SpullenRij />
+      <MeerTegels />
       <FeedbackRij />
 
       <InstellingenRij />
@@ -131,12 +124,7 @@ function MeerLokaal() {
         <p className="kop-samenvatting">{huishouden.naam}</p>
       </header>
 
-      <VakantiesRij />
-      {/* Plannen (besluit 18) alleen met VITE_PLANNEN=aan; anders precies de Meer van daarvoor. */}
-      {lokaal.plannen && <PlannenRij />}
-      {/* Notities (besluit 22) alleen met VITE_NOTITIES=aan. */}
-      {notitiesAan({ lokaal }) && <NotitiesRij />}
-      <SpullenRij />
+      <MeerTegels />
 
       {/* Besluit 20: alleen met VITE_VOORKEUREN=aan; anders precies de Meer van daarvoor. */}
       <InstellingenRij />

@@ -194,9 +194,11 @@ export function WeekTaakRij({ t }: { t: Taak }) {
 /**
  * Afvinken en openen zijn twee aparte knoppen, zodat je niet per ongeluk afvinkt als je wilt aanpassen. Het
  * rondje in de kleur van het lid (Agenda, A6); metLidKleur zet dat aan. zonderVakantie: geen vakantielabel (op de
- * vakantiepagina zelf). zonderPlan: geen planlabel (op de planpagina zelf).
+ * vakantiepagina zelf). zonderPlan: geen planlabel (op de planpagina zelf). meer: een snelmenu op de plek van de pijl.
  */
-export function TaakRij({ t, extra, teLaat, zonderVakantie, zonderPlan, metLidKleur }: { t: Taak; extra?: string; teLaat?: boolean; zonderVakantie?: boolean; zonderPlan?: boolean; metLidKleur?: boolean }) {
+export function TaakRij({ t, extra, teLaat, zonderVakantie, zonderPlan, metLidKleur, meer }: {
+  t: Taak; extra?: string; teLaat?: boolean; zonderVakantie?: boolean; zonderPlan?: boolean; metLidKleur?: boolean; meer?: (t: Taak, bij: HTMLElement) => void;
+}) {
   const { wissel, openItem, lid } = useApp();
   const taakVak = useTaakVakantie(t);
   const vak = zonderVakantie ? [] : taakVak;
@@ -222,8 +224,13 @@ export function TaakRij({ t, extra, teLaat, zonderVakantie, zonderPlan, metLidKl
             </span>
           )}
         </span>
-        <IcPijl className="rij-pijl" />
+        {!(meer && !t.sync) && <IcPijl className="rij-pijl" />}
       </button>
+      {meer && !t.sync && (
+        <button type="button" className="rij-meer" aria-haspopup="dialog" aria-label={`Meer voor ${t.titel}`} onClick={e => meer(t, e.currentTarget)}>
+          <IcMeer width={20} height={20} />
+        </button>
+      )}
     </li>
   );
 }

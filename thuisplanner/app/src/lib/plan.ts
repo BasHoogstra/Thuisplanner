@@ -1,6 +1,6 @@
 // Plannen (besluit 18, docs/thuisplanner-plannen.md). Een plan-taak is een gewone taak met een planId; voortgang en stand
 // worden hier berekend en nooit opgeslagen. Plannen bestaat alleen in de demo: er is nog geen tabel op de server.
-import { vanDatum } from './datum';
+import { vanDatum, verschilInDagen } from './datum';
 import type { Scherm } from './context';
 import { taakMensen } from './mensen';
 import type { Datum, Item, LidId, Plan, PlanOnderdeel, Taak } from './types';
@@ -40,6 +40,13 @@ export function eindTekst(plan: Plan, vandaag: Datum): string | null {
   if (!plan.einddatum || plan.afgerondOp) return null;
   const dag = DAG_MAAND.format(vanDatum(plan.einddatum));
   return plan.einddatum < vandaag ? `was vóór ${dag}` : `vóór ${dag}`;
+}
+
+/** "nog 9 dagen", "morgen" of "vandaag"; niets zonder einddatum, als die voorbij is of als het plan af is. */
+export function eindRest(plan: Plan, vandaag: Datum): string | null {
+  if (!plan.einddatum || plan.afgerondOp || plan.einddatum < vandaag) return null;
+  const n = verschilInDagen(vandaag, plan.einddatum);
+  return n === 0 ? 'vandaag' : n === 1 ? 'morgen' : `nog ${n} dagen`;
 }
 
 /** Eerst de dichtstbijzijnde einddatum, daarna het nieuwste plan (de lijst staat in volgorde van aanmaken). */

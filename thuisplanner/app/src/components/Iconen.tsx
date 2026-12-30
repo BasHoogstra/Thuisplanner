@@ -66,6 +66,12 @@ export const IcPunten = (p: SVGProps<SVGSVGElement>) => (
 export const IcMap = (p: SVGProps<SVGSVGElement>) => (
   <svg {...basis(p)}><path d="M3.5 7.5A2 2 0 0 1 5.5 5.5h3.6l2 2.2h7.4a2 2 0 0 1 2 2v7.8a2 2 0 0 1-2 2H5.5a2 2 0 0 1-2-2Z" /></svg>
 );
+export const IcZoek = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...basis(p)}><circle cx="11" cy="11" r="6.2" /><path d="m15.8 15.8 4.2 4.2" /></svg>
+);
+export const IcDoos = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...basis(p)}><path d="M4 8.2 12 4l8 4.2v7.6L12 20l-8-4.2Z" /><path d="M4 8.2l8 4.1 8-4.1M12 12.3V20" /></svg>
+);
 export const IcDocument = (p: SVGProps<SVGSVGElement>) => (
   <svg {...basis(p)}><path d="M7 3.5h6.5L18 8v11.5a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1Z" /><path d="M13.5 3.5V8H18M9 12.5h6M9 16h6" /></svg>
 );

@@ -3,7 +3,7 @@ import { Wie, tijdTekst } from '../../components/Rijen';
 import { plekVoor, titelVoor } from '../../lib/rechten';
 import { loopt } from '../../lib/vandaag';
 import {
-  Afgerond, Afspraken, AfsprakenKop, HeleDagRegel, Meegedacht, Taken, TakenKop, TakenRest, Uitnodigingen, VakantieKaart, type IndelingProps,
+  Aankomend, Afgerond, Afspraken, AfsprakenKop, HeleDagRegel, Meegedacht, Taken, TakenKop, overStart, TakenRest, Uitnodigingen, VakantieKaart, type IndelingProps,
 } from './delen';
 
 /**
@@ -17,6 +17,7 @@ import {
 export function Lijst({ o }: IndelingProps) {
   const { app, komend, nadruk, overzicht, klaar, boodschappen, toon, ik } = o;
   const dringendOpen = overzicht.zichtbaar.some(z => z.groep === 'te-laat' || z.groep === 'vandaag');
+  const over = komend.eerst[0] ? overStart(o, komend.eerst[0]) : '';
   return (
     <>
       <header className="kop">
@@ -35,7 +36,10 @@ export function Lijst({ o }: IndelingProps) {
                 <div className="straks" role="group" aria-label="Straks">
                   <button type="button" className="straks-knop" onClick={() => app.openItem(nadruk.id)}
                     aria-label={`${titelVoor(nadruk, ik)}, ${tijdTekst(nadruk)}. Openen`}>
-                    <span className="straks-label">{loopt(nadruk, o.nu) ? 'Nu' : 'Straks'} · {tijdTekst(nadruk)}</span>
+                    <span className="straks-rij">
+                      <span className="straks-label">{loopt(nadruk, o.nu) ? 'Nu' : 'Straks'} · {tijdTekst(nadruk)}</span>
+                      {over && <span className="straks-over">{over}</span>}
+                    </span>
                     <span className="straks-titel">{titelVoor(nadruk, ik)}</span>
                     <span className="straks-sub">
                       <Wie ids={nadruk.wie} />
@@ -83,6 +87,7 @@ export function Lijst({ o }: IndelingProps) {
               </p>
             </section>
           )}
+          <Aankomend o={o} />
           {toon.verder && o.vakantie && <VakantieKaart id={o.vakantie.id} />}
         </div>
       </div>

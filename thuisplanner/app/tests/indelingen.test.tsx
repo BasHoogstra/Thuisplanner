@@ -2,7 +2,9 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App } from '../src/App';
-import { bijzondereDagen, takenBuiten, vandaagPerLid, weekVan } from '../src/lib/overzicht';
+import { aankomendeDag, bijzondereDagen, ietsGepland, overTijd, takenBuiten, vandaagPerLid, weekVan } from '../src/lib/overzicht';
+import { Begin } from '../src/screens/overzicht/delen';
+import type { Overzicht } from '../src/screens/overzicht/gegevens';
 import type { Afspraak, Item, Lid, Taak } from '../src/lib/types';
 
 const V = '2026-10-10';   // een zaterdag
@@ -27,6 +29,33 @@ describe('rekenregels', () => {
       afspraak('geheim', { titel: undefined, eigenaar: 'tom', zichtbaarheid: 'prive', herhaling: { freq: 'jaarlijks' } }),
     ];
     expect(bijzondereDagen(items, V, 'eva').map(a => a.titel)).toEqual(['Oma jarig', 'Trouwdag']);
+  });
+  it('aankomend: de eerstvolgende bijzondere dag na vandaag, hoogstens twee weken vooruit, nooit "Bezet" van een ander', () => {
+    const items: Item[] = [
+      afspraak('Oma jarig'), afspraak('Opa jarig', { datum: '2026-10-24' }), afspraak('Trouwdag', { datum: '2020-10-20', herhaling: { freq: 'jaarlijks' } }),
+      afspraak('geheim', { titel: undefined, datum: '2026-10-12', eigenaar: 'tom', zichtbaarheid: 'prive', herhaling: { freq: 'jaarlijks' } }),
+    ];
+    expect(aankomendeDag(items, V, 'eva')).toMatchObject({ datum: '2026-10-20', dagen: 10, afspraak: { titel: 'Trouwdag' } });
+    expect(aankomendeDag([items[0], items[1]], V, 'eva')).toMatchObject({ dagen: 14 });
+    expect(aankomendeDag([afspraak('Opa jarig', { datum: '2026-10-25' })], V, 'eva')).toBeUndefined();
+  });
+  it('hoe lang het nog duurt, in gewone woorden', () => {
+    expect(['11:25', '12:20', '13:00', '14:20', '11:20', '10:00'].map(t => overTijd('11:20', t))).toEqual(['over 5 min', 'over 1 uur', 'over 1 u 40', 'over 3 uur', '', '']);
+  });
+  it('een leeg huishouden krijgt een begin met drie knoppen; is er iets, dan niet', async () => {
+    const openToevoegen = vi.fn(), o = (niets: boolean) => ({ niets, app: { openToevoegen } }) as unknown as Overzicht;
+    const { rerender } = render(<Begin o={o(false)} />);
+    expect(screen.queryByRole('heading')).not.toBeInTheDocument();
+    rerender(<Begin o={o(true)} />);
+    for (const n of ['Afspraak', 'Taak', 'Boodschap']) await userEvent.click(screen.getByRole('button', { name: n }));
+    expect(openToevoegen.mock.calls).toEqual([['afspraak'], ['taak'], ['boodschap']]);
+  });
+  it('leeg is pas leeg: ook een hele dag morgen, een reeks of een taak zonder datum telt (review PR #161)', () => {
+    expect(ietsGepland([afspraak('Studiedag', { datum: '2026-10-11' })], V)).toBe(true);
+    expect(ietsGepland([afspraak('Gym', { datum: '2026-01-05', herhaling: { freq: 'wekelijks' } })], V)).toBe(true);
+    expect(ietsGepland([taak('ooit', { datum: null })], V)).toBe(true);
+    expect(ietsGepland([], V)).toBe(false);
+    expect(ietsGepland([afspraak('lang geleden', { datum: '2026-05-01' }), taak('oud', { klaar: true, klaarOp: '2026-05-01' })], V)).toBe(false);
   });
   it('de telregel telt elke open taak die niet in beeld staat, ook die van maandag op een zaterdag', () => {
     const items: Item[] = [taak('laat', { datum: '2026-10-08' }), taak('nu'), taak('zondag', { datum: '2026-10-11' }), taak('maandag', { datum: '2026-10-12' }), taak('ooit', { datum: null }), taak('ver', { datum: '2026-11-20' })];

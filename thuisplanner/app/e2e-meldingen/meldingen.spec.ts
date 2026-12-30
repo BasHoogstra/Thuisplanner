@@ -4,6 +4,7 @@
 //
 // Uitloggen bestaat niet in de demo; "uitloggen → het toestel weg" staat in tests/meldingen-scherm.test.tsx (volgorde
 // unregister → unsubscribe) en in e2e-lokaal/meldingen.spec.ts (tegen de lokale stack met de meldingenmigratie, 1d).
+import { naarMeer } from '../e2e/hulp-meer';
 import { expect, test, type Page } from '@playwright/test';
 import { naarMeldingen, nabootsen, proefStand } from './hulp';
 
@@ -151,7 +152,7 @@ test.describe('screenshots op een Android-telefoon', () => {
     const pad = (s: string) => `screenshots/meldingen-390-${s}.png`;
     await nabootsen(page);
     await page.goto(START);
-    await page.getByRole('navigation', { name: 'Hoofdnavigatie' }).getByRole('link', { name: 'Meer' }).click();
+    await naarMeer(page);
     await page.getByRole('button', { name: /Persoonlijke instellingen/ }).click();
     await page.screenshot({ path: pad('1-persoonlijk'), fullPage: true });
     await page.getByRole('button', { name: /^Meldingen:/ }).click();

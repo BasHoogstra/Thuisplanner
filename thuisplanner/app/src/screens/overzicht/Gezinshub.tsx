@@ -21,11 +21,11 @@ export function Gezinshub({ o }: IndelingProps) {
   const leeg = wat === 'niets' && !o.afsprakenVandaag.length && !o.klaar.length;
   return (
     <>
-      <BijzondereDag o={o} />
       <header className="kop">
         <h1>Hoi {o.naam}<span className="kop-punt">.</span></h1>
         <p className="kop-samenvatting">Samen houden we overzicht.</p>
       </header>
+      <BijzondereDag o={o} />
       <Uitnodigingen />
       {toon.afspraken && komend.eerst[0] && <Eerstvolgende o={o} k={komend.eerst[0]} soort="eerst-kaart" />}
       {(toon.afspraken || toon.taken) && (

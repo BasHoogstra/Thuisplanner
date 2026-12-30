@@ -120,7 +120,7 @@ a { color: var(--accent); }
 
 /* ---------- Koppen en tekst ---------- */
 .kop { padding: 20px 2px 8px; }
-.kop h1 {
+.kop h1, .instellingen > h1 {
   margin: 0; font-family: var(--font-kop); font-weight: var(--kop-dikte);
   font-size: var(--kop-grootte); line-height: 1.15; letter-spacing: var(--kop-spatie); text-wrap: balance;
 }
@@ -138,7 +138,7 @@ a { color: var(--accent); }
 @keyframes opstart-verschijn { to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .opstart-tekst { animation-duration: 1ms; } }
 .demo-noot { margin: 28px 2px 0; color: var(--inkt-3); font-size: 13px; }
-.nog { color: var(--inkt-3); }
+.nog { color: var(--inkt-3); white-space: pre-wrap; } .boodschappen-kort .nog { display: inline-block; }
 
 /* ---------- Straks: de enige nadruk op Vandaag ---------- */
 .straks {
@@ -758,16 +758,14 @@ body.geen-scroll .melding-plek { opacity: 0; clip-path: inset(50%); }
 .uitklap-pijl { transition: transform .15s; }
 .uitklap-pijl.open { transform: rotate(90deg); }
 
-/* Een klein landschap (zon en heuvels) als rustig beeld per vakantie; geen externe afbeelding. */
-.vak-beeld { position: relative; overflow: hidden; flex: 0 0 56px; width: 56px; height: 56px; border-radius: 16px;
-  background: linear-gradient(180deg, var(--accent-zacht), color-mix(in srgb, var(--accent-zacht) 55%, var(--vlak))); }
-.vak-beeld-zon { position: absolute; top: 22%; right: 20%; width: 28%; height: 28%; border-radius: 50%; background: var(--lid-1); opacity: .9; }
-.vak-beeld::before, .vak-beeld-heuvel { content: ""; position: absolute; border-radius: 50% 50% 0 0; }
-.vak-beeld::before { left: -30%; right: 25%; bottom: -30%; height: 72%; background: color-mix(in srgb, var(--accent) 55%, var(--vlak)); }
-.vak-beeld-heuvel { left: 20%; right: -35%; bottom: -38%; height: 70%; background: var(--accent); }
-.vak-beeld.groot { flex-basis: 72px; width: 72px; height: 72px; border-radius: 20px; }
-@media (max-width: 959px) { .vak-held .vak-beeld.groot { flex-basis: 60px; width: 60px; height: 60px; border-radius: 18px; } }
-.rust .vak-beeld.groot { margin: 0 auto 18px; display: block; }
+/* Een getekend landschap per vakantie (components/Landschap.tsx); geen externe afbeelding. Een waas in de achtergrondkleur
+   dempt het in donker en laat het bij elke stijl passen. */
+.vak-beeld, .vak-omslag { position: relative; display: block; overflow: hidden; background: var(--accent-zacht); }
+.vak-beeld { flex: 0 0 60px; width: 60px; height: 60px; border-radius: var(--radius-klein); }
+.landschap { display: block; width: 100%; height: 100%; }
+:is(.vak-beeld, .vak-omslag)::after { content: ""; position: absolute; inset: 0; background: var(--bg); opacity: .16; pointer-events: none; }
+.vak-omslag-label { position: absolute; z-index: 1; left: 12px; top: 12px; padding: 5px 12px; border-radius: 99px; background: var(--vlak); color: var(--inkt); font-size: 14px; font-weight: 700; box-shadow: var(--schaduw); }
+.rust .vak-omslag { height: 130px; margin: 0 0 20px; border-radius: var(--radius-klein); }
 
 /* Overzicht: een kaart per vakantie; Nu duidelijk gemarkeerd; Eerder compact en ingeklapt. */
 .vak-kaarten { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
@@ -789,19 +787,27 @@ body.geen-scroll .melding-plek { opacity: 0; clip-path: inset(50%); }
   font-size: 13px; font-weight: 650; text-align: center; }
 .vak-teller-tekst.nu { background: var(--accent); color: var(--accent-inkt); }
 .vak-teller-tekst.stil { background: var(--vlak-2); color: var(--inkt-3); font-weight: 500; }
+/* De eerstvolgende (of lopende) vakantie: een grote kaart met het landschap bovenaan. */
+.vak-kaart.groot { flex-direction: column; align-items: stretch; gap: 0; padding: 0; overflow: hidden; }
+.vak-kaart.groot .vak-omslag { height: clamp(140px, 40vw, 210px); }
+.vak-kaart.groot .vak-kaart-tekst { gap: 3px; padding: 14px 16px 16px; }
+.vak-kaart.groot .vak-kaart-naam { font-size: 24px; }
+.vak-stand { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.vak-stand > span { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 99px; background: var(--vlak-2); color: var(--inkt); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.vak-stand svg { color: var(--accent); }
 .vak-eerder { margin-top: 6px; }
 .vak-eerder-lijst .rij-titel { color: var(--inkt-2); }
 
 /* Eén vakantie: een duidelijke kop, de aftelling als accent, en tabbladen met een goed zichtbare actieve keuze. */
 .vak-navigatie { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 4px; }
-.vak-held { display: flex; align-items: center; gap: 14px; margin-top: 2px; padding: 14px; border: 1px solid var(--lijn);
-  border-radius: var(--radius); background: linear-gradient(160deg, var(--accent-zacht), var(--vlak) 70%); }
-.vak-held-tekst { min-width: 0; flex: 1 1 auto; }
+.vak-held { margin-top: 2px; overflow: hidden; border: 1px solid var(--lijn); border-radius: var(--radius); background: var(--vlak); box-shadow: var(--kaart-schaduw); }
+.vak-held .vak-omslag { height: clamp(104px, 30vw, 168px); }
+.vak-held-tekst { padding: 14px 16px 16px; }
 .vak-held h1 { margin: 0; font-family: var(--font-kop); font-size: clamp(28px, 8vw, 38px); font-weight: 750; line-height: 1.1;
   letter-spacing: -.025em; overflow-wrap: anywhere; }
 .vak-held-sub { margin: 2px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; color: var(--inkt-2); font-size: 15px; font-variant-numeric: tabular-nums; }
 .vak-held-bestemming { margin: 4px 0 0; font-size: 17px; font-weight: 650; color: var(--inkt); overflow-wrap: anywhere; }
-.vak-aftelling { display: inline-flex; margin: 8px 0 0; padding: 5px 12px; border-radius: 99px; background: var(--accent); color: var(--accent-inkt);
+.vak-aftelling { position: absolute; z-index: 1; left: 12px; bottom: 12px; margin: 0; padding: 5px 12px; border-radius: 99px; background: var(--accent); color: var(--accent-inkt);
   font-size: 15px; font-weight: 700; }
 .vak-aftelling.voorbij { background: var(--vlak-2); color: var(--inkt-2); font-weight: 600; }
 .vak-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 12px 0 4px; padding: 5px;
@@ -924,9 +930,9 @@ body.geen-scroll .melding-plek { opacity: 0; clip-path: inset(50%); }
 .boodschap-lijsten .segment-knop.aan { color: var(--accent); }
 .boodschap-lijsten .teller { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 99px; background: color-mix(in srgb, var(--inkt) 8%, transparent); color: inherit; font-size: 13px; }
 .boodschap-lijsten .aan .teller { background: var(--accent); color: var(--accent-inkt); }
-.boodschap-snel { position: relative; }
-.boodschap-snel input { padding-right: 58px; background: var(--vlak); box-shadow: var(--kaart-schaduw); }
-.boodschap-snel .knop { position: absolute; top: 3px; right: 3px; width: 44px; min-height: 44px; padding: 0; display: grid; place-items: center; border-radius: calc(var(--radius-klein) - 3px); }
+:is(.boodschap-snel, .taak-snel) { position: relative; }
+:is(.boodschap-snel, .taak-snel) input { padding-right: 58px; background: var(--vlak); box-shadow: var(--kaart-schaduw); }
+:is(.boodschap-snel, .taak-snel) .knop { position: absolute; top: 3px; right: 3px; width: 44px; min-height: 44px; padding: 0; display: grid; place-items: center; border-radius: calc(var(--radius-klein) - 3px); }
 .boodschappen .categorie-kop { display: flex; align-items: baseline; color: var(--inkt-2); }
 .boodschappen .rij { min-height: 46px; }
 .boodschappen .vink-knop { align-items: center; padding: 0 6px 0 14px; min-width: 44px; }
@@ -935,8 +941,8 @@ body.geen-scroll .melding-plek { opacity: 0; clip-path: inset(50%); }
 .boodschappen .rij .rij-actie { min-height: 44px; margin-right: 0; }
 .rij-acties { flex: 0 0 auto; display: flex; margin-left: auto; }
 .rij-meer { flex: 0 0 auto; display: grid; place-items: center; width: 44px; min-height: 44px; border: 0; background: none; color: var(--inkt-3); }
-.boodschap-leeg { margin-top: 18px; padding: 30px 20px 28px; text-align: center; background: var(--vlak); border: 1px solid var(--lijn); border-radius: var(--radius); box-shadow: var(--kaart-schaduw); }
-.boodschap-leeg .rust-cirkel { display: grid; place-items: center; color: var(--accent); background: var(--accent-zacht); }
+.leeg-kaart { margin-top: 18px; padding: 30px 20px 28px; text-align: center; background: var(--vlak); border: 1px solid var(--lijn); border-radius: var(--radius); box-shadow: var(--kaart-schaduw); }
+.leeg-kaart .rust-cirkel { display: grid; place-items: center; color: var(--accent); background: var(--accent-zacht); }
 .winkel-stand { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; font-size: 14px; color: var(--inkt-2); }
 .winkelmodus .categorie-kop { font-size: 16px; }
 .winkelmodus .rij { min-height: 62px; }
@@ -973,12 +979,6 @@ body.geen-scroll .melding-plek { opacity: 0; clip-path: inset(50%); }
 /* Vandaag: één rustige kaart rond en tijdens een vakantie (zijkolom). */
 .vakantie-kaart { margin-top: 28px; }
 @media (min-width: 960px) { .kolom-zij > .vakantie-kaart:first-child { margin-top: 16px; } }
-.vakantie-kaart-knop { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 14px 16px; border: 1px solid var(--lijn);
-  border-radius: var(--radius); background: var(--vlak); color: inherit; font: inherit; text-align: left; }
-.vakantie-kaart-titel { display: inline-flex; align-items: center; gap: 8px; font-weight: 650; }
-.vakantie-kaart-titel svg { color: var(--accent); flex: 0 0 auto; }
-.vakantie-kaart-sub { color: var(--inkt-2); font-size: 14px; padding-left: 26px; }
-@media (hover: hover) { .vakantie-kaart-knop:hover { border-color: var(--lijn-sterk); } }
 
 /* Agenda en rijen: de vakantie als dunne regel en klein label. */
 .week-vakantie { display: flex; align-items: center; gap: 6px; width: 100%; margin: 2px 0 4px; padding: 3px 8px; border: 0;
@@ -1006,8 +1006,9 @@ body.geen-scroll .melding-plek { opacity: 0; clip-path: inset(50%); }
 /* ---------- Mijn spullen & Documenten (docs/thuisplanner-spullen-documenten.md §5) ---------- */
 .vak-tabs.twee { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .sp-noot { margin: 4px 0 8px; font-size: 14px; color: var(--inkt-2); }
-.sp-zoek { display: block; margin: 12px 0 4px; }
-.sp-zoek input { width: 100%; min-height: 48px; padding: 0 14px; border-radius: var(--radius-klein); border: 1.5px solid var(--lijn-sterk);
+.sp-zoek { position: relative; display: block; margin: 12px 0 4px; }
+.sp-zoek > svg { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--inkt-2); pointer-events: none; }
+.sp-zoek input { width: 100%; min-height: 50px; padding: 0 14px 0 44px; border-radius: var(--radius-klein); border: 1.5px solid var(--lijn-sterk);
   background: var(--vlak); color: var(--inkt); font-size: 16px; }
 .sp-zoek input:focus { outline: none; border-color: var(--accent); }
 .sp-lijst { margin-top: 12px; }
@@ -1062,7 +1063,6 @@ body.geen-scroll .melding-plek { opacity: 0; clip-path: inset(50%); }
 /* Plannen (besluit 18): dezelfde rustige kaarten als Vakanties, zonder beeld; alleen tokens. */
 .plan-kaart { flex-direction: column; align-items: stretch; gap: 6px; padding: 14px; text-align: left; }
 .plan-kaart-stand { font-size: 14px; color: var(--inkt-2); }
-.plan-kaart .rij-sub { margin-top: 2px; }
 .plan-voortgang { display: flex; align-items: center; gap: 10px; }
 .plan-voortgang .voortgang { flex: 1 1 auto; min-width: 0; margin: 0; }
 .plan-tel { flex: 0 0 auto; font-size: 14px; color: var(--inkt-2); font-variant-numeric: tabular-nums; }
@@ -1129,12 +1129,14 @@ body.geen-scroll .melding-plek { opacity: 0; clip-path: inset(50%); }
 .meedenker .meedenker-vraag { margin: 0 0 2px; font-size: 16px; }
 .meedenker .meedenker-knoppen { margin-top: 0; }
 .verder .sectie-kop { margin-top: 24px; }
-.verder .boodschappen-kort { padding: 2px 2px 0; background: none; border: 0; border-radius: 0; color: var(--inkt-2); }
+.verder .boodschappen-kort { color: var(--inkt-2); box-shadow: var(--kaart-schaduw); }
 .verder .vooruit { padding: 0 2px; background: none; border: 0; border-radius: 0; }
 .verder .vooruit li { padding: 6px 0; font-size: 15px; }
 .verder .vooruit-dag { flex-basis: 4.6em; font-weight: 600; color: var(--inkt); }
 .verder .vooruit-wat { display: block; color: var(--inkt-2); }
+.verder .aankomend { margin-top: 24px; }
 .verder .vakantie-kaart { margin-top: 24px; }
+.verder .aankomend + .vakantie-kaart { margin-top: 12px; }
 
 /* Agenda: de periode met pijlen en de weergaveknop in één rij (laptop: de vier weergaven op een eigen regel). */
 .agenda-kop { padding-top: 12px; }
@@ -1337,7 +1339,9 @@ body:has(.melding) .vandaag-zwevend { visibility: hidden; }
 .overzicht .straks + .lijst { margin-top: 8px; }
 
 /* ---------- Besluit 20: persoonlijke instellingen. Alleen bestaande tokens; één kolom, grote tikvlakken. ---------- */
-.instellingen h1 { margin-top: 6px; }
+.instellingen > .kop { padding-bottom: 0; }
+.instellingen > h1 { margin: 6px 2px 0; }
+.instellingen > .kop-samenvatting { margin: 8px 2px 16px; }
 .instelling-waarde { flex: 0 0 auto; margin-top: 2px; color: var(--inkt-2); font-size: 15px; }
 .instelling-groep { margin: 0; padding: 0; border: 0; min-width: 0; }
 .instelling-groep legend { float: left; width: 100%; padding: 0; }
@@ -1347,8 +1351,6 @@ body:has(.melding) .vandaag-zwevend { visibility: hidden; }
 .instelling-regel input { flex: 0 0 auto; width: 22px; height: 22px; margin: 0; accent-color: var(--accent); }
 .instelling-regel input:disabled { cursor: default; }
 /* Uiterlijk: een staal met de achtergrond en de accentkleur van het palet. */
-.palet-staal { flex: 0 0 auto; width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--lijn-sterk); display: grid; place-items: center; }
-.palet-staal span { width: 18px; height: 18px; border-radius: 50%; }
 .instellingen-voet { margin: 10px 2px 0; font-size: 14px; }
 .instellingen-reden { margin: 10px 2px 0; }
 .segment.vier { grid-template-columns: repeat(4, 1fr); }
@@ -1397,3 +1399,65 @@ body:has(.melding) .vandaag-zwevend { visibility: hidden; }
 
 /* Omhulsel om de invoer tijdens het opslaan vast te zetten (inert, Venster en SnelInvoer); de opmaak blijft gelijk. */
 .invoer-vast { display: contents; min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+
+/* ---------- Taken in de Agenda: tellers naar de groep, snel toevoegen, en verzetten zonder venster ---------- */
+.taken-tellers { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; margin: 12px 0; }
+.taken-teller { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-height: 68px; padding: 10px 12px; border: 1px solid var(--lijn);
+  border-radius: var(--radius-klein); background: var(--vlak); box-shadow: var(--kaart-schaduw); color: var(--inkt); font: inherit; font-size: 14px; line-height: 1.25; text-align: left; }
+.taken-teller strong { font-family: var(--font-kop); font-size: 26px; font-weight: 750; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.taken-teller.nu { background: var(--accent-zacht); border-color: transparent; }
+.taken-teller.nu strong { color: var(--accent); }
+.taken-teller.laat strong, .taken-groep.laat .sectie-kop { color: var(--fout); }
+@media (hover: hover) { .taken-teller:hover { border-color: var(--lijn-sterk); } }
+.taken-groep { scroll-margin-top: 84px; }
+.taken-groep .sectie-kop:focus { outline: none; }
+.taken-weergave .rij-open { padding-right: 4px; }
+
+/* ---------- Plannen: kaarten met de volgende stap, en een kop met het vlak van de stijl (indelingen.css) ---------- */
+.plan-kaart { gap: 12px; padding: 16px 14px 14px; box-shadow: var(--kaart-schaduw); }
+.plan-kaart-kop { display: flex; align-items: center; gap: 12px; }
+.plan-kaart-kop .rij-pijl { margin: 0; }
+.plan-embleem { flex: 0 0 auto; display: grid; place-items: center; width: 48px; height: 48px; border-radius: var(--radius-klein); }
+.plan-kaart-tekst { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.plan-kaart-stand { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+.plan-rest { padding: 1px 8px; border-radius: 99px; background: var(--vlak-2); color: var(--inkt-2); font-size: 13px; font-weight: 600; }
+.plan-volgende { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 11px; border-top: 1px solid var(--lijn); }
+.plan-volgende-tekst { min-width: 0; font-size: 15px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.plan-volgende-tekst small { display: block; font-size: 13px; font-weight: 500; color: var(--inkt-2); }
+.plan-voorjou { display: block; font-size: 13px; font-weight: 500; color: var(--inkt-2); }
+.plan-mensen { flex: 0 0 auto; display: flex; }
+.plan-mensen .lid-avatar { width: 30px; height: 30px; font-size: 13px; box-shadow: 0 0 0 2px var(--vlak); }
+.plan-mensen .lid-avatar + .lid-avatar { margin-left: -7px; }
+.plan-kaart.af { gap: 10px; box-shadow: none; background: none; }
+.plan-leeg-icoon { display: grid; place-items: center; color: var(--accent); background: var(--accent-zacht); }
+.vak-blok .vak-lijst.lijst { box-shadow: none; }
+
+/* ---------- Spullen & documenten: herkenbare tegels, en wat erbij hoort als label ---------- */
+.sp-tegel { flex: 0 0 auto; display: grid; place-items: center; width: 46px; height: 46px; border-radius: var(--radius-klein); }
+.sp-tegel.groot { width: 56px; height: 56px; }
+.sp-kop { display: flex; align-items: center; gap: 14px; }
+.sp-kop h1 { min-width: 0; }
+.sp-labels { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.sp-labels > span { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 99px; background: var(--vlak-2); color: var(--inkt-2); font-size: 13px; font-weight: 600; }
+.sp-leeg-icoon { display: grid; place-items: center; color: var(--accent); background: var(--accent-zacht); }
+.vak-tabs.twee .vak-tab { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; }
+
+/* ---------- Meer: tegels, ook in het snelmenu ---------- */
+.meer-tegels { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(136px, 1fr)); gap: 10px; }
+.meer-tegels > li { display: grid; min-width: 0; }
+.meer-tegel { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; min-height: 128px; padding: 14px; border: 0; border-radius: var(--radius); font: inherit; text-align: left; box-shadow: var(--kaart-schaduw); transition: transform .14s ease-out; }
+.meer-tegel:active { transform: scale(.97); }
+.meer-tegel-icoon { display: grid; margin-bottom: auto; padding-bottom: 14px; }
+.meer-tegel-icoon svg { width: 26px; height: 26px; }
+.meer-tegel-naam { font-family: var(--font-kop); font-size: 18px; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+.meer-tegel-sub { margin-top: 3px; font-size: 14px; font-weight: 450; line-height: 1.3; overflow-wrap: anywhere; }
+.uitklapmenu .meer-tegels { margin-top: 4px; }
+.uitklapmenu .meer-tegel { min-height: 104px; padding: 12px; box-shadow: none; }
+.snelmenu-verder { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 14px; margin-top: 8px; padding: 0 4px; }
+.snelmenu-verder .blok-link { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
+@media (hover: hover) { .meer-tegel:hover { filter: brightness(.97); } }
+@media (prefers-reduced-motion: reduce) { .meer-tegel { transition: none; } .meer-tegel:active { transform: none; } }
+/* Het keuzerondje ligt onzichtbaar over de hele keuze: overal aan te tikken en gewoon bereikbaar met het toetsenbord. */
+.keuze:has(> .keuze-radio) { position: relative; }
+.keuze-radio { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.uitklapmenu > .venster-kop .icoonknop { width: 44px; height: 44px; }

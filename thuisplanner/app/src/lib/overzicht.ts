@@ -1,6 +1,6 @@
 // Wat de indelingen van het Overzicht extra uitrekenen (UX-upgrade 2027, fase 2), bovenop lib/vandaag.ts. Pure functies.
 // Alles komt uit dezelfde items; er wordt niets apart opgeslagen.
-import { maandagVan, plusDagen } from './datum';
+import { maandagVan, plusDagen, verschilInDagen } from './datum';
 import { taakMensen } from './mensen';
 import { isBezetVanAnder } from './rechten';
 import type { Afspraak, Datum, Item, Lid, LidId, Taak, Tijd } from './types';
@@ -36,6 +36,25 @@ export function bijzondereDagen(items: Item[], vandaag: Datum, ik: LidId): Afspr
     && (a.herhaling?.freq === 'jaarlijks' || BIJZONDER.test(a.titel ?? '')));
 }
 
+export interface Aankomend { afspraak: Afspraak; datum: Datum; dagen: number }
+
+/** De eerste bijzondere dag na vandaag, hoogstens twee weken vooruit (net als de vakantiekaart). */
+export function aankomendeDag(items: Item[], vandaag: Datum, ik: LidId, vooruit = 14): Aankomend | undefined {
+  for (let n = 1; n <= vooruit; n++) {
+    const datum = plusDagen(vandaag, n);
+    const afspraak = bijzondereDagen(items, datum, ik)[0];
+    if (afspraak) return { afspraak, datum, dagen: verschilInDagen(vandaag, datum) };
+  }
+}
+
+/** "over 40 min", "over 1 u 40", "over 3 uur"; leeg als het al begonnen is. */
+export function overTijd(nu: Tijd, start: Tijd): string {
+  const min = (t: Tijd) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+  const n = min(start) - min(nu), u = Math.floor(n / 60), m = n % 60;
+  if (n <= 0) return '';
+  return `over ${u === 0 ? `${m} min` : m === 0 ? `${u} uur` : `${u} u ${String(m).padStart(2, '0')}`}`;
+}
+
 export interface WeekDag { datum: Datum; afspraken: Afspraak[] }
 
 /** De zeven dagen van een week; verschuiving 0 is deze week. */
@@ -52,3 +71,11 @@ export function takenBuiten(items: Item[], vandaag: Datum, getoond: readonly Dat
   const inBeeld = (t: Taak) => t.datum !== null && getoond.includes(t.datum < vandaag ? vandaag : t.datum);
   return takenOverzicht(items.filter(i => !isTaak(i) || !inBeeld(i)), vandaag, 0, opties).rest;
 }
+
+/**
+ * Staat er iets wat een indeling kan laten zien? Een afspraak van deze week of later (ook een hele dag, ook een reeks), een taak
+ * die open is of vandaag klaar kwam, of een open boodschap. Zo nee, dan nodigt het Overzicht uit om te beginnen.
+ */
+export const ietsGepland = (items: Item[], vandaag: Datum): boolean => items.some(i => i.soort === 'afspraak'
+  ? !!i.herhaling || (i.eindDatum ?? i.datum) >= plusDagen(vandaag, -7)
+  : i.soort === 'taak' ? !i.klaar || i.klaarOp === vandaag : !i.afgevinkt);

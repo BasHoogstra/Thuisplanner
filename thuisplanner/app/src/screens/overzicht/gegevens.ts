@@ -2,7 +2,7 @@
 // staat; welke afspraken en taken meetellen, "Bezet", en welke onderdelen iemand verborgen heeft, wordt hier één keer bepaald.
 import { useApp, type AgendaStand } from '../../lib/context';
 import { begroeting, korteDag, plusDagen } from '../../lib/datum';
-import { bijzondereDagen, takenBuiten } from '../../lib/overzicht';
+import { aankomendeDag, bijzondereDagen, ietsGepland, takenBuiten } from '../../lib/overzicht';
 import { TAAKWEERGAVE_STANDAARD, vakantieVoorVandaag } from '../../lib/vakantie';
 import {
   achterstand, afgerondVandaag, afsprakenOp, isVoorbij, komendeAfspraken, meedenker, openBoodschappen, samenvatting,
@@ -36,7 +36,14 @@ export function useOverzicht() {
   // P7c: een vakantietaak zonder datum staat er pas vanaf haar moment, en niet meer na de vakantie (via taakGroep).
   const opties = { vakanties: staat.vakanties, weergave: TAAKWEERGAVE_STANDAARD.overzicht };
   const eigen = app.voorkeuren?.voorkeuren ?? STANDAARD;
+  const overzicht = takenOverzicht(items, vandaag, TAKEN_MAX, opties), klaar = afgerondVandaag(items, vandaag);
+  const boodschappen = openBoodschappen(items), vakantie = vakantieVoorVandaag(staat.vakanties, vandaag);
+  const aankomend = aankomendeDag(items, vandaag, huishouden.ik);
   return {
+    /** Er is echt niets om te laten zien (ook niets wat iemand verborgen heeft): dan een uitnodiging om te beginnen. */
+    niets: !ietsGepland(items, vandaag) && !vakantie,
+    /** De eerste bijzondere dag na vandaag, bijvoorbeeld een verjaardag over vijf dagen. */
+    aankomend,
     app, vandaag, nu, ik: huishouden.ik,
     naam: lid(huishouden.ik)?.naam ?? '',
     groet: begroeting(uur),
@@ -50,15 +57,15 @@ export function useOverzicht() {
     bijzonder: bijzondereDagen(items, vandaag, huishouden.ik),
     /** Open taken van vandaag en wat te laat is. */
     taken,
-    overzicht: takenOverzicht(items, vandaag, TAKEN_MAX, opties),
+    overzicht,
     /** Wat er na vandaag nog open staat, per groep (voor indelingen die alles van vandaag al tonen). */
     restNaVandaag: takenBuiten(items, vandaag, [vandaag], opties),
     /** Hetzelfde voor een reeks getoonde dagen (Weekplanner). */
     restBuiten: (dagen: Datum[]) => takenBuiten(items, vandaag, dagen, opties),
-    klaar: afgerondVandaag(items, vandaag),
-    boodschappen: openBoodschappen(items),
+    klaar,
+    boodschappen,
     signaal: meedenker(items, vandaag, staat.weggeklikt, huishouden.ik),
-    vakantie: vakantieVoorVandaag(staat.vakanties, vandaag),
+    vakantie,
     // Besluit 20: welke onderdelen dit account wil zien. Verbergen is niet verwijderen: alles blijft in de Agenda en bij
     // Boodschappen. De kop met de samenvatting blijft altijd staan.
     toon: eigen.overzicht,

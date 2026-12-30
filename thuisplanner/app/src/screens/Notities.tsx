@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useApp } from '../lib/context';
 import { IcLinks, IcNotitie, IcPijl, IcPin, IcPlus, IcPunten, IcSlot, IcSluit } from '../components/Iconen';
 import { Vinkje } from '../components/Rijen';
+import { MeerTegel } from '../components/MeerTegel';
 import { Venster } from '../components/Venster';
 import { SyncLabel } from '../components/Lokaal';
 import {
@@ -401,27 +402,12 @@ function NotitiePagina({ n }: { n: Notitie }) {
 // ---------------------------------------------------------------- Ingangen op andere schermen
 
 /** Voor Meer: één rij naar Notities. */
-export function NotitiesRij() {
+export function NotitiesTegel() {
   const { staat, openNotitie } = useApp();
   const alle = sorteerNotities(staat.notities);
   const sub = !alle.length || !alle[0].vastgepind ? 'Lijstjes en dingen om te onthouden'
     : alle.length === 1 ? alle[0].titel : `${alle[0].titel} en ${alle.length - 1} meer`;
-  return (
-    <section aria-label="Notities" className="blok meer-vakanties">
-      <ul className="lijst">
-        <li className="rij">
-          <button type="button" className="rij-knop" onClick={() => openNotitie(null)} aria-label={`Notities: ${sub}`}>
-            <span className="lid-avatar vak-icoon" aria-hidden="true"><IcNotitie width={20} height={20} /></span>
-            <span className="rij-inhoud">
-              <span className="rij-titel">Notities</span>
-              <span className="rij-sub"><span className="plek">{sub}</span></span>
-            </span>
-            <IcPijl className="rij-pijl" />
-          </button>
-        </li>
-      </ul>
-    </section>
-  );
+  return <MeerTegel icoon={<IcNotitie />} vlak="d" titel="Notities" sub={sub} doe={() => openNotitie(null)} />;
 }
 
 const stand = (regels: NotitieRegel[], n: Notitie) =>

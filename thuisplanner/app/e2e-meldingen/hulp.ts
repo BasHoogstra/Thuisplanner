@@ -1,5 +1,6 @@
 // Hulp voor de e2e van de meldingen: een nagebootste toestemming en een nagebootst abonnement in de browser.
 // Een testbrowser heeft geen echte pushdienst; de service worker zelf is wel de echte (public/sw.js, productiebuild).
+import { naarMeer } from '../e2e/hulp-meer';
 import type { Page } from '@playwright/test';
 
 export interface BrowserNabootsing {
@@ -54,7 +55,7 @@ export const proefStand = (page: Page) =>
 
 /** Naar Meer → Persoonlijke instellingen → Meldingen. */
 export async function naarMeldingen(page: Page) {
-  await page.getByRole('navigation', { name: 'Hoofdnavigatie' }).getByRole('link', { name: 'Meer' }).click();
+  await naarMeer(page);
   await page.getByRole('button', { name: /Persoonlijke instellingen/ }).click();
   await page.getByRole('button', { name: /^Meldingen:/ }).click();
 }

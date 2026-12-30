@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { App } from '../src/App';
 import { beginStaat, reducer, type Staat } from '../src/lib/store';
 import { naarTaakVelden } from '../src/lib/lokaal/omzetten';
-import { eindTekst, planStand, plannenAan, schermVoor, sorteerPlannen, takenVan, voortgang } from '../src/lib/plan';
+import { eindRest, eindTekst, planStand, plannenAan, schermVoor, sorteerPlannen, takenVan, voortgang } from '../src/lib/plan';
 import type { Plan, Taak } from '../src/lib/types';
 
 const V = '2026-10-21';
@@ -34,6 +34,8 @@ describe('berekeningen', () => {
   it('een einddatum is een gewone zin, ook als die voorbij is', () => {
     expect(eindTekst(plan(), V)).toBeNull();
     expect(eindTekst(plan({ einddatum: '2027-01-18' }), V)).toBe('vóór 18 januari');
+    expect(eindRest(plan({ einddatum: V }), V)).toBe('vandaag');
+    expect([plan(), plan({ einddatum: '2020-01-01' }), plan({ einddatum: '2030-01-01', afgerondOp: V })].map(p => eindRest(p, V))).toEqual([null, null, null]);
     expect(eindTekst(plan({ einddatum: '2026-10-12' }), V)).toBe('was vóór 12 oktober');
     expect(eindTekst(plan({ einddatum: '2026-10-12', afgerondOp: V }), V)).toBeNull();
   });
@@ -174,6 +176,20 @@ describe('in de app', () => {
     expect(veld).toHaveValue('');
     expect(veld).toHaveFocus();
     expect(screen.getByText('0 van 2 klaar')).toBeInTheDocument();
+  });
+
+  it('een volgende taak zonder verantwoordelijke toont op de kaart niet de mensen van het plan', async () => {
+    naar('#/plannen/plan-schuur');
+    const user = userEvent.setup();
+    render(<App />);
+    const main = screen.getByRole('main');
+    for (const v of main.querySelectorAll<HTMLElement>('.rij.taak:not(.klaar) .vink-knop')) await user.click(v);
+    await user.type(within(main).getAllByPlaceholderText('Taak toevoegen…')[0]!, 'Haakjes ophangen{Enter}');
+    await user.click(screen.getByRole('button', { name: 'Plannen' }));
+    const kaart = screen.getByRole('button', { name: /^Schuur opruimen,/ });
+    expect(kaart).toHaveTextContent('nog niemand');
+    expect(kaart).toHaveTextContent('Haakjes ophangen');
+    expect(kaart.querySelector('.lid-avatar')).toBeNull();
   });
 
   it('omschrijving, einddatum en wie zijn optioneel, en te wijzigen', async () => {

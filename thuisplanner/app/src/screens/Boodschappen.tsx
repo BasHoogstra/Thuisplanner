@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { useApp } from '../lib/context';
 import { splitsBoodschappen } from '../lib/boodschappen';
 import { isBoodschap } from '../lib/vandaag';
@@ -6,6 +6,7 @@ import { BoodschapRij } from '../components/Rijen';
 import { BoodschappenNotities } from './Notities';
 import { MenuRij } from '../components/Bovenbalk';
 import { IcKlok, IcPijl, IcPlus, IcPotlood, IcPrullenbak, IcBoodschappen, IcVink } from '../components/Iconen';
+import { Leeg } from '../components/Leeg';
 import { Venster } from '../components/Venster';
 import { perCategorie } from '../lib/categorie';
 import { leesVoorkeur, vakantiesVoorBoodschap, zetVoorkeur } from '../lib/vakantie';
@@ -155,16 +156,6 @@ export function Boodschappen() {
         </Venster>
       )}
       {menu && <BoodschapMenu b={menu.b} bij={menu.bij} sluit={() => zetMenu(null)} />}
-    </div>
-  );
-}
-
-function Leeg({ icoon, titel, tekst }: { icoon: ReactNode; titel: string; tekst: string }) {
-  return (
-    <div className="boodschap-leeg">
-      <span className="rust-cirkel" aria-hidden="true">{icoon}</span>
-      <p className="rust-titel">{titel}</p>
-      <p className="rust-tekst">{tekst}</p>
     </div>
   );
 }

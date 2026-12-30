@@ -1,3 +1,4 @@
+import { naarMeer } from './hulp-meer';
 import { expect, test, type Page } from '@playwright/test';
 import { weergaveIs } from './hulp-agenda';
 
@@ -149,7 +150,7 @@ test('zonder ?agenda=a blijft B de Agenda', async ({ page }) => {
 test('de keuze staat in Persoonlijke instellingen; van Meerdaags in A terug naar B geeft een gewone B-weergave', async ({ page }) => {
   await kies(page, 'Meerdaags');
   const menu = page.getByRole('navigation', { name: 'Hoofdnavigatie' });
-  await menu.getByRole('link', { name: 'Meer' }).click();
+  await naarMeer(page);
   await page.getByRole('button', { name: /Persoonlijke instellingen/ }).click();
   await page.getByRole('button', { name: /^Agenda en taken:/ }).click();
   const groep = page.getByRole('group', { name: 'Indeling van de agenda' });
