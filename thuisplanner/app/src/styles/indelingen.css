@@ -221,3 +221,14 @@
   .tegel-blokken { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
   .ind-dagritme, .ind-volgende { max-width: 680px; }
 }
+
+/* ---------- Plannen: een zacht vlak per plan, en de kop van een plan op het nadrukvlak van de stijl ---------- */
+.vlak-a { background: var(--tegel-a); color: var(--tegel-a-inkt); }
+.vlak-b { background: var(--tegel-b); color: var(--tegel-b-inkt); }
+.vlak-c { background: var(--tegel-c); color: var(--tegel-c-inkt); }
+.vlak-d { background: var(--tegel-d); color: var(--tegel-d-inkt); }
+.scherm .plan-kop { margin: 4px 0 16px; padding: 20px 18px 18px; border-radius: var(--radius); background: var(--hero-vlak); color: var(--hero-inkt); }
+.scherm .plan-kop :is(.plan-omschrijving, .plan-sub, .plan-stand, .plek, .wie, .wie-lid, .plan-tel) { color: var(--hero-zacht); }
+.scherm .plan-kop .voortgang { background: color-mix(in srgb, var(--hero-inkt) 18%, transparent); }
+.scherm .plan-kop .voortgang-balk { background: var(--hero-accent); }
+.scherm .plan-kop .stip { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--hero-inkt) 75%, transparent); }

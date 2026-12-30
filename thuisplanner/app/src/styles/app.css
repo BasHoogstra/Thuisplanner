@@ -1056,7 +1056,6 @@ body.geen-scroll .melding-plek { opacity: 0; clip-path: inset(50%); }
 /* Plannen (besluit 18): dezelfde rustige kaarten als Vakanties, zonder beeld; alleen tokens. */
 .plan-kaart { flex-direction: column; align-items: stretch; gap: 6px; padding: 14px; text-align: left; }
 .plan-kaart-stand { font-size: 14px; color: var(--inkt-2); }
-.plan-kaart .rij-sub { margin-top: 2px; }
 .plan-voortgang { display: flex; align-items: center; gap: 10px; }
 .plan-voortgang .voortgang { flex: 1 1 auto; min-width: 0; margin: 0; }
 .plan-tel { flex: 0 0 auto; font-size: 14px; color: var(--inkt-2); font-variant-numeric: tabular-nums; }
@@ -1388,3 +1387,22 @@ body:has(.melding) .vandaag-zwevend { visibility: hidden; }
 .taken-groep { scroll-margin-top: 84px; }
 .taken-groep .sectie-kop:focus { outline: none; }
 .taken-weergave .rij-open { padding-right: 4px; }
+
+/* ---------- Plannen: kaarten met de volgende stap, en een kop met het vlak van de stijl (indelingen.css) ---------- */
+.plan-kaart { gap: 12px; padding: 16px 14px 14px; box-shadow: var(--kaart-schaduw); }
+.plan-kaart-kop { display: flex; align-items: center; gap: 12px; }
+.plan-kaart-kop .rij-pijl { margin: 0; }
+.plan-embleem { flex: 0 0 auto; display: grid; place-items: center; width: 48px; height: 48px; border-radius: var(--radius-klein); }
+.plan-kaart-tekst { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.plan-kaart-stand { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+.plan-rest { padding: 1px 8px; border-radius: 99px; background: var(--vlak-2); color: var(--inkt-2); font-size: 13px; font-weight: 600; }
+.plan-volgende { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 11px; border-top: 1px solid var(--lijn); }
+.plan-volgende-tekst { min-width: 0; font-size: 15px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.plan-volgende-tekst small { display: block; font-size: 13px; font-weight: 500; color: var(--inkt-2); }
+.plan-voorjou { display: block; font-size: 13px; font-weight: 500; color: var(--inkt-2); }
+.plan-mensen { flex: 0 0 auto; display: flex; }
+.plan-mensen .lid-avatar { width: 30px; height: 30px; font-size: 13px; box-shadow: 0 0 0 2px var(--vlak); }
+.plan-mensen .lid-avatar + .lid-avatar { margin-left: -7px; }
+.plan-kaart.af { gap: 10px; box-shadow: none; background: none; }
+.plan-leeg-icoon { display: grid; place-items: center; color: var(--accent); background: var(--accent-zacht); }
+.vak-blok .vak-lijst.lijst { box-shadow: none; }
