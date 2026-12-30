@@ -144,12 +144,14 @@ export const naar = (o: Overzicht) => ({
   boodschappen: { naam: 'hele lijst', naar: () => o.app.gaNaar('boodschappen') },
 });
 
-/** Per gezinslid hoeveel er vandaag nog is en wat er als eerste komt; een tik toont alleen die persoon. */
+/** Per gezinslid hoeveel er vandaag nog is en wat er als eerste komt; een tik toont alleen die persoon. Een verborgen onderdeel
+ *  telt niet mee en komt niet in beeld (besluit 19). */
 export function GezinTegels({ o, dag }: Props) {
   return (
     <div className="gezin-tegels">
       {o.app.huishouden.leden.map(l => {
-        const afspraken = o.afsprakenVandaag.filter(a => a.wie.includes(l.id) && !isVoorbij(a, o.nu)), taken = o.taken.filter(t => taakMensen(t).includes(l.id));
+        const afspraken = o.toon.afspraken ? o.afsprakenVandaag.filter(a => a.wie.includes(l.id) && !isVoorbij(a, o.nu)) : [];
+        const taken = o.toon.taken ? o.taken.filter(t => taakMensen(t).includes(l.id)) : [];
         const n = afspraken.length + taken.length;
         const eerst = afspraken[0] ? titelVoor(afspraken[0], o.ik) : taken[0]?.titel ?? 'Even rust';
         return (

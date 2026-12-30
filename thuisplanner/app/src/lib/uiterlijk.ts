@@ -5,7 +5,7 @@
 // Vier losse keuzes. Modus, palet en stijl staan als data-theme, data-palet en data-stijl op <html>; de waarden staan in
 // ontwerp/tokens.css, styles/uiterlijk.css en styles/stijlen.css. Componenten weten niet welk palet of welke stijl geldt.
 // Alleen de indeling kiest een andere opbouw (screens/overzicht). Zonder keuze is alles zoals altijd.
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { isMijnStandaard, leesMijn, MIJN_STANDAARD, type MijnKaart } from './mijn-vandaag';
 
 export type Modus = 'toestel' | 'licht' | 'donker';
@@ -139,8 +139,9 @@ export interface UiterlijkToegang {
   bewaard: boolean;
   /** Staan de indeling en Mijn Vandaag bij het account, dus ook op andere toestellen? */
   opAccount?: boolean;
-  zet: (deel: Partial<Uiterlijk>) => void;
-  herstel: () => void;
+  /** Geeft de hele nieuwe stand terug. */
+  zet: (deel: Partial<Uiterlijk>) => Uiterlijk;
+  herstel: () => Uiterlijk;
 }
 
 /** account null: de demo, alleen in het geheugen van dit tabblad. aan false (VITE_UITERLIJK uit): er is geen keuze. */
@@ -165,7 +166,16 @@ export function useUiterlijk(account: string | null, aan: boolean): UiterlijkToe
     nu.current = n;
     if (account) bewaar(VOORVOEGSEL + account, n);
     zetStand({ account, u: n });
+    return n;
   }, [account]);
+
+  // Koos je iets in een ander tabblad, dan volgt dit tabblad: een oude stand schrijft zo nooit over een nieuwe heen.
+  useEffect(() => {
+    if (!aan || !account) return;
+    const anders = (e: StorageEvent) => { if (e.key === VOORVOEGSEL + account && e.newValue !== null) zetStand({ account, u: lees(e.key) }); };
+    window.addEventListener('storage', anders);
+    return () => window.removeEventListener('storage', anders);
+  }, [aan, account]);
   return useMemo(() => (aan ? {
     uiterlijk: u, bewaard: account !== null, zet: deel => zetAlles({ ...nu.current, ...deel }), herstel: () => zetAlles(UITERLIJK_STANDAARD),
   } : null), [aan, account, u, zetAlles]);

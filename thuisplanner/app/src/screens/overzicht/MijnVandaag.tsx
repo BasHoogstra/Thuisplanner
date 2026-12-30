@@ -6,6 +6,7 @@ import { kaartNaam, metKaart, type MijnKaart } from '../../lib/mijn-vandaag';
 import type { Afspraak, Boodschap, Taak } from '../../lib/types';
 import { DagKop, DagLijst, EerstKaart, GezinTegels, Letter, naar, useDag, type Dag } from './dag';
 import { Aankomend, BijzondereDag, TakenRest, Uitnodigingen, Verder, type IndelingProps } from './delen';
+import { dagKort } from './gegevens';
 
 /** Mijn Vandaag (Vandaag Designlab, D): je eigen kaarten, in je eigen volgorde en formaat. */
 export function MijnVandaag({ o }: IndelingProps) {
@@ -37,14 +38,14 @@ export function MijnVandaag({ o }: IndelingProps) {
 
 function Inhoud({ k, o, dag, groter }: IndelingProps & { k: MijnKaart; dag: Dag; groter: () => void }) {
   const ga = naar(o), { leden } = o.app.huishouden;
+  // Een eigen kaart toont altijd wat ze belooft, ook als dat onderdeel in de andere indelingen verborgen is.
+  const alles = { ...o, toon: { afspraken: true, taken: true, boodschappen: true, verder: true } };
   if (k.id === 'gezin') {
-    return !k.half ? <GezinTegels o={o} dag={dag} /> : (
+    return !k.half ? <GezinTegels o={alles} dag={dag} /> : (
       <div className="mijn-mini"><span className="mijn-letters">{leden.slice(0, 5).map(l => <Letter key={l.id} lid={l} />)}</span>
         <strong>{leden.length === 1 ? '1 persoon' : `${leden.length} personen`}</strong><button type="button" className="dag-link" onClick={groter}>Bekijk gezin</button></div>
     );
   }
-  // Een eigen kaart toont altijd wat ze belooft, ook als dat onderdeel in de andere indelingen verborgen is.
-  const alles = { ...o, toon: { afspraken: true, taken: true, boodschappen: true, verder: true } };
   if (k.id === 'bijzonder') {
     if (!o.bijzonder.length && !o.aankomend) return <p className="dag-leegte">De komende twee weken geen bijzondere dagen.</p>;
     return <div className={k.half ? 'mijn-smal' : undefined}>{o.bijzonder.length ? <BijzondereDag o={alles} /> : <Aankomend o={alles} />}</div>;
@@ -63,7 +64,9 @@ function Inhoud({ k, o, dag, groter }: IndelingProps & { k: MijnKaart; dag: Dag;
   const l = lijsten[k.id];
   if (k.half) {
     const [i] = l.items;
-    const tekst = i && (i.soort === 'boodschap' ? i.naam : i.soort === 'afspraak' ? `${i.start ? `${i.start} ` : ''}${titelVoor(i, o.ik)}` : i.titel);
+    // De eerstvolgende afspraak kan ook morgen of later zijn: dan staat de dag erbij, net als op de volledige kaart.
+    const op = k.id === 'eerst' && dag.eerst && dag.eerst.datum !== o.vandaag ? `${dagKort(dag.eerst.datum, o.vandaag)} ` : '';
+    const tekst = i && (i.soort === 'boodschap' ? i.naam : i.soort === 'afspraak' ? `${op}${i.start ? `${i.start} ` : ''}${titelVoor(i, o.ik)}` : i.titel);
     return (
       <div className="mijn-mini"><strong>{l.items.length}</strong><span>{l.items.length === 1 ? l.een : l.meerv}</span>
         {i && <button type="button" className="dag-link" onClick={() => (l.items.length === 1 ? o.app.openItem(i.id) : l.meer.naar())}>{tekst}</button>}</div>

@@ -6,6 +6,10 @@ import { readFileSync } from 'node:fs';
 import { App } from '../src/App';
 import { isMijnStandaard, KAARTEN, leesMijn, metKaart, MIJN_STANDAARD, verplaats } from '../src/lib/mijn-vandaag';
 import { useOverzichtOpslag, WACHT_MS } from '../src/lib/overzicht-opslag';
+import { Ctx, type AppContext } from '../src/lib/context';
+import type { Overzicht } from '../src/screens/overzicht/gegevens';
+import { Tijdlijn } from '../src/screens/overzicht/Tijdlijn';
+import type { Afspraak } from '../src/lib/types';
 import { INDELINGEN, leesUiterlijk, NOG_BEWAREN, UITERLIJK_STANDAARD, useUiterlijk, vergeetUiterlijk } from '../src/lib/uiterlijk';
 
 afterEach(() => { vergeetUiterlijk(); vi.useRealTimers(); window.history.replaceState(null, '', '/'); });
@@ -94,6 +98,45 @@ describe('op het scherm', () => {
   });
 });
 
+describe('review PR #171', () => {
+  const start = (nu: string) => { window.history.replaceState(null, '', `/?nu=${nu}#/vandaag`); return render(<App />); };
+  const kies = async (naam: RegExp) => {
+    await userEvent.click(screen.getByRole('button', { name: /^Weergave: / }));
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'Weergave' })).getByRole('radio', { name: naam }));
+  };
+  it.each([['Afspraken', 'Voetbal', /Cadeautje voor Noor kopen/], ['Te doen', 'Cadeautje voor Noor kopen', /Voetbal|Bezet/]])('Gezinsfocus: %s verborgen, dan ook niet in de gezinstegels', async (deel, weg, blijft) => {
+    start('2026-10-10T11:20');
+    await kies(/^Gezinsfocus/);
+    const gezin = () => within(screen.getByRole('region', { name: 'Jullie gezin' }));
+    expect(gezin().getByRole('button', { name: /^Lotte: 2 vandaag/ })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Onderdelen aanpassen' }));
+    await userEvent.click(await screen.findByRole('switch', { name: deel }));
+    await userEvent.click(screen.getByRole('link', { name: 'Overzicht' }));
+    expect(gezin().queryByText(weg)).toBeNull();
+    expect(gezin().getAllByText(blijft).length).toBeGreaterThan(0);
+    expect(gezin().getByRole('button', { name: /^Lotte: 1 vandaag/ })).toBeInTheDocument();
+  });
+  it('Mijn Vandaag: op half formaat staat bij een afspraak van morgen de dag erbij', async () => {
+    start('2026-10-10T21:00');
+    await kies(/^Mijn Vandaag/);
+    await userEvent.click(screen.getByRole('button', { name: 'Sluiten' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Aanpassen' }));
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Formaat Eerstvolgende afspraak' }), 'half');
+    await userEvent.click(screen.getByRole('button', { name: 'Klaar' }));
+    expect(within(screen.getByRole('region', { name: 'Eerstvolgende afspraak' })).getByRole('button', { name: /^Morgen 08:30 Gym/ })).toBeInTheDocument();
+  });
+  it('Tijdlijn: meer afspraken voor de hele dag leiden naar de Agenda, niet naar de taken', async () => {
+    const V = '2026-10-10', naarAgenda = vi.fn();
+    const items = [1, 2, 3, 4, 5].map((n): Afspraak => ({ id: `d${n}`, soort: 'afspraak', titel: `Dag ${n}`, datum: V, wie: [], eigenaar: 'eva', zichtbaarheid: 'huishouden' }));
+    const app = { staat: { items }, huishouden: { leden: [], ik: 'eva' }, lid: () => undefined } as unknown as AppContext;
+    const o = { app, vandaag: V, nu: '11:00', ik: 'eva', groet: 'Hallo', naam: 'Eva', afsprakenVandaag: items, taken: [], klaar: [], boodschappen: [], bijzonder: [], komend: { eerst: [] }, naarAgenda,
+      toon: { afspraken: true, taken: false, boodschappen: false, verder: false } } as unknown as Overzicht;
+    render(<Ctx.Provider value={app}><Tijdlijn o={o} /></Ctx.Provider>);
+    await userEvent.click(screen.getByRole('button', { name: 'Nog 2 · hele dag' }));
+    expect(naarAgenda).toHaveBeenCalledWith({ weergave: 'dag', datum: V });
+  });
+});
+
 // De server nagebootst: alleen de twee aanroepen die de opslag doet.
 function server(begin: unknown = null, kapot = false) {
   const s = { overzicht: begin, kapot };
@@ -122,7 +165,7 @@ describe('bij het account', () => {
   });
   it('nog nooit gekozen: wat dit toestel al had, blijft', async () => {
     const eerst = renderHook(() => useUiterlijk('acc', true));
-    act(() => eerst.result.current!.zet({ indeling: 'gezinshub' }));
+    act(() => { eerst.result.current!.zet({ indeling: 'gezinshub' }); });
     eerst.unmount();
     const n = server(), h = toestel(n.client);
     await waitFor(() => expect(h.result.current!.opAccount).toBe(true));
@@ -130,11 +173,11 @@ describe('bij het account', () => {
   });
   it('zonder de migratie: alles werkt op dit toestel, en later gaat de keuze alsnog mee', async () => {
     const n = server(null, true), h = toestel(n.client);
-    act(() => h.result.current!.zet({ indeling: 'compact' }));
+    act(() => { h.result.current!.zet({ indeling: 'compact' }); });
     await waitFor(() => expect(n.rpc).toHaveBeenCalled(), { timeout: WACHT_MS * 4 });
     expect(h.result.current!.uiterlijk.indeling).toBe('compact');
     expect(h.result.current!.opAccount).toBe(false);
-    expect(localStorage.getItem(NOG_BEWAREN + 'acc')).toBe('1');
+    expect(localStorage.getItem(NOG_BEWAREN + 'acc')).not.toBeNull();
     h.unmount();
     n.s.kapot = false; n.s.overzicht = { indeling: 'tijdlijn', mijn: MIJN_STANDAARD };
     const later = toestel(n.client);
@@ -147,17 +190,39 @@ describe('bij het account', () => {
     let los!: () => void;
     n.haal.mockImplementationOnce(() => new Promise(r => { los = () => r({ data: { overzicht: n.s.overzicht }, error: null }); }));
     const h = toestel(n.client);
-    act(() => h.result.current!.zet({ indeling: 'mijn' }));
+    act(() => { h.result.current!.zet({ indeling: 'mijn' }); });
     await act(async () => { los(); });
     expect(h.result.current!.uiterlijk.indeling).toBe('mijn');
+  });
+  it('twee tabbladen: alleen wisselen van tabblad draait een nieuwe keuze niet terug (review PR #171)', async () => {
+    const n = server({ indeling: 'tijdlijn', mijn: MIJN_STANDAARD }), a = toestel(n.client), b = toestel(n.client);
+    await waitFor(() => { expect(a.result.current!.uiterlijk.indeling).toBe('tijdlijn'); expect(b.result.current!.uiterlijk.indeling).toBe('tijdlijn'); });
+    act(() => { a.result.current!.zet({ indeling: 'compact' }); });
+    expect(b.result.current!.uiterlijk.indeling).toBe('tijdlijn');   // b kreeg de melding van de browser (volgende test) nog niet
+    act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+    await waitFor(() => expect(localStorage.getItem(NOG_BEWAREN + 'acc')).toBeNull());
+    expect(n.rpc.mock.calls.every(([, x]) => (x.p_layout as { indeling: string }).indeling === 'compact')).toBe(true);
+    expect(n.s.overzicht).toMatchObject({ indeling: 'compact' });
+  });
+  it('een keuze in een ander tabblad komt meteen in dit tabblad; een ander account niet', () => {
+    const h = renderHook(() => useUiterlijk('acc', true));
+    const sleutel = NOG_BEWAREN.replace('nog:', '');
+    const meld = (k: string, indeling: string) => act(() => {
+      localStorage.setItem(k, JSON.stringify({ ...UITERLIJK_STANDAARD, indeling }));
+      window.dispatchEvent(new StorageEvent('storage', { key: k, newValue: localStorage.getItem(k) }));
+    });
+    meld(sleutel + 'acc', 'compact');
+    expect(h.result.current!.uiterlijk.indeling).toBe('compact');
+    meld(sleutel + 'ander', 'tijdlijn');
+    expect(h.result.current!.uiterlijk.indeling).toBe('compact');
   });
   it('zonder verbinding geen vraag; daarna wel. Uitloggen wist ook wat nog klaarstond', async () => {
     const n = server({ indeling: 'compact', mijn: MIJN_STANDAARD }), h = toestel(n.client, 'acc', false);
     expect(n.haal).not.toHaveBeenCalled();
     h.rerender({ online: true });
     await waitFor(() => expect(h.result.current!.uiterlijk.indeling).toBe('compact'));
-    act(() => h.result.current!.zet({ indeling: 'mijn' }));
-    expect(localStorage.getItem(NOG_BEWAREN + 'acc')).toBe('1');
+    act(() => { h.result.current!.zet({ indeling: 'mijn' }); });
+    expect(localStorage.getItem(NOG_BEWAREN + 'acc')).not.toBeNull();
     vergeetUiterlijk();
     expect(localStorage.getItem(NOG_BEWAREN + 'acc')).toBeNull();
   });

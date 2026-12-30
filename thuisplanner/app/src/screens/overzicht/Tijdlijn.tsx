@@ -4,7 +4,7 @@ import { BijzondereDag, TakenRest, Uitnodigingen, Verder, type IndelingProps } f
 /** Tijdlijn (Vandaag Designlab, A): de dag van vroeg naar laat, en daaronder wat niet aan een tijd vastzit. */
 export function Tijdlijn({ o }: IndelingProps) {
   const dag = useDag(o), { toon } = o, ga = naar(o);
-  const flexibel = [...(toon.afspraken ? dag.heleDag : []), ...(toon.taken ? dag.taken : [])];
+  const heleDag = toon.afspraken ? dag.heleDag : [], taken = toon.taken ? dag.taken : [], boodschappen = toon.boodschappen ? dag.boodschappen : [];
   return (
     <>
       <DagKop o={o} dag={dag} />
@@ -22,10 +22,11 @@ export function Tijdlijn({ o }: IndelingProps) {
           ) : <p className="dag-leegte">Geen geplande afspraken.</p>}
         </DagSectie>
       )}
-      {(flexibel.length > 0 || (toon.boodschappen && dag.boodschappen.length > 0)) && (
+      {heleDag.length + taken.length + boodschappen.length > 0 && (
         <DagSectie titel="Flexibel vandaag">
-          <DagLijst o={o} items={flexibel} meer={ga.taken} los />
-          {toon.boodschappen && <DagLijst o={o} items={dag.boodschappen} max={3} meer={ga.boodschappen} los />}
+          <DagLijst o={o} items={heleDag} max={3} meer={ga.agenda} los />
+          <DagLijst o={o} items={taken} meer={ga.taken} los />
+          <DagLijst o={o} items={boodschappen} max={3} meer={ga.boodschappen} los />
         </DagSectie>
       )}
       <DagKlaar o={o} dag={dag} />
