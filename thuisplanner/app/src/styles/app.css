@@ -601,19 +601,22 @@ a.rij-knop { text-decoration: none; }   /* Meer → Feedback of hulp: een link d
 .maand-titels { display: none; }
 @media (max-width: 959px) {
   .maand { margin-top: 6px; }
-  .maand-koppen, .maand-week { gap: 0; }
-  .maand-raster { gap: 0; }
+  /* Smalle randen en tussenruimte: op 360 px blijft elk dagvak 44 px breed. */
+  .maand-raster { gap: 2px; padding: 10px 3px 4px; background: var(--vlak); border: 1px solid var(--lijn); border-radius: var(--radius); box-shadow: var(--kaart-schaduw); touch-action: pan-y pinch-zoom; }
+  .maand-koppen, .maand-week { gap: 2px; }
   .maand-koppen span { padding-bottom: 2px; text-transform: none; letter-spacing: 0; font-weight: 600; }
-  .maand-knop { position: relative; min-height: 50px; gap: 2px; padding: 2px 4px 4px; }
+  .maand-knop { min-height: 52px; gap: 2px; padding: 3px 4px 5px; border-radius: min(12px, var(--radius-klein)); background: color-mix(in srgb, var(--vlak-2) 55%, var(--vlak)); }
   .maand-nr { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; font-size: 16px; }
-  .maand-dag.vandaag .maand-knop { border-color: transparent; box-shadow: none; }
-  .maand-dag.vandaag .maand-nr { box-shadow: inset 0 0 0 1.5px var(--accent); }
-  .maand-dag.gekozen .maand-nr, .maand-dag.verleden.gekozen:not(.vandaag) .maand-nr { background: var(--accent); color: var(--accent-inkt); font-weight: 700; box-shadow: none; }
+  .maand-dag.vandaag .maand-knop { border-color: var(--accent); box-shadow: none; }
+  .maand-dag.gekozen .maand-knop { background: var(--accent); border-color: var(--accent); }
+  .maand-dag.gekozen .maand-nr, .maand-dag.verleden.gekozen:not(.vandaag) .maand-nr, .maand-dag.gekozen .maand-ster { color: var(--accent-inkt); font-weight: 700; }
+  .maand-dag.gekozen .maand-balkjes i { box-shadow: 0 0 0 1px var(--accent-inkt); }
   .maand-balkjes { display: flex; flex-direction: column; gap: 2px; width: 100%; max-width: 40px; }
   .maand-balkjes i { height: 3px; border-radius: 2px; }
   .maand-dag.buiten .maand-balkjes, .maand-dag.verleden .maand-balkjes { opacity: .55; }
-  .maand-vakantie { position: absolute; left: -1px; right: -1px; bottom: 0; height: 2px; background: color-mix(in srgb, var(--accent) 55%, transparent); }
-  .week.maand-gekozen { margin-top: 8px; border-top: 1px solid var(--lijn); padding-top: 6px; }
+  .maand-vakantie { position: absolute; left: -3px; right: -3px; bottom: 0; height: 3px; background: color-mix(in srgb, var(--accent) 55%, transparent); }
+  .week.maand-gekozen { margin-top: 14px; padding: 10px 12px; background: var(--vlak); border: 1px solid var(--lijn); border-radius: var(--radius); box-shadow: var(--kaart-schaduw); }
+  .maand-gekozen .week-lijst { box-shadow: none; }
 }
 
 /* ---------- Melding ---------- */
@@ -1117,12 +1120,35 @@ body.geen-scroll .melding-plek { opacity: 0; clip-path: inset(50%); }
 }
 .weergave-pijl { transform: rotate(90deg); color: var(--inkt-2); }
 .weergave-keuze { align-items: center; min-height: 56px; }
+.weergave-keuze .rij-titel { font-weight: 600; }
+.weergave-keuze .rij-sub { font-weight: 400; }
 .weergave-gekozen { flex: 0 0 auto; color: var(--accent); }
 .vandaag-zwevend {
   position: fixed; right: 16px; bottom: calc(var(--nav-ruimte) + 12px); z-index: 15;
   min-height: 44px; padding: 0 16px; border: 1px solid var(--lijn); border-radius: 99px; background: var(--vlak);
   color: var(--accent); font: inherit; font-weight: 700; box-shadow: var(--schaduw);
 }
+/* Premium-upgrade: de maand op iPhone en tablet. Een kaart met zachte dagvakken, daaronder de gekozen dag en de rest van de maand. */
+.weergave-knop.gefilterd { background: var(--accent-zacht); }
+.weergave-naam { max-width: 40vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.weergave-knop .stip { flex: 0 0 auto; width: 10px; height: 10px; margin-right: 2px; }
+.menu-groep { margin-top: 12px; }
+.menu-groep .veld-label { margin: 0 4px 6px; }
+.segment.twee { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.maand-dag .maand-ster { position: absolute; top: 3px; right: 3px; color: var(--accent); }
+.maand-knop { position: relative; }
+.later-maand { margin-top: 22px; }
+.later-leeg { margin: 4px 2px; color: var(--inkt-2); }
+.later-dag { display: flex; gap: 12px; padding: 10px 12px; border-top: 1px solid var(--lijn); }
+.later-dag:first-child { border-top: 0; }
+.later-dag > .week-lijst { flex: 1; min-width: 0; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; list-style: none; }
+.datumblok {
+  flex: 0 0 48px; align-self: flex-start; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 50px; padding: 4px;
+  border: 0; border-radius: var(--radius-klein); background: var(--accent-zacht); color: var(--inkt); font: inherit; line-height: 1.1;
+}
+.datumblok span { font-size: 12px; font-weight: 600; color: var(--inkt-2); }
+.datumblok b { font-family: var(--font-kop); font-size: 20px; font-variant-numeric: tabular-nums; }
+.later-meer { width: 100%; margin-top: 10px; }
 /* De melding ("Ongedaan maken") gaat voor: dan wijkt de knop. */
 body:has(.melding) .vandaag-zwevend { visibility: hidden; }
 @media (max-width: 959px) {
@@ -1131,7 +1157,8 @@ body:has(.melding) .vandaag-zwevend { visibility: hidden; }
   /* Week: de kop met de strip blijft staan. In een laag scherm (telefoon dwars) scrolt hij mee. */
   .agenda .agenda-kop.met-strip { margin: 0 -16px; padding: 4px 16px 0; background: var(--bg); border-bottom: 1px solid var(--lijn); }
   .agenda-titelrij .week-titel span, .agenda-titelrij .week-titel small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .agenda-balk { margin-top: 2px; }
+  .agenda-balk { flex-direction: row; gap: 8px; margin-top: 6px; }
+  .agenda-titelrij .week-titel span { font-size: 26px; }
   /* Eén rij, opzij te schuiven bij een groot gezin. Het knopje is 34 px, het tikvlak 44. */
   .filter-rij { flex-wrap: nowrap; gap: 6px; margin: 0 -16px; padding: 5px 16px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
   .filter-rij::-webkit-scrollbar { display: none; }

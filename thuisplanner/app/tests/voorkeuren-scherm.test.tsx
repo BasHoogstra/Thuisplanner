@@ -26,7 +26,7 @@ describe('demo: persoonlijke instellingen', () => {
     expect(window.location.hash).toBe('#/instellingen');
     expect(screen.getByRole('button', { name: 'Startscherm: Overzicht' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Overzicht: 4 van 4' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Agenda en taken: Week' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Agenda en taken: Maand' })).toBeInTheDocument();
     // Niets aangepast: dan ook geen herstelknop (K-8).
     expect(screen.queryByRole('button', { name: 'Standaardinstellingen herstellen' })).not.toBeInTheDocument();
     expect(screen.getByText('Je gebruikt de standaardinstellingen.')).toBeInTheDocument();
@@ -62,20 +62,20 @@ describe('demo: persoonlijke instellingen', () => {
     const user = userEvent.setup();
     render(<App />);
     await naarInstellingen(user, 'Agenda en taken');
-    await user.click(screen.getByRole('radio', { name: 'Maand' }));
+    await user.click(screen.getByRole('radio', { name: 'Week' }));
     await user.click(screen.getByRole('radio', { name: /^Ik/ }));
-    expect(screen.getByRole('radio', { name: 'Maand' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('radio', { name: 'Week' })).toHaveAttribute('aria-checked', 'true');
 
-    await user.click(within(screen.getByRole('navigation', { name: 'Hoofdnavigatie' })).getByRole('link', { name: 'Agenda' }));
-    expect(screen.getByRole('tab', { name: 'Maand' })).toHaveAttribute('aria-selected', 'true');
-
-    await naarInstellingen(user);
-    expect(screen.getByRole('button', { name: 'Agenda en taken: Maand' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Standaardinstellingen herstellen' }));
-    expect(screen.getByRole('button', { name: 'Agenda en taken: Week' })).toBeInTheDocument();
-    expect(screen.getByText('Je gebruikt de standaardinstellingen.')).toBeInTheDocument();
     await user.click(within(screen.getByRole('navigation', { name: 'Hoofdnavigatie' })).getByRole('link', { name: 'Agenda' }));
     expect(screen.getByRole('tab', { name: 'Week' })).toHaveAttribute('aria-selected', 'true');
+
+    await naarInstellingen(user);
+    expect(screen.getByRole('button', { name: 'Agenda en taken: Week' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Standaardinstellingen herstellen' }));
+    expect(screen.getByRole('button', { name: 'Agenda en taken: Maand' })).toBeInTheDocument();
+    expect(screen.getByText('Je gebruikt de standaardinstellingen.')).toBeInTheDocument();
+    await user.click(within(screen.getByRole('navigation', { name: 'Hoofdnavigatie' })).getByRole('link', { name: 'Agenda' }));
+    expect(screen.getByRole('tab', { name: 'Maand' })).toHaveAttribute('aria-selected', 'true');
   });
 
   it('Agenda 2.0: de indeling van de agenda kiezen; B is de standaard; herstellen zet B terug', async () => {
@@ -264,7 +264,7 @@ it('openen zonder adres schrijft geen adres meer: de telefoon onthoudt dan geen 
   expect(window.location.hash).toBe('');
 });
 
-it('Overzicht → "Agenda" volgt de eigen standaardweergave (25 november); Taken als standaard geeft Week', async () => {
+it('Overzicht → "Agenda" volgt de eigen standaardweergave (25 november); Taken als standaard geeft Maand', async () => {
   const user = userEvent.setup();
   render(<App />);
   await naarInstellingen(user, 'Agenda en taken');
@@ -276,7 +276,7 @@ it('Overzicht → "Agenda" volgt de eigen standaardweergave (25 november); Taken
   await user.click(screen.getByRole('radio', { name: 'Taken' }));
   await user.click(within(screen.getByRole('navigation', { name: 'Hoofdnavigatie' })).getByRole('link', { name: 'Overzicht' }));
   await user.click(screen.getByRole('button', { name: /^Agenda/ }));
-  expect(screen.getByRole('tab', { name: 'Week' })).toHaveAttribute('aria-selected', 'true');
+  expect(screen.getByRole('tab', { name: 'Maand' })).toHaveAttribute('aria-selected', 'true');
 });
 
 it('de schakelaars hebben een eigen naam voor schermlezers', async () => {

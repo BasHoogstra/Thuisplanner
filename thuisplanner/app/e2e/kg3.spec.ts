@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { kiesDag } from './hulp-agenda';
+import { kiesDag, kiesWeergave } from './hulp-agenda';
 
 // KG-3: weekagenda, openen/bewerken/verwijderen, afvinken en heropenen, boodschappen zonder dubbelingen.
 // Vaste demo-klok: zaterdag 10 oktober 2026, 11:20 (week 41: maandag 5 t/m zondag 11 oktober).
@@ -29,6 +29,10 @@ test.beforeEach(async ({ page }) => {
     if (!['127.0.0.1', 'localhost'].includes(u.hostname) && !['data:', 'file:'].includes(u.protocol)) throw new Error('Externe aanvraag: ' + r.url());
   });
   await page.goto(START);
+  // Deze tests gaan over de week; de Agenda opent standaard op de maand (28 december 2026).
+  await nav(page, 'Agenda');
+  await kiesWeergave(page, 'Week');
+  await nav(page, 'Overzicht');
 });
 
 test.describe('Agenda: weekweergave', () => {

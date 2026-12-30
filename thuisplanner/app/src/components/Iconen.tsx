@@ -88,6 +88,10 @@ export const IcPalet = (p: SVGProps<SVGSVGElement>) => (
 export const IcTandwiel = (p: SVGProps<SVGSVGElement>) => (
   <svg {...basis(p)}><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2.1" /><circle cx="9" cy="17" r="2.1" /></svg>
 );
+/** Een bijzondere dag (verjaardag, trouwdag, feestdag). */
+export const IcSter = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...basis(p)} fill="currentColor"><path d="m12 3.800 2.500 5.200 5.700.8-4.100 4 1 5.700-5.100-2.700-5.100 2.700 1-5.700-4.100-4 5.700-.8Z" /></svg>
+);
 /** Het logo (ontwerp/logo.svg), in de kleur van de gekozen stijl. */
 export const Logo = () => (
   <svg className="logo" width="30" height="30" viewBox="0 0 64 64" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

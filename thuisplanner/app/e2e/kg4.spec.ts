@@ -33,6 +33,7 @@ test.beforeEach(async ({ page }) => {
   });
   await page.goto(START);
   await nav(page, 'Agenda');
+  await weergave(page, 'Week');
 });
 
 test.describe('Maandweergave', () => {
