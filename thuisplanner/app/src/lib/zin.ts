@@ -359,6 +359,7 @@ export function begrijp(tekst: string, ctx: Context, opties: Opties = {}): Voors
   // 2. Herhaling (met eventueel "tot <datum>"). Wat nog niet kan ("om de week", meer weekdagen), wordt herkend en gemeld: de
   // + maakt er niet stil iets anders van. Het ritme zelf hoort bij de herhalingsregels (TP-07 en TP-08).
   bezig = 'herhaling';
+  const voorRitme = new Set(tokens.flatMap((t, i) => (t.gebruikt ? [i] : [])));
   let ritmeKanNiet: string | undefined;
   let meerDagen: string | undefined;
   // Van meer weekdagen gebruikt de kaart alleen de eerste, en geen enkele als er een eigen begindatum staat: de rest licht
@@ -409,6 +410,9 @@ export function begrijp(tekst: string, ctx: Context, opties: Opties = {}): Voors
       }
     }
   }
+
+  // Alles wat bij de herhaling hoort, ook de weekdagen erin.
+  const ritmeWoorden = new Set(tokens.flatMap((t, i) => (t.gebruikt && !voorRitme.has(i) ? [i] : [])));
 
   // 3. Tijd (vóór de datum: "9-10" is een tijd, "18-10" een datum).
   bezig = 'tijd';
@@ -614,6 +618,15 @@ export function begrijp(tekst: string, ctx: Context, opties: Opties = {}): Voors
     meldingen.unshift({ soort: 'herhaling-kan-niet', tekst: `Herhalen kan zo nog niet ("${ritmeKanNiet ?? meerDagen}"): dit komt er één keer in.` });
   } else if (heleDag) {
     meld({ soort: 'herhalende-taak', tekst: 'Herhalende taken kunnen nog niet; dit wordt een afspraak voor de hele dag.' });
+  }
+  if (opties.viaActie && soort !== 'afspraak' && (herhaling || ritmeKanNiet)) {
+    // Een snelactie koos de soort vooraf en herhalen kan daar nog niet: dat wordt gezegd, en de woorden blijven in de titel,
+    // zodat een terugkerende klus niet ongemerkt eenmalig wordt.
+    const over = meldingen.filter(m => m.soort !== 'herhaling-kan-niet');
+    meldingen.splice(0, meldingen.length, { soort: 'herhaling-kan-niet',
+      tekst: `Een ${soort} herhalen kan nog niet: dit komt er één keer in. De woorden blijven in de titel.` }, ...over);
+    tokens.forEach((t, i) => { if (ritmeWoorden.has(i) || t.van === 'herhaling') t.gebruikt = false; });
+    herhaling = undefined; ritmeKanNiet = undefined; meerDagen = undefined; herkend.delete('herhaling');
   }
   if (herhaling && soort !== 'afspraak') {
     herhaling = undefined;
