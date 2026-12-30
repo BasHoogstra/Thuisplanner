@@ -142,7 +142,7 @@ describe('in de app', () => {
     expect(document.querySelectorAll('.tegel').length).toBeGreaterThan(0);
     for (const t of document.querySelectorAll('.tegel-getal strong')) expect(Number(t.textContent)).toBeGreaterThan(0);
     await user.click(screen.getAllByRole('button', { name: 'Toevoegen' })[0]);
-    await user.type(screen.getByLabelText('Wat wil je regelen?'), 'Planten water geven vandaag{Enter}');
+    await user.type(screen.getByLabelText('Wat wil je toevoegen?'), 'Planten water geven vandaag{Enter}');
     expect(tegel()).toBeInTheDocument();
   });
 
