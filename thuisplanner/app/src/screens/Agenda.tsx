@@ -3,11 +3,12 @@ import { IcLinks, IcPijl, IcVink } from '../components/Iconen';
 import { Venster } from '../components/Venster';
 import { Weekstrip } from '../components/Weekstrip';
 import { ZonderDatum } from '../components/ZonderDatum';
-import { periode, stapDatum, stapWeek } from '../lib/agenda';
+import { aantalInMaand, periode, stapDatum, stapWeek } from '../lib/agenda';
 import { useBreed } from '../lib/breedte';
 import { useApp, type AgendaWeergave } from '../lib/context';
 import { langeDatum, vanDatum, weekdagKort } from '../lib/datum';
 import { filterKeuzes, zelfdeFilter } from '../lib/filter';
+import { leesVoorkeur, zetVoorkeur } from '../lib/vakantie';
 import { AgendaA } from './agenda/AgendaA';
 import { DagWeergave } from './agenda/DagWeergave';
 import { MaandWeergave } from './agenda/MaandWeergave';
@@ -38,16 +39,21 @@ function NaarBoven({ bij }: { bij: string }) {
 }
 
 function AgendaB() {
-  const { agenda, zetAgenda, vandaag } = useApp();
+  const { agenda, zetAgenda, vandaag, staat } = useApp();
   const { datum } = agenda;
   const weergave: AgendaWeergave = agenda.weergave === 'meerdaags' || agenda.weergave === 'lijst' ? 'dag' : agenda.weergave;   // alleen in A
-  // Variant B (besluit van 13 december 2026, K1): op iPhone en tablet één regel met de periode en één weergaveknop, daaronder
-  // het gezinsfilter met één tik. Op de laptop is er ruimte voor de vier weergaven naast elkaar.
+  // Op iPhone en tablet: de periode, en daaronder twee compacte uitklapmenu's voor de weergave en wiens agenda (premium-upgrade,
+  // opdracht Bas van 28 december 2026; vervangt de rij filterknoppen van K4). Op de laptop is er ruimte om alles te tonen.
   const breed = useBreed();
-  const [kiest, zetKiest] = useState(false);
+  const [kiest, zetKiest] = useState<HTMLElement | null>(null);
+  // Een keuze voor dit toestel: onder de kalender alleen de gekozen dag, of ook de rest van de maand.
+  const [metLijst, zetMetLijst] = useState(() => leesVoorkeur('maandlijst') !== 'uit');
+  const kiesLijst = (aan: boolean) => { zetMetLijst(aan); zetVoorkeur('maandlijst', aan ? 'aan' : 'uit'); zetKiest(null); };
   const weekLijst = weergave === 'week' && !breed;
   const stap = (n: number) => zetAgenda({ datum: weekLijst ? stapWeek(datum, n, vandaag) : stapDatum(weergave, datum, n) });
-  const { titel, sub, isNu, eenheid } = periode(weergave, datum, vandaag);
+  const { titel, sub: periodeSub, isNu, eenheid } = periode(weergave, datum, vandaag);
+  const inMaand = weergave === 'maand' ? aantalInMaand(staat.items, datum, agenda.filter) : 0;
+  const sub = weergave !== 'maand' ? periodeSub : !inMaand ? 'Nog geen afspraken' : `${inMaand} ${inMaand === 1 ? 'afspraak' : 'afspraken'}`;
   // In de maand op iPhone en tablet hoort er een gekozen dag bij: dan is vandaag ook binnen deze maand één tik weg.
   const naarVandaag = weergave !== 'taken' && (weergave === 'maand' && !breed ? datum !== vandaag : !isNu);
   const huidig = WEERGAVEN.find(w => w.id === weergave)!;
@@ -67,13 +73,13 @@ function AgendaB() {
               <button type="button" className="icoonknop" onClick={() => stap(1)} aria-label={`Volgende ${eenheid}`}><IcPijl /></button>
             </div>
           ) : <p className="week-titel"><span>Taken</span></p>}
+        </div>
+        <div className="agenda-balk">
           {!breed && (
-            <button type="button" className="weergave-knop" aria-haspopup="dialog" aria-label={`Weergave: ${huidig.label}`} onClick={() => zetKiest(true)}>
+            <button type="button" className="weergave-knop" aria-haspopup="dialog" aria-label={`Weergave: ${huidig.label}`} onClick={e => zetKiest(e.currentTarget)}>
               {huidig.label} <IcPijl className="weergave-pijl" width={16} height={16} />
             </button>
           )}
-        </div>
-        <div className="agenda-balk">
           {breed && (
             <div className="agenda-weergaven">
               <div className="segment klein vier" role="tablist" aria-label="Weergave">
@@ -89,14 +95,14 @@ function AgendaB() {
               )}
             </div>
           )}
-          <WiensAgenda />
+          {breed ? <WiensAgenda /> : <WiensAgendaMenu />}
         </div>
         {weekLijst && <Weekstrip />}
       </header>
 
       {weergave === 'dag' && <div className="dag-raster"><DagWeergave /><ZonderDatum zij /></div>}
       {weergave === 'week' && <><WeekWeergave /><ZonderDatum /></>}
-      {weergave === 'maand' && <MaandWeergave />}
+      {weergave === 'maand' && <><MaandWeergave metLijst={metLijst} /><ZonderDatum /></>}
       {weergave === 'taken' && <TakenWeergave />}
 
       {/* iPhone en tablet: binnen duimbereik, en alleen als vandaag niet in beeld is. */}
@@ -107,21 +113,62 @@ function AgendaB() {
         </button>
       )}
       {kiest && (
-        <Venster titel="Weergave" sluit={() => zetKiest(false)}>
+        <Venster titel="Weergave" sluit={() => zetKiest(null)} bij={kiest}>
           <ul className="lijst">
             {WEERGAVEN.map(w => (
               <li key={w.id} className="rij">
                 <button type="button" className="rij-knop weergave-keuze" aria-pressed={w.id === weergave}
-                  onClick={() => { zetAgenda({ weergave: w.id }); zetKiest(false); }}>
+                  onClick={() => { zetAgenda({ weergave: w.id }); zetKiest(null); }}>
                   <span className="rij-inhoud"><span className="rij-titel">{w.label}</span><span className="rij-sub">{w.sub}</span></span>
                   {w.id === weergave && <IcVink className="weergave-gekozen" />}
                 </button>
               </li>
             ))}
           </ul>
+          {weergave === 'maand' && (
+            <div className="menu-groep" role="group" aria-label="Onder de kalender">
+              <p className="veld-label">Onder de kalender</p>
+              <div className="segment twee">
+                <button type="button" className={'segment-knop' + (metLijst ? '' : ' aan')} aria-pressed={!metLijst} onClick={() => kiesLijst(false)}>Gekozen dag</button>
+                <button type="button" className={'segment-knop' + (metLijst ? ' aan' : '')} aria-pressed={metLijst} onClick={() => kiesLijst(true)}>Hele maand</button>
+              </div>
+            </div>
+          )}
         </Venster>
       )}
     </div>
+  );
+}
+
+/** iPhone en tablet: wiens agenda, als compact uitklapmenu. De knop zegt altijd wat er nu te zien is. */
+function WiensAgendaMenu() {
+  const { agenda, zetAgenda, huishouden } = useApp();
+  const [open, zetOpen] = useState<HTMLElement | null>(null);
+  const keuzes = filterKeuzes(huishouden.leden);
+  if (!keuzes.length) return null;
+  const nu = keuzes.find(k => zelfdeFilter(agenda.filter, k.filter)) ?? keuzes[0];
+  const label = nu.filter === null ? 'Ons gezin' : nu.naam;
+  return (
+    <>
+      <button type="button" className={'weergave-knop' + (nu.filter === null ? '' : ' gefilterd')} aria-haspopup="dialog" aria-label={`Wiens agenda: ${nu.naam}`} onClick={e => zetOpen(e.currentTarget)}>
+        {nu.kleur && <span className="stip" style={{ background: nu.kleur }} aria-hidden="true" />}<span className="weergave-naam">{label}</span> <IcPijl className="weergave-pijl" width={16} height={16} />
+      </button>
+      {open && (
+        <Venster titel="Wiens agenda" sluit={() => zetOpen(null)} bij={open}>
+          <ul className="lijst">
+            {keuzes.map(k => (
+              <li key={k.id} className="rij">
+                <button type="button" className="rij-knop weergave-keuze" aria-pressed={k === nu} onClick={() => { zetAgenda({ filter: k.filter }); zetOpen(null); }}>
+                  <span className="stip" style={{ background: k.kleur ?? 'var(--lijn-sterk)' }} aria-hidden="true" />
+                  <span className="rij-inhoud"><span className="rij-titel">{k.naam}</span></span>
+                  {k === nu && <IcVink className="weergave-gekozen" />}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Venster>
+      )}
+    </>
   );
 }
 

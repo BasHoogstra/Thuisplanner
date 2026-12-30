@@ -34,15 +34,21 @@ export async function weergaveIs(p: Page, naam: Weergave): Promise<void> {
   else await expect(p.getByRole('button', { name: `Weergave: ${naam}`, exact: true })).toBeVisible();
 }
 
-/** Agenda 2.0: het gezinsfilter staat altijd in beeld. Een tik op de gekozen keuze zet het uit, dus alleen tikken als het nodig is. */
+/** Het gezinsfilter: op de laptop een rij knoppen, daaronder een uitklapmenu ("Wiens agenda: …"). */
 export async function kiesFilter(p: Page, naam: string): Promise<void> {
-  const knop = p.getByRole('group', { name: 'Wiens agenda' }).getByRole('button', { name: naam, exact: true });
-  if ((await knop.getAttribute('aria-pressed')) !== 'true') await knop.click();
+  if (await metTabbladen(p)) {
+    const knop = p.getByRole('group', { name: 'Wiens agenda' }).getByRole('button', { name: naam, exact: true });
+    if ((await knop.getAttribute('aria-pressed')) !== 'true') await knop.click();
+  } else {
+    await p.getByRole('button', { name: /^Wiens agenda: / }).click();
+    await p.getByRole('dialog', { name: 'Wiens agenda' }).getByRole('button', { name: naam, exact: true }).click();
+  }
   await filterIs(p, naam);
 }
 
 export async function filterIs(p: Page, naam: string): Promise<void> {
-  await expect(p.getByRole('group', { name: 'Wiens agenda' }).getByRole('button', { name: naam, exact: true })).toHaveAttribute('aria-pressed', 'true');
+  if (await metTabbladen(p)) await expect(p.getByRole('group', { name: 'Wiens agenda' }).getByRole('button', { name: naam, exact: true })).toHaveAttribute('aria-pressed', 'true');
+  else await expect(p.getByRole('button', { name: `Wiens agenda: ${naam}`, exact: true })).toBeVisible();
 }
 
 /** Van een dag in de maand naar het dagoverzicht: op de laptop één tik; daaronder eerst de dag kiezen, dan de dagnaam eronder. */

@@ -19,10 +19,13 @@ function smalScherm() {
 afterEach(() => { delete (window as { matchMedia?: unknown }).matchMedia; });
 
 async function naarWeekVanVertrek(user: ReturnType<typeof userEvent.setup>) {
-  // Op een smal scherm (Agenda 2.0) is er geen tabblad maar de knop "Weergave: …"; die staat standaard al op Week.
+  // Op een smal scherm (Agenda 2.0) is er geen tabblad maar de knop "Weergave: …"; daar kies je Week.
   const tab = screen.queryByRole('tab', { name: 'Week' });
   if (tab) await user.click(tab);
-  else expect(screen.getByRole('button', { name: 'Weergave: Week' })).toBeInTheDocument();
+  else {
+    await user.click(screen.getByRole('button', { name: /^Weergave: / }));
+    await user.click(within(screen.getByRole('dialog', { name: 'Weergave' })).getByRole('button', { name: /^Week/ }));
+  }
   await user.click(screen.getByRole('button', { name: 'Volgende week' }));
 }
 

@@ -109,7 +109,8 @@ export const MELDING_SLEUTELS = Object.keys(MELDINGEN_STANDAARD) as MeldingSleut
 export const STANDAARD: Voorkeuren = Object.freeze({
   startscherm: 'vandaag',
   overzicht: Object.freeze({ afspraken: true, taken: true, boodschappen: true, verder: true }),
-  agendaWeergave: 'week',
+  // Besluit Bas (28 december 2026): de maand is het uitgangspunt. Wie zelf een weergave koos, houdt die.
+  agendaWeergave: 'maand',
   agendaWie: 'iedereen',
   agendaStijl: 'b',
   meldingen: MELDINGEN_STANDAARD,

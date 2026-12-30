@@ -59,7 +59,7 @@ it.each(['Dag', 'Maand', 'Taken'])('iPhone: Week → %s en terug, en Agenda → 
   smalScherm();
   const user = userEvent.setup();
   render(<App />);
-  expect(screen.getByRole('button', { name: 'Weergave: Week' })).toBeInTheDocument();
+  await kies(user, 'Week');
   await kies(user, naam);
   await kies(user, 'Week');
   expect(window.scrollTo).toHaveBeenCalled();

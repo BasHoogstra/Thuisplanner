@@ -2,6 +2,7 @@ import { useApp } from '../lib/context';
 import { IcLinks, IcPijl } from '../components/Iconen';
 import {
   isStandaard, magUit, OVERZICHT_DELEN, type AgendaWie, type OverzichtDeel, type Sleutel, type Startscherm,
+  STANDAARD,
 } from '../lib/voorkeuren';
 import type { AgendaWeergave } from '../lib/context';
 import { AgendaStijlKeuze } from './agenda/AgendaStijlKeuze';
@@ -118,7 +119,7 @@ function Herstellen() {
         onClick={async () => {
           if (!weergave) {
             if (!await vk.herstel()) return;
-            zetAgenda({ weergave: 'week', filter: null });
+            zetAgenda({ weergave: STANDAARD.agendaWeergave, filter: null });
           }
           uiterlijk?.herstel();
           meld('Standaardinstellingen hersteld');

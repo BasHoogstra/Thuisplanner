@@ -62,8 +62,8 @@ export function useOverzicht() {
     // Besluit 20: welke onderdelen dit account wil zien. Verbergen is niet verwijderen: alles blijft in de Agenda en bij
     // Boodschappen. De kop met de samenvatting blijft altijd staan.
     toon: eigen.overzicht,
-    // De link "Agenda" volgt de eigen standaardweergave (besluit 20); de takenweergave past daar niet, dan Week.
-    agendaWeergave: eigen.agendaWeergave === 'taken' ? 'week' as const : eigen.agendaWeergave,
+    // De link "Agenda" volgt de eigen standaardweergave (besluit 20); de takenweergave past daar niet, dan de maand.
+    agendaWeergave: eigen.agendaWeergave === 'taken' ? 'maand' as const : eigen.agendaWeergave,
     // Elke doorklik vanaf het Overzicht (de koppen, de telregels en de regel "Hele dag") toont het hele gezin, zoals het
     // Overzicht zelf: een eerder gekozen persoonsfilter in de Agenda wordt gewist (review PR #55/#56). Gewone navigatie via
     // de navigatiebalk laat het filter staan.

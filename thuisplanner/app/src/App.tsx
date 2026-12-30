@@ -13,6 +13,7 @@ import { Navigatie } from './components/Navigatie';
 import { Foutgrens } from './components/Foutgrens';
 import { Laadpoort } from './components/Laadpoort';
 import { ItemVenster, type VensterOpdracht } from './components/ItemVenster';
+import { NieuweVersie } from './components/NieuweVersie';
 import { DemoBalk } from './components/DemoBalk';
 import { Inloggen, KeuzeVenster, LokaleBalk, Wachten } from './components/Lokaal';
 import { EvenGeduld, UitnodigingAccepteren, Welkom } from './components/Onboarding';
@@ -301,7 +302,7 @@ function Schil({ klok, data, demo, huishouden: hh, voorkeuren, uiterlijk = null,
   const [agenda, zetAgendaStand] = useState<AgendaStand>(() => {
     const v = voorkeuren?.bijStart ?? null;
     return {
-      weergave: start?.doel === 'taken' ? 'taken' : v?.agendaWeergave ?? 'week',
+      weergave: start?.doel === 'taken' ? 'taken' : v?.agendaWeergave ?? STANDAARD.agendaWeergave,
       datum: vandaag,
       filter: v?.agendaWie === 'ik' ? hh.ik : null,
     };
@@ -453,6 +454,7 @@ function Schil({ klok, data, demo, huishouden: hh, voorkeuren, uiterlijk = null,
     <Ctx.Provider value={ctx}>
       <div className="schil">
         {balk}
+        <NieuweVersie openstaand={() => !!mislukt.current?.invoer.heeftIets() || !!lokaal?.openstaand.some(o => !o.zonderInhoud)} />
         <Navigatie actief={scherm} />
         <main ref={hoofd} tabIndex={-1} className="hoofd" aria-label={TITELS[scherm]}>
           {/* N2: loopt een scherm vast, dan een rustige melding; de navigatie blijft werken en een ander scherm begint opnieuw. */}
