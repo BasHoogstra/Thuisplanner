@@ -10,9 +10,7 @@ import { Meer } from '../src/screens/Meer';
 // Meer bevat ook huishoudbeheer, account en de ingangen naar Vakanties, Spullen en Plannen; die hebben hun eigen tests.
 vi.mock('../src/components/HuishoudenBeheer', () => ({ HuishoudenBeheer: () => null }));
 vi.mock('../src/components/Account', () => ({ Account: () => null }));
-vi.mock('../src/screens/Vakanties', () => ({ VakantiesRij: () => null }));
-vi.mock('../src/screens/Spullen', () => ({ SpullenRij: () => null }));
-vi.mock('../src/screens/Plannen', () => ({ PlannenRij: () => null }));
+vi.mock('../src/screens/MeerTegels', () => ({ MeerTegels: () => null }));
 
 type Soort = LokaleConfig['omgeving'];
 

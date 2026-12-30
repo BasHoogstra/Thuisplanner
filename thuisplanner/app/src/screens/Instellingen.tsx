@@ -1,13 +1,14 @@
+import type { ReactNode } from 'react';
 import { useApp } from '../lib/context';
-import { IcLinks, IcPijl } from '../components/Iconen';
+import { IcAgenda, IcHuis, IcKlok, IcLinks, IcPalet, IcPijl, IcTandwiel, IcVandaag } from '../components/Iconen';
 import {
   isStandaard, magUit, OVERZICHT_DELEN, type AgendaWie, type OverzichtDeel, type Sleutel, type Startscherm,
   STANDAARD,
 } from '../lib/voorkeuren';
 import type { AgendaWeergave } from '../lib/context';
 import { AgendaStijlKeuze } from './agenda/AgendaStijlKeuze';
-import { IndelingKeuze, KLEUREN, StijlKeuze } from '../components/Weergave';
-import { isStandaardUiterlijk, MODI, paletKleuren, STIJLEN } from '../lib/uiterlijk';
+import { IndelingKeuze, KleurKeuze, ModusKeuze, StijlKeuze } from '../components/Weergave';
+import { isStandaardUiterlijk, STIJLEN } from '../lib/uiterlijk';
 import { Meldingen, MELDINGEN_DELEN, standTekst, type MeldingenDeel } from './Meldingen';
 
 /**
@@ -71,14 +72,14 @@ function Hub() {
   const { voorkeuren, uiterlijk, openInstellingen, meldingen } = useApp();
   const v = voorkeuren!.voorkeuren;
   const aan = OVERZICHT_DELEN.filter(d => v.overzicht[d]).length;
-  const regels: { pad: Exclude<InstellingenPad, ''>; naam: string; sub: string; waarde: string }[] = [
-    { pad: 'startscherm', naam: 'Startscherm', sub: 'Waar Thuisplanner opent', waarde: STARTSCHERMEN.find(s => s.id === v.startscherm)!.naam },
-    { pad: 'overzicht', naam: 'Overzicht', sub: 'Wat er op je Overzicht staat', waarde: `${aan} van 4` },
-    { pad: 'agenda', naam: 'Agenda en taken', sub: 'Standaardweergave en wat je ziet', waarde: WEERGAVE_NAAM[v.agendaWeergave] },
+  const regels: { pad: Exclude<InstellingenPad, ''>; icoon: ReactNode; naam: string; sub: string; waarde: string }[] = [
+    { pad: 'startscherm', icoon: <IcHuis width={20} height={20} />, naam: 'Startscherm', sub: 'Waar Thuisplanner opent', waarde: STARTSCHERMEN.find(s => s.id === v.startscherm)!.naam },
+    { pad: 'overzicht', icoon: <IcVandaag width={20} height={20} />, naam: 'Overzicht', sub: 'Wat er op je Overzicht staat', waarde: `${aan} van 4` },
+    { pad: 'agenda', icoon: <IcAgenda width={20} height={20} />, naam: 'Agenda en taken', sub: 'Hoe de Agenda opent', waarde: WEERGAVE_NAAM[v.agendaWeergave] },
   ];
-  if (uiterlijk) regels.unshift({ pad: 'uiterlijk', naam: 'Uiterlijk', sub: 'Stijl, indeling, kleur, licht of donker', waarde: STIJLEN.find(s => s.id === uiterlijk.uiterlijk.stijl)!.naam });
+  if (uiterlijk) regels.unshift({ pad: 'uiterlijk', icoon: <IcPalet width={20} height={20} />, naam: 'Uiterlijk', sub: 'Stijl, indeling en kleur', waarde: STIJLEN.find(s => s.id === uiterlijk.uiterlijk.stijl)!.naam });
   // Pushmeldingen (ontwerp §5.1): een vierde rij met de korte stand, alleen als dit account meedoet.
-  if (meldingen?.zichtbaar) regels.push({ pad: 'meldingen', naam: 'Meldingen', sub: standTekst(meldingen), waarde: '' });
+  if (meldingen?.zichtbaar) regels.push({ pad: 'meldingen', icoon: <IcKlok width={20} height={20} />, naam: 'Meldingen', sub: standTekst(meldingen), waarde: '' });
   return (
     <>
       <h1>Persoonlijke instellingen</h1>
@@ -88,6 +89,7 @@ function Hub() {
           {regels.map(r => (
             <li key={r.pad} className="rij">
               <button type="button" className="rij-knop" onClick={() => openInstellingen(r.pad)} aria-label={`${r.naam}: ${r.waarde || r.sub}`}>
+                <span className="lid-avatar vak-icoon" aria-hidden="true">{r.icoon}</span>
                 <span className="rij-inhoud">
                   <span className="rij-titel">{r.naam}</span>
                   <span className="rij-sub"><span className="plek">{r.sub}</span></span>
@@ -135,22 +137,18 @@ function Herstellen() {
 }
 
 /** Eén keuze uit een lijst (radio's), voor startscherm en wiens agenda. */
-function Keuzes<T extends string>({ naam, label, opties, waarde, kies, opToestel = false }: {
+function Keuzes<T extends string>({ naam, label, opties, waarde, kies }: {
   naam: string; label: string; waarde: T; kies: (w: T) => void;
-  /** staal: de kleuren van een palet, als voorbeeld vóór de naam. */
-  opties: { id: T; naam: string; sub?: string; staal?: { vlak: string; accent: string } }[];
-  /** Staat op dit toestel (Uiterlijk): kan ook zonder verbinding. */
-  opToestel?: boolean;
+  opties: { id: T; naam: string; sub?: string }[];
 }) {
   const { voorkeuren } = useApp();
   return (
-    <fieldset className="instelling-groep" disabled={!opToestel && !voorkeuren!.kanWijzigen}>
+    <fieldset className="instelling-groep" disabled={!voorkeuren!.kanWijzigen}>
       <legend className="sectie-kop">{label}</legend>
       <ul className="lijst">
         {opties.map(o => (
           <li key={o.id} className="rij">
             <label className="instelling-regel">
-              {o.staal && <span className="palet-staal" style={{ background: o.staal.vlak }} aria-hidden="true"><span style={{ background: o.staal.accent }} /></span>}
               <span className="rij-inhoud">
                 <span className="rij-titel">{o.naam}</span>
                 {o.sub && <span className="rij-sub"><span className="plek">{o.sub}</span></span>}
@@ -166,16 +164,15 @@ function Keuzes<T extends string>({ naam, label, opties, waarde, kies, opToestel
 
 function UiterlijkKeuze() {
   const { uiterlijk } = useApp();
-  const { uiterlijk: u, bewaard, zet } = uiterlijk!;
+  const { bewaard } = uiterlijk!;
   return (
     <>
       <h1>Uiterlijk</h1>
       <p className="kop-samenvatting">Je ziet het meteen. Alleen voor jou, de rest van het gezin merkt er niets van.</p>
       <StijlKeuze />
       <IndelingKeuze />
-      <Keuzes naam="palet" label="Kleur" opToestel waarde={u.palet} kies={palet => zet({ palet })}
-        opties={KLEUREN(paletKleuren(STIJLEN.find(s => s.id === u.stijl)!.palet)).map(k => ({ id: k.id, naam: k.naam, staal: k }))} />
-      <Keuzes naam="modus" label="Licht of donker" opToestel waarde={u.modus} kies={modus => zet({ modus })} opties={MODI} />
+      <KleurKeuze />
+      <ModusKeuze />
       <p className="stil-tekst instellingen-voet">
         {bewaard ? 'Geldt op dit toestel, tot je uitlogt. Op een ander toestel kies je het apart.' : 'Demo: na herladen staat alles weer op de standaard.'}
       </p>
@@ -285,6 +282,7 @@ export function InstellingenRij() {
       <ul className="lijst">
         <li className="rij">
           <button type="button" className="rij-knop" onClick={() => openInstellingen('')}>
+            <span className="lid-avatar vak-icoon" aria-hidden="true"><IcTandwiel width={20} height={20} /></span>
             <span className="rij-inhoud">
               <span className="rij-titel">Persoonlijke instellingen</span>
               <span className="rij-sub"><span className="plek">{meldingen?.zichtbaar ? 'Startscherm, weergave en meldingen' : 'Startscherm en weergave'}. Alleen voor jou.</span></span>

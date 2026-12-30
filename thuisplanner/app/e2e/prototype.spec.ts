@@ -1,3 +1,4 @@
+import { naarMeer } from './hulp-meer';
 import { expect, test, type Page } from '@playwright/test';
 import { openMaandDag, kiesWeergave } from './hulp-agenda';
 
@@ -58,7 +59,7 @@ test('navigatie: vier bestemmingen, labels passen, adres volgt', async ({ page }
   await nav.getByRole('link', { name: 'Boodschappen' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Boodschappen');
   await geenHorizontaleScroll(page);
-  await nav.getByRole('link', { name: 'Meer' }).click();
+  await naarMeer(page);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Meer');
   await geenHorizontaleScroll(page);
   await nav.getByRole('link', { name: 'Overzicht' }).click();
@@ -173,7 +174,7 @@ test('meedenken: "Niet nodig" laat het signaal verdwijnen zonder iets toe te voe
 });
 
 test('een rustige dag oogt rustig', async ({ page }) => {
-  await page.getByRole('navigation').getByRole('link', { name: 'Meer' }).click();
+  await naarMeer(page);
   await page.getByRole('button', { name: 'Rustige dag' }).click();
   await expect(page.getByText('Een rustige dag. Vandaag staat er niets gepland.')).toBeVisible();
   await expect(page.locator('.straks')).toHaveCount(0);
@@ -200,7 +201,7 @@ test('screenshots @screenshot', async ({ page }, info) => {
   await venster(page).getByLabel('Wat?').fill('Kapper');
   await page.screenshot({ path: pad('3-toevoegen') });
   await page.keyboard.press('Escape');
-  await page.getByRole('navigation').getByRole('link', { name: 'Meer' }).click();
+  await naarMeer(page);
   await page.getByRole('button', { name: 'Rustige dag' }).click();
   await page.waitForTimeout(5200); // melding laten verdwijnen
   await page.screenshot({ path: pad('4-rustige-dag') });

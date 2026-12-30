@@ -70,10 +70,43 @@ export function IndelingKeuze() {
   );
 }
 
-export const KLEUREN = (stijlPalet: { licht: string; accent: string }): { id: Palet; naam: string; vlak: string; accent: string }[] => [
+const KLEUREN = (stijlPalet: { licht: string; accent: string }): { id: Palet; naam: string; vlak: string; accent: string }[] => [
   { id: 'stijl', naam: 'Past bij de stijl', vlak: stijlPalet.licht, accent: stijlPalet.accent },
   ...PALETTEN.map(p => ({ id: p.id, naam: p.naam, vlak: p.licht, accent: p.accent })),
 ];
+
+export function KleurKeuze() {
+  const { uiterlijk: u, zet } = useApp().uiterlijk!;
+  return (
+    <fieldset className="instelling-groep">
+      <legend className="sectie-kop">Kleur</legend>
+      <div className="keuzes">
+        {KLEUREN(paletKleuren(STIJLEN.find(s => s.id === u.stijl)!.palet)).map(k => (
+          <label key={k.id} className={'keuze' + (u.palet === k.id ? ' aan' : '')}>
+            <input type="radio" className="keuze-radio" name="menu-kleur" checked={u.palet === k.id} onChange={() => zet({ palet: k.id })} />
+            <span className="kleur-stip" style={{ background: k.accent }} aria-hidden="true" />{k.naam}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+export function ModusKeuze() {
+  const { uiterlijk: u, zet } = useApp().uiterlijk!;
+  return (
+    <fieldset className="instelling-groep">
+      <legend className="sectie-kop">Licht of donker</legend>
+      <div className="keuzes">
+        {MODI.map(m => (
+          <label key={m.id} className={'keuze' + (u.modus === m.id ? ' aan' : '')}>
+            <input type="radio" className="keuze-radio" name="menu-modus" checked={u.modus === m.id} onChange={() => zet({ modus: m.id })} />{m.naam}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
 
 export function WeergaveKnop() {
   const { uiterlijk } = useApp();
@@ -93,35 +126,14 @@ export function WeergaveKnop() {
 }
 
 function WeergaveMenu({ sluit }: { sluit: () => void }) {
-  const { uiterlijk, voorkeuren, openInstellingen } = useApp();
-  const { uiterlijk: u, zet } = uiterlijk!;
-  const stijl = STIJLEN.find(s => s.id === u.stijl)!;
+  const { voorkeuren, openInstellingen } = useApp();
   return (
     <Venster titel="Weergave" sluit={sluit}>
       <div className="weergave-menu">
         <StijlKeuze />
         <IndelingKeuze />
-        <fieldset className="instelling-groep">
-          <legend className="sectie-kop">Kleur</legend>
-          <div className="keuzes">
-            {KLEUREN(paletKleuren(stijl.palet)).map(k => (
-              <label key={k.id} className={'keuze' + (u.palet === k.id ? ' aan' : '')}>
-                <input type="radio" className="sr-only" name="menu-kleur" checked={u.palet === k.id} onChange={() => zet({ palet: k.id })} />
-                <span className="kleur-stip" style={{ background: k.accent }} aria-hidden="true" />{k.naam}
-              </label>
-            ))}
-          </div>
-        </fieldset>
-        <fieldset className="instelling-groep">
-          <legend className="sectie-kop">Licht of donker</legend>
-          <div className="keuzes">
-            {MODI.map(m => (
-              <label key={m.id} className={'keuze' + (u.modus === m.id ? ' aan' : '')}>
-                <input type="radio" className="sr-only" name="menu-modus" checked={u.modus === m.id} onChange={() => zet({ modus: m.id })} />{m.naam}
-              </label>
-            ))}
-          </div>
-        </fieldset>
+        <KleurKeuze />
+        <ModusKeuze />
         {/* Zonder persoonlijke instellingen (VITE_VOORKEUREN uit) is er geen scherm om naartoe te gaan. */}
         {voorkeuren && (
           <div className="weergave-verder">

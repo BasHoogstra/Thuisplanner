@@ -14,6 +14,7 @@ import {
 } from '../lib/vakantie';
 import { MomentKeuze } from '../components/Keuzepanelen';
 import { NuKopenKnop, TaakRij, Vinkje } from '../components/Rijen';
+import { MeerTegel } from '../components/MeerTegel';
 import { SyncLabel } from '../components/Lokaal';
 import { IcKoffer, IcLabel, IcLinks, IcPijl, IcPlus, IcPunten, IcVink } from '../components/Iconen';
 import { Landschap, tafereelVan } from '../components/Landschap';
@@ -690,26 +691,11 @@ function Notities({ v }: { v: Vakantie }) {
 }
 
 /** Voor Meer: één rij naar Vakanties, met de eerstvolgende of lopende vakantie. */
-export function VakantiesRij() {
+export function VakantiesTegel() {
   const { staat, vandaag, openVakantie } = useApp();
   const { nu, komend } = groepen(staat.vakanties, vandaag);
   const eerst = nu[0] ?? komend.find(v => v.vertrek);
   const a = eerst ? aftelling(eerst, vandaag) : null;
   const sub = eerst && a ? `${eerst.naam} · ${a.toLowerCase()}` : 'Paklijsten en voorbereidingen';
-  return (
-    <section aria-label="Vakanties" className="blok meer-vakanties">
-      <ul className="lijst">
-        <li className="rij">
-          <button type="button" className="rij-knop" onClick={() => openVakantie(null)} aria-label={`Vakanties: ${sub}`}>
-            <span className="lid-avatar vak-icoon" aria-hidden="true"><IcKoffer width={20} height={20} /></span>
-            <span className="rij-inhoud">
-              <span className="rij-titel">Vakanties</span>
-              <span className="rij-sub"><span className="plek">{sub}</span></span>
-            </span>
-            <IcPijl className="rij-pijl" />
-          </button>
-        </li>
-      </ul>
-    </section>
-  );
+  return <MeerTegel icoon={<IcKoffer />} vlak="b" titel="Vakanties" sub={sub} doe={() => openVakantie(null)} />;
 }

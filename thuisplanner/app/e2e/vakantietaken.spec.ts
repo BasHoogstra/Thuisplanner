@@ -1,3 +1,4 @@
+import { naarMeer } from './hulp-meer';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { kiesWeergave } from './hulp-agenda';
 
@@ -9,7 +10,7 @@ const START = './?nu=2026-10-21T10:00';
 const isDesktop = (p: Page) => (p.viewportSize()?.width ?? 0) >= 960;
 
 async function naarVakantie(p: Page, naam: string) {
-  await p.getByRole('navigation', { name: 'Hoofdnavigatie' }).getByRole('link', { name: 'Meer' }).click();
+  await naarMeer(p);
   await p.getByRole('button', { name: /^Vakanties:/ }).click();
   const eerder = p.getByRole('button', { name: /^Eerder/ });
   if (!(await p.getByRole('button', { name: new RegExp(`^${naam},`) }).count()) && await eerder.count()) await eerder.click();

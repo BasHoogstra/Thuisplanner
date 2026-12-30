@@ -123,6 +123,9 @@ describe('de eerste ophaalronde mislukt', () => {
     await ga('#/meer');
     expect(screen.queryByText('Kan nu niet laden')).toBeNull();
     expect(screen.getByRole('heading', { level: 1, name: 'Meer' })).toBeInTheDocument();
+    // De tegel Taken belooft niets zolang er nog nooit iets is opgehaald.
+    expect(screen.getByRole('button', { name: 'Taken: Wat er te doen is' })).toBeInTheDocument();
+    expect(screen.queryByText('Alles gedaan')).toBeNull();
   });
 });
 

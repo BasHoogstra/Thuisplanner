@@ -1,3 +1,4 @@
+import { naarMeer } from './hulp-meer';
 import { expect, test, type Page } from '@playwright/test';
 
 // Plannen, stap A (besluit 18), op 360 px, 390 px en desktop. Vaste demo-klok: woensdag 21 oktober 2026.
@@ -9,7 +10,7 @@ async function geenHorizontaleScroll(p: Page, wat: string) {
 }
 async function naarPlannen(p: Page) {
   await p.goto(START);
-  await p.getByRole('navigation', { name: 'Hoofdnavigatie' }).getByRole('link', { name: 'Meer' }).click();
+  await naarMeer(p);
   await p.getByRole('button', { name: /^Plannen:/ }).click();
   await expect(p.getByRole('heading', { level: 1, name: 'Plannen' })).toBeVisible();
 }
@@ -19,7 +20,7 @@ test('van Vandaag afvinken naar de voortgang in het plan, en terugdraaien', asyn
   await page.getByRole('checkbox', { name: 'Spullen naar de kringloop' }).click();
   await page.getByRole('button', { name: 'Ongedaan maken' }).click();
   await page.getByRole('checkbox', { name: 'Spullen naar de kringloop' }).click();
-  await page.getByRole('navigation', { name: 'Hoofdnavigatie' }).getByRole('link', { name: 'Meer' }).click();
+  await naarMeer(page);
   await page.getByRole('button', { name: /^Plannen:/ }).click();
   await page.getByRole('button', { name: /^Schuur opruimen, Bezig, 2 van 5 klaar/ }).click();
   await expect(page.getByRole('progressbar', { name: 'Taken klaar' })).toHaveAttribute('aria-valuenow', '2');

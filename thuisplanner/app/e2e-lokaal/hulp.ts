@@ -1,11 +1,12 @@
 // Gedeelde hulp voor de lokale e2e-tests (twee fictieve accounts tegen de lokale Supabase-stack).
 import { readFileSync } from 'node:fs';
 import { createClient } from '@supabase/supabase-js';
+import { naarMeer } from '../e2e/hulp-meer';
 import { kiesWeergave } from '../e2e/hulp-agenda';
 import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 
 export const venster = (p: Page) => p.getByRole('dialog');
-export const nav = (p: Page, naam: string) => p.getByRole('navigation', { name: 'Hoofdnavigatie' }).getByRole('link', { name: naam }).click();
+export const nav = (p: Page, naam: string) => naam === 'Meer' ? naarMeer(p) : p.getByRole('navigation', { name: 'Hoofdnavigatie' }).getByRole('link', { name: naam }).click();
 export const SYNC = { timeout: 15_000 };
 
 /** De Agenda opent op de maand; deze tests kijken in de week. */
