@@ -9,7 +9,7 @@ import {
 } from '../lib/spullen/logica';
 import { useSpullen, type SpullenContext } from '../lib/spullen/opslag';
 import type { Document, Spul, SpulVeld } from '../lib/spullen/types';
-import { IcDocument, IcLinks, IcMap, IcPijl, IcPlus } from '../components/Iconen';
+import { IcDocument, IcDoos, IcLinks, IcMap, IcPijl, IcPlus, IcZoek } from '../components/Iconen';
 import { DocumentVenster, KoppelVenster, SpulVenster } from '../components/SpullenVensters';
 import { TaakRij } from '../components/Rijen';
 import { nieuwId } from '../lib/store';
@@ -97,12 +97,14 @@ function Overzicht({ sp, tab, kiesTab }: { sp: SpullenContext; tab: 'spullen' | 
       <div className="vak-tabs twee" role="tablist" aria-label="Weergave">
         {(['spullen', 'documenten'] as const).map(t => (
           <button key={t} type="button" role="tab" id={`tab-${t}`} aria-selected={tab === t} aria-controls={`paneel-${t}`}
-            className={'vak-tab' + (tab === t ? ' aan' : '')} onClick={() => kiesTab(t)}>{t === 'spullen' ? 'Spullen' : 'Documenten'}</button>
+            className={'vak-tab' + (tab === t ? ' aan' : '')} onClick={() => kiesTab(t)}>
+            {t === 'spullen' ? <IcDoos width={20} height={20} /> : <IcDocument width={20} height={20} />}{t === 'spullen' ? 'Spullen' : 'Documenten'}</button>
         ))}
       </div>
 
       <label className="sp-zoek">
         <span className="sr-only">Zoeken</span>
+        <IcZoek width={20} height={20} />
         <input type="search" value={zoek} onChange={e => zetZoek(e.target.value)} placeholder={tab === 'spullen' ? 'Zoek op naam, merk, model of winkel' : 'Zoek op titel, soort of spul'}
           autoComplete="off" enterKeyHint="search" />
       </label>
@@ -114,9 +116,11 @@ function Overzicht({ sp, tab, kiesTab }: { sp: SpullenContext; tab: 'spullen' | 
               {spullen.map(s => (
                 <li key={s.id} className="rij">
                   <button type="button" className="rij-knop" onClick={() => openSpullen(`spul/${encodeURIComponent(s.id)}`)}>
+                    <span className="sp-tegel vlak-a" aria-hidden="true"><IcDoos width={22} height={22} /></span>
                     <span className="rij-inhoud">
                       <span className="rij-titel">{s.naam}</span>
                       <span className="rij-sub"><span className="plek">{spulSub(s)}</span></span>
+                      <SpulLabels sp={sp} s={s} />
                     </span>
                     <IcPijl className="rij-pijl" />
                   </button>
@@ -125,6 +129,7 @@ function Overzicht({ sp, tab, kiesTab }: { sp: SpullenContext; tab: 'spullen' | 
             </ul>
           ) : zoek ? <p className="stil-tekst sp-leeg">Niets gevonden voor "{zoek}".</p> : (
             <section className="rust" aria-label="Nog geen spullen">
+              <span className="rust-cirkel sp-leeg-icoon" aria-hidden="true"><IcDoos width={26} height={26} /></span>
               <p className="rust-titel">Nog geen spullen.</p>
               <p className="rust-tekst">Bewaar een aankoop met de bon erbij, dan vind je hem altijd terug.</p>
               <button type="button" className="knop" onClick={() => zetNieuwSpul(true)}>Spul toevoegen</button>
@@ -136,7 +141,7 @@ function Overzicht({ sp, tab, kiesTab }: { sp: SpullenContext; tab: 'spullen' | 
               {documenten.map(d => (
                 <li key={d.id} className="rij">
                   <button type="button" className="rij-knop" onClick={() => openSpullen(`document/${encodeURIComponent(d.id)}`)}>
-                    <span className="lid-avatar vak-icoon" aria-hidden="true"><IcDocument width={20} height={20} /></span>
+                    <span className="sp-tegel vlak-b" aria-hidden="true"><IcDocument width={22} height={22} /></span>
                     <span className="rij-inhoud">
                       <span className="rij-titel">{d.titel}</span>
                       <span className="rij-sub"><span className="plek">{documentSub(sp, d)}</span></span>
@@ -148,6 +153,7 @@ function Overzicht({ sp, tab, kiesTab }: { sp: SpullenContext; tab: 'spullen' | 
             </ul>
           ) : zoek ? <p className="stil-tekst sp-leeg">Niets gevonden voor "{zoek}".</p> : (
             <section className="rust" aria-label="Nog geen documenten">
+              <span className="rust-cirkel sp-leeg-icoon" aria-hidden="true"><IcDocument width={26} height={26} /></span>
               <p className="rust-titel">Nog geen documenten.</p>
               <p className="rust-tekst">Een foto van een bon of een PDF-factuur is genoeg.</p>
               <button type="button" className="knop" onClick={() => bestand.current?.click()}>Document toevoegen</button>
@@ -210,6 +216,24 @@ function BestandKiezer({ invoer, sp, spulId }: { invoer: React.RefObject<HTMLInp
   );
 }
 
+/**
+ * Wat er bij een spul hoort: het aantal documenten en een ingevoerde garantiedatum. De app berekent nooit een einddatum en
+ * zegt nooit "verlopen" (docs/thuisplanner-spullen-documenten.md §4.4); een datum die voorbij is staat alleen in het dossier.
+ */
+function SpulLabels({ sp, s }: { sp: SpullenContext; s: Spul }) {
+  const { vandaag } = useApp();
+  const n = documentenVan(sp.gegevens, s.id).length;
+  const tot = veldStatus(s, 'garantieTot') === 'bevestigd' ? s.garantieTot : undefined;
+  const garantie = tot && tot >= vandaag;
+  if (!n && !garantie) return null;
+  return (
+    <span className="sp-labels">
+      {n > 0 && <span><IcDocument width={15} height={15} />{n} {n === 1 ? 'document' : 'documenten'}</span>}
+      {garantie && <span>Garantie tot {datumMetJaar(tot)}</span>}
+    </span>
+  );
+}
+
 function spulSub(s: Spul): string {
   const delen = [s.aankoopdatum && `Gekocht ${datumMetJaar(s.aankoopdatum)}`, s.winkel].filter(Boolean);
   return delen.length ? delen.join(' · ') : 'Nog geen aankoopgegevens';
@@ -251,7 +275,7 @@ function SpulPagina({ sp, id }: { sp: SpullenContext; id: string }) {
     <div className="scherm spullen">
       <header className="kop">
         <button type="button" className="terug-link" onClick={() => openSpullen('')}><IcLinks width={18} height={18} /> Spullen</button>
-        <h1 className="sp-titel">{s.naam}</h1>
+        <div className="sp-kop"><span className="sp-tegel groot vlak-a" aria-hidden="true"><IcDoos width={28} height={28} /></span><h1 className="sp-titel">{s.naam}</h1></div>
         {s.zichtbaarheid === 'persoonlijk' && <p className="kop-sub">Alleen voor jou</p>}
       </header>
       <DemoNoot sp={sp} />
@@ -378,7 +402,7 @@ function DocumentPagina({ sp, id }: { sp: SpullenContext; id: string }) {
     <div className="scherm spullen">
       <header className="kop">
         <button type="button" className="terug-link" onClick={() => openSpullen('documenten')}><IcLinks width={18} height={18} /> Documenten</button>
-        <h1 className="sp-titel">{d.titel}</h1>
+        <div className="sp-kop"><span className="sp-tegel groot vlak-b" aria-hidden="true"><IcDocument width={28} height={28} /></span><h1 className="sp-titel">{d.titel}</h1></div>
         <p className="kop-sub">{SOORT_NAAM[d.soort]}{d.datum ? ` · ${datumMetJaar(d.datum)}` : ''}{d.zichtbaarheid === 'persoonlijk' ? ' · alleen voor jou' : ''}</p>
       </header>
       <DemoNoot sp={sp} />
