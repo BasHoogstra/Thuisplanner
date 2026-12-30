@@ -91,7 +91,7 @@ Patroon zoals `set_preference`: de logica in `private.*` (security definer, vast
   - `#/taak/<id>` (S3, eigen moment van een taak);
   - `#/vakanties/<id>` (S5);
   - `#/instellingen/meldingen` (proefmelding).
-- **`tag`:** `<soort>:<item-id of 'bundel'>:<datum>`.
+- **`tag`:** `<soort>:<item-id>:<datum>`; voor de bundels (S1-, S2- en S3-bundels) `<soort>:bundel-<household_id>:<datum>`, zodat wie in twee huishoudens zit, voor elk huishouden een eigen melding houdt.
 - **`ts`:** het moment van het item in ms (voor `timestamp`).
 - **Teksten:** exact volgens ontwerp §4.2. Bij `kort` nooit een titel of een naam.
 

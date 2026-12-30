@@ -3,6 +3,7 @@
 // het helpt, grote tikvlakken; alleen de bestaande ontwerptokens. Gedrag, koppelingen en ongedaan maken ongewijzigd.
 import { useEffect, useRef, useState, type ReactNode, type TouchEvent } from 'react';
 import { useApp } from '../lib/context';
+import { GekoppeldeNotities } from './Notities';
 import { dagLabel, plusDagen, verschilInDagen } from '../lib/datum';
 import { splitsBoodschappen } from '../lib/boodschappen';
 import { nieuwId } from '../lib/store';
@@ -648,6 +649,7 @@ function Notities({ v }: { v: Vakantie }) {
         placeholder="Adres, inchecktijd, reserveringsnummer, telefoonnummer van de camping…"
         onChange={e => { zetTekst(e.target.value); zetBewaard(false); }} onBlur={bewaar} />
       <p className="vak-noot">Iedereen in het huishouden ziet deze notities. Ze worden vanzelf bewaard.</p>
+      <GekoppeldeNotities doel={{ soort: 'vakantie', id: v.id }} />
     </section>
   );
 }

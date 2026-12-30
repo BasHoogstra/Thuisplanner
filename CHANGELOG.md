@@ -1064,3 +1064,19 @@ Elke stap uit de roadmap krijgt hier een regel. Wijzigingen staan eerst in de te
 - **Te doen:** 5 open taken in een vaste volgorde: te laat, vandaag, de komende 7 dagen, zonder datum (geen taken uit plannen), later. Wat te laat is of vandaag moet, wordt nooit weggedrukt. De rest wordt per groep geteld, met "te laat" in rood, en linkt naar Agenda → Taken.
 - **Boodschappen** in één regel; de vakantie en één suggestie alleen als die spelen. Een leeg onderdeel verdwijnt.
 - Logica in `lib/vandaag.ts` (`komendeAfspraken`, `taakGroep`, `takenOverzicht`), met unit-tests in `tests/overzicht.test.ts`. De e2e-tests zijn bijgewerkt op de nieuwe opbouw en naam. Besluit 19 staat in `docs/productkompas-beslissingen.md`.
+
+## Thuisplanner: Evenementen V1 (11 december 2026, lokaal, niet uitgerold)
+- Aanleiding: Bas' opdracht van 11 december 2026, om Lynn haar verjaardag samen met Sanne voor te bereiden. Ontwerp, Productkompas-toets, uitrol en import staan in `docs/thuisplanner-evenementen.md`.
+- **Migratie `20261211120000`** (nummer gereserveerd door de regie; nog nergens toegepast) met drie tabellen: `occasions`, `occasion_lists` en `occasion_items`.
+  - RLS per huishouden; alleen kolomrechten; verwijderen via `deleted_at`; seintjes zonder inhoud.
+  - Wie afvinkte zet de server; een tweede afvinking overschrijft de eerste niet.
+- **Sync:** de optie `evenementen` (standaard uit). Afvinken is een gewenste stand, dus gelijktijdig afvinken overschrijft niets. Naam, datum en deadline gaan met versiecontrole.
+- **App:** Meer → Evenementen (geen nieuwe hoofdtab). Afvinken gaat direct, zonder venster. De voortgang staat per lijst en voor het hele evenement; elke lijst heeft een deadline.
+  - Archiveren en verwijderen met "Ongedaan maken".
+  - Het evenement staat als dagregel in de Agenda. De items staan niet in het Overzicht en niet in de Agenda.
+  - Online alleen met `VITE_EVENEMENTEN=aan`; in de demo een fictief voorbeeld.
+- **Import:** `supabase/staging/evenement-import.mjs` maakt SQL uit een JSON-bestand buiten de repository. Persoonlijke gegevens komen niet in de repository; uitvoeren alleen na akkoord.
+- **Tests:**
+  - RLS-matrix KG-T102 met 8 tegenproeven (102 van 102).
+  - Nieuw: `evenementen-sync.test.mjs`, `tests/evenementen.test.tsx` en `e2e-lokaal/evenementen.spec.ts`.
+  - Bijgewerkt: het contract (één datapad), de AVG-export, het verwijderen van een huishouden, de nacontrole en de scheidingsproef.

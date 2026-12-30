@@ -44,7 +44,7 @@ async function opzet() {
     auth: { getSession: async () => ({ data: { session: { user: { id: 'u-1' }, access_token: 't' } } }) },
     realtime: { setAuth: async () => {}, isConnected: () => true, connect: () => {}, disconnect: () => {}, channels: [] },
   };
-  const sync = maakSync({ supabase: supabase as never, huishoudenId: H, vangnetMs: 600_000, debounceMs: 5, geheugen: new Map(), plannen: true, spullen: true });
+  const sync = maakSync({ supabase: supabase as never, huishoudenId: H, vangnetMs: 600_000, debounceMs: 5, geheugen: new Map(), plannen: true, spullen: true, evenementen: true });
   gestart.push(sync);
   await sync.start();
   await expect.poll(() => sync.toestand.status).toBe(STATUS.VERBONDEN);
@@ -61,6 +61,9 @@ const VELDEN = {
   planToevoegen: { title: 'Zolder' },
   onderdeelToevoegen: { plan_id: 'p1', name: 'Vloer', position: 1 },
   spulToevoegen: { name: 'Boormachine', owner_member_id: 'm-eva' },
+  evenementToevoegen: { name: 'Verjaardag', occasion_date: '2026-12-20' },
+  evenementLijstToevoegen: { occasion_id: 'e1', name: 'Boodschappen', position: 1 },
+  evenementItemToevoegen: { occasion_id: 'e1', list_id: 'l1', name: 'Slingers' },
 };
 type Soort = keyof typeof VELDEN;
 

@@ -5,10 +5,10 @@
 // komt als `is_busy` zonder titel, plek, notities en voorbereiding binnen (RLS, gate 9); de app maakt
 // daar een afspraak zonder die velden van, die elk scherm als "Bezet" toont.
 import type {
-  AfspraakRij, BoodschapRij, LidRij, NieuweAfspraak, PakitemRij, PaklijstRij, PlanOnderdeelRij, PlanRij, TaakRij, TaakZichtbaarheid, Toestand, Uitzondering,
+  AfspraakRij, BoodschapRij, EvenementItemRij, EvenementLijstRij, EvenementRij, LidRij, NieuweAfspraak, NotitieKoppelingRij, NotitiePinRij, NotitieRegelRij, NotitieRij, PakitemRij, PaklijstRij, PlanOnderdeelRij, PlanRij, TaakRij, TaakZichtbaarheid, Toestand, Uitzondering,
   VakantieKoppelingRij, VakantieRij,
 } from '../../../../sync/thuisplanner-sync.js';
-import type { Afspraak, Boodschap, Frequentie, Huishouden, Item, Lid, Pakitem, Paklijst, Plan, PlanOnderdeel, SyncVelden, Taak, TaakMoment, Vakantie, VakantieKoppeling } from '../types';
+import type { Afspraak, Boodschap, Evenement, EvenementItem, EvenementLijst, Frequentie, Huishouden, Item, Lid, Notitie, NotitieKoppeling, NotitieRegel, Pakitem, Paklijst, Plan, PlanOnderdeel, SyncVelden, Taak, TaakMoment, Vakantie, VakantieKoppeling } from '../types';
 
 const NAAR_FREQ: Record<string, Frequentie> = { daily: 'dagelijks', weekly: 'wekelijks', monthly: 'maandelijks', yearly: 'jaarlijks' };
 const VAN_FREQ: Record<Frequentie, string> = { dagelijks: 'daily', wekelijks: 'weekly', maandelijks: 'monthly', jaarlijks: 'yearly' };
@@ -168,8 +168,49 @@ export function naarPlan(r: PlanRij): Plan {
 export function naarPlanVelden(p: Omit<Plan, 'id'>): { title: string; description: string | null; due_date: string | null; member_ids: string[]; closed_on: string | null } {
   return { title: p.titel, description: p.omschrijving ?? null, due_date: p.einddatum, member_ids: p.wie, closed_on: p.afgerondOp ?? null };
 }
+// ---- Notities (besluit 22) ----
+export function naarNotities(t: { notities?: NotitieRij[]; notitieRegels?: NotitieRegelRij[]; notitieKoppelingen?: NotitieKoppelingRij[]; notitiePins?: NotitiePinRij[] }):
+  { notities: Notitie[]; notitieRegels: NotitieRegel[]; notitieKoppelingen: NotitieKoppeling[] } {
+  const regels = t.notitieRegels ?? [];
+  const nu = new Date().toISOString();
+  const laatst = new Map<string, string>();
+  for (const r of regels) {
+    const u = r.updated_at ?? nu;
+    if (u > (laatst.get(r.note_id) ?? '')) laatst.set(r.note_id, u);
+  }
+  // RLS geeft alleen de eigen pins.
+  const vast = new Set((t.notitiePins ?? []).filter(p => p.pinned).map(p => p.note_id));
+  return {
+    notities: (t.notities ?? []).map(n => {
+      const eigen = n.updated_at ?? nu, van = laatst.get(n.id) ?? '';
+      return { id: n.id, titel: n.title, tekst: n.body ?? '', zichtbaarheid: n.visibility === 'private' ? 'prive' : 'huishouden', eigenaar: n.owner_member_id,
+        vastgepind: vast.has(n.id), gewijzigd: van > eigen ? van : eigen, verwijderdOp: n.deleted_at ?? null, versie: n.version, sync: syncStaat(n) };
+    }),
+    notitieRegels: regels.map(r => ({ id: r.id, notitieId: r.note_id, naam: r.name, volgorde: r.position, afgevinkt: !!r.checked_at, versie: r.version, sync: syncStaat(r) })),
+    notitieKoppelingen: (t.notitieKoppelingen ?? []).map(k => ({ id: k.id, notitieId: k.note_id,
+      doel: k.target === 'trip' ? { soort: 'vakantie', id: k.trip_id! } : k.target === 'plan' ? { soort: 'plan', id: k.plan_id! } : { soort: 'boodschappen' } })),
+  };
+}
+
 export function naarOnderdeel(r: PlanOnderdeelRij): PlanOnderdeel {
   return { id: r.id, planId: r.plan_id, naam: r.name, volgorde: r.position, versie: r.version, sync: syncStaat(r) };
+}
+
+// ---- Evenementen V1 (migratie 20261211120000) ----
+export function naarEvenement(r: EvenementRij): Evenement {
+  const e: Evenement = { id: r.id, naam: r.name, datum: r.occasion_date, gearchiveerdOp: r.archived_on ?? null, versie: r.version, sync: syncStaat(r) };
+  if (r.description) e.omschrijving = r.description;
+  return e;
+}
+export function naarEvenementVelden(e: Omit<Evenement, 'id'>): { name: string; occasion_date: string; description: string | null } {
+  return { name: e.naam, occasion_date: e.datum, description: e.omschrijving?.trim() ? e.omschrijving : null };
+}
+export function naarEvenementLijst(r: EvenementLijstRij): EvenementLijst {
+  return { id: r.id, evenementId: r.occasion_id, naam: r.name, deadline: r.due_date ?? null, volgorde: r.position, versie: r.version, sync: syncStaat(r) };
+}
+export function naarEvenementItem(r: EvenementItemRij): EvenementItem {
+  return { id: r.id, evenementId: r.occasion_id, lijstId: r.list_id, naam: r.name, klaar: !!r.done_at, klaarDoor: r.done_by_member_id ?? null,
+    versie: r.version, sync: syncStaat(r) };
 }
 
 // ---- F8 Vakanties ----
