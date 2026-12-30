@@ -27,7 +27,7 @@ async function plus(user: Gebruiker, zin: string) {
   // De centrale + in de navigatie (de Boodschappen-pagina heeft ook een knop Toevoegen).
   await user.click(document.querySelector<HTMLButtonElement>('.nav-plus')!);
   const d = within(screen.getByRole('dialog'));
-  await user.type(d.getByLabelText('Wat wil je regelen?'), zin);
+  await user.type(d.getByLabelText('Wat wil je toevoegen?'), zin);
   return d;
 }
 async function naarFrankrijk(user: Gebruiker) {
