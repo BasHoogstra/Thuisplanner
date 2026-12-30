@@ -107,7 +107,7 @@
 /* Flow */
 :root[data-stijl="flow"] {
   --nav-actief: var(--vlak-2);
-  --gloed: color-mix(in srgb, var(--accent) 22%, transparent);
+  --gloed: var(--tegel-a);
   --kaart-schaduw: 0 6px 20px color-mix(in srgb, var(--accent) 8%, transparent);
   --font-kop: var(--font);
   --radius: 18px;

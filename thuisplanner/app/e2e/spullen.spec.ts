@@ -464,7 +464,7 @@ test('de lijst toont documenten en een ingevoerde garantie, zegt nooit "verlopen
   if (page.viewportSize()!.width < 960) await page.setViewportSize({ width: 320, height: 700 });
   const rij = page.getByRole('button', { name: /Afwasser 3000/ });
   await expect(rij).toContainText(/\d document/);
-  await expect(rij).toContainText('Garantie tot 28 oktober 2028');
+  await expect(rij).toContainText('Garantie t/m 28 okt 2028');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
   await page.goto('./?nu=2029-01-10T11:20#/spullen');
   await page.reload();

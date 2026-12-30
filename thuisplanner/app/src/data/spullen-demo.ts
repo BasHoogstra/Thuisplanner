@@ -13,11 +13,11 @@ export function demoSpullen(vandaag: Datum): SpullenGegevens {
     {
       id: 's-afwasser', naam: 'Afwasser 3000 (voorbeeld)', categorie: 'Vaatwasser', merk: 'Voorbeeldmerk', model: 'AW-3000-VB',
       serienummer: 'VB-0000-1234', aankoopdatum: DEMO_AANKOOP, winkel: 'Voorbeeldwinkel', prijsCenten: 54900,
-      bestelnummer: 'VB-2026-0042', garantieTot: '2028-10-28', zichtbaarheid: 'gedeeld', eigenaar: 'm-eva',
+      bestelnummer: 'VB-2026-0042', ruimte: 'Keuken', garantieTot: '2028-10-28', zichtbaarheid: 'gedeeld', eigenaar: 'm-eva',
     },
     {
       id: 's-fiets', naam: 'Stadsfiets Lotte (voorbeeld)', categorie: 'Fiets', merk: 'Voorbeeldfietsen', aankoopdatum: plusDagen(vandaag, -400),
-      winkel: 'Fietsenmaker Voorbeeld', prijsCenten: 39900, zichtbaarheid: 'gedeeld', eigenaar: 'm-thomas',
+      winkel: 'Fietsenmaker Voorbeeld', prijsCenten: 39900, ruimte: 'Garage', zichtbaarheid: 'gedeeld', eigenaar: 'm-thomas',
       // Bewust onvolledig: geen model en geen garantie, zodat "ontbreekt" zichtbaar is.
     },
   ];

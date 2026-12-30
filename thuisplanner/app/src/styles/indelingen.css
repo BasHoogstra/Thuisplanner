@@ -232,3 +232,68 @@
 .scherm .plan-kop .voortgang { background: color-mix(in srgb, var(--hero-inkt) 18%, transparent); }
 .scherm .plan-kop .voortgang-balk { background: var(--hero-accent); }
 .scherm .plan-kop .stip { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--hero-inkt) 75%, transparent); }
+
+/* ---------- Spullen & documenten: het goedgekeurde ontwerp van 29 december 2026. De maten komen uit het ontwerp (393 px
+   breed); de kleuren lopen via het thema (daar was het Flow). Lage knoppen hebben een onzichtbare rand, zodat het tikvlak
+   minstens 44 px is. ---------- */
+.bovenbalk.ontwerp { padding: 4px 18px 0; }
+.bovenbalk.ontwerp .woordmerk { gap: 4px; font-size: 18.5px; font-weight: 800; letter-spacing: -.045em; }
+.woordmerk-dak { align-self: flex-start; margin-top: 13px; }
+.balk-pil { display: flex; align-items: center; height: 44px; padding: 0 3px; border: 1px solid color-mix(in srgb, var(--vlak) 70%, transparent); border-radius: 22px; background: var(--vlak-2); }
+.balk-pil .account-knop { display: flex; justify-content: center; width: auto; min-width: 44px; margin: 0; }
+.balk-lid { display: grid; place-items: center; width: 25px; height: 25px; border-radius: 50%; background: var(--tegel-a, var(--accent-zacht)); color: var(--tegel-a-inkt, var(--accent)); font-size: 12px; font-weight: 700; }
+.balk-lid + .balk-lid { background: var(--tegel-b, var(--vlak)); color: var(--tegel-b-inkt, var(--inkt)); }
+.balk-knop { position: relative; display: grid; place-items: center; width: 40px; height: 44px; padding: 0; border: 0; background: none; color: var(--accent); }
+.balk-knop.wit { z-index: 0; color: var(--inkt); }
+.balk-knop.wit::before { content: ""; position: absolute; z-index: -1; inset: 7px 5px; border-radius: 50%; background: var(--vlak); }
+
+.spullen.ontwerp { padding: 0 2px; }
+.spullen.ontwerp > .kop { margin-top: -5px; padding: 0; }
+.spullen.ontwerp .terug-link { gap: 5px; margin: 0; padding: 0; font-size: 14px; font-weight: 700; }
+.spullen.ontwerp .kop-regel { align-items: flex-start; margin-top: 3px; }
+.spullen.ontwerp h1 { max-width: 230px; font-size: 29px; line-height: 30px; }
+.sp-nieuwknop { position: relative; flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; height: 38px; margin-top: 3px; padding: 0 12px; border: 0; border-radius: min(12px, calc(var(--radius-klein) + 4px)); background: var(--accent); color: var(--accent-inkt); font-size: 14px; font-weight: 750; }
+.sp-nieuwknop::after, .sp-kies::after { content: ""; position: absolute; inset: -4px 0; }
+.spullen.ontwerp .vak-tabs { gap: 0; margin: 15px 0 12px; padding: 4px; border-radius: min(15px, calc(var(--radius-klein) + 6px)); }
+.spullen.ontwerp .vak-tab { min-height: 43px; border-radius: min(12px, calc(var(--radius-klein) + 3px)); color: var(--inkt); font-size: 14px; font-weight: 700; }
+.spullen.ontwerp .vak-tab.aan { background: var(--vlak); color: var(--accent); box-shadow: 0 1px 4px color-mix(in srgb, var(--inkt) 10%, transparent); }
+.spullen.ontwerp .sp-zoek { margin: 0 0 12px; }
+.spullen.ontwerp .sp-zoek > svg { left: 12px; }
+.spullen.ontwerp .sp-zoek input { display: block; min-height: 45px; padding-left: 40px; border-width: 1px; border-color: var(--lijn); border-radius: min(14px, calc(var(--radius-klein) + 5px)); background: var(--vlak); }
+/* 16 px, anders zoomt de iPhone in bij het typen; de voorbeeldtekst heeft de maat uit het ontwerp. */
+.spullen.ontwerp .sp-zoek input::placeholder { color: var(--inkt-2); font-size: 13px; }
+.sp-melding { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 57px; margin: 0 0 15px; padding: 9px 9px 9px 11px; border: 0; border-radius: min(14px, calc(var(--radius-klein) + 5px)); background: var(--tegel-c, var(--demo-zacht)); color: var(--tegel-c-inkt, var(--demo)); text-align: left; }
+.sp-melding strong { display: block; font-size: 13.5px; line-height: 19px; font-weight: 750; }
+.sp-melding small { display: block; font-size: 11.5px; line-height: 18px; }
+.sp-melding-icoon { flex: 0 0 auto; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; background: color-mix(in srgb, currentColor 8%, transparent); }
+.sp-melding > svg { flex: 0 0 auto; }
+.sp-melding + .sp-uitleg { margin: -5px 2px 14px; }
+.sp-filters { display: flex; justify-content: space-between; gap: 10px; margin: 0 0 14px; }
+.sp-kies { position: relative; display: inline-flex; align-items: center; gap: 5px; min-width: 0; height: 37px; padding: 0 9px; border: 0; border-radius: min(12px, calc(var(--radius-klein) + 3px)); background: var(--vlak-2); font-size: 12.5px; font-weight: 700; }
+.sp-kies > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-kies > svg { flex: 0 0 auto; }
+.sp-kies > svg:first-child { color: var(--accent); }
+.sp-kies:only-child { margin-left: auto; }
+.sp-gekozen { flex: 0 0 18px; color: var(--accent); }
+.sp-groep h2 { display: flex; align-items: flex-start; gap: 7px; margin: 0 0 8px; font-family: var(--font-kop); font-size: 16px; line-height: 22px; font-weight: 750; letter-spacing: -.02em; }
+.sp-groep + .sp-groep { margin-top: 17px; }
+.sp-aantal { font-family: var(--font); font-size: 11px; line-height: 19px; font-weight: 500; letter-spacing: 0; color: var(--inkt-2); }
+.sp-kaarten { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.sp-kaart { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 87px; padding: 11px; border: 1px solid var(--lijn); border-radius: var(--radius); background: var(--vlak); box-shadow: var(--kaart-schaduw); text-align: left; }
+.sp-foto { flex: 0 0 auto; width: 62px; height: 62px; border-radius: min(12px, calc(var(--radius-klein) + 3px)); object-fit: cover; }
+.sp-foto.leeg { display: grid; place-items: center; background: var(--tegel-a, var(--accent-zacht)); color: var(--tegel-a-inkt, var(--accent)); }
+.sp-naam { display: block; overflow-wrap: anywhere; font-size: 14.5px; line-height: 21px; font-weight: 700; }
+.sp-aantal-docs { display: block; font-size: 12.5px; line-height: 19px; color: var(--inkt-2); }
+.sp-garantie { display: block; font-size: 11.5px; line-height: 18px; color: var(--inkt-2); }
+.sp-garantie.bijna { display: flex; width: fit-content; max-width: 100%; align-items: center; gap: 4px; margin-top: 2px; padding: 1px 7px; border-radius: 6px; background: var(--tegel-c, var(--demo-zacht)); color: var(--tegel-c-inkt, var(--demo)); line-height: 19px; font-weight: 700; }
+.sp-pijl { flex: 0 0 auto; color: var(--inkt-2); }
+.sp-fotokeuze { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.sp-fotokeuze img { width: 62px; height: 62px; border-radius: 12px; object-fit: cover; }
+@media (hover: hover) { .sp-kaart:hover { border-color: var(--lijn-sterk); } }
+@media (max-width: 359px) { .bovenbalk.ontwerp:has(> .demo-label) .woordmerk-dak { display: none; } }
+@media (max-width: 429px) { .bovenbalk.ontwerp:has(.sync-status:not(.sr-only), .balk-open) .woordmerk-dak { display: none; } }
+@media (min-width: 960px) {
+  .bovenbalk.ontwerp { padding: 14px 40px 0; }
+  .spullen.ontwerp h1 { max-width: none; }
+  .sp-kaarten { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
