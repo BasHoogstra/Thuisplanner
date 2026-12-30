@@ -204,6 +204,22 @@ describe('bij het account', () => {
     expect(n.rpc.mock.calls.every(([, x]) => (x.p_layout as { indeling: string }).indeling === 'compact')).toBe(true);
     expect(n.s.overzicht).toMatchObject({ indeling: 'compact' });
   });
+  it('een trage verbinding: de tweede keuze wacht op de eerste, en de laatste blijft staan (review PR #171)', async () => {
+    const n = server(), h = toestel(n.client);
+    await waitFor(() => expect(h.result.current!.opAccount).toBe(true));
+    let los!: () => void;
+    n.rpc.mockImplementationOnce((_n, a) => new Promise(r => { los = () => { n.s.overzicht = a.p_layout; r({ error: null }); }; }));
+    act(() => { h.result.current!.zet({ indeling: 'tijdlijn' }); });
+    await waitFor(() => expect(n.rpc).toHaveBeenCalledTimes(1), { timeout: WACHT_MS * 4 });
+    act(() => { h.result.current!.zet({ indeling: 'compact' }); });
+    await act(() => new Promise(r => setTimeout(r, WACHT_MS * 2)));
+    expect(n.rpc).toHaveBeenCalledTimes(1);                    // nog niet: de eerste loopt
+    await act(async () => { los(); });
+    await waitFor(() => expect(localStorage.getItem(NOG_BEWAREN + 'acc')).toBeNull());
+    expect(n.rpc).toHaveBeenCalledTimes(2);
+    expect(n.s.overzicht).toMatchObject({ indeling: 'compact' });
+    expect(h.result.current!.uiterlijk.indeling).toBe('compact');
+  });
   it('een keuze in een ander tabblad komt meteen in dit tabblad; een ander account niet', () => {
     const h = renderHook(() => useUiterlijk('acc', true));
     const sleutel = NOG_BEWAREN.replace('nog:', '');

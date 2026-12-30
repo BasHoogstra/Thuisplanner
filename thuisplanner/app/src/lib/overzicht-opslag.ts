@@ -44,8 +44,7 @@ export function useOverzichtOpslag(client: SupabaseClient, account: string, onli
     if (t && JSON.stringify(w) !== JSON.stringify(deel(t.uiterlijk))) t.zet(w);
   };
 
-  const stuur = useCallback(async () => {
-    clearTimeout(klok.current);
+  const schrijf = useCallback(async () => {
     const mijn = ++ronde.current, u = nu.current?.uiterlijk;
     if (!u) return;
     const ruw = opslag.lees(sleutel), w = klaargezet(ruw, u);
@@ -56,6 +55,17 @@ export function useOverzichtOpslag(client: SupabaseClient, account: string, onli
     opslag.weg(sleutel);
     neemOver(w);
   }, [client, sleutel]);
+
+  // Eén schrijfactie tegelijk: anders kan een trage oudere keuze op de server over de nieuwste heen vallen.
+  const lopend = useRef(false), nogEens = useRef(false);
+  const stuur = useCallback(async () => {
+    clearTimeout(klok.current);
+    if (lopend.current) { nogEens.current = true; return; }
+    lopend.current = true;
+    try {
+      do { nogEens.current = false; await schrijf(); } while (nogEens.current && actief.current && opslag.lees(sleutel) !== null);
+    } finally { lopend.current = false; }
+  }, [schrijf, sleutel]);
 
   const haal = useCallback(async () => {
     if (opslag.lees(sleutel) !== null) return stuur();   // eerst wat hier nog klaarstaat
