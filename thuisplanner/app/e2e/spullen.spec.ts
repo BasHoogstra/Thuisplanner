@@ -7,8 +7,8 @@ import { kiesWeergave } from './hulp-agenda';
 // voorbeeldbon toevoegen met nagespeelde herkenning → bevestigen → terugvinden met een vraag in de +.
 // Vaste demo-klok: woensdag 28 oktober 2026, 10:00.
 const START = './?nu=2026-10-28T10:00';
-const plus = (p: Page) => p.getByRole('dialog', { name: 'Toevoegen' });
-const veld = (p: Page) => plus(p).getByLabel('Wat wil je regelen?');
+const plus = (p: Page) => p.locator('.snel-vel');
+const veld = (p: Page) => plus(p).getByLabel('Wat wil je toevoegen?');
 const verstuur = (p: Page) => plus(p).getByRole('button', { name: 'Toevoegen', exact: true });
 
 async function geenHorizontaleScroll(p: Page) {
@@ -464,7 +464,7 @@ test('de lijst toont documenten en een ingevoerde garantie, zegt nooit "verlopen
   if (page.viewportSize()!.width < 960) await page.setViewportSize({ width: 320, height: 700 });
   const rij = page.getByRole('button', { name: /Afwasser 3000/ });
   await expect(rij).toContainText(/\d document/);
-  await expect(rij).toContainText('Garantie tot 28 oktober 2028');
+  await expect(rij).toContainText('Garantie t/m 28 okt 2028');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
   await page.goto('./?nu=2029-01-10T11:20#/spullen');
   await page.reload();

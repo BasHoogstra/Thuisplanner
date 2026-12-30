@@ -18,8 +18,8 @@ test('twee telefoons: gedeelde notitie met afvinklijst, en privé blijft privé'
   await nav(eva.p, 'Meer');
   await eva.p.getByRole('button', { name: /^Notities:/ }).click();
   await eva.p.getByRole('button', { name: 'Toevoegen', exact: true }).first().click();
-  const plus = eva.p.getByRole('dialog', { name: 'Toevoegen' });
-  await plus.getByLabel('Wat wil je regelen?').fill(prive);
+  const plus = eva.p.getByRole('dialog', { name: 'Iets toevoegen' });
+  await plus.getByLabel('Wat wil je toevoegen?').fill(prive);
   await plus.getByRole('button', { name: 'Gedeeld met het huishouden' }).click();
   await plus.getByRole('button', { name: 'Toevoegen', exact: true }).click();
   await expect(eva.p.getByRole('button', { name: new RegExp(`^${prive},`) })).toBeVisible(SYNC);
@@ -128,14 +128,14 @@ test('nieuwe notitie via de +: vallen de regels weg, dan blijft de invoer staan 
   const eva = await telefoon(browser, 'Eva');
   await nav(eva.p, 'Meer');
   await eva.p.getByRole('button', { name: /^Notities:/ }).click();
-  const plus = eva.p.getByRole('dialog', { name: 'Toevoegen' });
+  const plus = eva.p.getByRole('dialog', { name: 'Iets toevoegen' });
   const half = `Tuin ${stempel}`;
   await eva.p.route('**/rest/v1/note_items*', r => (r.request().method() === 'POST' ? r.abort() : r.continue()));
   await eva.p.getByRole('button', { name: 'Toevoegen', exact: true }).first().click();
-  await plus.getByLabel('Wat wil je regelen?').fill(`${half}: aarde, zaad`);
+  await plus.getByLabel('Wat wil je toevoegen?').fill(`${half}: aarde, zaad`);
   await plus.getByRole('button', { name: 'Toevoegen', exact: true }).click();
   await expect(eva.p.getByText(/nog niet helemaal opgeslagen/)).toBeVisible(SYNC);
-  await expect(plus.getByLabel('Wat wil je regelen?')).toHaveValue(`${half}: aarde, zaad`);
+  await expect(plus.getByLabel('Wat wil je toevoegen?')).toHaveValue(`${half}: aarde, zaad`);
   await eva.p.unroute('**/rest/v1/note_items*');
   await plus.getByRole('button', { name: 'Toevoegen', exact: true }).click();
   await expect(plus).toHaveCount(0, SYNC);

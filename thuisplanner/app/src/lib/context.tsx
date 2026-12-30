@@ -46,6 +46,8 @@ export interface AppContext extends Acties {
   /** Alleen in de demo: een andere voorbeelddag kiezen (Meer). Online undefined. */
   demo?: Pick<DemoExtra, 'scenario' | 'kiesScenario'>;
   huishouden: Huishouden;
+  /** Het open scherm (de balk bovenaan past zich aan). In tests soms leeg. */
+  scherm?: Scherm;
   vandaag: Datum;
   nu: Tijd;
   uur: number;

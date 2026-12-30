@@ -95,6 +95,21 @@ async function contract(k: Kant, run: string) {
   await doe(a => a.ongedaan!());
   await k.wachtOp('later ongedaan', s => boodschapMet(s, melk)?.later !== true);
 
+  // Toevoegen en meteen ongedaan maken: precies wat er bij kwam, is weer weg (taak, afspraak en boodschap).
+  const spijt = `Spijttaak ${run}`, spijtAfspraak = `Spijtafspraak ${run}`, spijtKaas = `Spijtkaas ${run}`;
+  await doe(a => a.toevoegen([{ id: 't-spijt', soort: 'taak', titel: spijt, datum: VANDAAG, voor: null, klaar: false, klaarOp: null } as Item], 'Toegevoegd'));
+  await k.wachtOp('spijttaak toegevoegd', s => !!taakMet(s, spijt) && s.melding?.ongedaan === true);
+  await doe(a => a.ongedaan!());
+  await k.wachtOp('spijttaak weg', s => !taakMet(s, spijt) && s.melding?.tekst === 'Teruggezet');
+  await doe(a => a.toevoegen([{ ...afspraak, id: 'a-spijt', titel: spijtAfspraak }], 'Toegevoegd'));
+  await k.wachtOp('spijtafspraak toegevoegd', s => s.items.some(i => i.soort === 'afspraak' && i.titel === spijtAfspraak) && s.melding?.ongedaan === true);
+  await doe(a => a.ongedaan!());
+  await k.wachtOp('spijtafspraak weg', s => !s.items.some(i => i.soort === 'afspraak' && i.titel === spijtAfspraak) && s.melding?.tekst === 'Teruggezet');
+  await doe(a => a.voegBoodschappenToe([spijtKaas]));
+  await k.wachtOp('spijtboodschap toegevoegd', s => !!boodschapMet(s, spijtKaas) && s.melding?.ongedaan === true);
+  await doe(a => a.ongedaan!());
+  await k.wachtOp('spijtboodschap weg', s => !boodschapMet(s, spijtKaas) && s.melding?.tekst === 'Teruggezet');
+
   // Een vakantie met een pakitem; verwijderen en ongedaan maken.
   const naam = `Contractvakantie ${run}`;
   let vid: string | null = null;

@@ -15,6 +15,8 @@ import { IcHerhaal, IcSlot } from './Iconen';
 import { Venster } from './Venster';
 import { OnbevestigdVenster } from './Lokaal';
 import { SnelInvoer, type Voorinvulling } from './SnelInvoer';
+import { SpulVenster } from './SpullenVensters';
+import { VakantieVenster } from './VakantieVensters';
 import { DetailVenster } from './DetailVenster';
 
 const SOORTEN: { id: Soort; label: string }[] = [
@@ -37,15 +39,19 @@ export type VensterOpdracht =
 
 /** Kiest het juiste venster: nieuw, bewerken, of alleen-lezen voor een privé-afspraak van een ander. */
 export function ItemVenster({ opdracht, sluit }: { opdracht: VensterOpdracht; sluit: () => void }) {
-  const { staat, huishouden } = useApp();
+  const { staat, huishouden, openSpullen } = useApp();
   // Nieuw: eerst de zin (B2, besluit V4/K1); "Alles invullen" opent het formulier met wat er al herkend is.
   const [vul, zetVul] = useState<Voorinvulling | null>(null);
+  // Een snelactie met een eigen venster: een spul (gedeeld of persoonlijk) of een vakantie (vertrek en terug).
+  const [eigen, zetEigen] = useState<'spul' | 'vakantie' | null>(null);
   // Bestaand: eerst het rustige overzicht (W1); "Alles bewerken" opent het volledige formulier.
   const [alles, zetAlles] = useState(false);
   // Wie het venster opende (de +): daar gaat de focus na sluiten heen, ook na de wissel van de zin naar het formulier.
   const opener = useRef(document.activeElement as HTMLElement | null);
   if (opdracht.type === 'nieuw') {
-    if (!vul) return <SnelInvoer standaard={{ soort: opdracht.soort, datum: opdracht.datum }} sluit={sluit} allesInvullen={zetVul} terugNaar={opener.current} />;
+    if (eigen === 'spul') return <SpulVenster sluit={sluit} terugNaar={opener.current} opBewaard={id => openSpullen(`spul/${encodeURIComponent(id)}`)} />;
+    if (eigen === 'vakantie') return <VakantieVenster sluit={sluit} terugNaar={opener.current} />;
+    if (!vul) return <SnelInvoer standaard={{ soort: opdracht.soort, datum: opdracht.datum }} sluit={sluit} allesInvullen={zetVul} eigenVenster={zetEigen} terugNaar={opener.current} />;
     return <Formulier soortBegin={vul.soort} datumBegin={vul.datum ?? opdracht.datum} voorinvulling={vul} sluit={sluit} terugNaar={opener.current} />;
   }
   // Een voorkomen van een herhalende afspraak heeft een berekend id ("reeks@datum").

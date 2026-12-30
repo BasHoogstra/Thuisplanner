@@ -4,8 +4,8 @@ import { DEMO_AANKOOP, FACTUUR_REGELS, demoSpullen, maakVoorbeeldPdf } from '../
 import { herkenIntentie } from '../src/lib/intentie';
 import { controleer, nieuweMaat, typeUitBytes } from '../src/lib/spullen/bestand';
 import {
-  SOORT_NAAM, WETTELIJKE_UITLEG, aandachtsvelden, bedrag, documentenVan, dubbelDocument, gedeeldeDocumentenMetNaam, inPrullenbak, koppel, leesBedrag, leesbareTitel,
-  ontkoppel, spulNaamVoorTitel, spullenVan, terugzettenTot, verborgenSpulInTitel, veldStatus, woordPast, zichtbaarVoorLid, zoekDocumenten, zoekSpullen,
+  SOORT_NAAM, WETTELIJKE_UITLEG, aandachtsvelden, bedrag, documentenVan, dubbelDocument, garantieStand, garantieTekst, gedeeldeDocumentenMetNaam, inPrullenbak, koppel, leesBedrag, leesbareTitel,
+  ontkoppel, perRuimte, spulNaamVoorTitel, spullenVan, terugzettenTot, verborgenSpulInTitel, veldStatus, woordPast, zichtbaarVoorLid, zoekDocumenten, zoekSpullen,
 } from '../src/lib/spullen/logica';
 import type { Document, Spul, SpullenGegevens } from '../src/lib/spullen/types';
 import { TAKEN_ALLEEN_GEDEELD, beantwoordSpullen, eerder } from '../src/lib/vraag/spullen';
@@ -350,5 +350,31 @@ describe('privacy: een persoonlijk spul krijgt geen taak (P10, herstel tasks.pos
   it('tegenproef: hetzelfde spul gedeeld geeft wel het voorstel', () => {
     const r = vraag('Wanneer verloopt de garantie van de vaatwasser? Herinner me een maand van tevoren');
     expect(r?.soort === 'antwoord' && r.vervolg?.soort).toBe('taak');
+  });
+});
+
+describe('garantie en ruimte in de lijst (ontwerp van 29 december 2026)', () => {
+  const v = '2026-10-10';
+  const spul = (x: Partial<Spul>): Spul => ({ id: x.naam ?? 'x', naam: 'X', zichtbaarheid: 'gedeeld', eigenaar: 'm-eva', ...x });
+  const tekst = (x: Partial<Spul>) => garantieTekst(garantieStand(spul(x), v));
+
+  it('telt de dagen tot een ingevoerde datum en zegt nooit "verlopen"', () => {
+    expect(tekst({ garantieTot: '2026-10-28' })).toBe('Nog 18 dagen garantie');
+    expect(tekst({ garantieTot: '2026-10-11' })).toBe('Nog 1 dag garantie');
+    expect(tekst({ garantieTot: v })).toBe('Garantie t/m vandaag');
+    expect(tekst({ garantieTot: '2026-11-09' })).toBe('Nog 30 dagen garantie');
+    expect(tekst({ garantieTot: '2026-11-10' })).toBe('Garantie t/m 10 nov 2026');
+    expect(tekst({ garantieTot: '2026-10-09' })).toBe('Opgegeven garantie t/m 9 okt 2026');
+    expect(tekst({})).toBe('Garantie niet ingevuld');
+  });
+  it('kijkt ook naar de aanvullende garantie, en telt een niet bevestigde datum niet mee', () => {
+    expect(tekst({ garantieTot: '2026-01-01', extraGarantieTot: '2026-10-20' })).toBe('Nog 10 dagen garantie');
+    expect(tekst({ garantieTot: '2026-01-01', extraGarantieTot: '2029-09-10' })).toBe('Garantie t/m 10 sep 2029');
+    expect(tekst({ garantieTot: '2026-10-28', status: { garantieTot: 'voorstel' } })).toBe('Garantiedatum nog controleren');
+  });
+  it('voegt dezelfde ruimte samen, op alfabet, zonder ruimte achteraan; en vindt op ruimte', () => {
+    const lijst = [spul({ naam: 'Lamp' }), spul({ naam: 'Oven', ruimte: 'keuken ' }), spul({ naam: 'Mixer', ruimte: 'Keuken' }), spul({ naam: 'Fiets', ruimte: 'Garage' })];
+    expect(perRuimte(lijst).map(r => [r.naam, r.spullen.length])).toEqual([['Garage', 1], ['Keuken', 2], ['Zonder ruimte', 1]]);
+    expect(zoekSpullen(lijst, 'keuken').map(s => s.naam)).toEqual(['Oven', 'Mixer']);
   });
 });

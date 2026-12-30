@@ -107,14 +107,14 @@ export const IcKlok = (p: SVGProps<SVGSVGElement>) => (
   <svg {...basis(p)}><circle cx="12" cy="12" r="8" /><path d="M12 7.5V12l3 2" /></svg>
 );
 export const IcPotlood = (p: SVGProps<SVGSVGElement>) => (
-  <svg {...basis(p)}><path d="m5 19 .8-3.600L15.500 5.700a1.800 1.800 0 0 1 2.600 0l.2.2a1.800 1.800 0 0 1 0 2.600L8.600 18.200 5 19Z" /></svg>
+  <svg {...basis(p)}><path d="m5 19 .8-3.600L15.5 5.700a1.8 1.8 0 0 1 2.6 0l.2.2a1.8 1.8 0 0 1 0 2.600L8.6 18.2 5 19Z" /></svg>
 );
 export const IcPrullenbak = (p: SVGProps<SVGSVGElement>) => (
-  <svg {...basis(p)}><path d="M5 7.500h14M9.500 7.500V5.500h5v2M7 7.500l.8 11a1.500 1.500 0 0 0 1.500 1.500h5.400a1.500 1.500 0 0 0 1.500-1.500l.8-11" /></svg>
+  <svg {...basis(p)}><path d="M5 7.500h14M9.5 7.500V5.500h5v2M7 7.500l.8 11a1.5 1.5 0 0 0 1.5 1.500h5.400a1.5 1.5 0 0 0 1.5-1.500l.8-11" /></svg>
 );
 /** Een bijzondere dag (verjaardag, trouwdag, feestdag). */
 export const IcSter = (p: SVGProps<SVGSVGElement>) => (
-  <svg {...basis(p)} fill="currentColor"><path d="m12 3.800 2.500 5.200 5.700.8-4.100 4 1 5.700-5.100-2.700-5.100 2.700 1-5.700-4.100-4 5.700-.8Z" /></svg>
+  <svg {...basis(p)} fill="currentColor"><path d="m12 3.8 2.5 5.2 5.7.8-4.1 4 1 5.7-5.1-2.7-5.1 2.7 1-5.7-4.1-4 5.7-.8Z" /></svg>
 );
 /** Het logo (ontwerp/logo.svg), in de kleur van de gekozen stijl. */
 export const Logo = () => (
@@ -126,4 +126,46 @@ export const Logo = () => (
       <path d="m26.5 37.5 4 4 7.5-8.5" strokeWidth="4" />
     </g>
   </svg>
+);
+
+// De vier iconen van de navigatiebalk, nagetekend uit het goedgekeurde ontwerp (29 december 2026).
+export const IcNavOverzicht = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...basis(p)} strokeWidth={1.5}><path d="m2.4 12 9.6-8.8 9.6 8.8M4.8 10v10.4h14.4V10M9.8 20.4v-5.6h4.4v5.6" /></svg>
+);
+export const IcNavAgenda = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...basis(p)} strokeWidth={1.5}><rect x="3" y="4.6" width="18" height="16" rx="1.8" /><path d="M3 9.4h18M7.4 2.8v3.4M16.6 2.8v3.4" /><path d="M9.4 12.4h.01M12.4 12.4h.01M15.4 12.4h.01M18 12.4h.01M6.4 15.2h.01M9.4 15.2h.01M12.4 15.2h.01M15.4 15.2h.01M18 15.2h.01M6.4 18h.01M9.4 18h.01M12.4 18h.01M15.4 18h.01" /></svg>
+);
+export const IcNavBoodschappen = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...basis(p)} strokeWidth={1.5}><path d="M8.8 6.2V4.4a1.2 1.2 0 0 1 1.2-1.2h4a1.2 1.2 0 0 1 1.2 1.2v1.8M3.4 6.2h17.2a1.6 1.6 0 0 1 1.6 1.6v3.4a3 3 0 0 1-3 3H4.800a3 3 0 0 1-3-3V7.800a1.6 1.6 0 0 1 1.6-1.600ZM3.4 14v4.800A1.8 1.8 0 0 0 5.2 20.600h13.600a1.8 1.8 0 0 0 1.8-1.800V14M12 12.600v3.2" /></svg>
+);
+export const IcNavMeer = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...basis(p)}><g fill="currentColor" stroke="none"><circle cx="4.6" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19.4" cy="12" r="1.6" /></g></svg>
+);
+
+// Iconen uit het goedgekeurde ontwerp van Spullen & documenten.
+export const IcBel = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...basis(p)} strokeWidth={1.6}><path d="M12 2.6v2M3.8 18.6h16.4M5.8 18.6c.9-1.4 1.2-3 1.2-6.4 0-4.4 1.8-7.2 5-7.200s5 2.8 5 7.200c0 3.4.3 5 1.2 6.400M12 18.600v2.8" /></svg>
+);
+export const IcTerug = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...basis(p)} strokeWidth={1.7}><path d="M20.5 12h-17M9.5 5.5 3.5 12l6 6.5" /></svg>
+);
+export const IcSpullen = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...basis(p)} strokeWidth={1.6}><path d="M5.6 3.400h12.800L21 8v11.200a1.4 1.4 0 0 1-1.4 1.400H4.400A1.4 1.4 0 0 1 3 19.200V8ZM3 8h18M12 3.400V8M9.6 12.200h4.8" /></svg>
+);
+export const IcSchuiven = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...basis(p)} strokeWidth={1.7}><path d="M3 8h3.600M11.8 8H21M3 16.400h10.200M18.4 16.400H21" /><circle cx="9.2" cy="8" r="2.6" /><circle cx="15.8" cy="16.4" r="2.6" /></svg>
+);
+export const IcOmlaag = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...basis(p)}><path d="m6 9.5 6 6 6-6" /></svg>
+);
+/** Een sterretje: vertel het in je eigen woorden (de +). */
+export const IcVonk = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...basis(p)}><path d="M11 4.500c.7 4 2.500 5.800 6.500 6.500-4 .7-5.800 2.500-6.500 6.500-.7-4-2.500-5.800-6.500-6.500 4-.7 5.800-2.500 6.500-6.500Z" /><path d="M18.500 15.500v4M16.500 17.500h4" /></svg>
+);
+export const IcTaart = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...basis(p)}><path d="M4 20h16M5.500 20v-7a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v7" /><path d="M5.500 15.500c1.100 0 1.100 1 2.200 1s1.100-1 2.150-1 1.100 1 2.150 1 1.100-1 2.150-1 1.100 1 2.150 1 1.100-1 2.200-1M12 11V8M12 5.200v.1" /></svg>
+);
+/** Een taak: een vakje met een vinkje (het zoekvenster). */
+export const IcTaak = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...basis(p)}><rect x="4" y="4" width="16" height="16" rx="4" /><path d="m8.3 12.300 2.500 2.500 5-5.200" /></svg>
 );

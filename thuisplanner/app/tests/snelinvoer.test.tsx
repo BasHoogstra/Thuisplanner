@@ -1,5 +1,5 @@
-// De centrale + (src/components/SnelInvoer.tsx, docs/thuisplanner-snelinvoer.md §10): een invoerbalk met de verzendknop,
-// daarboven één kaart met de betekenis in gewone taal, Aanpassen op verzoek, privé altijd in beeld bij een afspraak, en bij
+// De centrale + (src/components/SnelInvoer.tsx, Plus Designlab variant B): een zwevend venster met vrije invoer en snelacties,
+// na het typen één kaart met de betekenis in gewone taal, Aanpassen op verzoek, privé altijd in beeld bij een afspraak, en bij
 // twijfel één vraag. "Formulier" opent het formulier met wat er al herkend is.
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -26,17 +26,18 @@ function opzet(opdracht: VensterOpdracht = { type: 'nieuw' }, items: Item[] = []
   return { toevoegen, voegBoodschappenToe, sluit, d: dialoog, user: userEvent.setup() };
 }
 type O = ReturnType<typeof opzet>;
-const typ = async (o: O, zin: string) => o.user.type(o.d().getByLabelText('Wat wil je regelen?'), zin);
+const typ = async (o: O, zin: string) => o.user.type(o.d().getByLabelText('Wat wil je toevoegen?'), zin);
 const knop = (o: O, naam: string | RegExp) => o.d().getByRole('button', { name: naam });
 const regel = (_o?: O) => screen.getByRole('dialog').querySelector('.kaart-regel')!;
 const aanpassen = (o: O) => o.user.click(knop(o, 'Aanpassen'));
 
-it('rustig: alleen het veld en de verzendknop (uit), geen kaart; Formulier en Sluiten', () => {
+it('de eerste weergave: het veld, de verzendknop (uit) en je snelacties; geen kaart', () => {
   const o = opzet();
-  expect(o.d().getByLabelText('Wat wil je regelen?')).toHaveFocus();
-  expect(o.d().getByLabelText('Wat wil je regelen?')).toHaveAttribute('placeholder', 'Wat moet er gebeuren?');
+  expect(o.d().getByLabelText('Wat wil je toevoegen?')).toHaveFocus();
+  expect(o.d().getByLabelText('Wat wil je toevoegen?')).toHaveAttribute('placeholder', 'Vertel wat er nodig is…');
   expect(o.d().queryByRole('tab')).not.toBeInTheDocument();
-  expect(o.d().queryByRole('button', { name: 'Aanpassen' })).not.toBeInTheDocument();
+  expect(document.querySelector('.snel-kaart')).toBeNull();
+  expect(o.d().getByRole('region', { name: 'Mijn snelacties' })).toBeInTheDocument();
   expect(knop(o, 'Toevoegen')).toBeDisabled();
   expect(knop(o, 'Formulier')).toBeInTheDocument();
   expect(knop(o, 'Sluiten')).toBeInTheDocument();
@@ -88,8 +89,8 @@ it('Aanpassen toont alleen de regels die bij de soort horen; Klaar klapt in', as
 
 it('een aanname (niet uit de zin) staat er in woorden bij', async () => {
   const o = opzet();
-  await typ(o, 'tandarts om 9');
-  expect(regel(o)).toHaveTextContent('Vandaag om 09:00 (geen dag genoemd)');
+  await typ(o, 'tandarts om 10');
+  expect(regel(o)).toHaveTextContent('Vandaag om 10:00 (geen dag genoemd)');
 });
 
 it('privé staat bij een afspraak altijd in beeld, en is met één tik te kiezen', async () => {
@@ -152,6 +153,9 @@ it('"om 4": de vraag laat 16:00 staan, of zet met één tik 04:00', async () => 
   const vraag = within(o.d().getByRole('group', { name: 'Bedoel je 16:00?' }));
   expect(knop(o, 'Toevoegen')).toBeEnabled();                                // de zin geldt; geen extra stap nodig
   await o.user.click(vraag.getByRole('button', { name: '04:00' }));
+  // Om 9 uur 's ochtends is 04:00 van vandaag al voorbij: dan eerst de dag.
+  expect(knop(o, 'Toevoegen')).toBeDisabled();
+  await o.user.click(within(o.d().getByRole('group', { name: 'Op welke dag' })).getByRole('button', { name: 'Morgen' }));
   expect(regel(o)).toHaveTextContent('om 04:00');
   await o.user.click(knop(o, 'Toevoegen'));
   expect((o.toevoegen.mock.calls[0][0] as Afspraak[])[0].start).toBe('04:00');
@@ -185,7 +189,7 @@ it('vanuit een dag in de Agenda: die dag, als aanname in woorden', async () => {
 
 it('vanuit Boodschappen: de vraag gaat over kopen', () => {
   const o = opzet({ type: 'nieuw', soort: 'boodschap' });
-  expect(o.d().getByLabelText('Wat wil je regelen?')).toHaveAttribute('placeholder', 'Wat moet er gekocht worden?');
+  expect(o.d().getByLabelText('Wat wil je toevoegen?')).toHaveAttribute('placeholder', 'Wat moet er gekocht worden?');
 });
 
 it('een open melding van een vorige toevoeging verdwijnt zodra de + opent (hij mag niets blokkeren)', () => {
@@ -255,7 +259,7 @@ it('"om de week": de kaart zegt vóór het bewaren dat het één keer wordt, en 
   await typ(o, 'om de week op dinsdag om 19:00 voetbal');
   expect(o.d().getByText('Voetbal')).toBeInTheDocument();
   expect(o.d().getByText('Herhalen kan zo nog niet ("om de week"): dit komt er één keer in.')).toBeInTheDocument();
-  expect(o.d().getByLabelText('Wat wil je regelen?')).toHaveValue('om de week op dinsdag om 19:00 voetbal');
+  expect(o.d().getByLabelText('Wat wil je toevoegen?')).toHaveValue('om de week op dinsdag om 19:00 voetbal');
   await o.user.click(knop(o, 'Toevoegen'));
   const [items] = o.toevoegen.mock.calls[0];
   expect(items[0]).toMatchObject({ soort: 'afspraak', titel: 'Voetbal', datum: '2026-10-27', start: '19:00' });

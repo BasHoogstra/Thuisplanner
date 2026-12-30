@@ -12,8 +12,8 @@ import { maakVasteIds } from '../vaste-id';
 import type { SpullenOpslag } from './opslag';
 import type { BestandType, Document, DocumentKoppeling, Spul, SpulVeld, SpullenGegevens } from './types';
 
-/** App-veld ↔ databasekolom (ook voor field_status). */
-const KOLOM: Record<SpulVeld, string> = {
+/** App-veld ↔ databasekolom (ook voor field_status). Voor de ruimte bestaat nog geen kolom (SpullenOpslag.ruimtes). */
+const KOLOM: Record<Exclude<SpulVeld, 'ruimte'>, string> = {
   naam: 'name', categorie: 'category', merk: 'brand', model: 'model', serienummer: 'serial', aankoopdatum: 'purchase_date',
   winkel: 'shop', prijs: 'price_cents', bestelnummer: 'order_number', garantieTot: 'warranty_commercial_until',
   extraGarantieTot: 'warranty_extra_until', extraGarantieAanbieder: 'warranty_extra_provider',
@@ -48,7 +48,7 @@ export function naarDocument(r: DocumentRij): Document {
 /** De kolommen van een spul (zonder id, huishouden en eigenaar). Leeg = null, zodat wissen ook echt wist. */
 export function spulKolommen(s: Omit<Spul, 'id' | 'eigenaar'>): Record<string, unknown> {
   const status: Record<string, 'voorstel'> = {};
-  for (const [v, st] of Object.entries(s.status ?? {})) if (st === 'voorstel' && KOLOM[v as SpulVeld]) status[KOLOM[v as SpulVeld]] = 'voorstel';
+  for (const [v, st] of Object.entries(s.status ?? {})) { const k = (KOLOM as Record<string, string>)[v]; if (st === 'voorstel' && k) status[k] = 'voorstel'; }
   const n = <T,>(x: T | undefined) => (x === undefined || x === '' ? null : x);
   return {
     name: s.naam, category: n(s.categorie), brand: n(s.merk), model: n(s.model), serial: n(s.serienummer), purchase_date: n(s.aankoopdatum),

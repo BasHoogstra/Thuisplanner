@@ -25,7 +25,7 @@ it('in de app: "op de fiets naar school" letter voor letter typen en bewaren', a
   const user = userEvent.setup();
   const { container } = render(<App />);
   await user.click(container.querySelector<HTMLButtonElement>('.nav-plus')!);
-  await user.type(screen.getByLabelText('Wat wil je regelen?'), 'op de fiets naar school');
+  await user.type(screen.getByLabelText('Wat wil je toevoegen?'), 'op de fiets naar school');
   await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Toevoegen' }));
   expect(await screen.findByText(/Op de fiets naar school staat op de lijst voor later/)).toBeInTheDocument();
 });

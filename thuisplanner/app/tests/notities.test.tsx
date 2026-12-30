@@ -115,8 +115,8 @@ describe('schermen (demo)', () => {
     const u = user();
     render(<App />);
     await u.click(screen.getByRole('button', { name: 'Toevoegen' }));
-    const venster = screen.getByRole('dialog', { name: 'Toevoegen' });
-    await u.type(within(venster).getByLabelText('Wat wil je regelen?'), 'tuin: aarde, zaad');
+    const venster = screen.getByRole('dialog', { name: 'Iets toevoegen' });
+    await u.type(within(venster).getByLabelText('Wat wil je toevoegen?'), 'tuin: aarde, zaad');
     await u.click(within(venster).getByRole('button', { name: 'Gedeeld met het huishouden' }));
     await u.click(within(venster).getByRole('button', { name: 'Toevoegen' }));
     expect(screen.queryByRole('dialog')).toBeNull();

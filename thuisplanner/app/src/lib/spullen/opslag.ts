@@ -31,6 +31,8 @@ export interface NieuwDocument {
 
 export interface SpullenOpslag {
   soort: 'demo' | 'echt';
+  /** Kan deze opslag een ruimte en een productfoto bewaren? Online pas na de databasewijziging daarvoor. */
+  ruimtes?: boolean;
   /** Alleen wat dit lid mag zien (demo: gefilterd; echt: wat RLS teruggeeft). */
   gegevens: SpullenGegevens;
   /** Inclusief wat in de prullenbak staat (voor de prullenbak zelf). */
@@ -110,6 +112,7 @@ export function useDemoSpullen(vandaag: Datum, ik: LidId, meld: (tekst: string) 
   const gegevens = useMemo(() => zichtbaarVoorLid(alles, ik), [alles, ik]);
   return useMemo<SpullenOpslag>(() => ({
     soort: 'demo',
+    ruimtes: true,
     gegevens,
     ik,
     spulBewaren: async s => {

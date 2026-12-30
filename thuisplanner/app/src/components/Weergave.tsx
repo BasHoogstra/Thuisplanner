@@ -125,7 +125,7 @@ export function WeergaveKnop() {
   );
 }
 
-function WeergaveMenu({ sluit }: { sluit: () => void }) {
+export function WeergaveMenu({ sluit }: { sluit: () => void }) {
   const { voorkeuren, openInstellingen } = useApp();
   return (
     <Venster titel="Weergave" sluit={sluit}>

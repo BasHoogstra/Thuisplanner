@@ -283,7 +283,7 @@ test('Agenda en slimme +: op een vakantiedag toevoegen; de taak staat op die dag
   // De + van die dag is de slimme + met die datum; "voor Frankrijk" koppelt de taak aan de vakantie.
   await vrijdag.getByRole('button', { name: 'Toevoegen op vrijdag 30 oktober' }).click();
   const venster = page.getByRole('dialog');
-  await venster.getByLabel('Wat wil je regelen?').fill('Paspoorten controleren voor Frankrijk');
+  await venster.getByLabel('Wat wil je toevoegen?').fill('Paspoorten controleren voor Frankrijk');
   await expect(venster.locator('.kaart-regel')).toContainText('Frankrijk');
   await geenHorizontaleScroll(page, 'slimme + vanuit de agenda');
   await venster.getByRole('button', { name: 'Toevoegen' }).click();
@@ -403,7 +403,7 @@ test('slimme +: "voor Frankrijk" koppelt een boodschap (Later nodig) en een taak
     const venster = page.getByRole('dialog');
     const zin = async (tekst: string) => {
       await page.locator('.nav-plus').click();
-      await venster.getByLabel('Wat wil je regelen?').fill(tekst);
+      await venster.getByLabel('Wat wil je toevoegen?').fill(tekst);
     };
     // De verzendknop in de invoerbalk; een melding van de vorige toevoeging verdwijnt zodra de + opent.
     const verstuur = () => venster.getByRole('button', { name: 'Toevoegen' }).click();

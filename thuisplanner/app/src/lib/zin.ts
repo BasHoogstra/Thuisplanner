@@ -22,11 +22,15 @@ export interface Context {
   standaard?: { soort?: Soort; datum?: Datum };
   /** Vakanties die je kunt kiezen (lopend en komend; zie kiesbareVakanties). Alleen "voor <volledige naam>" telt. */
   vakanties?: { id: string; naam: string }[];
+  /** Wat iemand eerder koos (lib/plus.ts): de soort bij een omschrijving, en een lid (of niemand) bij een bijna-naam. */
+  geleerd?: { soort: Record<string, Soort>; naam: Record<string, LidId | null> };
 }
 
 export interface Opties {
   /** Door de gebruiker gekozen soort (wint van alles). */
   soort?: Soort;
+  /** De soort komt van een snelactie, gekozen vóór de zin er was: verjaardagen en een tijdstip in de zin blijven tellen. */
+  viaActie?: boolean;
   /** Onderdelen die de gebruiker terugzette in de titel. */
   negeer?: ReadonlySet<Onderdeel>;
 }
@@ -67,6 +71,10 @@ export interface Voorstel {
   vakantieSuggestie?: { woord: string; naam: string };
   /** "Boodschappen halen" zonder te noemen wat (U2): de klus zelf, dus een taak. Het scherm biedt "Toch als boodschap". */
   boodschappenklus: boolean;
+  /** De omschrijving zoals een eerdere keuze eronder bewaard wordt (Context.geleerd). */
+  sleutel: string;
+  /** De soort komt van een eerdere keuze. */
+  geleerd: boolean;
   /** Per woord van de zin (na splitsen op witruimte): het onderdeel dat de kaart ermee gebruikt, of null. Voor de
    *  markering tijdens het typen (lib/markering.ts). */
   onderdeelPerWoord: (Onderdeel | null)[];
@@ -104,6 +112,8 @@ interface Token { ruw: string; w: string; gebruikt: boolean; van?: Onderdeel }
 
 const zonderAccent = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '');
 const norm = (s: string) => zonderAccent(s.toLowerCase()).replace(/^[("'“‘]+/, '').replace(/[,.;:!?)"'”’]+$/, '');
+/** Een omschrijving of woord zoals het onthouden wordt: zonder hoofdletters, accenten en leestekens eromheen. */
+export const sleutelVan = (s: string) => norm(s.trim());
 const twee = (n: number) => String(n).padStart(2, '0');
 
 function afstand(a: string, b: string): number {
@@ -349,6 +359,7 @@ export function begrijp(tekst: string, ctx: Context, opties: Opties = {}): Voors
   // 2. Herhaling (met eventueel "tot <datum>"). Wat nog niet kan ("om de week", meer weekdagen), wordt herkend en gemeld: de
   // + maakt er niet stil iets anders van. Het ritme zelf hoort bij de herhalingsregels (TP-07 en TP-08).
   bezig = 'herhaling';
+  const voorRitme = new Set(tokens.flatMap((t, i) => (t.gebruikt ? [i] : [])));
   let ritmeKanNiet: string | undefined;
   let meerDagen: string | undefined;
   // Van meer weekdagen gebruikt de kaart alleen de eerste, en geen enkele als er een eigen begindatum staat: de rest licht
@@ -399,6 +410,9 @@ export function begrijp(tekst: string, ctx: Context, opties: Opties = {}): Voors
       }
     }
   }
+
+  // Alles wat bij de herhaling hoort, ook de weekdagen erin.
+  const ritmeWoorden = new Set(tokens.flatMap((t, i) => (t.gebruikt && !voorRitme.has(i) ? [i] : [])));
 
   // 3. Tijd (vóór de datum: "9-10" is een tijd, "18-10" een datum).
   bezig = 'tijd';
@@ -480,6 +494,7 @@ export function begrijp(tekst: string, ctx: Context, opties: Opties = {}): Voors
   bezig = 'wie';
   const leden = ctx.leden.map(l => ({ l, k: zonderAccent(l.naam.toLowerCase()) }));
   const suggesties: Voorstel['suggesties'] = [];
+  const geleerdIdx = new Set<number>();   // een bijna-naam die eerder bevestigd is
   if (!negeer.has('wie')) {
     for (let i = 0; i < tokens.length; i++) {
       if (!vrij(i)) continue;
@@ -495,6 +510,14 @@ export function begrijp(tekst: string, ctx: Context, opties: Opties = {}): Voors
       // Bijna een lid, na "met" of "voor": alleen een voorstel.
       if ((w(i - 1) === 'met' || w(i - 1) === 'voor') && w(i).length >= 3) {
         const bijna = leden.find(x => x.k.length >= 3 && afstand(x.k, w(i)) === 1);
+        // Eerder beantwoord: niet nog eens vragen.
+        const eerder = bijna ? ctx.geleerd?.naam[w(i)] : undefined;
+        if (eerder === null) continue;
+        if (eerder && leden.some(x => x.l.id === eerder)) {
+          if (!wie.includes(eerder)) wie.push(eerder);
+          neem(i - 1, i); geleerdIdx.add(i);
+          continue;
+        }
         if (bijna && !suggesties.some(s => s.lid === bijna.l.id)) {
           suggesties.push({ woord: tokens[i].ruw.replace(/[,.;:!?]+$/, ''), lid: bijna.l.id, naam: bijna.l.naam });
           meld({ soort: 'onbekende-naam', tekst: `"${tokens[i].ruw.replace(/[,.;:!?]+$/, '')}" is geen lid van het huishouden; het blijft in de titel.` });
@@ -556,7 +579,7 @@ export function begrijp(tekst: string, ctx: Context, opties: Opties = {}): Voors
   // Een verjaardag ("Oma jarig 12 maart", "verjaardag Noor"): voorlopig een jaarlijks terugkerende afspraak voor de hele dag
   // (besluit Bas, 10 november 2026). Het woord blijft in de titel. Met een tijd erbij is het een gewone afspraak (een feestje);
   // de herhaling staat als herkend onderdeel in beeld en is met één tik weg te halen.
-  const jarigWoord = !opties.soort && tokens.some(t => t.w === 'jarig' || t.w === 'verjaardag');
+  const jarigWoord = (!opties.soort || (!!opties.viaActie && opties.soort === 'afspraak')) && tokens.some(t => t.w === 'jarig' || t.w === 'verjaardag');
   const jarig = jarigWoord && !herhaling && !ritmeKanNiet && !start && !negeer.has('herhaling');
   if (jarig) { herhaling = { freq: 'jaarlijks', tot: null }; herkend.add('herhaling'); }
 
@@ -564,8 +587,13 @@ export function begrijp(tekst: string, ctx: Context, opties: Opties = {}): Voors
   // een bekende boodschap, anders een taak.
   const aangenomen: Voorstel['aangenomen'] = [];
   const bekend = new Set((ctx.bekendeBoodschappen ?? []).map(b => norm(b.trim())));
+  const sleutel = sleutelVan(titelVan(new Set()));
+  // Wat iemand eerder zelf koos, gaat voor onze eigen inschatting, maar niet voor wat er nu staat (een tijd, plek of
+  // herhaling) of voor waar de + vandaan komt.
+  const eerder = start || plek || herhaling || jarigWoord || ctx.standaard?.soort ? undefined : ctx.geleerd?.soort[sleutel];
   let soort: Soort;
   if (opties.soort) soort = opties.soort;
+  else if (eerder) soort = eerder;
   else if (soortwoord) soort = 'boodschap';
   else if (boodschappenklus && !start && !herhaling) soort = 'taak';
   else if (start || plek || herhaling || jarigWoord) soort = 'afspraak';
@@ -591,6 +619,15 @@ export function begrijp(tekst: string, ctx: Context, opties: Opties = {}): Voors
   } else if (heleDag) {
     meld({ soort: 'herhalende-taak', tekst: 'Herhalende taken kunnen nog niet; dit wordt een afspraak voor de hele dag.' });
   }
+  if (opties.viaActie && soort !== 'afspraak' && (herhaling || ritmeKanNiet)) {
+    // Een snelactie koos de soort vooraf en herhalen kan daar nog niet: dat wordt gezegd, en de woorden blijven in de titel,
+    // zodat een terugkerende klus niet ongemerkt eenmalig wordt.
+    const over = meldingen.filter(m => m.soort !== 'herhaling-kan-niet');
+    meldingen.splice(0, meldingen.length, { soort: 'herhaling-kan-niet',
+      tekst: `Een ${soort} herhalen kan nog niet: dit komt er één keer in. De woorden blijven in de titel.` }, ...over);
+    tokens.forEach((t, i) => { if (ritmeWoorden.has(i) || t.van === 'herhaling') t.gebruikt = false; });
+    herhaling = undefined; ritmeKanNiet = undefined; meerDagen = undefined; herkend.delete('herhaling');
+  }
   if (herhaling && soort !== 'afspraak') {
     herhaling = undefined;
     // Bij meer dagen blijft het onderdeel terug te zetten: de melding noemt het.
@@ -601,14 +638,18 @@ export function begrijp(tekst: string, ctx: Context, opties: Opties = {}): Voors
     meld({ soort: 'boodschap-dag', tekst: 'Een dag bij een boodschap kan nog niet: hij komt op de lijst, zonder dag.' });
     datum = null; herkend.delete('datum');
   }
-  if (soort !== 'afspraak' && start) { start = undefined; eind = undefined; herkend.delete('tijd'); }
+  if (soort !== 'afspraak' && start) {
+    // Een snelactie koos de soort vooraf: het tijdstip past er niet bij, maar verdwijnt niet stil; het blijft in de titel.
+    if (opties.viaActie) tokens.forEach(t => { if (t.gebruikt && t.van === 'tijd') t.gebruikt = false; });
+    start = undefined; eind = undefined; herkend.delete('tijd');
+  }
   let wieUit = wie;
   if (soort === 'taak' && wie.length > 1) {
     // De zin herkent bij een taak één persoon: bij meer namen blijven ze in de titel.
     meld({ soort: 'taak-meer-personen', tekst: 'De namen blijven in de titel. Wie het oppakt, kies je bij de taak.' });
     tokens.forEach((t, i) => {
       if (vakIdx.includes(i)) return;   // "voor <vakantie>" blijft herkend
-      if (leden.some(x => x.k === t.w) || ((t.w === 'met' || t.w === 'voor' || t.w === 'en') && t.gebruikt)) t.gebruikt = false;
+      if (geleerdIdx.has(i) || leden.some(x => x.k === t.w) || ((t.w === 'met' || t.w === 'voor' || t.w === 'en') && t.gebruikt)) t.gebruikt = false;
     });
     wieUit = []; herkend.delete('wie');
   }
@@ -637,7 +678,7 @@ export function begrijp(tekst: string, ctx: Context, opties: Opties = {}): Voors
 
   return {
     soort, titel, datum, start, eind, wie: wieUit, plek, herhaling, prive, boodschappen,
-    herkend: [...herkend], aangenomen, meldingen, suggesties, vakantie, vakantieKeuze, vakantieSuggestie, boodschappenklus, ritmeKanNiet,
+    herkend: [...herkend], aangenomen, meldingen, suggesties, vakantie, vakantieKeuze, vakantieSuggestie, boodschappenklus, ritmeKanNiet, sleutel, geleerd: !opties.soort && !!eerder,
     onderdeelPerWoord,
   };
 }

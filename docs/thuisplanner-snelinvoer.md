@@ -382,3 +382,17 @@ Agenda 2.0, variant B (P1 punt 6 van het agenda-beslispakket van 13 december; ge
 - Een ritme dat nog niet kan (§13: "om de week", "elke werkdag") licht niet op: het item komt er één keer in. Bij meer
   weekdagen ("elke dinsdag en donderdag") licht alleen op wat de kaart gebruikt: "elke dinsdag". Begint de reeks op een eigen
   datum ("vanaf 10 november"), dan licht die op en de weekdagen niet.
+
+## 15. De + volgens het Plus Designlab, variant B (29 december 2026, lokaal)
+Vervangt het uiterlijk van §10; de regels van §4 blijven gelden.
+
+- **Venster:** compact en zwevend, hooguit 76% van het scherm, omlaag vegen sluit. Eerst het veld, daaronder **Mijn snelacties** en
+  een paar voorbeelden. Zodra je typt, komt daar de kaart voor in de plaats.
+- **Mijn snelacties:** zelf te kiezen, per gezinslid en op dit toestel. Boodschappen, Agenda, Taken en Verjaardagen gaan verder in hetzelfde
+  veld. Spullen en Vakantie openen hun eigen venster.
+- **Direct verwerken:** geen bevestigingsscherm. Eén vraag als er iets nodigs ontbreekt: een afspraak zonder dag, tenzij het tijdstip
+  vandaag nog komt; en een boodschap met een dag (dat kan het datamodel nog niet).
+- **Leren** (`lib/plus.ts`): alleen van een uitdrukkelijke keuze (een andere soort, of ja/nee bij een bijna-naam). Een naam pas na het opslaan. Nooit van iets wat
+  privé is. Wat er nu in de zin staat, wint altijd. Alleen op dit toestel, te wissen met "Eerdere keuzes vergeten", en weg bij uitloggen.
+- **Ongedaan maken** werkt nu ook online na toevoegen, zolang niemand het item intussen aanpaste.
+- **Eén item:** elke toevoeging is één rij. Weergaven tonen dezelfde rij, dus afvinken werkt overal door.

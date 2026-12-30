@@ -1,13 +1,14 @@
 // Vensters voor Mijn spullen & Documenten: het dossier invullen, een document invoeren (de controlekaart, §5), en koppelen.
 // Per veld zie je of het bevestigd is, een voorstel ("controleer") of ontbreekt. Een voorstel wordt nooit stil als waar
 // bewaard: opslaan bewaart wat er staat, met de status erbij, en een voorstel blijft "controleer" tot je het bevestigt.
-import { useCallback, useEffect, useId, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useApp } from '../lib/context';
 import { CONFLICT_IN_VENSTER } from '../lib/acties';
 import { OPSLAAN_MISLUKT, useEenKeer, useNogOpen } from '../lib/een-keer';
 import { DEMO_AANKOOP, voorbeeldBestand } from '../data/spullen-demo';
 import { controleer, eersteBytes, sha256, typeUitBytes, verkleinFoto } from '../lib/spullen/bestand';
 import {
+  perRuimte,
   SOORT_NAAM, VELD_NAAM, WETTELIJKE_UITLEG, bedrag, dubbelDocument, gedeeldeDocumentenMetNaam, isGekoppeld, leesBedrag, leesbareTitel, spulNaamVoorTitel,
   spullenVan, standaardZichtbaarheid, verborgenSpulInTitel, zoekSpullen,
 } from '../lib/spullen/logica';
@@ -48,9 +49,11 @@ function StatusLabel({ status, bevestig }: { status: VeldStatus; bevestig?: () =
   );
 }
 
-function Veld({ veld, velden, status, zet, bevestig, type = 'text', verplicht }: {
+function Veld({ veld, velden, status, zet, bevestig, type = 'text', verplicht, keuzes }: {
   veld: SpulVeld; velden: Velden; status: Status; zet: (v: SpulVeld, w: string) => void; bevestig: (v: SpulVeld) => void;
   type?: 'text' | 'date'; verplicht?: boolean;
+  /** Wat er al gebruikt is, als suggestie bij het typen. */
+  keuzes?: string[];
 }) {
   const id = useId();
   const waarde = velden[veld] ?? '';
@@ -62,21 +65,22 @@ function Veld({ veld, velden, status, zet, bevestig, type = 'text', verplicht }:
         <label className="veld-label" htmlFor={id}>{VELD_NAAM[veld]}{!verplicht && <span className="optioneel"> (optioneel)</span>}</label>
         <StatusLabel status={verplicht && st === 'ontbreekt' ? 'bevestigd' : st} bevestig={() => bevestig(veld)} />
       </span>
-      <input id={id} type={type} value={waarde} onChange={e => zet(veld, e.target.value)} autoComplete="off" maxLength={120}
-        inputMode={veld === 'prijs' ? 'decimal' : undefined} placeholder={veld === 'prijs' ? 'bijvoorbeeld 549,00' : undefined} />
+      <input id={id} type={type} value={waarde} onChange={e => zet(veld, e.target.value)} autoComplete="off" maxLength={veld === 'ruimte' ? 60 : 120} list={keuzes?.length ? `${id}-keuzes` : undefined}
+        inputMode={veld === 'prijs' ? 'decimal' : undefined} placeholder={veld === 'prijs' ? 'bijvoorbeeld 549,00' : veld === 'ruimte' ? 'bijvoorbeeld Keuken' : undefined} />
+      {!!keuzes?.length && <datalist id={`${id}-keuzes`}>{keuzes.map(k => <option key={k} value={k} />)}</datalist>}
     </div>
   );
 }
 
 const ALLE: SpulVeld[] = ['naam', 'categorie', 'merk', 'model', 'serienummer', 'aankoopdatum', 'winkel', 'prijs', 'bestelnummer',
-  'garantieTot', 'extraGarantieTot', 'extraGarantieAanbieder'];
+  'ruimte', 'garantieTot', 'extraGarantieTot', 'extraGarantieAanbieder'];
 /** Wat in "Nieuw spul" achter "Meer details" staat (alles behalve de naam). */
-const DETAILS = ALLE.filter(k => k !== 'naam' && k !== 'bestelnummer');
+const DETAILS = ALLE.filter(k => k !== 'naam' && k !== 'bestelnummer' && k !== 'ruimte');
 
 function veldenVan(s: Partial<Spul>): Velden {
   return {
     naam: s.naam, categorie: s.categorie, merk: s.merk, model: s.model, serienummer: s.serienummer, aankoopdatum: s.aankoopdatum,
-    winkel: s.winkel, prijs: s.prijsCenten !== undefined ? bedrag(s.prijsCenten).replace('€', '') : undefined, bestelnummer: s.bestelnummer,
+    winkel: s.winkel, prijs: s.prijsCenten !== undefined ? bedrag(s.prijsCenten).replace('€', '') : undefined, bestelnummer: s.bestelnummer, ruimte: s.ruimte,
     garantieTot: s.garantieTot, extraGarantieTot: s.extraGarantieTot, extraGarantieAanbieder: s.extraGarantieAanbieder,
   };
 }
@@ -93,7 +97,7 @@ function spulUit(v: Velden, st: Status): { spul: Omit<Spul, 'id' | 'eigenaar' | 
   return {
     spul: {
       naam: t(v.naam) ?? '', categorie: t(v.categorie), merk: t(v.merk), model: t(v.model), serienummer: t(v.serienummer),
-      aankoopdatum: t(v.aankoopdatum), winkel: t(v.winkel), prijsCenten: centen ?? undefined, bestelnummer: t(v.bestelnummer),
+      aankoopdatum: t(v.aankoopdatum), winkel: t(v.winkel), prijsCenten: centen ?? undefined, bestelnummer: t(v.bestelnummer), ruimte: t(v.ruimte),
       garantieTot: t(v.garantieTot), extraGarantieTot: t(v.extraGarantieTot), extraGarantieAanbieder: t(v.extraGarantieAanbieder),
       status: Object.keys(status).length ? status : undefined,
     },
@@ -137,10 +141,35 @@ function TitelVraag({ spul, veilig, toch }: { spul: Spul; veilig: () => void; to
 
 // ---------------------------------------------------------------- Het dossier invullen of aanpassen
 
-export function SpulVenster({ bestaand, sluit, opBewaard }: { bestaand?: Spul; sluit: () => void; opBewaard?: (id: string) => void }) {
+/** De productfoto: verkleind en zonder plaatsgegevens (verkleinFoto), of leeg. */
+function FotoKeuze({ foto, zet }: { foto?: string; zet: (f?: string) => void }) {
+  const kiezer = useRef<HTMLInputElement>(null);
+  const [fout, zetFout] = useState(false);
+  const kies = async (f?: File) => {
+    if (!f) return;
+    const klein = await verkleinFoto(f);
+    zetFout(!klein);
+    if (klein) zet(URL.createObjectURL(klein));
+  };
+  return (
+    <div className="veld">
+      <span className="veld-label">Foto <span className="optioneel">(optioneel)</span></span>
+      <div className="sp-fotokeuze">
+        {foto && <img src={foto} alt="Gekozen foto" />}
+        <button type="button" className="knop klein stil" onClick={() => kiezer.current?.click()}>{foto ? 'Andere foto' : 'Foto kiezen'}</button>
+        {foto && <button type="button" className="knop klein stil" onClick={() => zet(undefined)}>Weghalen</button>}
+      </div>
+      {fout && <span className="veld-fout" role="alert">Deze foto kan niet worden geopend. Kies een andere.</span>}
+      <input ref={kiezer} type="file" hidden accept="image/*" data-testid="foto-kiezen" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; void kies(f); }} />
+    </div>
+  );
+}
+
+export function SpulVenster({ bestaand, sluit, opBewaard, terugNaar }: { bestaand?: Spul; sluit: () => void; opBewaard?: (id: string) => void; terugNaar?: HTMLElement | null }) {
   const sp = useSpullen();
   const app = useApp();
   const v = useVelden(veldenVan(bestaand ?? {}), bestaand?.status);
+  const [foto, zetFoto] = useState(bestaand?.foto);
   const [zicht, zetZicht] = useState<Zichtbaarheid>(bestaand?.zichtbaarheid ?? 'gedeeld');
   const [fout, zetFout] = useState<string | null>(null);
   // De versie bij het openen; bij een conflict blijft het venster open met je invoer (P1, review PR #54).
@@ -160,7 +189,7 @@ export function SpulVenster({ bestaand, sluit, opBewaard }: { bestaand?: Spul; s
     if (r.fout) { zetFout(r.fout); zetDetails(true); return; }
     let id: string;
     try {
-      id = await sp.spulBewaren({ ...r.spul, id: bestaand?.id, zichtbaarheid: zicht, notities: bestaand?.notities,
+      id = await sp.spulBewaren({ ...r.spul, id: bestaand?.id, zichtbaarheid: zicht, notities: bestaand?.notities, ...(sp.ruimtes ? { foto } : {}),
         ...(bestaand ? { versie: conflict ? bestaand.versie : beginVersie } : {}) });
     } catch (e) {
       if ((e as Error).message === 'conflict') zetConflict(true);
@@ -178,9 +207,11 @@ export function SpulVenster({ bestaand, sluit, opBewaard }: { bestaand?: Spul; s
   // Taken zijn voor iedereen zichtbaar: bij opslaan verliezen ze hun koppeling met dit spul (ook de database doet dat).
   const losTaken = wordtPersoonlijk ? app.staat.items.filter(t => t.soort === 'taak' && t.spulId === bestaand.id) : [];
   return (
-    <Venster titel={bestaand ? 'Spul aanpassen' : 'Nieuw spul'} sluit={sluit} vast={bezig}>
+    <Venster titel={bestaand ? 'Spul aanpassen' : 'Nieuw spul'} sluit={sluit} vast={bezig} terugNaar={terugNaar}>
       <form onSubmit={bewaar} noValidate>
         <Veld veld="naam" verplicht {...p} />
+        {sp.ruimtes && <Veld veld="ruimte" keuzes={perRuimte(sp.gegevens.spullen).filter(r => r.sleutel).map(r => r.naam)} {...p} />}
+        {sp.ruimtes && <FotoKeuze foto={foto} zet={zetFoto} />}
         {fout && <span className="veld-fout" role="alert">{fout}</span>}
         {conflict && <span className="veld-fout" role="alert">{CONFLICT_IN_VENSTER}</span>}
         <Zichtbaarheidskeuze waarde={zicht} zet={zetZicht} mag={!bestaand || bestaand.eigenaar === sp.ik} />
