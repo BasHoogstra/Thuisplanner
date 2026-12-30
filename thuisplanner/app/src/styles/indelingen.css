@@ -542,3 +542,39 @@
 .mijn-herstel:disabled { color: var(--inkt-2); }
 @media (hover: hover) { .dag-open:hover b, .gezin-tegel:hover b { text-decoration: underline; text-underline-offset: 3px; } .mijn-aanpassen:hover, .gezin-tegel:hover { border-color: var(--lijn-sterk); } }
 @media (prefers-reduced-motion: reduce) { .mijn-keuzes.sleept .mijn-keuze:not(.vast), .dag-pijl, .mijn-kaart-kop button svg { transition: none; } }
+
+/* ---------- Taken: Focus, Per onderwerp en Voortgang (Taken Designlab, 30 december 2026) ---------- */
+.tv-uitleg { margin: 10px 2px 0; font-size: 13.5px; font-weight: 400; }
+.taken-vorm .taak-snel { margin-top: 10px; }
+.taken-vorm .rij-meer { flex: 0 0 auto; align-self: center; margin: 0 2px 0 -8px; }
+.taken-vorm .dag-tekst small { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 7px; margin-top: 3px; }
+.tv-label { display: inline-flex; align-items: center; gap: 4px; min-width: 0; padding: 2px 7px; border-radius: 8px; background: var(--accent-zacht); color: var(--inkt); font-size: 12px; font-weight: 600; overflow-wrap: anywhere; }
+.tv-label svg { flex: 0 0 auto; }
+.tv-wie { flex: 0 0 auto; display: flex; align-items: center; gap: 3px; color: var(--inkt-2); font-size: 12px; font-weight: 650; }
+.tv-wie i { font-style: normal; }
+.tv-balk { display: block; height: 6px; margin-top: 12px; border-radius: 6px; overflow: hidden; background: color-mix(in srgb, currentColor 24%, transparent); }
+.tv-balk > span { display: block; height: 100%; border-radius: 6px; background: currentColor; transition: width .25s; }
+.tv-laat .dag-sectie-kop h2 { color: var(--fout); }
+.tv-onderwerp { padding-top: 6px; }
+.tv-onderwerp h2 { margin: 0; }
+.tv-kop { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 54px; padding: 4px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+.tv-icoon { flex: 0 0 auto; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: var(--tegel-a); color: var(--tegel-a-inkt); }
+.tv-icoon.vakanties { background: var(--tegel-b); color: var(--tegel-b-inkt); }
+.tv-icoon.plannen { background: var(--tegel-c); color: var(--tegel-c-inkt); }
+.tv-icoon.spullen { background: var(--tegel-d); color: var(--tegel-d-inkt); }
+.tv-tellers { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; margin: 14px 0 16px; padding: 0; list-style: none; }
+.tv-tellers li { min-width: 0; padding: 10px 11px; border: 1px solid var(--lijn); border-radius: 16px; background: var(--vlak); color: var(--inkt-2); font-size: 12.5px; overflow-wrap: anywhere; }
+.tv-tellers strong { display: block; color: var(--inkt); font-family: var(--font-kop); font-size: 22px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.tv-baan { margin-bottom: 12px; padding: 11px 10px; border: 1px solid var(--lijn); border-radius: 18px; background: color-mix(in srgb, var(--accent-zacht) 60%, var(--bg)); }
+.tv-baan.bezig { background: var(--tegel-c); }
+.tv-baan.bezig .dag-sectie-kop > *, .tv-baan.bezig > :is(.dag-leegte, .dag-link) { color: var(--tegel-c-inkt); }
+.tv-baan .dag-sectie-kop small, .tv-baan .dag-leegte { color: var(--inkt); }
+.tv-baan .dag-link { color: var(--inkt); }
+.tv-baan .dag-leegte { margin-bottom: 2px; }
+/* De stap staat op een eigen regel rechts onder de taak; alleen de knop zelf is aan te tikken, niet de hele regel. */
+.tv-baan .tv-rij { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; }
+.tv-stap { grid-column: 1 / -1; justify-self: end; display: flex; min-height: 44px; margin: -8px 0 0; padding: 0 10px; border: 0; background: none; color: var(--inkt); align-items: center; }
+.tv-stap > span:first-child { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 9px; background: var(--accent-zacht); font-size: 13px; font-weight: 650; }
+.tv-stap:disabled { opacity: .6; }
+@media (hover: hover) { button.tv-kop:hover b { text-decoration: underline; text-underline-offset: 3px; } .tv-stap:hover > span:first-child { background: var(--vlak-2); } }
+@media (min-width: 960px) { .wie-strook { flex-wrap: wrap; } }

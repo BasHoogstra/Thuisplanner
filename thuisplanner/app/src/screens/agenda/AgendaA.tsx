@@ -14,6 +14,7 @@ import { LijstWeergave } from './LijstWeergave';
 import { MaandDoorlopend, type MaandDoel } from './MaandDoorlopend';
 import { MaandWeergave } from './MaandWeergave';
 import { RasterWeergave } from './RasterWeergave';
+import { TakenVormKnop } from './TakenVormen';
 import { TakenWeergave } from './TakenWeergave';
 
 type WeergaveA = Exclude<AgendaBeeld, 'week'>;
@@ -35,7 +36,7 @@ const WEERGAVEN: { id: WeergaveA; label: string; sub: string }[] = [
  * de maand naar de dag en met één tik terug. A kent geen week; wie "Week" als standaard heeft, begint in de maand.
  */
 export function AgendaA() {
-  const { agenda, zetAgenda, vandaag, openToevoegen } = useApp();
+  const { agenda, zetAgenda, vandaag, openToevoegen, uiterlijk } = useApp();
   const { datum } = agenda;
   const weergave: WeergaveA = agenda.weergave === 'week' ? 'maand' : agenda.weergave;
   const breed = useBreed();
@@ -91,7 +92,9 @@ export function AgendaA() {
             </button>
           )}
           {breed && naarVandaag && <button type="button" className="keuze klein naar-vandaag" onClick={wisselVandaag} aria-label="Naar vandaag">Vandaag</button>}
-          <FilterKnop open={() => zetVenster('filter')} />
+          {weergave === 'taken' && <TakenVormKnop />}
+          {/* De andere weergaven van Taken hebben het gezinsfilter zelf boven de lijst. */}
+          {!(weergave === 'taken' && uiterlijk && uiterlijk.uiterlijk.taken !== 'lijst') && <FilterKnop open={() => zetVenster('filter')} />}
           <button type="button" className="weergave-knop" aria-haspopup="dialog" aria-label={`Weergave: ${naam}`} onClick={() => zetVenster('weergave')}>
             {naam} <IcPijl className="weergave-pijl" width={16} height={16} />
           </button>

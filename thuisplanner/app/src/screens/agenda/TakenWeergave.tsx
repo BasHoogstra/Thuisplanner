@@ -12,6 +12,7 @@ import { useApp } from '../../lib/context';
 import { dagLabel, langeDatum, maandagVan, plusDagen } from '../../lib/datum';
 import { nieuwId } from '../../lib/store';
 import type { Taak } from '../../lib/types';
+import { TakenVorm, WieStrook } from './TakenVormen';
 
 const taken = (n: number) => `${n} ${n === 1 ? 'taak' : 'taken'}`;
 
@@ -21,12 +22,24 @@ const taken = (n: number) => `${n} ${n === 1 ? 'taak' : 'taken'}`;
  * "Zonder datum" (met de taken uit plannen) zoals in Dag en Week. Afgerond van de afgelopen week staat ingeklapt. Het
  * gezinsfilter geldt ook hier. Bovenaan tellers die naar hun groep springen (alleen groepen met iets erin), en per taak
  * een snelmenu om haar te verzetten.
+ * Wie zelf een andere weergave koos (Taken Designlab), ziet dezelfde taken in die opbouw (TakenVormen).
  */
 export function TakenWeergave() {
-  const { staat, agenda, vandaag } = useApp();
+  const { staat, agenda, vandaag, uiterlijk } = useApp();
   const [menu, zetMenu] = useState<{ t: Taak; bij: HTMLElement } | null>(null);
   const beeld = takenBeeld(staat, agenda.filter, vandaag);
   const meer = (t: Taak, bij: HTMLElement) => zetMenu({ t, bij });
+  const vorm = uiterlijk?.uiterlijk.taken ?? 'lijst';
+  if (vorm !== 'lijst') {
+    return (
+      <div className="taken-weergave taken-vorm">
+        <WieStrook />
+        <TaakVoorVandaag />
+        <TakenVorm vorm={vorm} meer={meer} />
+        {menu && <TaakMenu t={menu.t} bij={menu.bij} sluit={() => zetMenu(null)} />}
+      </div>
+    );
+  }
   const groepen = [
     { id: 'h-taken-te-laat', kop: 'Te laat', soort: ' laat', lijst: beeld.teLaat, metDag: true },
     { id: 'h-taken-vandaag', kop: 'Vandaag', soort: ' nu', lijst: beeld.vandaag, metDag: false },

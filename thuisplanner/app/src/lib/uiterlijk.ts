@@ -1,6 +1,6 @@
 // Uiterlijk (UX-upgrade 2027): licht of donker, het kleurenpalet, de stijl en de indeling van het Overzicht. Alleen de
 // eigen weergave, per account en op dit toestel. De indeling en Mijn Vandaag gaan daarnaast mee met het account
-// (lib/overzicht-opslag.ts); modus, palet en stijl niet.
+// (lib/overzicht-opslag.ts); modus, palet, stijl en de weergave van Taken niet.
 //
 // Vier losse keuzes. Modus, palet en stijl staan als data-theme, data-palet en data-stijl op <html>; de waarden staan in
 // ontwerp/tokens.css, styles/uiterlijk.css en styles/stijlen.css. Componenten weten niet welk palet of welke stijl geldt.
@@ -17,8 +17,10 @@ export type Stijl = 'standaard' | 'samen' | 'helder' | 'flow' | 'focus' | 'blokk
 export type IndelingSoort = 'tijdlijn' | 'gezinsfocus' | 'compact' | 'mijn' | 'lijst' | 'gezinshub' | 'dagritme' | 'weekplanner' | 'volgende' | 'tegels';
 /** 'stijl': de indeling die bij de gekozen stijl hoort. Een eigen keuze blijft staan als je van stijl wisselt. */
 export type Indeling = 'stijl' | IndelingSoort;
+/** De weergave van Taken (Taken Designlab, 30 december 2026). 'lijst': zoals altijd. */
+export type TakenVorm = 'lijst' | 'focus' | 'onderwerp' | 'voortgang';
 export interface Uiterlijk { modus: Modus; palet: Palet; stijl: Stijl; indeling: Indeling;
-  /** De kaarten van de indeling Mijn Vandaag. */ mijn: readonly MijnKaart[] }
+  /** De kaarten van de indeling Mijn Vandaag. */ mijn: readonly MijnKaart[]; taken: TakenVorm }
 
 export const MODI: { id: Modus; naam: string; sub?: string }[] = [
   { id: 'toestel', naam: 'Volgt je toestel', sub: 'Donker als je telefoon of computer donker staat' },
@@ -65,15 +67,22 @@ export const INDELINGEN: { id: IndelingSoort; naam: string; sub: string }[] = [
   { id: 'tegels', naam: 'Tegels', sub: 'Elk onderdeel een blok' },
 ];
 
+export const TAKENVORMEN: { id: TakenVorm; naam: string; sub: string }[] = [
+  { id: 'lijst', naam: 'Lijst', sub: 'Te laat, vandaag en komende dagen' },
+  { id: 'focus', naam: 'Focus', sub: 'Wat vandaag aandacht vraagt' },
+  { id: 'onderwerp', naam: 'Per onderwerp', sub: 'Bij elkaar wat bij elkaar hoort' },
+  { id: 'voortgang', naam: 'Voortgang', sub: 'Van te doen naar klaar' },
+];
+
 const stijlVan = (id: Stijl) => STIJLEN.find(s => s.id === id)!;
 /** Het palet en de indeling die echt gelden. */
 export const geldendPalet = (u: Uiterlijk): PaletKleur => (u.palet === 'stijl' ? stijlVan(u.stijl).palet : u.palet);
 export const geldendeIndeling = (u: Uiterlijk): IndelingSoort => (u.indeling === 'stijl' ? stijlVan(u.stijl).indeling : u.indeling);
 
-export const UITERLIJK_STANDAARD: Uiterlijk = Object.freeze({ modus: 'toestel', palet: 'stijl', stijl: 'standaard', indeling: 'stijl', mijn: MIJN_STANDAARD });
+export const UITERLIJK_STANDAARD: Uiterlijk = Object.freeze({ modus: 'toestel', palet: 'stijl', stijl: 'standaard', indeling: 'stijl', mijn: MIJN_STANDAARD, taken: 'lijst' });
 
 export const isStandaardUiterlijk = (u: Uiterlijk): boolean =>
-  isMijnStandaard(u.mijn) && (['modus', 'palet', 'stijl', 'indeling'] as const).every(k => u[k] === UITERLIJK_STANDAARD[k]);
+  isMijnStandaard(u.mijn) && (['modus', 'palet', 'stijl', 'indeling', 'taken'] as const).every(k => u[k] === UITERLIJK_STANDAARD[k]);
 
 /**
  * Wat er bewaard is → een geldige keuze. Onbekend of ongeldig = de standaard. Een keuze van vóór de stijlen (zonder `stijl`)
@@ -87,6 +96,7 @@ export function leesUiterlijk(ruw: unknown): Uiterlijk {
     stijl: STIJLEN.find(s => s.id === o.stijl)?.id ?? UITERLIJK_STANDAARD.stijl,
     indeling: INDELINGEN.find(i => i.id === o.indeling)?.id ?? UITERLIJK_STANDAARD.indeling,
     mijn: leesMijn(o.mijn),
+    taken: TAKENVORMEN.find(v => v.id === o.taken)?.id ?? UITERLIJK_STANDAARD.taken,
   };
 }
 
