@@ -142,6 +142,19 @@ it('een snelactie is een eigen keuze voor de soort, en laat een tijdstip of verj
   expect(via('Oma jarig 12 maart', 'afspraak')).toMatchObject({ soort: 'afspraak', herhaling: { freq: 'jaarlijks' } });
 });
 
+it('de snelactie Taken laat een herhaling nooit stil vallen: gezegd, en de woorden blijven in de titel (review PR #170)', () => {
+  const ctx = { vandaag: V, leden: LEDEN }, via = (tekst: string, soort: 'taak' | 'boodschap' | 'afspraak') => begrijp(tekst, ctx, { soort, viaActie: true });
+  for (const [tekst, titel] of [['stofzuigen elke vrijdag', 'Stofzuigen elke vrijdag'], ['planten water om de week', 'Planten water om de week'],
+    ['planten water elke dinsdag en donderdag', 'Planten water elke dinsdag en donderdag'], ['stofzuigen elke week tot 1 december', 'Stofzuigen elke week tot 1 december']]) {
+    const v = via(tekst, 'taak');
+    expect(v).toMatchObject({ soort: 'taak', titel, herhaling: undefined });
+    expect(v.meldingen[0]).toMatchObject({ soort: 'herhaling-kan-niet' });
+    expect(v.herkend).not.toContain('herhaling');
+  }
+  expect(via('melk elke week', 'boodschap')).toMatchObject({ soort: 'boodschap', boodschappen: ['Melk elke week'] });
+  expect(via('stofzuigen elke vrijdag', 'afspraak')).toMatchObject({ soort: 'afspraak', titel: 'Stofzuigen', herhaling: { freq: 'wekelijks' } });
+});
+
 it('een geleerde naam blijft ook staan bij meer mensen op een taak (review PR #170)', () => {
   const ctx = { vandaag: V, leden: LEDEN, geleerd: { soort: {}, naam: { lyn: LYNN } } };
   expect(begrijp('schoenen passen met Lyn en Eva', ctx)).toMatchObject({ soort: 'taak', titel: 'Schoenen passen met Lyn en Eva', wie: [] });
