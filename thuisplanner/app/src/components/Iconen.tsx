@@ -99,14 +99,14 @@ export const IcKlok = (p: SVGProps<SVGSVGElement>) => (
   <svg {...basis(p)}><circle cx="12" cy="12" r="8" /><path d="M12 7.5V12l3 2" /></svg>
 );
 export const IcPotlood = (p: SVGProps<SVGSVGElement>) => (
-  <svg {...basis(p)}><path d="m5 19 .8-3.600L15.500 5.700a1.800 1.800 0 0 1 2.600 0l.2.2a1.800 1.800 0 0 1 0 2.600L8.600 18.200 5 19Z" /></svg>
+  <svg {...basis(p)}><path d="m5 19 .8-3.600L15.5 5.700a1.8 1.8 0 0 1 2.6 0l.2.2a1.8 1.8 0 0 1 0 2.600L8.6 18.2 5 19Z" /></svg>
 );
 export const IcPrullenbak = (p: SVGProps<SVGSVGElement>) => (
-  <svg {...basis(p)}><path d="M5 7.500h14M9.500 7.500V5.500h5v2M7 7.500l.8 11a1.500 1.500 0 0 0 1.500 1.500h5.400a1.500 1.500 0 0 0 1.500-1.500l.8-11" /></svg>
+  <svg {...basis(p)}><path d="M5 7.500h14M9.5 7.500V5.500h5v2M7 7.500l.8 11a1.5 1.5 0 0 0 1.5 1.500h5.400a1.5 1.5 0 0 0 1.5-1.500l.8-11" /></svg>
 );
 /** Een bijzondere dag (verjaardag, trouwdag, feestdag). */
 export const IcSter = (p: SVGProps<SVGSVGElement>) => (
-  <svg {...basis(p)} fill="currentColor"><path d="m12 3.800 2.500 5.200 5.700.8-4.100 4 1 5.700-5.100-2.700-5.100 2.700 1-5.700-4.100-4 5.700-.8Z" /></svg>
+  <svg {...basis(p)} fill="currentColor"><path d="m12 3.8 2.5 5.2 5.7.8-4.1 4 1 5.7-5.1-2.7-5.1 2.7 1-5.7-4.1-4 5.7-.8Z" /></svg>
 );
 /** Het logo (ontwerp/logo.svg), in de kleur van de gekozen stijl. */
 export const Logo = () => (
@@ -118,4 +118,18 @@ export const Logo = () => (
       <path d="m26.5 37.5 4 4 7.5-8.5" strokeWidth="4" />
     </g>
   </svg>
+);
+
+// De vier iconen van de navigatiebalk, nagetekend uit het goedgekeurde ontwerp (29 december 2026).
+export const IcNavOverzicht = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...basis(p)} strokeWidth={1.5}><path d="m2.4 12 9.6-8.8 9.6 8.8M4.8 10v10.4h14.4V10M9.8 20.4v-5.6h4.4v5.6" /></svg>
+);
+export const IcNavAgenda = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...basis(p)} strokeWidth={1.5}><rect x="3" y="4.6" width="18" height="16" rx="1.8" /><path d="M3 9.4h18M7.4 2.8v3.4M16.6 2.8v3.4" /><path d="M9.4 12.4h.01M12.4 12.4h.01M15.4 12.4h.01M18 12.4h.01M6.4 15.2h.01M9.4 15.2h.01M12.4 15.2h.01M15.4 15.2h.01M18 15.2h.01M6.4 18h.01M9.4 18h.01M12.4 18h.01M15.4 18h.01" /></svg>
+);
+export const IcNavBoodschappen = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...basis(p)} strokeWidth={1.5}><path d="M8.8 6.2V4.4a1.2 1.2 0 0 1 1.2-1.2h4a1.2 1.2 0 0 1 1.2 1.2v1.8M3.4 6.2h17.2a1.6 1.6 0 0 1 1.6 1.6v3.4a3 3 0 0 1-3 3H4.800a3 3 0 0 1-3-3V7.800a1.6 1.6 0 0 1 1.6-1.600ZM3.4 14v4.800A1.8 1.8 0 0 0 5.2 20.600h13.600a1.8 1.8 0 0 0 1.8-1.800V14M12 12.600v3.2" /></svg>
+);
+export const IcNavMeer = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...basis(p)}><g fill="currentColor" stroke="none"><circle cx="4.6" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19.4" cy="12" r="1.6" /></g></svg>
 );
