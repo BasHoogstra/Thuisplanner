@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
-// De centrale + (snelinvoer §10) en C1 in de demo, op 360 px, 390 px en desktop: een invoerbalk boven het toetsenbord met de
-// verzendknop, een kaart in gewone taal, Aanpassen op verzoek; en boodschappen per categorie.
+// De centrale + (Plus Designlab, variant B) en C1 in de demo, op 360 px, 390 px en desktop: een zwevend venster boven het
+// toetsenbord met snelacties, een kaart in gewone taal, Aanpassen op verzoek; en boodschappen per categorie.
 // Vaste demo-klok: zaterdag 10 oktober 2026, 11:20.
 const START = './?nu=2026-10-10T11:20';
 const venster = (p: Page) => p.getByRole('dialog', { name: 'Toevoegen' });
@@ -15,8 +15,8 @@ async function geenHorizontaleScroll(p: Page) {
 }
 async function zin(p: Page, tekst: string) {
   await p.locator('.nav-plus').click();
-  await expect(venster(p).getByLabel('Wat wil je regelen?')).toBeFocused();
-  await venster(p).getByLabel('Wat wil je regelen?').fill(tekst);
+  await expect(venster(p).getByLabel('Wat wil je toevoegen?')).toBeFocused();
+  await venster(p).getByLabel('Wat wil je toevoegen?').fill(tekst);
 }
 
 test.beforeEach(async ({ page }) => {
@@ -49,11 +49,11 @@ const toetsenbord = (p: Page, px: number) => p.evaluate(n => (window as unknown 
 
 test('openen en direct typen: het veld heeft de focus, de verzendknop staat uit, geen kaart', async ({ page }) => {
   await page.locator('.nav-plus').click();
-  await expect(venster(page).getByLabel('Wat wil je regelen?')).toBeFocused();
+  await expect(venster(page).getByLabel('Wat wil je toevoegen?')).toBeFocused();
   await expect(venster(page).getByRole('tab')).toHaveCount(0);
   await expect(venster(page).locator('.snel-kaart')).toHaveCount(0);
   await expect(verstuur(page)).toBeDisabled();
-  await venster(page).getByLabel('Wat wil je regelen?').fill('morgen om 15:00 met Lotte naar de tandarts');
+  await venster(page).getByLabel('Wat wil je toevoegen?').fill('morgen om 15:00 met Lotte naar de tandarts');
   await expect(venster(page)).toContainText('Naar de tandarts');
   await expect(regel(page)).toHaveText('Morgen om 15:00 · met Lotte');
   await expect(venster(page).getByRole('button', { name: 'Gedeeld met het huishouden' })).toBeVisible();
@@ -68,7 +68,7 @@ test('met het toetsenbord open staat de balk (met verzendknop) erboven, ook met 
     await page.setViewportSize({ width: breedte, height: hoogte });
     await page.locator('.nav-plus').click();
     await toetsenbord(page, tb);
-    const veld = venster(page).getByLabel('Wat wil je regelen?');
+    const veld = venster(page).getByLabel('Wat wil je toevoegen?');
     await veld.fill('Morgen om 15:00 met Lotte naar de tandarts en daarna nog even langs de apotheek voor de recepten van oma');
     const rand = hoogte - tb;
     const knop = (await verstuur(page).boundingBox())!;
@@ -76,7 +76,7 @@ test('met het toetsenbord open staat de balk (met verzendknop) erboven, ook met 
     expect(knop.y + knop.height, 'verzendknop achter het toetsenbord').toBeLessThanOrEqual(rand);
     expect(balk.y + balk.height, 'invoerveld achter het toetsenbord').toBeLessThanOrEqual(rand);
     expect(knop.height, 'verzendknop te klein').toBeGreaterThanOrEqual(44);
-    expect(knop.x + knop.width, 'verzendknop niet rechts (duim)').toBeGreaterThan(breedte - 70);
+    expect(knop.width, 'verzendknop niet over de volle breedte').toBeGreaterThan(breedte - 60);
     // De kaart blijft binnen het zichtbare deel; het vel is niet hoger dan wat er zichtbaar is.
     const vel = (await venster(page).boundingBox())!;
     expect(vel.y, 'vel boven de rand van het scherm').toBeGreaterThanOrEqual(-1);
@@ -88,7 +88,7 @@ test('met het toetsenbord open staat de balk (met verzendknop) erboven, ook met 
   }
 });
 
-test('de eerste weergave: alleen de balk, de groene verzendknop meteen zichtbaar; vanuit Vandaag en Agenda gelijk', async ({ page }) => {
+test('de eerste weergave: veld, groene verzendknop en snelacties boven het toetsenbord; vanuit Vandaag en Agenda gelijk', async ({ page }) => {
   test.skip((page.viewportSize()?.width ?? 0) >= 960, 'het toetsenbord is voor de telefoon');
   await metToetsenbord(page);
   const posities: string[] = [];
@@ -97,12 +97,8 @@ test('de eerste weergave: alleen de balk, de groene verzendknop meteen zichtbaar
     if (van === 'agenda') await page.getByRole('button', { name: /^Toevoegen op/ }).first().click();
     else await page.locator('.nav-plus').click();
     await toetsenbord(page, 336);
-    // Niets boven het veld: geen titel, geen "Formulier"-regel, geen kaart.
-    // (Het woord "Formulier" staat alleen klein onder het icoon in de balk, K-9.)
-    await expect(venster(page).getByText('Formulier', { exact: true }).and(page.locator(':not(.snel-knoptekst)'))).toHaveCount(0);
     await expect(venster(page).locator('.snel-kaart')).toHaveCount(0);
-    const veld = (await venster(page).getByLabel('Wat wil je regelen?').boundingBox())!;
-    expect((await venster(page).boundingBox())!.y, 'iets boven de balk').toBeGreaterThan(veld.y - 20);
+    await expect(venster(page).getByRole('button', { name: 'Boodschappen' })).toBeInViewport();
     // De verzendknop is de groene knop, ook leeg (alleen lichter), en staat boven het toetsenbord.
     const knop = verstuur(page);
     await expect(knop).toBeVisible();
@@ -171,7 +167,7 @@ test('privé staat bij een afspraak altijd in beeld en is met één tik te wisse
   await delen.click();
   await expect(venster(page).getByRole('button', { name: 'Alleen voor jou (privé)' })).toHaveAttribute('aria-pressed', 'true');
   await expect(venster(page).getByRole('group', { name: 'Bedoel je 16:00?' })).toBeVisible();
-  await venster(page).getByLabel('Wat wil je regelen?').fill('luiers halen vanmiddag');
+  await venster(page).getByLabel('Wat wil je toevoegen?').fill('luiers halen vanmiddag');
   await expect(venster(page)).toContainText('Een dag bij een boodschap kan nog niet');
 });
 
@@ -209,7 +205,7 @@ test('een verjaardag in de +: een afspraak voor de hele dag, elk jaar (besluit 1
 
 test('"om de week" letter voor letter getypt: de app blijft staan en zegt vóór het bewaren dat het één keer wordt', async ({ page }) => {
   await page.locator('.nav-plus').click();
-  await venster(page).getByLabel('Wat wil je regelen?').pressSequentially('om de week op dinsdag om 19:00 voetbal');
+  await venster(page).getByLabel('Wat wil je toevoegen?').pressSequentially('om de week op dinsdag om 19:00 voetbal');
   await expect(venster(page).locator('.snel-kaart')).toContainText('Voetbal');
   await expect(venster(page).getByText('Herhalen kan zo nog niet ("om de week"): dit komt er één keer in.')).toBeVisible();
   await geenHorizontaleScroll(page);

@@ -7,8 +7,8 @@ import { kiesWeergave } from './hulp-agenda';
 // voorbeeldbon toevoegen met nagespeelde herkenning → bevestigen → terugvinden met een vraag in de +.
 // Vaste demo-klok: woensdag 28 oktober 2026, 10:00.
 const START = './?nu=2026-10-28T10:00';
-const plus = (p: Page) => p.getByRole('dialog', { name: 'Toevoegen' });
-const veld = (p: Page) => plus(p).getByLabel('Wat wil je regelen?');
+const plus = (p: Page) => p.locator('.snel-vel');
+const veld = (p: Page) => plus(p).getByLabel('Wat wil je toevoegen?');
 const verstuur = (p: Page) => plus(p).getByRole('button', { name: 'Toevoegen', exact: true });
 
 async function geenHorizontaleScroll(p: Page) {

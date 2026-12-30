@@ -20,7 +20,7 @@ test('Vandaag: Zwemles staat één keer, en de kaart zegt Straks of Nu', async (
 test('de +: een uitgeschreven datum met weekdag, en de kaart noemt een taak', async ({ page }) => {
   await page.goto(op('08:10'));
   await page.locator('.nav-plus').click();
-  const veld = page.getByRole('dialog', { name: 'Toevoegen' }).getByLabel('Wat wil je regelen?');
+  const veld = page.getByRole('dialog', { name: 'Toevoegen' }).getByLabel('Wat wil je toevoegen?');
   const regel = page.locator('.kaart-regel');
   await veld.fill('vrijdag 13 november schoolreis Lotte 8:30');
   await expect(page.locator('.kaart-titel')).toHaveText('Schoolreis');

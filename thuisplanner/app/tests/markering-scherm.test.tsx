@@ -9,7 +9,7 @@ async function open() {
   const user = userEvent.setup();
   const { container } = render(<App />);
   await user.click(container.querySelector<HTMLButtonElement>('.nav-plus')!);
-  return { user, container, veld: screen.getByLabelText('Wat wil je regelen?') };
+  return { user, container, veld: screen.getByLabelText('Wat wil je toevoegen?') };
 }
 const gemarkeerd = (c: HTMLElement) => [...c.querySelectorAll('.snel-spiegel mark')].map(m => m.textContent);
 

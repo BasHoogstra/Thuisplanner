@@ -22,7 +22,7 @@ export function useMeldingWegBijOpenen() {
 }
 
 /** Nieuwe vakantie of naam, datums en bestemming aanpassen; bij een bestaande ook verwijderen. */
-export function VakantieVenster({ bestaand, sluit }: { bestaand?: Vakantie; sluit: () => void }) {
+export function VakantieVenster({ bestaand, sluit, terugNaar }: { bestaand?: Vakantie; sluit: () => void; terugNaar?: HTMLElement | null }) {
   const app = useApp();
   const [naam, zetNaam] = useState(bestaand?.naam ?? '');
   const [vertrek, zetVertrek] = useState(bestaand?.vertrek ?? '');
@@ -57,7 +57,7 @@ export function VakantieVenster({ bestaand, sluit }: { bestaand?: Vakantie; slui
   });
 
   return (
-    <Venster titel={bestaand ? 'Vakantie aanpassen' : 'Nieuwe vakantie'} sluit={sluit} vast={bezig}>
+    <Venster titel={bestaand ? 'Vakantie aanpassen' : 'Nieuwe vakantie'} sluit={sluit} vast={bezig} terugNaar={terugNaar}>
       <form onSubmit={bewaar} noValidate>
         <label className="veld"><span className="veld-label">Naam</span>
           <input value={naam} maxLength={100} autoComplete="off" placeholder="Bijv. Frankrijk" autoFocus={!bestaand}
