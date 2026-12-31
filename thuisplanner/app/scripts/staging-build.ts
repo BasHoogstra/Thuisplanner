@@ -43,6 +43,11 @@ export function onlineBuildFouten(env: Record<string, string | undefined>, omgev
   if (env.VITE_VAPID_PUBLIC_KEY !== undefined && !publiekeVapidSleutel(env.VITE_VAPID_PUBLIC_KEY)) {
     fouten.push('VITE_VAPID_PUBLIC_KEY is geen publieke VAPID-sleutel (65 bytes, base64url, begint met B).');
   }
+  // De meldingen kennen herhalende taken nog niet per keer (private.meldingen_open_taken). Migratie 20261224120000 lost dat op;
+  // tot die online staat, mogen deze twee schakelaars niet samen aan. Haal deze regel pas weg in de PR van die migratie.
+  if (env.VITE_MELDINGEN === 'aan' && env.VITE_HERHAALTAKEN === 'aan') {
+    fouten.push('VITE_MELDINGEN en VITE_HERHAALTAKEN kunnen nog niet samen aan: eerst migratie 20261224120000 (meldingen per keer).');
+  }
   return fouten;
 }
 

@@ -14,7 +14,7 @@ import { isHuisplanRef, omgevingFouten } from './verbinding-controle.mjs';
 const HIER = path.dirname(fileURLToPath(import.meta.url));
 const KG = path.resolve(HIER, '..');
 /** Precies deze functies, en geen andere (de map _gedeeld is geen functie). */
-export const FUNCTIES = ['bevestig-upload', 'controleer-code', 'mail-bezorging', 'opruimen-documenten', 'stuur-code', 'stuur-uitnodiging'];
+export const FUNCTIES = ['bevestig-upload', 'controleer-code', 'mail-bezorging', 'opruimen-documenten', 'stuur-code', 'stuur-meldingen', 'stuur-uitnodiging'];
 
 /** De omgevingen waarvoor dit script functies mag deployen (zelfde lijst als -Omgeving in functies.ps1). */
 export const OMGEVINGEN = ['staging', 'beta'];

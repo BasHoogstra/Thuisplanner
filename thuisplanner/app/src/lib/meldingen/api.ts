@@ -111,7 +111,7 @@ export function serverApi(client: SupabaseClient): MeldingenApi {
 // Geheugen: de nabootsing (demo en tests)
 // -------------------------------------------------------------------------------------------------
 
-// De controles van register_push_device (migratie 20261203120000_meldingen.sql), letterlijk overgenomen: de nabootsing
+// De controles van register_push_device (migratie 20261221120000_meldingen.sql), letterlijk overgenomen: de nabootsing
 // is nooit ruimer dan de database (integratie 1d). Toegelaten pushdiensten: contract §6, ontwerp §7.3.
 const ENDPOINT = /^https:\/\/(([a-z0-9-]+\.)+push\.apple\.com|fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|([a-z0-9-]+\.)+notify\.windows\.com)(\/[!-~]*)?$/;
 const P256DH = /^[A-Za-z0-9_-]{80,100}={0,2}$/;

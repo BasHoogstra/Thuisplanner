@@ -45,6 +45,10 @@ describe('staging: alleen precies het bedoelde project', () => {
 
   it('geen demo-gegevens en geen geheime sleutels in een stagingconfiguratie', () => {
     expect(onlineBuildFouten(STAGING, 'staging')).toEqual([]);
+    // Meldingen en herhalende taken niet samen, tot migratie 20261224120000 online staat; elk apart mag wel.
+    expect(onlineBuildFouten({ ...STAGING, VITE_MELDINGEN: 'aan' }, 'staging')).toEqual([]);
+    expect(onlineBuildFouten({ ...STAGING, VITE_HERHAALTAKEN: 'aan' }, 'staging')).toEqual([]);
+    expect(onlineBuildFouten({ ...STAGING, VITE_MELDINGEN: 'aan', VITE_HERHAALTAKEN: 'aan' }, 'staging').join()).toMatch(/20261224120000/);
     expect(onlineFouten({ ...STAGING, VITE_DEMO_WACHTWOORD: 'x' }, 'staging').join()).toMatch(/VITE_DEMO_WACHTWOORD/);
     expect(onlineFouten({ ...STAGING, VITE_DEMO_ACCOUNTS: '[]' }, 'staging').join()).toMatch(/VITE_DEMO_ACCOUNTS/);
     expect(onlineBuildFouten({ ...STAGING, VITE_SUPABASE_ANON_KEY: SERVICE }, 'staging').join()).toMatch(/geheime sleutel/);

@@ -97,5 +97,9 @@ verify_jwt = false
 [functions.opruimen-documenten]
 verify_jwt = false
 
+# Pushmeldingen: alleen de database roept haar aan (private.meldingen_ronde via pg_net, met het wachtrijgeheim uit Vault).
+[functions.stuur-meldingen]
+verify_jwt = false
+
 [analytics]
 enabled = false

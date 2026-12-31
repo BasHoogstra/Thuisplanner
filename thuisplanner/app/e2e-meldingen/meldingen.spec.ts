@@ -37,7 +37,7 @@ test('aanzetten met een nagebootste toestemming: uitleg, keuze kort/details, sys
   await expect(vel(page).getByText('Meldingen staan aan op deze computer.')).toBeVisible();
   expect(await proefStand(page)).toMatchObject({ gevraagd: 1, abonnementen: 1 });
 
-  await vel(page).getByRole('button', { name: 'Stuur een proefmelding' }).click();
+  await vel(page).getByRole('button', { name: 'Stuur een testmelding' }).click();
   await expect(vel(page).getByText('Proefmelding verstuurd. Hij komt zo binnen.')).toBeVisible();
   await vel(page).getByRole('button', { name: 'Klaar' }).click();
 
@@ -71,10 +71,29 @@ test('een soort wijzigen → "Opgeslagen", en de stand staat op het hoofdscherm'
   await vel(page).getByRole('button', { name: 'Klaar' }).click();
   await page.getByRole('button', { name: /^Afspraken:/ }).click();
   await expect(page).toHaveURL(/#\/instellingen\/meldingen\/afspraken$/);
-  await page.getByRole('radio', { name: '1 uur van tevoren' }).check();
+  await page.getByRole('checkbox', { name: '1 uur van tevoren' }).check();
   await expect(page.getByRole('status').filter({ hasText: 'Opgeslagen' })).toBeVisible();
   await page.getByRole('button', { name: /Meldingen/ }).first().click();
-  await expect(page.getByRole('button', { name: 'Afspraken: 1 uur van tevoren' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Afspraken: 30 min en 1 uur van tevoren' })).toBeVisible();
+});
+
+test('profiel en pauze: kiezen, terugzien op het hoofdscherm, en de pauze stoppen', async ({ page }) => {
+  await nabootsen(page, { toestemming: 'granted' });
+  await page.goto(START);
+  await naarMeldingen(page);
+  await aanzetten(page);
+  await vel(page).getByRole('button', { name: 'Klaar' }).click();
+  await page.getByRole('button', { name: 'Hoeveel meldingen: Gebalanceerd' }).click();
+  await page.getByRole('radio', { name: /^Rustig/ }).check();
+  await page.getByRole('button', { name: /Meldingen/ }).first().click();
+  await expect(page.getByRole('button', { name: 'Hoeveel meldingen: Rustig' })).toBeVisible();
+  await page.getByRole('button', { name: 'Pauze: Niet gepauzeerd' }).click();
+  await page.getByRole('button', { name: '4 uur', exact: true }).click();
+  await expect(page.getByText(/^Gepauzeerd\./)).toBeVisible();
+  await page.getByRole('button', { name: 'Pauze stoppen' }).click();
+  await expect(page.getByText('Even geen meldingen, op al je toestellen.')).toBeVisible();
+  // Niets steekt buiten het scherm van 390 breed.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
 test('het toestel weghalen (zoals bij uitloggen): weg bij de "server" en het abonnement opgezegd', async ({ page }) => {
@@ -175,6 +194,11 @@ test.describe('screenshots op een Android-telefoon', () => {
     await page.screenshot({ path: pad('8-toestellen'), fullPage: true });
     await page.evaluate(() => { window.location.hash = '#/instellingen/meldingen/vakantie'; });
     await page.screenshot({ path: pad('9-vakanties'), fullPage: true });
+    for (const deel of ['profiel', 'taken', 'pauze']) {
+      await page.evaluate(d => { window.location.hash = `#/instellingen/meldingen/${d}`; }, deel);
+      await page.waitForTimeout(200);
+      await page.screenshot({ path: pad(`12-${deel}`), fullPage: true });
+    }
   });
 });
 

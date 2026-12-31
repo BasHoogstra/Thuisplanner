@@ -5,7 +5,10 @@
 // automatisch later. De laatst bekende stand geldt wel meteen bij het starten (de kopie op dit toestel).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { bewaarCache, hersteld, leesCache, metWaarde, STANDAARD, uitOpslag, type HerstelDeel, type Sleutel, type Voorkeuren, type WaardeVan } from './voorkeuren';
+import {
+  bewaarCache, hersteld, leesCache, metMeldingen, metPauze, metWaarde, STANDAARD, uitOpslag,
+  type HerstelDeel, type Meldingvoorkeuren, type PauzeUren, type Sleutel, type Voorkeuren, type WaardeVan,
+} from './voorkeuren';
 
 export interface VoorkeurenToegang {
   voorkeuren: Voorkeuren;
@@ -16,6 +19,10 @@ export interface VoorkeurenToegang {
   /** Waarom niet (voor naast de schakelaars), alleen als kanWijzigen false is. */
   reden: string | null;
   zet: (sleutel: Sleutel, waarde: WaardeVan) => Promise<boolean>;
+  /** Meer meldingensleutels in één keer (een profiel): alles of niets. */
+  zetMeldingen: (waarden: Partial<Meldingvoorkeuren>) => Promise<boolean>;
+  /** Alle meldingen even stil, op al je toestellen; 0 = stoppen. */
+  pauzeer: (uren: PauzeUren) => Promise<boolean>;
   /** Zet één deel terug naar de standaard: de weergave (standaard) of de meldingen. */
   herstel: (deel?: HerstelDeel) => Promise<boolean>;
 }
@@ -25,7 +32,10 @@ export function useDemoVoorkeuren(begin: () => Voorkeuren = () => STANDAARD): Vo
   const [v, zetV] = useState<Voorkeuren>(begin);
   const zet = useCallback(async (s: Sleutel, w: WaardeVan) => { zetV(x => metWaarde(x, s, w)); return true; }, []);
   const herstel = useCallback(async (deel: HerstelDeel = 'weergave') => { zetV(x => hersteld(x, deel)); return true; }, []);
-  return useMemo(() => ({ voorkeuren: v, bijStart: STANDAARD, kanWijzigen: true, reden: null, zet, herstel }), [v, zet, herstel]);
+  const zetMeldingen = useCallback(async (w: Partial<Meldingvoorkeuren>) => { zetV(x => metMeldingen(x, w)); return true; }, []);
+  const pauzeer = useCallback(async (uren: PauzeUren) => { zetV(x => metPauze(x, uren, Date.now())); return true; }, []);
+  return useMemo(() => ({ voorkeuren: v, bijStart: STANDAARD, kanWijzigen: true, reden: null, zet, zetMeldingen, pauzeer, herstel }),
+    [v, zet, zetMeldingen, pauzeer, herstel]);
 }
 
 interface Rij { prefs: unknown }
@@ -124,12 +134,16 @@ export function useServerVoorkeuren(client: SupabaseClient, account: string, onl
 
   const zet = useCallback((s: Sleutel, w: WaardeVan) =>
     schrijf(metWaarde(huidig.current, s, w), () => client.rpc('set_preference', { p_key: s, p_value: w })), [client, schrijf]);
+  const zetMeldingen = useCallback((w: Partial<Meldingvoorkeuren>) =>
+    schrijf(metMeldingen(huidig.current, w), () => client.rpc('set_preferences', { p_waarden: w })), [client, schrijf]);
+  const pauzeer = useCallback((uren: PauzeUren) =>
+    schrijf(metPauze(huidig.current, uren, Date.now()), () => client.rpc('set_meldingen_pauze', { p_uren: uren })), [client, schrijf]);
   const herstel = useCallback((deel: HerstelDeel = 'weergave') =>
     schrijf(hersteld(huidig.current, deel), () => client.rpc('reset_preferences', { p_scope: deel })), [client, schrijf]);
 
   const kanWijzigen = online && opgehaald && !bezig;
   const reden = !online ? 'Geen verbinding. Je kunt dit wijzigen zodra er weer verbinding is.'
     : !opgehaald ? (ophaalFout ? 'Je instellingen zijn nu niet op te halen. Probeer het later nog eens.' : 'Even ophalen…') : null;
-  return useMemo(() => (aan ? { voorkeuren: v, bijStart, kanWijzigen, reden: kanWijzigen ? null : reden, zet, herstel } : null),
-    [aan, v, bijStart, kanWijzigen, reden, zet, herstel]);
+  return useMemo(() => (aan ? { voorkeuren: v, bijStart, kanWijzigen, reden: kanWijzigen ? null : reden, zet, zetMeldingen, pauzeer, herstel } : null),
+    [aan, v, bijStart, kanWijzigen, reden, zet, zetMeldingen, pauzeer, herstel]);
 }
