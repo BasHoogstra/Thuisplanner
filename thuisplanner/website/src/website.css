@@ -301,7 +301,9 @@ h1, h2 { font-weight: 730; }
   .nav { gap: 8px; }
   .brand, .footer .brand { gap: 7px; font-size: 19px; }
   .brand img { width: 32px; height: 32px; }
-  .kop-knop { padding: 8px 10px; font-size: 12px; }
+  .header .brand { flex: none; }
+  /* Past de tekst niet (een breed lettertype), dan breekt de knop af in plaats van buiten beeld te lopen. */
+  .kop-knop { min-width: 0; padding: 8px 10px; font-size: 12px; line-height: 1.25; white-space: normal; }
   .eyebrow { font-size: 11px; }
   .hero { padding-top: 32px; }
   .hero h1 { margin: 14px 0 19px; font-size: 57px; }
@@ -345,7 +347,8 @@ h1, h2 { font-weight: 730; }
   .header .brand { gap: 5px; font-size: 16px; letter-spacing: -.5px; }
   .header .brand img { width: 28px; height: 28px; }
   .kop-knop { padding: 8px 7px; }
-  .phototag { left: 10px; max-width: none; gap: 5px; padding: 8px 10px; font-size: 11px; white-space: nowrap; }
+  .phototag { left: 10px; bottom: 12px; max-width: calc(100% - 20px); gap: 5px; padding: 8px 10px; font-size: 11px; }
+  .grocerycard { bottom: 58px; }
   .phonenav small { font-size: 9px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; } .knop:hover { transform: none; } }

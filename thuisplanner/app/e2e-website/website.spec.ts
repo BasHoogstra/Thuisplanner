@@ -15,6 +15,9 @@ function bewaak(page: Page) {
   return { buiten, csp };
 }
 
+/** Een breed systeemlettertype: zonder Inter valt de site terug op de letter van het toestel, en die kan breder zijn. */
+const breedLettertype = (page: Page) => page.evaluate(() => document.documentElement.style.setProperty('--font', 'Verdana, "DejaVu Sans", sans-serif'));
+
 /** Alle zichtbare tekst onder 4,5:1 (grote tekst: 3:1), gemeten in de browser met de werkelijke achtergrond. */
 const teWeinigContrast = (page: Page) => page.evaluate(() => {
   const vak = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
@@ -217,9 +220,10 @@ test('slimme +: de voorbeelden, eigen tekst, twijfel en toevoegen; niets gaat na
 });
 
 test('plusknoppen: het kruis staat precies in het midden, en de knop in het midden van de balk, bij elke breedte en lettergrootte', async ({ page }) => {
-  for (const [breedte, letter] of [[320, 16], [page.viewportSize()!.width, 16], [page.viewportSize()!.width, 24]]) {
+  for (const [breedte, letter] of [[320, 16], [320, 24], [page.viewportSize()!.width, 16], [page.viewportSize()!.width, 24]]) {
     await page.setViewportSize({ width: breedte, height: 900 });
     await page.goto('/');
+    if (letter === 24) await breedLettertype(page);
     // Een grotere letter in de browser: de knop en het kruis mogen niet verschuiven.
     await page.evaluate(n => { for (const e of document.querySelectorAll<HTMLElement>('html, .phonenav small')) e.style.fontSize = n === 16 ? '' : `${e.matches('html') ? n : 13}px`; }, letter);
     for (const s of ['#quickadd', '.smartplus']) {
@@ -369,8 +373,9 @@ test('beweging: met "minder beweging" geen zacht scrollen en geen animaties; and
 
 test('geen overloop en de grote knoppen binnen de marge, van 320 tot 1920 px', async ({ page }) => {
   // Eén keer laden per pagina en daarna de breedte veranderen; de posities in één keer uit de pagina gelezen.
-  for (const pad of PAGINAS) {
+  for (const [pad, breed] of PAGINAS.flatMap(x => [[x, false], [x, true]] as const)) {
     await page.goto(pad);
+    if (breed) await breedLettertype(page);
     for (const breedte of [320, 360, 390, 430, 600, 768, 850, 1024, 1280, 1920]) {
       await page.setViewportSize({ width: breedte, height: 800 });
       const m = await page.evaluate(w => ({

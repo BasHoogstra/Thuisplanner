@@ -209,17 +209,17 @@ test.describe('de homepage, met de melding aan', () => {
   });
 
   test('de knopteksten passen: alle grote knoppen binnen de marge, van 320 tot 1280 px', async ({ page }) => {
-    for (const breedte of [320, 360, 390, 430, 480, 500, 520, 540, 600, 639, 768, 1024, 1280]) {
-      await page.setViewportSize({ width: breedte, height: 800 });
-      for (const pad of ['/', '/toekomst']) {
-        await page.goto(pad);
-        expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${pad} op ${breedte}`).toBeLessThanOrEqual(0);
-        for (const knop of await page.locator('main .knop, .kop-knop').all()) {
-          const r = await knop.boundingBox();
-          if (!r) continue; // verborgen op deze breedte
-          expect(r.x, `${pad} op ${breedte}`).toBeGreaterThanOrEqual(18);
-          expect(r.x + r.width, `${pad} op ${breedte}`).toBeLessThanOrEqual(breedte - 18);
-        }
+    for (const [pad, breed] of [['/', false], ['/', true], ['/toekomst', false], ['/toekomst', true]] as const) {
+      await page.goto(pad);
+      // Ook met een breed systeemlettertype: de site valt zonder Inter terug op de letter van het toestel.
+      if (breed) await page.evaluate(() => document.documentElement.style.setProperty('--font', 'Verdana, "DejaVu Sans", sans-serif'));
+      for (const breedte of [320, 360, 390, 430, 480, 500, 520, 540, 600, 639, 768, 1024, 1280]) {
+        await page.setViewportSize({ width: breedte, height: 800 });
+        const m = await page.evaluate(w => ({
+          past: document.documentElement.scrollWidth <= w,
+          buiten: [...document.querySelectorAll('main .knop, .kop-knop')].filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.left < 17.9 || r.right > w - 17.9); }).map(e => e.textContent),
+        }), breedte);
+        expect(m, `${pad} op ${breedte}${breed ? ', breed lettertype' : ''}`).toEqual({ past: true, buiten: [] });
       }
     }
   });
