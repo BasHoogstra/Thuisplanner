@@ -197,3 +197,12 @@ it('review PR #55 (P3): reeks verwijderen met een onopgeslagen wijziging gooit n
   expect(o.bijwerken).not.toHaveBeenCalled();
   expect(o.wijzigVoorkomen).not.toHaveBeenCalled();
 });
+
+it('een reeks op privé zetten: het venster zegt dat een losse keer nog gedeeld is', async () => {
+  const reeks = afspraak({ id: 'r1', titel: 'Zwemles', datum: '2026-10-01', herhaling: { freq: 'wekelijks', tot: null, uitzonderingen: ['2026-10-08'] } });
+  const los = afspraak({ id: 'l1', titel: 'Zwemles', datum: '2026-10-09', reeksId: 'r1', origineleDatum: '2026-10-08' });
+  const o = opzet([reeks, los], voorkomenId('r1', '2026-10-22'));
+  expect(o.d().queryByText(/los aangepaste keer/)).not.toBeInTheDocument();
+  await o.user.click(o.d().getByRole('button', { name: /^Zichtbaar/ }));
+  expect(o.d().getByText(/los aangepaste keer blijft zichtbaar/)).toBeInTheDocument();
+});

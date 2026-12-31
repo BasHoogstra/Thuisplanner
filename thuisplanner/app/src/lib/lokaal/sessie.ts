@@ -297,6 +297,27 @@ export class Sessie {
     try { return await f(); } finally { this.eigenAfmelding--; }
   }
 
+  /**
+   * Afmelden bij Supabase. Geeft die een fout (geen netwerk, storing), dan is de sessie op dit toestel toch weg: anders
+   * was je na herladen weer ingelogd. true = de server heeft het ook verwerkt.
+   */
+  private afmeldenBijServer(scope: 'local' | 'global'): Promise<boolean> {
+    return this.inRij(() => this.eigenSignOut(async () => {
+      let gelukt = false;
+      try { gelukt = !(await this.client.auth.signOut({ scope }))?.error; } catch { /* mislukt: hieronder zelf opruimen */ }
+      if (!gelukt) try { authOpties(this.config).storage?.removeItem('thuisplanner-auth'); } catch { /* geen opslag */ }
+      return gelukt;
+    }));
+  }
+
+  /** Wat van een account op dit toestel staat en na afmelden weg moet (besluit 20): voorkeuren, uiterlijk, zoeken, plus. */
+  private vergeetToestelresten() {
+    vergeetVoorkeuren();
+    vergeetUiterlijk();
+    vergeetRecent();
+    vergeetPlus();
+  }
+
   abonneer = (f: () => void) => { this.luisteraars.add(f); return () => { this.luisteraars.delete(f); }; };
   momentopname = () => this.snap;
   /** De acties van de sync-module (alleen als er een actieve sessie is). */
@@ -418,7 +439,8 @@ export class Sessie {
     if (stand === 'code-nodig' || stand === 'sessie-ingetrokken') {
       void this.stopSync();
       this.log({ soort: 'afgemeld', reden: stand === 'code-nodig' ? 'TPA01' : 'TPA02' });
-      await this.inRij(() => this.eigenSignOut(() => this.client.auth.signOut({ scope: 'local' }))).catch(() => undefined);
+      this.vergeetToestelresten();
+      await this.afmeldenBijServer('local');
       if (this.actueel(g)) this.zet({ ...LEEG, fase: 'uitgelogd', fout: TOEGANG_TEKSTEN[stand === 'code-nodig' ? 'TPA01' : 'TPA02'] });
       return;
     }
@@ -502,6 +524,8 @@ export class Sessie {
     const c = await controleerBijServer(this.config.url, this.config.anonKey, { email: adres, code, toestel: leesToestel(adres), captchaToken });
     if (!this.actueel(g)) return { ok: true, waarde: undefined };
     if (!c.ok) return { ok: false, fout: c.fout, code: c.code };
+    // Een code van een adreswijziging (misschien van een ander account) bevestigt hier nooit iets.
+    if (c.type === 'email_change') return { ok: false, fout: 'Deze code hoort bij een adreswijziging. Vraag een nieuwe code aan om in te loggen.', code: 'TPK01' };
     bewaarToestel(adres, c.toestel);
     void this.stopSync();
     const v = await this.inRij(() => this.client.auth.verifyOtp({ token_hash: c.tokenHash, type: c.type }));
@@ -575,23 +599,27 @@ export class Sessie {
     await afmeldenToestel({ api: serverApi(this.client), toestel: browserToestel(), account, alleToestellen });
   }
 
-  /** Uitloggen op alle toestellen: alle sessies (direct, ook nog geldige toegangstokens) en alle bekende toestellen uit. */
-  async uitloggenOveral({ wissen = false }: { wissen?: boolean } = {}): Promise<void> {
+  /**
+   * Uitloggen op alle toestellen: alle sessies (direct, ook nog geldige toegangstokens) en alle bekende toestellen uit.
+   * Eerst de server, dan pas dit toestel: lukt het intrekken niet, dan blijf je ingelogd en zegt het scherm dat. Mislukt
+   * daarna het afmelden, dan is alleen dit toestel zeker uitgelogd; ook dat staat er dan bij.
+   */
+  async uitloggenOveral({ wissen = false }: { wissen?: boolean } = {}): Promise<Uitkomst> {
+    const mislukt = { ok: false as const, fout: 'Uitloggen op alle toestellen is niet gelukt. Controleer je verbinding en probeer het opnieuw.' };
     if (this.config.meldingen && this.snap.account) await this.meldingenAf(true);   // ook de andere pushtoestellen; zonder meldingen synchroon
+    try { if ((await this.client.rpc('mijn_toestellen_intrekken')).error) return mislukt; } catch { return mislukt; }
     if (wissen) this.wisOnbevestigd();
-    await this.client.rpc('mijn_toestellen_intrekken');
     vergeetToestellen();
-    vergeetVoorkeuren();   // besluit 20: de kopie van de persoonlijke voorkeuren hoort niet op een afgemeld toestel
-    vergeetUiterlijk();
-    vergeetRecent();
-    vergeetPlus();
+    this.vergeetToestelresten();
     const g = ++this.generatie;
     this.zet({ ...LEEG, fase: 'uitgelogd' });
     this.log({ soort: 'afgemeld', reden: 'gebruiker-overal' });
-    const afmelding = this.inRij(() => this.eigenSignOut(() => this.client.auth.signOut({ scope: 'global' })));
+    const afmelding = this.afmeldenBijServer('global');
     void this.stopSync();
-    await afmelding.catch(() => undefined);
-    if (this.actueel(g)) this.zet({ ...LEEG, fase: 'uitgelogd' });
+    const gelukt = await afmelding;
+    const fout = gelukt ? null : 'Dit toestel is uitgelogd, maar je andere toestellen misschien nog niet. Log opnieuw in en kies nog eens "Uitloggen op alle toestellen".';
+    if (this.actueel(g)) this.zet({ ...LEEG, fase: 'uitgelogd', fout });
+    return fout ? { ok: false, fout } : { ok: true, waarde: undefined };
   }
 
   /** Opnieuw beginnen met het huidige account (na aanmaken, accepteren, wisselen of verlaten). */
@@ -676,18 +704,15 @@ export class Sessie {
   async uitloggen({ wissen = false }: { wissen?: boolean } = {}): Promise<void> {
     if (this.config.meldingen && this.snap.account) await this.meldingenAf();   // zonder meldingen: precies als voorheen (synchroon)
     if (wissen) this.wisOnbevestigd();
-    vergeetVoorkeuren();   // besluit 20: de kopie van de persoonlijke voorkeuren hoort niet op een afgemeld toestel
-    vergeetUiterlijk();
-    vergeetRecent();
-    vergeetPlus();
+    this.vergeetToestelresten();
     const g = ++this.generatie;
     this.zet({ ...LEEG, fase: 'uitgelogd' });
     // Het afmelden direct in de auth-rij zetten, vóór het (mogelijk trage) stoppen van de sync. Anders kan een
     // nieuwe inlog dit uitloggen inhalen en wist het late signOut het token van die nieuwe gebruiker.
     this.log({ soort: 'afgemeld', reden: 'gebruiker' });
-    const afmelding = this.inRij(() => this.eigenSignOut(() => this.client.auth.signOut({ scope: 'local' })));
+    const afmelding = this.afmeldenBijServer('local');
     void this.stopSync();   // de sync stopt meteen; op het afmelden van het kanaal wacht niets
-    await afmelding.catch(() => undefined);   // lokaal afmelden; een fout mag de rest niet tegenhouden
+    await afmelding;   // gooit nooit; ook zonder netwerk is de sessie daarna van dit toestel weg
     if (this.actueel(g)) this.zet({ ...LEEG, fase: 'uitgelogd' });
   }
 }
