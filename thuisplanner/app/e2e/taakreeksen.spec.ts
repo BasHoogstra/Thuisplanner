@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { kiesWeergave } from './hulp-agenda';
 import { inElkeStijl } from './hulp-stijl';
 
 // Herhalende taken (besluit 15) in elke stijl en in de Agenda. Vraagt een demo die met VITE_HERHAALTAKEN=aan is gebouwd; de gewone
@@ -29,7 +30,7 @@ test('in elke stijl, licht en donker: de keer van vandaag staat er één keer en
 test('Taken: afvinken geldt voor deze keer, daarna staat de volgende er; ongedaan zet hem terug', async ({ page }) => {
   await maak(page, 'elke dinsdag en donderdag stofzuigen');
   await page.getByRole('navigation', { name: 'Hoofdnavigatie' }).getByRole('link', { name: 'Agenda' }).click();
-  await page.getByRole('tab', { name: 'Taken' }).click();
+  await kiesWeergave(page, 'Taken');
   await expect(open(page)).toHaveCount(1);
   await open(page).click();
   await expect(open(page)).toHaveCount(1);
