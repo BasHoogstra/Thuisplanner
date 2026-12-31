@@ -422,7 +422,7 @@ describe('S3: Meer → Huishouden, per rol', () => {
 describe('sessie bij een storing', () => {
   type Antwoord = { status: number; body?: unknown } | 'weg';
   function server(mijn: string[], maakSync = nepSync) {
-    const stand = { toegang: 'ok', lid: [...mijn], roep: [] as string[], fout: {} as Record<string, Antwoord | undefined>, verlies: new Set<string>() };
+    const stand = { toegang: 'ok', lid: [...mijn], roep: [] as string[], fout: {} as Record<string, Antwoord | undefined>, verlies: new Set<string>(), daarna: {} as Record<string, Antwoord> };
     const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
     const f = (async (u: RequestInfo | URL) => {
       const pad = new URL(String(u instanceof Request ? u.url : u)).pathname.split('/').pop()!;
@@ -430,7 +430,7 @@ describe('sessie bij een storing', () => {
       const fout = stand.fout[pad];
       if (fout === 'weg') throw new TypeError('Failed to fetch');
       if (fout) return json(fout.body ?? { message: 'storing' }, fout.status);
-      const klaar = (body: unknown) => { if (stand.verlies.delete(pad)) throw new TypeError('Failed to fetch'); return json(body); };
+      const klaar = (body: unknown) => { if (stand.verlies.delete(pad)) { Object.assign(stand.fout, stand.daarna); throw new TypeError('Failed to fetch'); } return json(body); };
       if (pad === 'mijn_toegang') return klaar(stand.toegang);
       if (pad === 'my_memberships') return klaar(stand.lid.map(h => ({ household_id: h, role: 'owner' })));
       if (pad === 'mag_huishouden_maken') return klaar(true);
@@ -534,6 +534,24 @@ describe('sessie bij een storing', () => {
     stand.fout = {};
     expect(await sessie.maakHuishouden('Gezin', 'Tester')).toEqual({ ok: true, waarde: 'h1' });
     expect(stand.lid).toEqual(['h1']);
+  });
+
+  it.each([
+    ['de uitnodiging', 'h2'], ['het aanmaken', 'h1'],
+  ])('review PR #178: twee onzekere stappen na elkaar; %s herhalen opent precies het goede huishouden', async (wat, verwacht) => {
+    const { stand, sessie } = server([]);
+    await sessie.herstel();
+    const zonderNet = async (pad: string, stap: () => Promise<{ ok: boolean }>) => {
+      stand.verlies.add(pad);
+      stand.daarna = { my_memberships: 'weg' };   // ook de controle erna krijgt geen antwoord
+      expect((await stap()).ok).toBe(false);
+      stand.fout = {};
+    };
+    const maak = () => sessie.maakHuishouden('Gezin', 'Tester'), neem = () => sessie.accepteerUitnodiging('b'.repeat(64), null);
+    await zonderNet('create_household', maak);
+    await zonderNet('accept_invite', neem);
+    expect(await (wat === 'de uitnodiging' ? neem() : maak())).toEqual({ ok: true, waarde: verwacht });
+    expect(stand.lid).toEqual(['h1', 'h2']);   // niets dubbel gedaan
   });
 
   it('kwam het verzoek nooit aan, dan maakt opnieuw proberen het huishouden alsnog', async () => {

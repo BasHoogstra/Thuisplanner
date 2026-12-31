@@ -627,40 +627,44 @@ export class Sessie {
     await this.begin(g, account.id, account.email);
   }
 
-  /** Stappen (account + welke stap) die geen antwoord kregen: ze kunnen dan toch gelukt zijn. */
-  private zonderUitslag = new Set<string>();
+  /** De ene stap zonder antwoord (kan toch gelukt zijn), met de huishoudens die er toen al waren. */
+  private onzeker: { account: string; sleutel: string; bekend: Set<string> } | null = null;
+  /** Eerdere onzekere stappen die achteraf gelukt bleken: account en stap → huishouden. */
+  private achteraf = new Map<string, string>();
   /**
    * Eenmalige stappen (huishouden aanmaken, uitnodiging accepteren) mogen na een weggevallen antwoord niet zomaar opnieuw:
-   * dat gaf een tweede huishouden, of "deze uitnodiging is al gebruikt" terwijl je al lid was. Daarom kijkt de app eerst of
-   * er een huishouden bij is gekomen. Is dat er, dan is de stap gelukt en gaat dat huishouden open. Dat geldt alleen voor
-   * een herhaling van dezelfde stap: een huishouden van een andere stap zegt niets over deze uitnodiging.
+   * dat gaf een tweede huishouden, of "deze uitnodiging is al gebruikt" terwijl je al lid was. Daarom zoekt de app vóór
+   * elke volgende stap eerst uit hoe de onzekere afliep. Zo is er nooit meer dan één onzeker, en hoort een huishouden dat
+   * erbij kwam altijd bij de juiste stap. Alleen een herhaling van diezelfde stap opent het.
    */
   private async eenmalig(account: string, actie: string, stap: () => PromiseLike<{ data: unknown; error: { code?: string; message?: string } | null; status?: number }>): Promise<Uitkomst<string>> {
-    const bekend = new Set(this.snap.huishoudens.map(h => h.id));
-    const erbij = async (): Promise<string[] | null> => {
+    const erbij = async (bekend: Set<string>): Promise<string[] | null> => {
       const lid = await this.client.rpc('my_memberships');
       if (lid.error) return null;
       return ((lid.data as { household_id: string }[] | null) ?? []).map(x => x.household_id).filter(h => !bekend.has(h));
     };
     const sleutel = `${account}|${actie}`;
-    let id: string | null = null;
-    if ([...this.zonderUitslag].some(x => x.startsWith(`${account}|`))) {
-      const n = await erbij();
+    if (this.onzeker?.account !== account) this.onzeker = null;   // van een ander account
+    if (this.onzeker) {
+      const n = await erbij(this.onzeker.bekend);
       if (!n) return mislukt(null);   // nog steeds geen verbinding: niets dubbel doen
-      if (this.zonderUitslag.has(sleutel)) id = n[0] ?? null;
-      else n.forEach(h => bekend.add(h));   // van een eerdere, andere stap
+      if (n[0]) this.achteraf.set(this.onzeker.sleutel, n[0]);
+      this.onzeker = null;
     }
+    let id = this.achteraf.get(sleutel) ?? null;
     if (!id) {
+      const bekend = new Set([...this.snap.huishoudens.map(h => h.id), ...this.achteraf.values()]);
       const r = await stap();
       if (!r.error && typeof r.data === 'string') id = r.data;
       else {
-        if (!zonderAntwoord(r)) { this.zonderUitslag.delete(sleutel); return mislukt(r.error); }
-        this.zonderUitslag.add(sleutel);
-        id = (await erbij())?.[0] ?? null;
+        if (!zonderAntwoord(r)) return mislukt(r.error);
+        this.onzeker = { account, sleutel, bekend };
+        id = (await erbij(bekend))?.[0] ?? null;
         if (!id) return mislukt(r.error);
       }
     }
-    this.zonderUitslag.clear();
+    this.onzeker = null;
+    this.achteraf.clear();
     if (this.snap.account?.id !== account) return mislukt(null);   // intussen uitgelogd of een ander account
     bewaarKeuze(account, id);
     await this.opnieuw();
