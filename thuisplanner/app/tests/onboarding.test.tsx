@@ -370,6 +370,7 @@ describe('S3: Meer → Huishouden, per rol', () => {
     // Alleen volwassenen zonder account zijn uit te nodigen profielen; een kind niet.
     const opties = [...(screen.getByLabelText('Voor wie') as HTMLSelectElement).options].map(o => o.textContent);
     expect(opties).toEqual(['Iemand nieuw', 'Partner']);
+    fireEvent.change(screen.getByLabelText('E-mailadres'), { target: { value: 'gast@example.com' } });
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Uitnodiging maken' })); });
     expect(n.aanroepen.find(a => a.naam === 'create_invite')?.args).toMatchObject({ p_role: 'member', p_member: null });
   });
@@ -377,20 +378,31 @@ describe('S3: Meer → Huishouden, per rol', () => {
     const n = toon('owner');
     expect(screen.getByRole('radio', { name: 'Beheerder' }).getAttribute('aria-checked')).toBe('true');
     fireEvent.change(screen.getByLabelText('Voor wie'), { target: { value: 'm-partner' } });
+    fireEvent.change(screen.getByLabelText('E-mailadres'), { target: { value: 'partner@example.com' } });
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Uitnodiging maken' })); });
-    expect(n.aanroepen.find(a => a.naam === 'create_invite')?.args).toEqual({ p_household: 'h1', p_member: 'm-partner', p_role: 'admin', p_days: 7, p_email: null });
+    expect(n.aanroepen.find(a => a.naam === 'create_invite')?.args).toEqual({ p_household: 'h1', p_member: 'm-partner', p_role: 'admin', p_days: 7, p_email: 'partner@example.com' });
     await waitFor(() => expect((screen.getByLabelText('Uitnodigingslink') as HTMLInputElement).value).toMatch(new RegExp(`#/uitnodiging/${T}$`)));
     expect(screen.getByText(/één keer te gebruiken/)).toBeTruthy();
   });
+  it('online is het e-mailadres verplicht (besluit B3): zonder of met een onjuist adres gaat er niets naar de server', async () => {
+    const n = toon('owner');
+    for (const waarde of ['', '   ', 'geen-adres']) {
+      fireEvent.change(screen.getByLabelText('E-mailadres'), { target: { value: waarde } });
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Uitnodiging maken' })); });
+      expect(screen.getByRole('alert').textContent).toMatch(/Vul het e-mailadres in van wie je uitnodigt/);
+    }
+    expect(n.aanroepen.find(a => a.naam === 'create_invite')).toBeUndefined();
+    expect(document.activeElement).toBe(screen.getByLabelText('E-mailadres'));
+  });
   it('uitnodigen op e-mailadres: het adres gaat mee en de uitleg noemt het en zegt dat we mailen; daarna is het veld leeg', async () => {
     const n = toon('owner');
-    fireEvent.change(screen.getByLabelText('E-mailadres (optioneel)'), { target: { value: 'Joris@Example.com' } });
+    fireEvent.change(screen.getByLabelText('E-mailadres'), { target: { value: 'Joris@Example.com' } });
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Uitnodiging maken' })); });
     expect(n.aanroepen.find(a => a.naam === 'create_invite')?.args).toMatchObject({ p_email: 'Joris@Example.com' });
     await waitFor(() => expect(screen.getByText('joris@example.com')).toBeTruthy());
     expect(screen.getByText(/We mailen/)).toBeTruthy();
     expect(screen.getByText(/de link kun je ook zelf delen/)).toBeTruthy();
-    expect((screen.getByLabelText('E-mailadres (optioneel)') as HTMLInputElement).value).toBe('');
+    expect((screen.getByLabelText('E-mailadres') as HTMLInputElement).value).toBe('');
   });
   it('uitnodigingen voor jou staan ook in Meer, voor elke rol', () => {
     const n = nepClient({});
