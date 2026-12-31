@@ -105,7 +105,7 @@ describe('het script, zoals de GitHub-job en de build het aanroepen', { timeout:
       p.on('close', status => klaar({ status, stdout, stderr }));
     });
   it('online gelijk: exit 0', async () => {
-    antwoord = { status: 200, body: '"20261202120000"' };
+    antwoord = { status: 200, body: '"20261214120000"' };
     const r = await draai([]);
     expect(r.status, r.stderr).toBe(0);
     expect(r.stdout).toContain('staan online');
