@@ -44,9 +44,7 @@ a { color: var(--accent); }
 
 /* ---------- Schil ---------- */
 .schil { min-height: 100dvh; padding-bottom: calc(var(--nav-ruimte) + 24px); }
-/* Grote tekst (tot 200%): een lang woord breekt liever af dan dat het de pagina breder maakt dan het scherm. Een te brede
-   pagina rekt op een telefoon ook de navigatiebalk op, en dan staat de plus niet meer in het midden. */
-.hoofd { outline: none; max-width: 640px; margin: 0 auto; padding: 8px 16px 0; overflow-wrap: break-word; }
+.hoofd { outline: none; max-width: 640px; margin: 0 auto; padding: 8px 16px 0; }
 
 .demobalk {
   display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
@@ -122,6 +120,9 @@ a { color: var(--accent); }
 .nav-plus-tekst { display: none; }
 
 /* ---------- Koppen en tekst ---------- */
+/* Grote tekst (tot 200%): alleen een kop of uitleg die anders niet past, breekt midden in een woord af. Een pagina breder dan
+   het scherm rekt op een telefoon ook de navigatiebalk op, en dan staat de plus niet meer in het midden. */
+.hoofd :is(h1:not(.sr-only), .sectie-kop, .uitleg li) { overflow-wrap: break-word; }
 .kop { padding: 20px 2px 8px; }
 .kop h1, .instellingen > h1 {
   margin: 0; font-family: var(--font-kop); font-weight: var(--kop-dikte);
@@ -1383,7 +1384,7 @@ body:has(.melding) .vandaag-zwevend { visibility: hidden; }
 .sp-kop { display: flex; align-items: center; gap: 14px; }
 .sp-kop h1 { min-width: 0; }
 .sp-leeg-icoon { display: grid; place-items: center; color: var(--accent); background: var(--accent-zacht); }
-.vak-tabs.twee .vak-tab { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; }
+.vak-tabs.twee .vak-tab { display: inline-flex; flex-wrap: wrap; overflow-wrap: anywhere; align-items: center; justify-content: center; gap: 8px; min-width: 0; }
 
 /* ---------- Meer: tegels, ook in het snelmenu ---------- */
 .meer-tegels { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(136px, 1fr)); gap: 10px; }
