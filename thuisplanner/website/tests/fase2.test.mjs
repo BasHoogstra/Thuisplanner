@@ -244,10 +244,10 @@ describe('online controle (controleer-online.mjs) tegen lokale servers', () => {
   });
   after(() => { uitServer.close(); proef.server.close(); });
 
-  test('melding uit (de huidige live site): alle 67 controles in orde', async () => {
+  test('melding uit (de huidige live site): alle 77 controles in orde', async () => {
     const { goed, fouten } = await controleerOnline(uitBasis);
     assert.deepEqual(fouten, []);
-    assert.equal(goed.length, 67);
+    assert.equal(goed.length, 77);
   });
 
   test('een ingevoegd script (zoals Email Address Obfuscation van Cloudflare) wordt gevonden', async () => {

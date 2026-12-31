@@ -42,7 +42,7 @@ test('de echte gegevens.json: niet ingeschreven, geen verzonnen gegevens, en zon
     assert.ok(naam.length > 0);
     for (const p of paginas(uit)) {
       const html = lees(uit, p);
-      if (['privacy.html', 'bedrijfsgegevens.html'].includes(p)) assert.ok(html.includes(naam), p);
+      if (['privacy.html', 'privacy-app.html', 'bedrijfsgegevens.html'].includes(p)) assert.ok(html.includes(naam), p);
       else assert.ok(!html.includes(naam), p);
       assert.doesNotMatch(html.match(/<footer[\s\S]*<\/footer>/)?.[0] ?? '', new RegExp(naam.replace(/\./g, '\\.')), p);
       assert.doesNotMatch(html.match(/<script type="application\/ld\+json">[\s\S]*?<\/script>/)?.[0] ?? '', new RegExp(naam.replace(/\./g, '\\.')), p);
@@ -120,7 +120,7 @@ test('publicatiebouw met volledige gegevens: vindbaar, geen plaatshouders, geen 
   assert.match(lees(uit, 'bedrijfsgegevens.html'), /Niet van toepassing/);
   const sitemap = lees(uit, 'sitemap.xml');
   assert.deepEqual([...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]).sort(),
-    ['https://mijnthuisplanner.nl/', 'https://mijnthuisplanner.nl/bedrijfsgegevens', 'https://mijnthuisplanner.nl/mails', 'https://mijnthuisplanner.nl/privacy', 'https://mijnthuisplanner.nl/toekomst', 'https://mijnthuisplanner.nl/voorwaarden']);
+    ['https://mijnthuisplanner.nl/', 'https://mijnthuisplanner.nl/bedrijfsgegevens', 'https://mijnthuisplanner.nl/mails', 'https://mijnthuisplanner.nl/privacy', 'https://mijnthuisplanner.nl/privacy-app', 'https://mijnthuisplanner.nl/toekomst', 'https://mijnthuisplanner.nl/voorwaarden']);
 });
 
 test('SEO: titel, beschrijving, canonieke link, Open Graph, één h1 en gestructureerde gegevens op de homepage', () => {
@@ -532,4 +532,14 @@ test('de woordkeuze: geen "opengaan" op de publieke pagina\'s, met de melding aa
     bouw({ uit, gegevens: { ...echt, lanceringsmelding: { ...echt.lanceringsmelding, modus } } });
     for (const p of paginas(uit)) assert.doesNotMatch(lees(uit, p), /opengaan|opengaat|gaan open\b/i, `${p} (${modus})`);
   }
+});
+
+test('de privacyverklaring van de app: vindbaar vanaf de site, zonder conceptnotitie, en belooft alleen wat we doen', () => {
+  const uit = tijdelijk();
+  bouw({ publicatie: true, gegevens: PROEF, uit });
+  const app = lees(uit, 'privacy-app.html');
+  assert.doesNotMatch(app, /concept|nog beslissen|wekelijkse back-up|elke week/i);
+  assert.match(app, /bewaart die 7 dagen[\s\S]*documenten zitten daar <strong>niet<\/strong> in/);
+  assert.match(app, /toegangslijst[\s\S]*16 jaar of ouder[\s\S]*Autoriteit|toegangslijst[\s\S]*Autoriteit[\s\S]*16 jaar of ouder/);
+  for (const p of ['privacy.html', 'index.html']) assert.match(lees(uit, p), /href="\/privacy-app"/, p);
 });

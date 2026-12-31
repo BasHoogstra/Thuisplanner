@@ -20,7 +20,7 @@ const ROBOTS_NOINDEX = /<meta name="robots" content="noindex, nofollow">/;
 /** Controleert een online versie; geeft { goed, fouten } (lijsten met teksten). */
 export async function controleerOnline(basisUrl, { test = false, melding = false, fetcher = fetch } = {}) {
   const basis = basisUrl.replace(/\/+$/, '');
-  const PAGINAS = ['/', '/toekomst', '/privacy', '/mails', '/voorwaarden', '/bedrijfsgegevens'];
+  const PAGINAS = ['/', '/toekomst', '/privacy', '/privacy-app', '/mails', '/voorwaarden', '/bedrijfsgegevens'];
   const fouten = [];
   const goed = [];
   const controleer = (ok, tekst) => (ok ? goed : fouten).push(tekst);

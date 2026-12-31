@@ -3,7 +3,7 @@
 // online komt. Deze tests horen bij de website; ze staan hier alleen om Playwright van de app te lenen.
 import { expect, test, type Page } from '@playwright/test';
 
-const PAGINAS = ['/', '/toekomst', '/privacy', '/mails', '/voorwaarden', '/bedrijfsgegevens'];
+const PAGINAS = ['/', '/toekomst', '/privacy', '/privacy-app', '/mails', '/voorwaarden', '/bedrijfsgegevens'];
 const PRIJSTEKST = 'Informatie over abonnementen en prijzen delen we op deze website zodra die bekend is.';
 
 /** Houdt bij of de pagina iets van buiten probeert te laden, of de CSP iets tegenhoudt. */
