@@ -144,6 +144,16 @@ describe('sessie: aanvragen, controleren, netwerk en poort', () => {
     expect(await new Sessie(CONFIG, { maakClient: () => engels.client, maakSync: nepSync }).vraagCode('a@x.nl'))
       .toMatchObject({ ok: false, fout: 'Wacht nog 59 seconden voordat je een nieuwe code aanvraagt.', code: 'TE_VAAK' });
   });
+  // auth-js geeft een 5xx en een weggevallen verbinding dezelfde naam (AuthRetryableFetchError).
+  it('een storing bij het versturen (5xx) heet geen verbindingsprobleem; zonder antwoord van de server wel', async () => {
+    const vraag = (error: unknown) => new Sessie(CONFIG, { maakClient: () => nepClient({ otp: { error } } as Parameters<typeof nepClient>[0]).client, maakSync: nepSync }).vraagCode('a@x.nl');
+    for (const status of [500, 503]) {
+      expect(await vraag({ name: 'AuthRetryableFetchError', status, message: 'Unexpected failure' }))
+        .toMatchObject({ ok: false, fout: 'Versturen lukt nu niet. Probeer het over een paar minuten opnieuw.' });
+    }
+    expect(await vraag({ name: 'AuthRetryableFetchError', status: 0, message: 'Failed to fetch' }))
+      .toMatchObject({ ok: false, fout: 'Geen verbinding. Controleer je internet en probeer het opnieuw.' });
+  });
   // Gezinsbèta 22 november: "Wacht even" bleef ook na meer dan 5 minuten staan. Elke limiet van Supabase Auth krijgt nu
   // een eigen, eerlijke tekst met de echte wachttijd.
   it.each([

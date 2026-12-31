@@ -47,6 +47,12 @@ export function dagLabel(s: Datum, vandaag: Datum): string {
   return l.charAt(0).toUpperCase() + l.slice(1);
 }
 
+/** Als dagLabel, maar kort: "Di 13 okt". */
+export function dagLabelKort(s: Datum, vandaag: Datum): string {
+  const l = dagLabel(s, vandaag), d = vanDatum(s);
+  return l.includes(' ') ? `${l.slice(0, 2)} ${d.getDate()} ${d.getMonth() === 2 ? 'mrt' : MAANDEN[d.getMonth()].slice(0, 3)}` : l;
+}
+
 /** Korte dagnaam voor de compacte vooruitblik: "ma 12". */
 export function korteDag(s: Datum): string {
   const d = vanDatum(s);

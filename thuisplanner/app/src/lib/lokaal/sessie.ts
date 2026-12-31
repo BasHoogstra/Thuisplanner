@@ -6,6 +6,7 @@
 // useSyncExternalStore (zie useSessie). Alleen uitloggen of een ander account stopt de synchronisatie.
 // Onbevestigde opdrachten blijven daarbij bewaard, tenzij de gebruiker bij uitloggen kiest om ze van dit toestel te
 // wissen (besluit P2; zie docs/thuisplanner-app.md §6). Een verlopen sessie of een herstart wist nooit iets (P4).
+import { getelderFetch } from '../onderweg';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { useSyncExternalStore } from 'react';
 import { maakSync, onbevestigdOpToestel, wisOnbevestigdOpToestel, type Sync, type Toestand } from '../../../../sync/thuisplanner-sync.js';
@@ -204,6 +205,8 @@ function limietMelding(e: { message?: string; code?: string }): string {
 }
 function aanvraagFout(e: { status?: number; message?: string; code?: string; name?: string }): string {
   if (e.message && EIGEN_MELDING.test(e.message)) return e.message;
+  // Een storing aan onze kant (5xx) is geen probleem met het internet van de gebruiker; auth-js noemt beide "retryable".
+  if ((e.status ?? 0) >= 500) return 'Versturen lukt nu niet. Probeer het over een paar minuten opnieuw.';
   if (isNetwerkfout(e)) return 'Geen verbinding. Controleer je internet en probeer het opnieuw.';
   if (e.status === 429) return limietMelding(e);
   if (e.code === 'captcha_failed') return 'Bevestig eerst dat je geen robot bent, en probeer het dan opnieuw.';
@@ -266,6 +269,7 @@ export class Sessie {
   constructor(readonly config: LokaleConfig, f: Fabrieken = {}) {
     this.client = (f.maakClient ?? ((url, key) => createClient(url, key, {
       auth: authOpties(config),
+      global: { fetch: getelderFetch },   // telt wijzigingen die onderweg zijn (lib/onderweg.ts)
     })))(config.url, config.anonKey);
     this.maakSyncFn = f.maakSync ?? maakSync;
     if (config.sessiediagnose) this.volgVoorDiagnose();

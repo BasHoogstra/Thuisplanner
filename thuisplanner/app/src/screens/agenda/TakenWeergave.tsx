@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { MenuRij } from '../../components/Bovenbalk';
 import { Afgerond } from '../../components/DagBlok';
-import { IcAgenda, IcPlus, IcPotlood, IcVink } from '../../components/Iconen';
+import { IcAgenda, IcLinks, IcPlus, IcPotlood, IcVink } from '../../components/Iconen';
 import { Leeg } from '../../components/Leeg';
 import { NietOpgeslagen, useInvoerRij } from '../../components/NietOpgeslagen';
 import { TaakRij } from '../../components/Rijen';
@@ -12,6 +12,7 @@ import { useApp } from '../../lib/context';
 import { dagLabel, langeDatum, maandagVan, plusDagen } from '../../lib/datum';
 import { nieuwId } from '../../lib/store';
 import type { Taak } from '../../lib/types';
+import { MijnTaken } from './MijnTaken';
 import { TakenVorm, WieStrook } from './TakenVormen';
 
 const taken = (n: number) => `${n} ${n === 1 ? 'taak' : 'taken'}`;
@@ -25,21 +26,37 @@ const taken = (n: number) => `${n} ${n === 1 ? 'taak' : 'taken'}`;
  * Wie zelf een andere weergave koos (Taken Designlab), ziet dezelfde taken in die opbouw (TakenVormen).
  */
 export function TakenWeergave() {
-  const { staat, agenda, vandaag, uiterlijk } = useApp();
+  const { agenda, zetAgenda, uiterlijk } = useApp();
   const [menu, zetMenu] = useState<{ t: Taak; bij: HTMLElement } | null>(null);
-  const beeld = takenBeeld(staat, agenda.filter, vandaag);
   const meer = (t: Taak, bij: HTMLElement) => zetMenu({ t, bij });
   const vorm = uiterlijk?.uiterlijk.taken ?? 'lijst';
-  if (vorm !== 'lijst') {
-    return (
-      <div className="taken-weergave taken-vorm">
-        <WieStrook />
-        <TaakVoorVandaag />
-        <TakenVorm vorm={vorm} meer={meer} />
-        {menu && <TaakMenu t={menu.t} bij={menu.bij} sluit={() => zetMenu(null)} />}
-      </div>
-    );
+  const alles = vorm === 'mijn' && !!agenda.takenAlles;
+  function terug() {
+    zetAgenda({ takenAlles: false });
+    requestAnimationFrame(() => document.getElementById('mt-alles')?.focus());
   }
+  return (
+    <div className={'taken-weergave' + (vorm === 'lijst' || alles ? '' : ' taken-vorm')}>
+      {vorm !== 'lijst' && <WieStrook />}
+      {alles && <NaarMijnTaken terug={terug} />}
+      {vorm === 'lijst' || alles ? <TakenLijst meer={meer} />
+        : vorm === 'mijn' ? <MijnTaken meer={meer} snel={aan => <TaakVoorVandaag key="snel" verborgen={!aan} />} alles={() => zetAgenda({ takenAlles: true })} />
+        : <><TaakVoorVandaag /><TakenVorm vorm={vorm} meer={meer} /></>}
+      {menu && <TaakMenu t={menu.t} bij={menu.bij} sluit={() => zetMenu(null)} />}
+    </div>
+  );
+}
+
+/** Boven de hele lijst, als je daar vanuit Mijn taken naartoe ging. */
+function NaarMijnTaken({ terug }: { terug: () => void }) {
+  const knop = useRef<HTMLButtonElement>(null);
+  useEffect(() => { window.scrollTo(0, 0); knop.current?.focus({ preventScroll: true }); }, []);
+  return <button ref={knop} type="button" className="mt-terug" onClick={terug}><IcLinks width={18} height={18} />Terug naar Mijn taken</button>;
+}
+
+function TakenLijst({ meer }: { meer: (t: Taak, bij: HTMLElement) => void }) {
+  const { staat, agenda, vandaag } = useApp();
+  const beeld = takenBeeld(staat, agenda.filter, vandaag);
   const groepen = [
     { id: 'h-taken-te-laat', kop: 'Te laat', soort: ' laat', lijst: beeld.teLaat, metDag: true },
     { id: 'h-taken-vandaag', kop: 'Vandaag', soort: ' nu', lijst: beeld.vandaag, metDag: false },
@@ -52,7 +69,7 @@ export function TakenWeergave() {
     kop?.focus({ preventScroll: true });
   }
   return (
-    <div className="taken-weergave">
+    <>
       {groepen.length > 1 && (
         <div className="taken-tellers" role="group" aria-label="Naar een groep taken">
           {groepen.map(g => (
@@ -75,13 +92,15 @@ export function TakenWeergave() {
       ))}
       <Afgerond taken={beeld.klaar} naam="Afgerond, afgelopen week" />
       <ZonderDatum meer={meer} />
-      {menu && <TaakMenu t={menu.t} bij={menu.bij} sluit={() => zetMenu(null)} />}
-    </div>
+    </>
   );
 }
 
-/** Typen en Enter: een taak voor vandaag. Voor een andere dag of persoon is er de + of het venster van de taak. */
-function TaakVoorVandaag() {
+/**
+ * Typen en Enter: een taak voor vandaag. Voor een andere dag of persoon is er de + of het venster van de taak.
+ * verborgen: zonder invoerregel; een taak die niet is opgeslagen, blijft wel in beeld.
+ */
+function TaakVoorVandaag({ verborgen }: { verborgen?: boolean }) {
   const app = useApp();
   const [titel, zetTitel] = useState('');
   const invoer = useInvoerRij('taken-vandaag', async ([t]) => {
@@ -98,11 +117,11 @@ function TaakVoorVandaag() {
   }
   return (
     <>
-      <form className="snel taak-snel" onSubmit={voegToe}>
+      {!verborgen && <form className="snel taak-snel" onSubmit={voegToe}>
         <label className="sr-only" htmlFor="snel-taak">Taak voor vandaag toevoegen</label>
         <input id="snel-taak" value={titel} onChange={e => zetTitel(e.target.value)} placeholder="Nieuwe taak voor vandaag" autoComplete="off" maxLength={200} />
         <button className="knop" type="submit" onClick={voegToe} aria-label="Taak toevoegen"><IcPlus width={20} height={20} /></button>
-      </form>
+      </form>}
       <NietOpgeslagen invoer={invoer} />
     </>
   );
