@@ -91,14 +91,15 @@ a { color: var(--accent); }
 .nav {
   position: fixed; z-index: 10; left: max(var(--nav-marge), calc((100vw - 460px) / 2)); right: max(var(--nav-marge), calc((100vw - 460px) / 2));
   bottom: var(--nav-onder); height: var(--nav-hoogte); padding: 0 6px;
-  display: grid; grid-template-columns: minmax(0, 76fr) minmax(0, 76fr) 60px minmax(0, 88fr) minmax(0, 61fr); align-items: center;
+  display: grid; grid-template-columns: minmax(0, 75fr) minmax(0, 75fr) 60px minmax(0, 89fr) minmax(0, 61fr); align-items: center;
   background: color-mix(in srgb, var(--vlak) var(--nav-dekking), transparent); backdrop-filter: blur(14px) saturate(1.5); -webkit-backdrop-filter: blur(14px) saturate(1.5);
   border: 1px solid color-mix(in srgb, var(--accent) 7%, var(--lijn)); border-radius: var(--nav-radius); box-shadow: var(--nav-schaduw);
 }
 @media (prefers-reduced-transparency: reduce) { .nav { background: var(--vlak); } }
 .nav-merk { display: none; }
 /* De plus staat in de html vooraan (toetsenbord) en op het scherm in het midden. Boodschappen is het langste label: die
-   kolom is iets breder, zodat ook een breed systeemlettertype past. */
+   kolom is iets breder, zodat ook een breed systeemlettertype past. Links en rechts van de plus tellen de kolommen op tot
+   hetzelfde getal (150): alleen dan staat de plus precies in het midden van het scherm. */
 .nav-lijst { display: contents; }
 .nav-item {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
