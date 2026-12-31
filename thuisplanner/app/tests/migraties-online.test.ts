@@ -48,7 +48,7 @@ describe('het oordeel', () => {
   it('de versies van de repository zelf: oplopend, alleen geldige namen, met schema_versie als laatste', () => {
     const v = migratieVersies();
     expect(v).toEqual([...v].sort());
-    expect(v.at(-1)).toBe('20261202120000');
+    expect(v.at(-1)).toBe('20261214120000');
     expect(v.every(x => /^\d{14}$/.test(x))).toBe(true);
   });
 });
