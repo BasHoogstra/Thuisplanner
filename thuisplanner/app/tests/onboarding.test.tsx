@@ -511,6 +511,31 @@ describe('sessie bij een storing', () => {
     expect(stand.lid).toEqual(['h1']);
   });
 
+  it('review PR #178: na een onzekere aanmaak wordt een andere uitnodiging echt geaccepteerd, en opent dát huishouden', async () => {
+    const { stand, sessie } = server([]);
+    await sessie.herstel();
+    stand.verlies.add('create_household');
+    stand.fout.my_memberships = 'weg';
+    expect((await sessie.maakHuishouden('Gezin', 'Tester')).ok).toBe(false);
+    stand.fout = {};
+    expect(await sessie.accepteerUitnodiging('b'.repeat(64), null)).toEqual({ ok: true, waarde: 'h2' });
+    expect(stand.roep.filter(p => p === 'accept_invite')).toHaveLength(1);
+    expect(sessie.momentopname()).toMatchObject({ fase: 'actief', huishouden: { id: 'h2' } });
+  });
+
+  it('review PR #178: wordt die uitnodiging geweigerd, dan meldt de app dat, en maakt opnieuw aanmaken geen tweede huishouden', async () => {
+    const { stand, sessie } = server([]);
+    await sessie.herstel();
+    stand.verlies.add('create_household');
+    stand.fout.my_memberships = 'weg';
+    await sessie.maakHuishouden('Gezin', 'Tester');
+    stand.fout = { accept_invite: { status: 400, body: { code: 'P0001', message: 'verlopen' } } };
+    expect((await sessie.accepteerUitnodiging('b'.repeat(64), null)).ok).toBe(false);
+    stand.fout = {};
+    expect(await sessie.maakHuishouden('Gezin', 'Tester')).toEqual({ ok: true, waarde: 'h1' });
+    expect(stand.lid).toEqual(['h1']);
+  });
+
   it('kwam het verzoek nooit aan, dan maakt opnieuw proberen het huishouden alsnog', async () => {
     const { stand, sessie } = server([]);
     await sessie.herstel();

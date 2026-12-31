@@ -627,37 +627,40 @@ export class Sessie {
     await this.begin(g, account.id, account.email);
   }
 
-  /** Het account waarvan aanmaken of accepteren geen antwoord kreeg: het kan dan toch gelukt zijn. */
-  private zonderUitslag: string | null = null;
+  /** Stappen (account + welke stap) die geen antwoord kregen: ze kunnen dan toch gelukt zijn. */
+  private zonderUitslag = new Set<string>();
   /**
    * Eenmalige stappen (huishouden aanmaken, uitnodiging accepteren) mogen na een weggevallen antwoord niet zomaar opnieuw:
    * dat gaf een tweede huishouden, of "deze uitnodiging is al gebruikt" terwijl je al lid was. Daarom kijkt de app eerst of
-   * er een huishouden bij is gekomen. Is dat er, dan is de stap gelukt en gaat dat huishouden open.
+   * er een huishouden bij is gekomen. Is dat er, dan is de stap gelukt en gaat dat huishouden open. Dat geldt alleen voor
+   * een herhaling van dezelfde stap: een huishouden van een andere stap zegt niets over deze uitnodiging.
    */
-  private async eenmalig(account: string, stap: () => PromiseLike<{ data: unknown; error: { code?: string; message?: string } | null; status?: number }>): Promise<Uitkomst<string>> {
+  private async eenmalig(account: string, actie: string, stap: () => PromiseLike<{ data: unknown; error: { code?: string; message?: string } | null; status?: number }>): Promise<Uitkomst<string>> {
     const bekend = new Set(this.snap.huishoudens.map(h => h.id));
-    const nieuw = async (): Promise<{ id: string | null } | null> => {
+    const erbij = async (): Promise<string[] | null> => {
       const lid = await this.client.rpc('my_memberships');
       if (lid.error) return null;
-      return { id: ((lid.data as { household_id: string }[] | null) ?? []).find(x => !bekend.has(x.household_id))?.household_id ?? null };
+      return ((lid.data as { household_id: string }[] | null) ?? []).map(x => x.household_id).filter(h => !bekend.has(h));
     };
+    const sleutel = `${account}|${actie}`;
     let id: string | null = null;
-    if (this.zonderUitslag === account) {
-      const n = await nieuw();
+    if ([...this.zonderUitslag].some(x => x.startsWith(`${account}|`))) {
+      const n = await erbij();
       if (!n) return mislukt(null);   // nog steeds geen verbinding: niets dubbel doen
-      id = n.id;
+      if (this.zonderUitslag.has(sleutel)) id = n[0] ?? null;
+      else n.forEach(h => bekend.add(h));   // van een eerdere, andere stap
     }
     if (!id) {
       const r = await stap();
       if (!r.error && typeof r.data === 'string') id = r.data;
       else {
-        if (!zonderAntwoord(r)) { this.zonderUitslag = null; return mislukt(r.error); }
-        this.zonderUitslag = account;
-        id = (await nieuw())?.id ?? null;
+        if (!zonderAntwoord(r)) { this.zonderUitslag.delete(sleutel); return mislukt(r.error); }
+        this.zonderUitslag.add(sleutel);
+        id = (await erbij())?.[0] ?? null;
         if (!id) return mislukt(r.error);
       }
     }
-    this.zonderUitslag = null;
+    this.zonderUitslag.clear();
     if (this.snap.account?.id !== account) return mislukt(null);   // intussen uitgelogd of een ander account
     bewaarKeuze(account, id);
     await this.opnieuw();
@@ -671,7 +674,7 @@ export class Sessie {
   async maakHuishouden(naam: string, eigenNaam: string): Promise<Uitkomst<string>> {
     const account = this.snap.account;
     if (!account) return { ok: false, fout: 'Log eerst in.' };
-    return this.eenmalig(account.id, () => this.client.rpc('create_household', { p_name: naam, p_display_name: eigenNaam }));
+    return this.eenmalig(account.id, 'maken', () => this.client.rpc('create_household', { p_name: naam, p_display_name: eigenNaam }));
   }
 
   /**
@@ -681,7 +684,7 @@ export class Sessie {
   async accepteerUitnodiging(token: string, eigenNaam: string | null): Promise<Uitkomst<string>> {
     const account = this.snap.account;
     if (!account) return { ok: false, fout: 'Log eerst in.' };
-    return this.eenmalig(account.id, () => this.client.rpc('accept_invite', { p_token: token, p_display_name: eigenNaam || null }));
+    return this.eenmalig(account.id, `link:${token}`, () => this.client.rpc('accept_invite', { p_token: token, p_display_name: eigenNaam || null }));
   }
 
   /**
@@ -691,7 +694,7 @@ export class Sessie {
   async accepteerUitnodigingOpId(id: string, eigenNaam: string | null): Promise<Uitkomst<string>> {
     const account = this.snap.account;
     if (!account) return { ok: false, fout: 'Log eerst in.' };
-    const uit = await this.eenmalig(account.id, () => this.client.rpc('accept_invite_by_id', { p_invite: id, p_display_name: eigenNaam || null }));
+    const uit = await this.eenmalig(account.id, `uitnodiging:${id}`, () => this.client.rpc('accept_invite_by_id', { p_invite: id, p_display_name: eigenNaam || null }));
     if (!uit.ok) void this.verversUitnodigingen();
     return uit;
   }
