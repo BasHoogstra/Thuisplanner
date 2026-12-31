@@ -6,7 +6,8 @@
 -- Alleen een verzoek vanaf het adres van het account zelf (§5.4, identiteit).
 --
 -- Wat erin staat: het account (adres, data), het profiel, of het adres op de testerslijst staat, de bekende toestellen
--- (alleen data, geen token), en per huishouden waarvan het account actief lid is: het huishouden, de leden, de
+-- (alleen data, geen token), de toestellen met pushmeldingen (zonder endpoint of sleutels) en de eigen herinneringen,
+-- en per huishouden waarvan het account actief lid is: het huishouden, de leden, de
 -- afspraken, taken, boodschappen, vakanties (met paklijsten), spullen, documenten (zonder de bestanden zelf; die
 -- staan in de opslag en gaan apart mee als daarom gevraagd wordt) en plannen. Daarnaast de uitnodigingen die het
 -- account maakte (zonder het adres van een ander) en de open uitnodigingen aan dit adres.
@@ -55,6 +56,17 @@ select jsonb_pretty(jsonb_build_object(
   'bekende_toestellen', coalesce((select jsonb_agg(jsonb_build_object('sinds', t.gemaakt, 'laatst_gebruikt', t.laatst_gebruikt,
                                      'ingetrokken', t.ingetrokken) order by t.gemaakt)
                                   from private.k1_toestellen t join acc on t.user_id = acc.id), '[]'::jsonb),
+  -- Pushmeldingen (spoor 1a): de toestellen met meldingen (zonder endpoint of sleutels: die zijn van de pushdienst) en de
+  -- eigen herinneringen. De meldingsinstellingen staan al bij de persoonlijke instellingen (meldingen.*). Het logboek van
+  -- verzonden meldingen bevat geen inhoud en wordt na 14 dagen gewist; het staat er niet in.
+  'toestellen_met_meldingen', coalesce((select jsonb_agg(jsonb_build_object('soort', d.label, 'tijdzone', d.timezone, 'aan', d.enabled,
+                                     'sinds', d.created_at, 'laatst_gezien', d.last_seen_at, 'laatst_bezorgd', d.last_ok_at) order by d.created_at)
+                                  from private.push_devices d join acc on d.user_id = acc.id), '[]'::jsonb),
+  'eigen_herinneringen', coalesce((select jsonb_agg(jsonb_build_object('soort', r.item_soort, 'item', r.item_id, 'keer', r.voorkomen,
+                                     'stand', r.stand, 'minuten_vooraf', r.minuten, 'dagen', r.dag_offset, 'tijd', r.tijd,
+                                     'gewijzigd', r.updated_at) order by r.created_at)
+                                  from public.item_reminders r join acc on r.user_id = acc.id
+                                  where exists (select 1 from mijn_lid l where l.household_id = r.household_id)), '[]'::jsonb),
   'open_uitnodigingen_aan_dit_adres', coalesce((select jsonb_agg(jsonb_build_object('huishouden', h.name, 'gemaakt', i.created_at,
                                      'verloopt', i.expires_at) order by i.created_at)
                                   from public.household_invites i join public.households h on h.id = i.household_id, invoer v

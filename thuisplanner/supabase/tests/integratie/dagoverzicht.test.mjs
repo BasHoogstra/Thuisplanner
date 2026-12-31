@@ -90,18 +90,33 @@ test('elke regel telt precies wat erbij komt; oude codes tellen niet mee; geen a
     const inv = (await db.query(`insert into public.household_invites (household_id, token_hash) values ($1, $2) returning id`, [h, hex()])).rows[0].id;
     await db.query(`insert into private.uitnodigingsmails (invite_id, household_id, nummer, status) values ($1, $2, 1, $3)`, [inv, h, status]);
   }
+  // Pushmeldingen: één toestel aan en één uitgezet na weigeringen, van hetzelfde account.
+  const meldVoor = await overzicht();
+  for (const [i, aan] of [[1, true], [2, false]]) {
+    const ep = `https://fcm.googleapis.com/fcm/send/dagoverzicht-${run}-${i}`;
+    await db.query(`insert into private.push_devices (user_id, endpoint, endpoint_hash, p256dh, auth, label, timezone, enabled)
+      values ($1, $2, encode(sha256(convert_to($2, 'UTF8')), 'hex'), $3, $4, 'Android', 'Europe/Amsterdam', $5)`, [accounts[0], ep, 'B'.repeat(87), 'A'.repeat(22), aan]);
+  }
   const o = await overzicht();
   na = tellen(o);
+  for (const [regel, d] of [['toestellen met meldingen aan', 1], ['toestellen uitgezet na weigeringen', 1], ['accounts met minstens één toestel', 1]]) {
+    assert.equal(getal(o, regel) - getal(meldVoor, regel), d, regel);
+  }
+  for (const n of ['pushmeldingen gemist (24 uur)', 'pushmeldingen mislukt of onzeker (24 uur)', 'pushmeldingen naar een verlopen toestel (24 uur)']) getal(o, n);
+  assert.match(o.kaart['pushmeldingen verzonden (24 uur)'], /^proef \d+, s1 \d+, s2 \d+, s3 \d+, s4 \d+, s5 \d+$/);
+  assert.match(o.kaart['pushmeldingen aan'], /^(ja|nee)/);
+  assert.ok(!o.tekst.includes('fcm.googleapis.com'), 'een endpoint in het overzicht');
   const delta = Object.fromEntries(Object.keys(REGELS).map(k => [k, na[k] - voor[k]]));
   assert.deepEqual(delta, { aangevraagd: 3, gebruikt: 1, pogingen: 8, vervallen: 1, h: 1, u: 1, d: 1, grens: 1, nieuw: 2, onbevestigd: 1, mislukt: 1, nietBezorgd: 1 });
   assert.deepEqual(lekFouten(o.tekst), []);
-  // De mailwachtrij en de laatste run van de 6 geplande taken staan erin.
+  // De mailwachtrij en de laatste run van de 8 geplande taken staan erin.
   for (const n of ['uitnodigingsmails langer dan 10 minuten wachtend', 'uitnodigingsmails vastgelopen (bezig over de termijn)', 'uitnodigingsmails onzeker (7 dagen)']) getal(o, n);
   const taken = o.rijen.filter(r => r.onderdeel.startsWith('geplande taak thuisplanner-'));
   assert.deepEqual(taken.map(r => r.onderdeel.replace('geplande taak ', '')).sort(), ['thuisplanner-archief-opruimen', 'thuisplanner-codes-opruimen',
-    'thuisplanner-documenten-opruimen', 'thuisplanner-uitnodigingen-opschonen', 'thuisplanner-uitnodigingsmails-opruimen', 'thuisplanner-uitnodigingsmails-versturen']);
+    'thuisplanner-documenten-opruimen', 'thuisplanner-meldingen-opruimen', 'thuisplanner-meldingen-versturen', 'thuisplanner-uitnodigingen-opschonen',
+    'thuisplanner-uitnodigingsmails-opruimen', 'thuisplanner-uitnodigingsmails-versturen']);
   assert.ok(taken.every(r => /^(succeeded|failed|running|starting|nog niet gelopen)/.test(r.waarde)), JSON.stringify(taken));
-  assert.equal(getal(o, 'geplande taken van Thuisplanner'), 6);
+  assert.equal(getal(o, 'geplande taken van Thuisplanner'), 8);
   assert.equal(o.rijen.find(r => r.onderdeel === REGELS.h).let_op, 'let op: vergrendeld adres');
 });
 
