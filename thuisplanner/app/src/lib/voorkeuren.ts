@@ -53,7 +53,7 @@ export const SLEUTELS = {
   'overzicht.verder': [true, false],
   'agenda.weergave': ['dag', 'week', 'maand', 'taken'],
   'agenda.wie': ['iedereen', 'ik'],
-  'agenda.stijl': ['b', 'a'],   // migratie 20261215120000_agenda_stijl.sql
+  'agenda.stijl': ['b', 'a'],   // migratie 20261219120000_agenda_stijl.sql
   'meldingen.aan': [true, false],
   'meldingen.afspraken': [true, false],
   'meldingen.afspraken.vooraf': [0, 5, 10, 15, 30, 60, 120, 1440],

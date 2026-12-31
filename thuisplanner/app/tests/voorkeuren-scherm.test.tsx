@@ -3,6 +3,8 @@ import { act, render, renderHook, screen, waitFor, within } from '@testing-libra
 import userEvent from '@testing-library/user-event';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { App } from '../src/App';
+import { AgendaStijlKeuze } from '../src/screens/agenda/AgendaStijlKeuze';
+import { Ctx, type AppContext } from '../src/lib/context';
 import { useServerVoorkeuren } from '../src/lib/voorkeuren-opslag';
 import { bewaarCache, leesCache, metWaarde, STANDAARD } from '../src/lib/voorkeuren';
 
@@ -165,6 +167,44 @@ describe('online opslag', () => {
     expect(ok).toBe(false);
     expect(meld).toHaveBeenCalledWith('Niet opgeslagen. Probeer het zo nog eens.');
     await waitFor(() => expect(result.current!.voorkeuren.agendaWeergave).toBe('dag'));
+  });
+
+  // Zoals App.tsx het doet met VITE_AGENDA_A=aan: de keuze uit de voorkeuren van het account.
+  function Keuze({ client, account, meld = () => {}, schakelaar = true }: { client: SupabaseClient; account: string; meld?: (t: string) => void; schakelaar?: boolean }) {
+    const voorkeuren = useServerVoorkeuren(client, account, true, meld, true);
+    const waarde = { voorkeuren, agendaStijl: schakelaar ? voorkeuren?.voorkeuren.agendaStijl : undefined } as unknown as AppContext;
+    return <Ctx.Provider value={waarde}><AgendaStijlKeuze /></Ctx.Provider>;
+  }
+  const uren = () => screen.getByRole('radio', { name: /^Maand en uren/ });
+
+  it('de indeling van de agenda hoort bij het account: op elk toestel van jou, nooit bij een ander', async () => {
+    const user = userEvent.setup(), eva = nepClient(), tom = nepClient();
+    const a = render(<Keuze client={eva.client} account="eva" />);
+    await waitFor(() => expect(uren()).toBeEnabled());
+    expect(screen.getByRole('radio', { name: /^Weeklijst/ })).toBeChecked();      // zonder keuze: zoals altijd
+    expect(eva.rpc).not.toHaveBeenCalled();
+    await user.click(uren());
+    await waitFor(() => expect(uren()).toBeChecked());
+    expect(eva.rpc).toHaveBeenCalledWith('set_preference', { p_key: 'agenda.stijl', p_value: 'a' });
+    a.unmount();
+    const b = render(<Keuze client={tom.client} account="tom" />);                 // een ander account op hetzelfde toestel
+    await waitFor(() => expect(uren()).toBeEnabled());
+    expect(uren()).not.toBeChecked();
+    b.unmount(); localStorage.clear();                                            // Eva op een ander toestel
+    render(<Keuze client={eva.client} account="eva" />);
+    await waitFor(() => expect(uren()).toBeChecked());
+  });
+
+  it('de indeling van de agenda zonder de migratie: een melding en de weeklijst blijft; schakelaar uit: geen keuze', async () => {
+    const user = userEvent.setup(), meld = vi.fn(), n = nepClient({ rpcFout: true });
+    const a = render(<Keuze client={n.client} account="eva" meld={meld} />);
+    await waitFor(() => expect(uren()).toBeEnabled());
+    await user.click(uren());
+    await waitFor(() => expect(meld).toHaveBeenCalledWith('Niet opgeslagen. Probeer het zo nog eens.'));
+    expect(screen.getByRole('radio', { name: /^Weeklijst/ })).toBeChecked();
+    a.unmount();
+    render(<Keuze client={nepClient({ prefs: { 'agenda.stijl': 'a' } }).client} account="eva" schakelaar={false} />);
+    expect(screen.queryByRole('radio')).toBeNull();
   });
 
   it('zonder verbinding: niet wijzigen, met de reden; de laatst bekende stand blijft gelden', async () => {

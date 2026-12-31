@@ -1310,6 +1310,7 @@ body:has(.melding) .vandaag-zwevend { visibility: hidden; }
 .instelling-groep[disabled] { opacity: .6; }
 .instelling-regel { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 13px 16px; cursor: pointer; }
 .instelling-regel input { flex: 0 0 auto; width: 22px; height: 22px; margin: 0; accent-color: var(--accent); }
+.instelling-regel .plek { color: var(--inkt-2); }
 .instelling-regel input:disabled { cursor: default; }
 /* Uiterlijk: een staal met de achtergrond en de accentkleur van het palet. */
 .instellingen-voet { margin: 10px 2px 0; font-size: 14px; }

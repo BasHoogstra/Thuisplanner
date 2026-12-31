@@ -1,4 +1,5 @@
 // Besluit 20: de pure regels van de persoonlijke voorkeuren (lib/voorkeuren.ts).
+import { readdirSync, readFileSync } from 'node:fs';
 import {
   isNieuweStart, neemStartBeurt, vergeetStartBeurt,
   bewaarCache, isGeldig, isStandaard, leesCache, magUit, metWaarde, naarOpslag, SLEUTELS, STANDAARD, startDoel, uitOpslag,
@@ -6,6 +7,26 @@ import {
 } from '../src/lib/voorkeuren';
 
 beforeEach(() => localStorage.clear());
+
+// Elke migratie die voorkeur_geldig of reset_preferences vervangt, moet alle sleutels van de weergave houden (ook agenda.stijl).
+it('de database kent precies de sleutels en waarden van de weergave, en herstelt ze allemaal', () => {
+  const map = '../supabase/migrations/';
+  const laatste = (functie: string) => {
+    const stukken = readdirSync(map).sort().flatMap(f =>
+      [...readFileSync(map + f, 'utf8').matchAll(new RegExp(`create (?:or replace )?function private\\.${functie}\\([\\s\\S]*?\\n(?:end )?\\$\\$;`, 'g'))].map(m => m[0]));
+    return stukken.at(-1)!;
+  };
+  const geldig = laatste('voorkeur_geldig'), herstel = laatste('reset_preferences');
+  const sleutels = Object.keys(SLEUTELS).filter(k => !k.startsWith('meldingen.')) as (keyof typeof SLEUTELS)[];
+  const inDb = [...geldig.matchAll(/when '([^']+)' then/g)].map(m => m[1]).filter(k => !k.startsWith('meldingen.'));
+  expect(inDb.sort()).toEqual([...sleutels].sort());
+  for (const k of sleutels) {
+    const regel = geldig.split('\n').find(r => r.includes(`when '${k}' then`))!;
+    if (typeof SLEUTELS[k][0] === 'boolean') expect(regel).toContain("= 'boolean'");
+    else expect([...regel.matchAll(/'"([^"]+)"'/g)].map(m => m[1]).sort()).toEqual([...(SLEUTELS[k] as readonly string[])].sort());
+    expect(herstel).toContain(`'${k}'`);
+  }
+});
 
 describe('lezen', () => {
   it('niets of rommel is de standaard', () => {
