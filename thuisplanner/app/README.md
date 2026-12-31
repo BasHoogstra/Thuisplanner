@@ -177,6 +177,20 @@ wat er gebeurt als de Access-sessie verlopen is (dan komt eerst de inlog van Acc
 Na de proef: **Opzeggen** op elk toestel en de abonnementbestanden verwijderen (wie het JSON heeft, kan dat toestel
 meldingen sturen).
 
+## Bijwerken zonder nieuw beginschermicoon
+
+iOS laadt een app op het beginscherm bij het openen meestal niet opnieuw, maar zet het oude scherm terug, met de oude code.
+Daarom kijkt de app zelf of er een nieuwe build op de server staat (`src/lib/versie.ts`): bij het openen, bij terugkeren en
+elke 15 minuten zolang hij open staat. De versie volgt uit de bestandsnamen in `index.html`; er is geen versienummer, geen
+cache en geen wijziging aan de service worker (besluit 17).
+
+- **Vanzelf herladen:** bij het openen, of terug na minstens een minuut, als je nog niets hebt aangeraakt en er niets
+  verloren kan gaan (open venster, getypte tekst, een opdracht die nog niet bevestigd is). Hoogstens één keer per 10 minuten.
+- **Anders:** één regel "Er is een nieuwe versie van Thuisplanner." met de knop Bijwerken.
+- **Alleen ingelogd (of in de demo):** wie op een inlogcode wacht, raakt zijn scherm nooit kwijt.
+- De versie staat onderaan in Meer. Staging heet op een nieuw beginschermicoon "Thuis test", zodat het niet op de bèta lijkt.
+- Een toestel met een build van vóór deze functie moet nog één keer zelf worden ververst.
+
 ## Sessiediagnose (P1 sessiebehoud iPhone)
 
 Waarom vraagt de app onverwacht om in te loggen? Zie `docs/thuisplanner-p1-vervolg-voorstel.md` §1 (concept in de
