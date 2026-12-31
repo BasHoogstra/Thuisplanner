@@ -13,7 +13,9 @@
 // en controleert daarna dat er niets van is achtergebleven. De sessies zijn echte codesessies (amr "otp", een bestaande
 // session_id), gemaakt met een eenmalige inloglink van Supabase Auth (generateLink). Daarbij gaat er geen mail uit. Elke
 // sessie moet eerst door de toegangspoort (mijn_toegang = ok), anders stopt het script. B's gegevens worden vóór en na
-// alle pogingen van A vergeleken (met de service-rol, buiten RLS): er mag niets veranderd zijn.
+// alle pogingen van A vergeleken (over de databaseverbinding, buiten RLS): er mag niets veranderd zijn.
+// De beheersleutel leest of wijzigt geen tabellen: op een nieuw Supabase-project heeft de service-rol daar geen rechten op,
+// en Thuisplanner heeft ze niet nodig. Dat blijft zo; zij dient hier alleen voor Auth en Storage.
 //
 // Omgevingen (thuisplanner/omgevingen.json). Alles wat niet precies klopt, wordt geweigerd vóór er verbinding is:
 //   lokaal  een eigen lokale stack (supabase start); de waarden uit `supabase status -o env`:
@@ -201,6 +203,31 @@ function abonneer(kanaal, ms = 10000) {
   });
 }
 
+/** De reden die Realtime bij een geweigerd kanaal gaf, voor de uitvoer. */
+export const kanaalReden = r => `status ${r.status}${r.err ? ` (${String(r.err?.message ?? r.err).slice(0, 160)})` : ''}`;
+
+/**
+ * Realtime meldt zijn databaseverbinding al als beschikbaar vóór zijn dagtabellen (partities van realtime.messages) er zijn.
+ * Het allereerste privékanaal van een nieuw project krijgt dan CHANNEL_ERROR met MissingPartition: geen oordeel over toegang.
+ * Alleen zo'n opstartmelding (of geen antwoord) mag opnieuw. Elke andere reden, zoals Unauthorized, telt meteen.
+ */
+export const realtimeStartNog = r => ['GEEN_ANTWOORD', 'TIMED_OUT'].includes(r.status)
+  || (r.status === 'CHANNEL_ERROR' && /MissingPartition|expected messages partition|InitializingProjectConnection|initializing the project connection|connecting to the project database/i.test(String(r.err?.message ?? r.err ?? '')));
+/** Alleen een uitdrukkelijke weigering op rechten bewijst dat een kanaal dicht is; een storing bewijst niets. */
+export const kanaalGeweigerd = r => r.status === 'CHANNEL_ERROR' && /Unauthorized|do not have permissions/i.test(String(r.err?.message ?? r.err ?? ''));
+
+/** Opent een kanaal; zolang Realtime nog opstart opnieuw, hoogstens `ms` lang. `maak` geeft elke keer een nieuw kanaal. */
+export async function openKanaal(maak, weg, { ms = 60000, pauze = 2000, wachtOp = 20000, meld = () => {} } = {}) {
+  for (const tot = Date.now() + ms; ;) {
+    const kanaal = maak();
+    const r = await abonneer(kanaal, wachtOp);
+    if (!realtimeStartNog(r) || Date.now() >= tot) return { ...r, kanaal };
+    meld(`Realtime start nog op: ${kanaalReden(r)}; opnieuw`);
+    await weg(kanaal);
+    await new Promise(k => setTimeout(k, pauze));
+  }
+}
+
 // De tabellen (en views) met huishoudgegevens: [naam, idkolom, kolom om te wijzigen of null].
 const TABELLEN = [
   ['households', 'id', 'name'], ['household_members', 'id', 'display_name'], ['household_invites', 'id', null],
@@ -212,6 +239,61 @@ const TABELLEN = [
   ['plans', 'id', 'title'], ['plan_sections', 'id', 'name'],
 ];
 const huishoudKolom = t => (t === 'households' ? 'id' : 'household_id');
+
+// ---------------------------------------------------------------------------------------------
+// Restanten van een afgebroken proef
+// ---------------------------------------------------------------------------------------------
+const RESTANT_ACCOUNT = /^scheiding-(?:a1|a2|b1|b2)-([0-9a-f]{10})@test\.invalid$/;
+const RESTANT_HUISHOUDEN = /^Scheiding [AB] ([0-9a-f]{10})$/;
+
+/**
+ * Staan er in dit project alleen accounts, huishoudens, testpoortregels en bestanden van dit script? Dan { runs, accounts,
+ * huishoudens, bestanden }. Eén onbekende, of helemaal niets: null. test.invalid bestaat niet, dus het zijn nooit echte mensen.
+ */
+export async function leesRestanten(db) {
+  const accounts = (await db.query('select id, email from auth.users')).rows;
+  const huishoudens = (await db.query('select id, name from public.households')).rows;
+  const testers = (await db.query('select email from private.testers')).rows;
+  const bestanden = (await db.query('select name from storage.objects where bucket_id = $1', [BUCKET])).rows.map(b => b.name);
+  const runs = [...[...accounts, ...testers].map(a => RESTANT_ACCOUNT.exec(a.email ?? '')?.[1]), ...huishoudens.map(h => RESTANT_HUISHOUDEN.exec(h.name ?? '')?.[1])];
+  if (!runs.length || runs.includes(undefined)) return null;
+  if (bestanden.some(b => !huishoudens.some(h => b.startsWith(`${h.id}/`)))) return null;
+  return { runs: [...new Set(runs)], accounts: accounts.map(a => a.id), huishoudens: huishoudens.map(h => h.id), bestanden };
+}
+
+/** Wist precies deze bestanden via de opslag, met de beheersleutel. */
+export async function wisBestanden(paden, { url, sleutel, haal = fetch }) {
+  const r = await haal(`${url}/storage/v1/object/${BUCKET}`, { method: 'DELETE', redirect: 'error', signal: AbortSignal.timeout(30000),
+    headers: { apikey: sleutel, Authorization: `Bearer ${sleutel}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ prefixes: paden }) });
+  if (!r.ok) throw new Error(`de testbestanden konden niet worden gewist (status ${r.status})`);
+}
+
+/**
+ * Ruimt precies die restanten op, in één transactie. Daarna moet het project volgens `leeg` helemaal leeg zijn; anders wordt
+ * alles teruggedraaid. Met definitief = false wordt het altijd teruggedraaid (de proef vooraf). Geeft wat er nog zou staan.
+ * Bestanden kunnen alleen via de opslag zelf weg (`wis`), niet in een transactie: pas als de proef laat zien dat de rest klopt.
+ */
+export async function ruimRestantenOp(db, restanten, leeg, { definitief = false, wis } = {}) {
+  if (definitief && restanten.bestanden.length) {
+    const proef = await ruimRestantenOp(db, restanten, leeg);
+    if (proef.length) return proef;
+    await wis(restanten.bestanden);
+  }
+  let over = ['niet afgemaakt'];
+  await db.query('begin');
+  try {
+    await db.query('delete from public.households where id = any($1::uuid[])', [restanten.huishoudens]);
+    await db.query('delete from auth.users where id = any($1::uuid[])', [restanten.accounts]);
+    // De testpoort heeft geen koppeling met accounts: de regels van precies deze runs apart.
+    await db.query('delete from private.testers where email = any($1::text[])',
+      [restanten.runs.flatMap(run => ['a1', 'a2', 'b1', 'b2'].map(n => `scheiding-${n}-${run}@test.invalid`))]);
+    await db.query('set constraints all immediate');
+    over = await leeg(db);
+    // In de proef staan de herkende bestanden er nog; leesRestanten keurde elk bestand in de bucket al.
+    if (!definitief && restanten.bestanden.length) over = over.filter(x => !x.startsWith('storage.objects:'));
+  } finally { await db.query(definitief && !over.length ? 'commit' : 'rollback'); }
+  return over;
+}
 
 // ---------------------------------------------------------------------------------------------
 // 4. De proef
@@ -372,11 +454,11 @@ async function hoofd() {
     controle('opzet: elk account heeft eigen persoonlijke instellingen', (await voorkeurenVan(Object.keys(VOORKEUREN))).length === 4, 'niet vier rijen');
     const zelfde = (a, b) => JSON.stringify(Object.entries(a ?? {}).sort()) === JSON.stringify(Object.entries(b ?? {}).sort());
 
-    // Alle id's van B per tabel (met de service-rol, buiten RLS): wat A straks gericht probeert.
+    // Alle id's van B per tabel (over de databaseverbinding, buiten RLS): wat A straks gericht probeert.
     const idsVan = async (h) => {
       const r = {};
       for (const [t, idk] of TABELLEN) {
-        const d = ok(await admin.from(t).select(idk).eq(huishoudKolom(t), h), `ids ${t}`);
+        const d = await q(`select ${idk} from public.${t} where ${huishoudKolom(t)} = $1`, [h]);
         r[t] = [...new Set(d.map(x => x[idk]))];
       }
       return r;
@@ -388,10 +470,10 @@ async function hoofd() {
     // Momentopname van alles van B (inclusief bestanden), om na de pogingen van A te vergelijken.
     async function opname() {
       const o = {};
-      for (const [t, idk] of TABELLEN) {
+      for (const [t] of TABELLEN) {
         if (t === 'event_overview') continue;   // view op events
-        const d = ok(await admin.from(t).select('*').eq(huishoudKolom(t), B.h).order(idk), `opname ${t}`);
-        o[t] = d.map(r => JSON.stringify(r)).sort();
+        const d = await q(`select to_jsonb(r)::text as rij from public.${t} r where ${huishoudKolom(t)} = $1`, [B.h]);
+        o[t] = d.map(r => r.rij).sort();
       }
       o.bestanden = (ok(await admin.storage.from(BUCKET).list(B.h), 'opname bestanden') ?? []).map(m => m.name).sort();
       o.voorkeuren = await voorkeurenVan(['b1', 'b2']);
@@ -537,10 +619,13 @@ async function hoofd() {
       // Eerst het eigen kanaal: open, en aantoonbaar live (seintjes van de eigen database komen aan). Pas daarna het
       // kanaal van B, zodat een trage start van Realtime geen time-out geeft die niets bewijst.
       const ontvangen = [];
-      const ka = c.channel(kanaalA, { config: { private: true } }).on('broadcast', { event: 'wijziging' }, m => ontvangen.push(m.payload));
-      kanalen.push([c, ka]);
-      const ra = await abonneer(ka);
-      controle('realtime: het eigen kanaal gaat open (tegencontrole)', ra.status === 'SUBSCRIBED', `status ${ra.status}`);
+      const open = async (naam, luister) => {
+        const r = await openKanaal(() => luister(c.channel(naam, { config: { private: true } })), k => c.removeChannel(k), { meld: m => console.log(m) });
+        kanalen.push([c, r.kanaal]);
+        return r;
+      };
+      const ra = await open(kanaalA, k => k.on('broadcast', { event: 'wijziging' }, m => ontvangen.push(m.payload)));
+      controle('realtime: het eigen kanaal gaat open (tegencontrole)', ra.status === 'SUBSCRIBED', kanaalReden(ra));
       let live = false;
       if (ra.status === 'SUBSCRIBED') {
         // Realtime bouwt de stroom pas op bij het eerste privékanaal: tot 2 minuten proeven tot 3 seintjes op rij aankomen.
@@ -555,14 +640,9 @@ async function hoofd() {
         live = ontvangen.length > 0;
       }
       controle('realtime: het eigen kanaal ontvangt seintjes (tegencontrole)', live, 'geen seintjes: de realtimecontroles meten niets');
-      // Het kanaal van B: alleen een expliciete weigering telt (een time-out bewijst niets; dan nog eens proberen).
-      let rb = { status: 'NIET_GEPROBEERD' };
-      for (let i = 0; i < 3 && !['CHANNEL_ERROR', 'SUBSCRIBED'].includes(rb.status); i++) {
-        const kb = c.channel(kanaalB, { config: { private: true } });
-        kanalen.push([c, kb]);
-        rb = await abonneer(kb, 20000);
-      }
-      controle('realtime: het kanaal van B gaat voor A niet open', rb.status === 'CHANNEL_ERROR', `status ${rb.status}`);
+      // Het kanaal van B: alleen een weigering op rechten telt; een storing of time-out bewijst niets.
+      const rb = await open(kanaalB, k => k);
+      controle('realtime: het kanaal van B gaat voor A niet open', kanaalGeweigerd(rb), kanaalReden(rb));
       if (live) {
         await wacht(1500);
         ontvangen.length = 0;
@@ -702,7 +782,7 @@ async function hoofd() {
         const paden = (mappen ?? []).map(m => `${h}/${m.name}/origineel`);
         if (paden.length) { const r = await admin.storage.from(BUCKET).remove(paden); if (r.error) opruimFouten.push('bestanden: ' + r.error.message); }
       }
-      if (huishoudens.length) { const r = await admin.from('households').delete().in('id', huishoudens); if (r.error) opruimFouten.push('huishoudens: ' + r.error.message); }
+      if (huishoudens.length) await q('delete from public.households where id = any($1::uuid[])', [huishoudens]);
       for (const a of Object.values(accounts)) {
         try { await a.c?.realtime.disconnect(); } catch { /* al dicht */ }
         const r = await admin.auth.admin.deleteUser(a.id);
@@ -733,6 +813,10 @@ async function hoofd() {
   for (const u of fout) console.log(`  NIET IN ORDE: ${u.id}${u.uitleg ? ' — ' + u.uitleg : ''}`);
   const opgeruimd = uitslagen.find(u => u.id.startsWith('opgeruimd'))?.ok;
   if (!tegenproef) {
+    if (uitslagen.some(u => !u.ok && u.id === 'de proef liep tot het eind')) {
+      console.log('\nNIET VOLLEDIG: de proef stopte door een fout. Dit zegt nog niets over de scheiding, ook niet dat die niet klopt.');
+      process.exit(1);
+    }
     console.log(fout.length ? '\nGEFAALD: gezin A kon iets van gezin B zien of wijzigen, of de proef was niet volledig.' : '\nGESLAAGD: gezin A ziet en wijzigt niets van gezin B; seintjes zonder inhoud; alles opgeruimd.');
     process.exit(fout.length ? 1 : 0);
   }

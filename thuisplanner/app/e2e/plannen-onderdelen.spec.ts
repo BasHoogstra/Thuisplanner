@@ -1,3 +1,4 @@
+import { naarMeer } from './hulp-meer';
 import { expect, test, type Page } from '@playwright/test';
 
 // Plannen, stap B (besluit 18), op 360 px, 390 px en desktop. Vaste demo-klok: woensdag 21 oktober 2026.
@@ -9,7 +10,7 @@ async function geenHorizontaleScroll(p: Page, wat: string) {
 }
 async function naarPlan(p: Page, naam: string) {
   await p.goto(START);
-  await p.getByRole('navigation', { name: 'Hoofdnavigatie' }).getByRole('link', { name: 'Meer' }).click();
+  await naarMeer(p);
   await p.getByRole('button', { name: /^Plannen:/ }).click();
   await p.getByRole('button', { name: new RegExp(`^${naam},`) }).click();
   await expect(p.getByRole('heading', { level: 1, name: naam })).toBeVisible();

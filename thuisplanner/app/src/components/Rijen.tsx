@@ -3,7 +3,7 @@ import type { CSSProperties } from 'react';
 import { useApp } from '../lib/context';
 import { isBezetVanAnder } from '../lib/rechten';
 import type { Afspraak, Boodschap, LidId, Plan, Taak, Vakantie } from '../lib/types';
-import { IcHerhaal, IcKoffer, IcPijl, IcPlan, IcSlot, IcVink } from './Iconen';
+import { IcHerhaal, IcKoffer, IcMeer, IcPijl, IcPlan, IcSlot, IcVink } from './Iconen';
 import { SyncLabel } from './Lokaal';
 
 export function Wie({ ids, klein }: { ids: LidId[]; klein?: boolean }) {
@@ -183,7 +183,7 @@ export function WeekTaakRij({ t }: { t: Taak }) {
       </button>
       <button type="button" className="week-rij-knop" onClick={() => openItem(t.id)} aria-label={`${t.titel} openen`}>
         <span className="week-inhoud">
-          <span className="week-rij-titel">{t.titel}</span>
+          <span className="week-rij-titel">{t.titel}{t.voorkomenVan && <IcHerhaal className="rij-herhaal" />}</span>
           {(mensen.length > 0 || t.sync || vak.length > 0 || t.planId) && <span className="week-sub">{mensen.length > 0 && <WeekWie ids={mensen} />}<BezigLabel t={t} /><VakantieLabel vakanties={vak} /><PlanLabel t={t} /><SyncLabel sync={t.sync} /></span>}
         </span>
       </button>
@@ -194,9 +194,11 @@ export function WeekTaakRij({ t }: { t: Taak }) {
 /**
  * Afvinken en openen zijn twee aparte knoppen, zodat je niet per ongeluk afvinkt als je wilt aanpassen. Het
  * rondje in de kleur van het lid (Agenda, A6); metLidKleur zet dat aan. zonderVakantie: geen vakantielabel (op de
- * vakantiepagina zelf). zonderPlan: geen planlabel (op de planpagina zelf).
+ * vakantiepagina zelf). zonderPlan: geen planlabel (op de planpagina zelf). meer: een snelmenu op de plek van de pijl.
  */
-export function TaakRij({ t, extra, teLaat, zonderVakantie, zonderPlan, metLidKleur }: { t: Taak; extra?: string; teLaat?: boolean; zonderVakantie?: boolean; zonderPlan?: boolean; metLidKleur?: boolean }) {
+export function TaakRij({ t, extra, teLaat, zonderVakantie, zonderPlan, metLidKleur, meer }: {
+  t: Taak; extra?: string; teLaat?: boolean; zonderVakantie?: boolean; zonderPlan?: boolean; metLidKleur?: boolean; meer?: (t: Taak, bij: HTMLElement) => void;
+}) {
   const { wissel, openItem, lid } = useApp();
   const taakVak = useTaakVakantie(t);
   const vak = zonderVakantie ? [] : taakVak;
@@ -210,7 +212,7 @@ export function TaakRij({ t, extra, teLaat, zonderVakantie, zonderPlan, metLidKl
       </button>
       <button type="button" className="rij-open" onClick={() => openItem(t.id)} aria-label={`${t.titel} openen`}>
         <span className="rij-inhoud">
-          <span className="rij-titel">{t.titel}</span>
+          <span className="rij-titel">{t.titel}{t.voorkomenVan && <IcHerhaal className="rij-herhaal" />}</span>
           {(mensen.length > 0 || extra || t.sync || t.bezig || vak.length > 0 || (t.planId && !zonderPlan)) && (
             <span className="rij-sub">
               {mensen.length > 0 && <Wie ids={mensen} klein />}
@@ -222,8 +224,13 @@ export function TaakRij({ t, extra, teLaat, zonderVakantie, zonderPlan, metLidKl
             </span>
           )}
         </span>
-        <IcPijl className="rij-pijl" />
+        {!(meer && !t.sync) && <IcPijl className="rij-pijl" />}
       </button>
+      {meer && !t.sync && (
+        <button type="button" className="rij-meer" aria-haspopup="dialog" aria-label={`Meer voor ${t.titel}`} onClick={e => meer(t, e.currentTarget)}>
+          <IcMeer width={20} height={20} />
+        </button>
+      )}
     </li>
   );
 }
@@ -238,8 +245,11 @@ export function NuKopenKnop({ b }: { b: Boodschap }) {
   );
 }
 
-/** vakanties: voor welke (niet voorbije) vakanties deze boodschap nu nodig is (F8). Bij "Later nodig": de knop Nu kopen. */
-export function BoodschapRij({ b, vakanties = [] }: { b: Boodschap; vakanties?: Vakantie[] }) {
+/**
+ * vakanties: voor welke (niet voorbije) vakanties deze boodschap nu nodig is (F8). Bij "Later nodig": de knop Nu kopen.
+ * meer: opent het snelmenu bij de knop met de drie punten; zonder is er geen knop (winkelmodus).
+ */
+export function BoodschapRij({ b, vakanties = [], meer }: { b: Boodschap; vakanties?: Vakantie[]; meer?: (bij: HTMLElement) => void }) {
   const { wissel, openItem } = useApp();
   const later = !!b.later && !b.afgevinkt;
   return (
@@ -253,9 +263,17 @@ export function BoodschapRij({ b, vakanties = [] }: { b: Boodschap; vakanties?: 
           <span className="rij-titel">{b.naam}</span>
           {(b.sync || vakanties.length > 0) && <span className="rij-sub"><VakantieLabel vakanties={vakanties} /><SyncLabel sync={b.sync} /></span>}
         </span>
-        {!later && <IcPijl className="rij-pijl" />}
       </button>
-      {later && <NuKopenKnop b={b} />}
+      {(later || (meer && !b.sync)) && (
+        <span className="rij-acties">
+          {later && <NuKopenKnop b={b} />}
+          {meer && !b.sync && (
+            <button type="button" className="rij-meer" aria-haspopup="dialog" aria-label={`Meer voor ${b.naam}`} onClick={e => meer(e.currentTarget)}>
+              <IcMeer width={20} height={20} />
+            </button>
+          )}
+        </span>
+      )}
     </li>
   );
 }

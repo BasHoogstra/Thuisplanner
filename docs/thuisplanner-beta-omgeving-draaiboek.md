@@ -204,12 +204,25 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\thuisplanner\supabase\stag
   hetzelfde overzicht, en wordt er pas na de getypte bevestiging `inrichten beta <kenmerk>` geschreven.
 - **Invoer (zes waarden, de geheime verborgen):** tijdelijk Supabase-token, databasewachtwoord, Turnstile-sitekey en
   -geheim, Lettermint-token en webhookgeheim. De overige geheimen maakt het script zelf.
+- **Rechten van het token** (alleen dit project): *Read and write* voor **Project settings**, **Auth config** en **Edge function
+  secrets**; *Read only* voor **Edge Functions**, **API keys**, **API key secrets** en **Connection pooling**. Het script toetst ze
+  allemaal vooraf, ook het schrijven (met een lege opdracht, die niets verandert), en noemt alles wat ontbreekt in één keer.
 - **`K1_PEPPER`** komt eenmalig op het klembord. Bewaar hem in de wachtwoordmanager: `verwijderen.ps1` heeft hem nodig en
-  hij is later niet op te vragen. Het script laat hem terugplakken voordat het iets schrijft.
+  hij is later niet op te vragen. Het script laat hem terugplakken voordat het iets schrijft. Ging het kopiëren of plakken mis,
+  kies dan `K`: dezelfde waarde komt opnieuw op het klembord, zonder de andere waarden opnieuw in te voeren.
+- **Verkeerde invoer:** slaagt de controle vooraf niet, dan voer je alleen die ene waarde opnieuw in (1 t/m 6) en controleer
+  je opnieuw met `C`. Ook de getypte bevestiging mag over. Alle waarden blijven alleen in het geheugen van het script.
 - **Volgorde:** Vault, de elf geheimen, inloginstellingen met hook en captcha, de functies met de nieuwe geheimen (zonder
   mail), nacontrole, proefverhuizing (teruggedraaid), scheiding met tegenproef, en de controle dat het project leeg is.
-- **Stopt het halverwege,** dan meldt het wat wel en niet is gedaan. Opnieuw draaien mag: `K1_PEPPER`, `K1_SLEUTEL` en
+- **Mislukt er iets halverwege,** dan meldt het wat wel en niet is gedaan en blijft het wachten met alle waarden in het geheugen.
+  Overleg eerst; kies daarna `C` om verder te gaan. Een al bewaarde `K1_PEPPER` mag opnieuw gebruikt worden. Opnieuw draaien mag: `K1_PEPPER`, `K1_SLEUTEL` en
   het wachtrijgeheim uit Vault blijven staan. Alleen het geheim van de mail-hook wordt elke keer op beide plekken nieuw.
+- **Breekt de scheidingsproef af,** dan kunnen verzonnen accounts en huishoudens achterblijven. De volgende controle vooraf
+  herkent ze en ruimt ze na de getypte bevestiging op. Dat gebeurt alleen als élk account en huishouden van de proef is en het
+  project daarna helemaal leeg is; anders blijft alles staan. De beheersleutel heeft op de bèta geen tabelrechten; dat hoort zo.
+- **Alleen de laatste stappen over?** `beta-herstel.ps1 -Ref <kenmerk>` vraagt twee geheimen (Supabase-token en databasewachtwoord).
+  Het controleert dat de eerdere stappen goed staan, ruimt na de bevestiging `herstel beta <kenmerk>` de verzonnen testgegevens op
+  en draait de scheiding, de tegenproef en de leegcontrole. Het wijzigt geen geheim, instelling of recht. Ctrl+C sluit het niet.
 - **Staan er al testaccounts?** Gebruik `-NietLeeg`; de proefverhuizing en de leegcontrole vervallen dan.
 - `LETTERMINT_IDEMPOTENT_BEWEZEN` wordt niet gezet (pas na de bewezen proefmail).
 
@@ -228,6 +241,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\thuisplanner\supabase\stag
 - Volgorde: back-up met bestanden, huishoudens en bestanden weg, per adres de bestaande verwijderprocedure
   (`verwijderen.mjs`) met haar controle, technische tellers weg, leegcontrole, de back-up als proef terugzetten
   (teruggedraaid) en de nacontrole.
+- **Gaat er iets mis,** dan blijft het venster wachten met alle waarden: `1` t/m `4` = die waarde opnieuw, `C` = opnieuw
+  controleren en verder, `STOP` = stoppen. Ctrl+C sluit het niet. De bevestiging is elke keer opnieuw nodig. Een back-up wordt
+  nooit overschreven; een volgende poging krijgt een eigen map.
 - **Herstelproef:** het bestaande `hersteltoets.sh` volstaat. Het script toont aan het eind het volledige commando. Verwijder
   de back-up daarna zelf; er staan alleen testgegevens in.
 
@@ -244,7 +260,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\thuisplanner\supabase\stag
 - **Staging wordt alleen gelezen:** alleen GET, en databasetransacties die op alleen-lezen staan.
 - Volgorde: export, proef (teruggedraaid), rijen, bestanden, alles vergelijken, nacontrole. Het weigert bij wachtende
   uitnodigingsmails op staging, want de bèta zou die nog eens versturen.
-- **Stopt het halverwege,** dan blijft de export staan. Na overleg: hetzelfde commando met `-ExportMap <map van de eerste
+- **Gaat er iets mis,** dan blijft het venster wachten, zoals bij 4c. Met `C` gaat het verder met dezelfde export. Is staging
+  sinds die export gewijzigd en is de bèta nog leeg, dan maakt het vanzelf een verse. Staan de rijen er al, dan meldt het de
+  wijziging alleen. Een achtergebleven oudere export noemt het aan het eind; verwijder die map zelf.
+- **Is het venster toch gesloten,** dan blijft de export staan. Na overleg: hetzelfde commando met `-ExportMap <map van de eerste
   poging>`. Staan de rijen er al gelijk in, dan gaat het verder met de bestanden. Een gewijzigde bèta wordt nooit overschreven.
 - **De tijdelijke export verwijderen** kan pas na een geslaagde vergelijking, en nadat de versleutelde kopie veilig staat:
 

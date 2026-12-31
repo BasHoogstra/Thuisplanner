@@ -1,6 +1,7 @@
 // F8 Vakanties: de rekenregels (lib/vakantie.ts) en de omzetting van serverrijen (lib/lokaal/omzetten.ts).
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import {
+  bijnaVertrek, kaartOnderdeel, leesVoorkeur, zetVoorkeur,
   aftelling, alOpPaklijst, fase, groepen, kiesbareVakanties, laatsteDag, periode, vakantieVoorVandaag, vakantiesOp,
   vakantiesVoorBoodschap, wanneerKort,
 } from '../src/lib/vakantie';
@@ -84,6 +85,19 @@ describe('groepen, Vandaag en Agenda', () => {
   it('bij een taak te kiezen: komend en lopend, plus de huidige', () => {
     expect(kiesbareVakanties(lijst, VANDAAG).map(v => v.id)).toEqual(['nu', 'straks', 'later', 'geen']);
     expect(kiesbareVakanties(lijst, VANDAAG, 'oud').map(v => v.id)).toContain('oud');
+  });
+});
+
+describe('U4: de kaart op het Overzicht opent vlak voor vertrek op Inpakken', () => {
+  const nu = '2026-12-15';
+  beforeEach(() => localStorage.clear());
+  it.each([
+    ['2026-12-23', false], ['2026-12-22', true], ['2026-12-16', true], ['2026-12-15', true], ['2026-12-14', false], [null, false],
+  ])('vertrek %s: %s', (vertrek, inpakken) => {
+    expect(bijnaVertrek({ vertrek }, nu)).toBe(inpakken);
+    zetVoorkeur('onderdeel', 'regelen');
+    kaartOnderdeel({ vertrek }, nu);
+    expect(leesVoorkeur('onderdeel')).toBe(inpakken ? 'inpakken' : 'regelen');
   });
 });
 

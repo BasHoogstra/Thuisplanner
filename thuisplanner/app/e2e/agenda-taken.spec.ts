@@ -39,3 +39,48 @@ test('het gezinsfilter geldt ook in Taken', async ({ page }) => {
   await expect(page.getByRole('list', { name: 'Komende dagen' })).toContainText('Fietsband Lotte plakken');
   await expect(page.getByText('Plantenbak water geven')).toHaveCount(0);
 });
+
+test('de tellers springen naar hun groep; typen en Enter zet een taak op vandaag', async ({ page }) => {
+  const tellers = page.getByRole('group', { name: 'Naar een groep taken' });
+  await expect(tellers.getByRole('button', { name: /^Te laat: 1 taak/ })).toBeVisible();
+  await tellers.getByRole('button', { name: /^Komende dagen: / }).click();
+  await expect(page.getByRole('heading', { name: 'Komende dagen' })).toBeFocused();
+  await expect(page.getByRole('heading', { name: 'Komende dagen' })).toBeInViewport();
+  await page.getByRole('textbox', { name: 'Taak voor vandaag toevoegen' }).fill('Lamp vervangen');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('list', { name: 'Vandaag' })).toContainText('Lamp vervangen');
+  await expect(page.getByRole('textbox', { name: 'Taak voor vandaag toevoegen' })).toHaveValue('');
+});
+
+test('het snelmenu verzet een taak: van te laat naar vandaag, en naar Zonder datum; persoon en vinkje blijven', async ({ page }) => {
+  await page.getByRole('button', { name: 'Meer voor Toestemmingsformulier schoolreis' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /^Vandaag/ }).click();
+  await expect(page.getByRole('list', { name: 'Vandaag' })).toContainText('Toestemmingsformulier schoolreis');
+  await expect(page.getByRole('list', { name: 'Te laat' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Meer voor Plantenbak water geven' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /^Geen datum/ }).click();
+  await expect(page.getByRole('list', { name: 'Vandaag' })).not.toContainText('Plantenbak water geven');
+  await page.getByRole('button', { name: /^Zonder datum/ }).click();
+  await expect(page.getByRole('list', { name: 'Taken zonder datum' }).getByRole('listitem').filter({ hasText: 'Plantenbak water geven' })).toContainText('Lotte');
+});
+
+test('de tellers en knoppen zijn minstens 44 px en alles past, ook op 320 px', async ({ page }) => {
+  if (page.viewportSize()!.width < 960) await page.setViewportSize({ width: 320, height: 700 });
+  await expect(page.locator('.taken-teller')).toHaveCount(3);
+  expect(await page.locator('.taken-teller, .taken-weergave .rij-meer, .taak-snel button').evaluateAll(els => els
+    .map(e => e.getBoundingClientRect()).filter(v => v.width > 0 && Math.min(v.width, v.height) < 43.5).length)).toBe(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
+});
+
+test('alles afgevinkt: een vriendelijk leeg scherm, zonder lege groepen of tellers', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.getByRole('button', { name: /^Zonder datum/ }).click();
+  await page.getByRole('button', { name: /^Taken uit plannen/ }).click();
+  const open = page.locator('.taken-weergave .rij.taak:not(.klaar) .vink-knop');
+  for (let n = await open.count(); n > 0; n--) {
+    await open.first().click();
+    await expect(open).toHaveCount(n - 1);
+  }
+  await expect(page.getByText('Geen open taken')).toBeVisible();
+  await expect(page.locator('.taken-teller, .taken-groep')).toHaveCount(0);
+});

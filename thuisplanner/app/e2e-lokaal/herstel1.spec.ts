@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { agendaVandaag, alsEva, nav, SYNC, telefoon, venster } from './hulp';
+import { agendaWeek, agendaVandaag, alsEva, nav, SYNC, telefoon, venster } from './hulp';
 
 // Herstelronde 1 (review PR #23), in de echte app tegen de lokale stack met twee accounts:
 //   bevinding 1: alleen de titel aanpassen laat notities, einddatum en de rest van een afspraak staan;
@@ -31,7 +31,7 @@ async function afspraak(titel: string) {
 // De week op de telefoon toont alleen de gekozen dag: kies de dag in de weekstrip, zoals een gebruiker dat doet, en open
 // daar de afspraak. De datum komt van de server, zodat de test op elke dag van de week klopt.
 async function openInAgenda(p: Page, naam: RegExp, datum: string) {
-  await nav(p, 'Agenda');
+  await agendaWeek(p);
   const dagNaam = new Date(`${datum}T12:00:00`).toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' });
   const dag = p.getByRole('group', { name: 'Kies een dag' }).getByRole('button', { name: new RegExp(`^${dagNaam}`, 'i') });
   for (let i = 0; i < 2 && !(await dag.count()); i++) await p.getByRole('button', { name: 'Volgende week' }).click();
@@ -117,7 +117,8 @@ test('bevinding 4: privé-afspraak niet aangekomen, herladen, opnieuw invoeren m
   await expect(venster(eva).locator('#item-prive')).toBeDisabled();
   await venster(eva).locator('#item-titel').fill('Tandarts Eva');
   await venster(eva).getByRole('button', { name: 'Opslaan' }).click();
-  await expect(eva.getByText('Alles is door de server bevestigd.')).toBeVisible(SYNC);
+  await expect(eva.getByRole('heading', { level: 1, name: 'Meer' })).toBeVisible();
+  await expect(eva.getByRole('region', { name: 'Niet bevestigd' })).toHaveCount(0, SYNC);
 
   const rijen = await afspraak('Tandarts Eva');
   expect(rijen).toHaveLength(1);
@@ -138,7 +139,8 @@ test('bevinding 4: privé-afspraak wél aangekomen (antwoord weg), herladen: de 
   await agendaVandaag(eva);
   await expect(eva.getByRole('button', { name: /^Fysio Eva/ })).toBeVisible(SYNC);
   await nav(eva, 'Meer');
-  await expect(eva.getByText('Alles is door de server bevestigd.')).toBeVisible(SYNC);
+  await expect(eva.getByRole('heading', { level: 1, name: 'Meer' })).toBeVisible();
+  await expect(eva.getByRole('region', { name: 'Niet bevestigd' })).toHaveCount(0, SYNC);
   const rijen = await afspraak('Fysio Eva');
   expect(rijen.map(r => r.id)).toEqual([id]);
 });
@@ -185,7 +187,8 @@ test('screenshots herstelronde 1 @screenshot', async () => {
   await venster(eva).locator('#item-titel').fill('Huisarts Eva');
   await eva.screenshot({ path: pad('11-eva-prive-opnieuw-invoeren') });
   await venster(eva).getByRole('button', { name: 'Opslaan' }).click();
-  await expect(eva.getByText('Alles is door de server bevestigd.')).toBeVisible(SYNC);
+  await expect(eva.getByRole('heading', { level: 1, name: 'Meer' })).toBeVisible();
+  await expect(eva.getByRole('region', { name: 'Niet bevestigd' })).toHaveCount(0, SYNC);
   const [kamp] = await afspraak('Kamp Daan');
   await openInAgenda(eva, /^Kamp Daan, 18:00/, kamp.start_date as string);
   await eva.screenshot({ path: pad('12-eva-meerdaagse-afspraak-bewerken') });

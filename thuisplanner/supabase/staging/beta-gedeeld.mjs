@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { draai, maakApi, maakUit, Stop } from './beta-inrichten.mjs';
 import { exportMapFouten, haalBestanden, leesExport, schrijfExport } from './export.mjs';
 import { kenmerkFouten } from './functies.mjs';
-import { leesOmgevingen, repoVersies, supabaseRoots, verbindingFouten } from './verbinding-controle.mjs';
+import { databaseOpties, leesOmgevingen, repoVersies, verbindingFouten } from './verbinding-controle.mjs';
 
 const HIER = path.dirname(fileURLToPath(import.meta.url));
 
@@ -96,7 +96,7 @@ export const verberg = a => String(a ?? '(geen adres)').replace(/^(.).*@/, '$1â€
 /** Vangnet voor alle uitvoer, ook foutmeldingen van een dienst: van elk e-mailadres blijft alleen de eerste letter en het domein. */
 export const zonderAdressen = tekst => String(tekst).replace(/[^\s@"'`<>()=,;:]+@[^\s@"'`<>()=,;:]+\.[^\s@"'`<>()=,;:]+/g, verberg);
 
-/** Het hoofdprogramma om een opdracht heen: invoer verbergen, verbindingen sluiten, uitkomst 0 of 1. */
+/** Het hoofdprogramma om een opdracht heen: invoer verbergen, verbindingen sluiten, uitkomst 0, 1 of de `uitgang` van een Stop. */
 export async function startProgramma(geheimen, werk) {
   const { uit, schoon, geheim } = maakUit(t => console.log(zonderAdressen(t)));
   geheim(...geheimen);
@@ -104,7 +104,7 @@ export async function startProgramma(geheimen, werk) {
     uit, schoon, geheim, haal: fetch, omgevingen: leesOmgevingen(), projecten: [], nacontrole: p => nacontrole(ctx, p),
     verbind: async (url, password) => {
       const { Client } = createRequire(path.join(HIER, '../tests/integratie/package.json'))('pg');
-      const c = new Client({ connectionString: url, password, ssl: { rejectUnauthorized: true, ca: supabaseRoots() }, application_name: 'thuisplanner-beta', keepAlive: true });
+      const c = new Client(databaseOpties(url, password, 'thuisplanner-beta'));
       c.on('error', () => { /* de volgende query meldt het */ });
       try { await c.connect(); } catch (e) { throw new Stop('verbinden met de database lukte niet (klopt het wachtwoord?): ' + schoon(e.message).slice(0, 160)); }
       return c;
@@ -112,6 +112,6 @@ export async function startProgramma(geheimen, werk) {
   };
   try { await werk(ctx); return 0; } catch (e) {
     uit(`GESTOPT:\n- ${e instanceof Stop ? e.message : 'onverwachte fout: ' + (e?.message ?? e)}`);
-    return 1;
+    return e?.uitgang ?? 1;
   } finally { for (const p of ctx.projecten) { try { await p.db.end(); } catch { /* al dicht */ } } }
 }

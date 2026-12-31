@@ -1,0 +1,280 @@
+/* Uiterlijk: de kleurenpaletten van de app (Persoonlijke instellingen → Uiterlijk). Alleen variabelen op :root, nooit
+   regels voor een component: zo blijft het één app (tests/uiterlijk.test.ts bewaakt dat). Niet in ontwerp/tokens.css, want
+   dat bestand hoort ook bij de website. Zonder data-palet geldt tokens.css: Groen, precies zoals altijd.
+   --fout, --demo en de kleuren van de gezinsleden veranderen bewust niet mee. */
+
+/* Bordeaux: naar de stijl Samen uit het ontwerpprototype. */
+:root[data-palet="bordeaux"] {
+  --bg: #faf4e9;
+  --vlak: #fffaf2;
+  --vlak-2: #f4e7df;
+  --inkt: #482034;
+  --inkt-2: #654a58;
+  --inkt-3: #745b68;
+  --lijn: #ead9cf;
+  --lijn-sterk: #d3b9ae;
+  --accent: #812b50;
+  --accent-inkt: #ffffff;
+  --accent-zacht: #f4e0e4;
+  --schaduw: 0 1px 2px rgba(72, 32, 52, .05), 0 10px 28px rgba(72, 32, 52, .07);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-palet="bordeaux"]:not([data-theme="light"]) {
+    --bg: #2a1923;
+    --vlak: #382735;
+    --vlak-2: #4a3041;
+    --inkt: #fff5ee;
+    --inkt-2: #dac7d1;
+    --inkt-3: #c9b1be;
+    --lijn: #553c49;
+    --lijn-sterk: #7d5b6b;
+    --accent: #f4bcdb;
+    --accent-inkt: #422034;
+    --accent-zacht: #553547;
+    --schaduw: 0 1px 2px rgba(0, 0, 0, .3), 0 10px 28px rgba(0, 0, 0, .28);
+  }
+}
+:root[data-palet="bordeaux"][data-theme="dark"] {
+  --bg: #2a1923;
+  --vlak: #382735;
+  --vlak-2: #4a3041;
+  --inkt: #fff5ee;
+  --inkt-2: #dac7d1;
+  --inkt-3: #c9b1be;
+  --lijn: #553c49;
+  --lijn-sterk: #7d5b6b;
+  --accent: #f4bcdb;
+  --accent-inkt: #422034;
+  --accent-zacht: #553547;
+  --schaduw: 0 1px 2px rgba(0, 0, 0, .3), 0 10px 28px rgba(0, 0, 0, .28);
+}
+
+/* Blauw: naar de stijl Flow uit het ontwerpprototype. */
+:root[data-palet="blauw"] {
+  --bg: #edf3ff;
+  --vlak: #ffffff;
+  --vlak-2: #e1e9ff;
+  --inkt: #122451;
+  --inkt-2: #43557a;
+  --inkt-3: #526580;
+  --lijn: #cbd8ef;
+  --lijn-sterk: #a9bce0;
+  --accent: #2851c7;
+  --accent-inkt: #ffffff;
+  --accent-zacht: #dfe7fd;
+  --schaduw: 0 1px 2px rgba(18, 36, 81, .05), 0 10px 28px rgba(18, 36, 81, .07);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-palet="blauw"]:not([data-theme="light"]) {
+    --bg: #142348;
+    --vlak: #202f55;
+    --vlak-2: #293b66;
+    --inkt: #eef3ff;
+    --inkt-2: #c0cdef;
+    --inkt-3: #adbbe2;
+    --lijn: #3a4b78;
+    --lijn-sterk: #54679b;
+    --accent: #9eb8ff;
+    --accent-inkt: #162958;
+    --accent-zacht: #2c4178;
+    --schaduw: 0 1px 2px rgba(0, 0, 0, .3), 0 10px 28px rgba(0, 0, 0, .28);
+  }
+}
+:root[data-palet="blauw"][data-theme="dark"] {
+  --bg: #142348;
+  --vlak: #202f55;
+  --vlak-2: #293b66;
+  --inkt: #eef3ff;
+  --inkt-2: #c0cdef;
+  --inkt-3: #adbbe2;
+  --lijn: #3a4b78;
+  --lijn-sterk: #54679b;
+  --accent: #9eb8ff;
+  --accent-inkt: #162958;
+  --accent-zacht: #2c4178;
+  --schaduw: 0 1px 2px rgba(0, 0, 0, .3), 0 10px 28px rgba(0, 0, 0, .28);
+}
+
+/* Leisteen: de kleur die bij de stijl Helder hoort (alleen via "Past bij de stijl"). */
+:root[data-palet="leisteen"] {
+  --bg: #fcfdfd;
+  --vlak: #ffffff;
+  --vlak-2: #eef2f4;
+  --inkt: #253647;
+  --inkt-2: #465a69;
+  --inkt-3: #526574;
+  --lijn: #d3dce2;
+  --lijn-sterk: #a9b8c3;
+  --accent: #4c6576;
+  --accent-inkt: #ffffff;
+  --accent-zacht: #e3eaee;
+  --schaduw: 0 1px 2px rgba(37, 54, 71, .05), 0 10px 28px rgba(37, 54, 71, .07);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-palet="leisteen"]:not([data-theme="light"]) {
+    --bg: #151c23;
+    --vlak: #1f2932;
+    --vlak-2: #2a3641;
+    --inkt: #edf3f7;
+    --inkt-2: #b9c6d0;
+    --inkt-3: #a9b8c4;
+    --lijn: #35434f;
+    --lijn-sterk: #526473;
+    --accent: #a9c6da;
+    --accent-inkt: #17242e;
+    --accent-zacht: #2b3d4b;
+    --schaduw: 0 1px 2px rgba(0, 0, 0, .3), 0 10px 28px rgba(0, 0, 0, .28);
+  }
+}
+:root[data-palet="leisteen"][data-theme="dark"] {
+  --bg: #151c23;
+  --vlak: #1f2932;
+  --vlak-2: #2a3641;
+  --inkt: #edf3f7;
+  --inkt-2: #b9c6d0;
+  --inkt-3: #a9b8c4;
+  --lijn: #35434f;
+  --lijn-sterk: #526473;
+  --accent: #a9c6da;
+  --accent-inkt: #17242e;
+  --accent-zacht: #2b3d4b;
+  --schaduw: 0 1px 2px rgba(0, 0, 0, .3), 0 10px 28px rgba(0, 0, 0, .28);
+}
+
+/* Salie: de kleur die bij de stijl Flow hoort (alleen via "Past bij de stijl"). */
+:root[data-palet="salie"] {
+  --bg: #edf3ee;
+  --vlak: #fbfdfb;
+  --vlak-2: #dfeadf;
+  --inkt: #203d34;
+  --inkt-2: #456054;
+  --inkt-3: #4f685c;
+  --lijn: #cadbce;
+  --lijn-sterk: #a3bfab;
+  --accent: #2f6655;
+  --accent-inkt: #ffffff;
+  --accent-zacht: #d9e8de;
+  --schaduw: 0 1px 2px rgba(32, 61, 52, .05), 0 10px 28px rgba(32, 61, 52, .07);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-palet="salie"]:not([data-theme="light"]) {
+    --bg: #14211c;
+    --vlak: #1e2e27;
+    --vlak-2: #283b32;
+    --inkt: #eaf4ed;
+    --inkt-2: #b7cbbf;
+    --inkt-3: #a8beb1;
+    --lijn: #33483d;
+    --lijn-sterk: #4f6a5b;
+    --accent: #a9d8bd;
+    --accent-inkt: #14302a;
+    --accent-zacht: #26443a;
+    --schaduw: 0 1px 2px rgba(0, 0, 0, .3), 0 10px 28px rgba(0, 0, 0, .28);
+  }
+}
+:root[data-palet="salie"][data-theme="dark"] {
+  --bg: #14211c;
+  --vlak: #1e2e27;
+  --vlak-2: #283b32;
+  --inkt: #eaf4ed;
+  --inkt-2: #b7cbbf;
+  --inkt-3: #a8beb1;
+  --lijn: #33483d;
+  --lijn-sterk: #4f6a5b;
+  --accent: #a9d8bd;
+  --accent-inkt: #14302a;
+  --accent-zacht: #26443a;
+  --schaduw: 0 1px 2px rgba(0, 0, 0, .3), 0 10px 28px rgba(0, 0, 0, .28);
+}
+
+/* Zand: de kleur die bij de stijl Focus hoort (alleen via "Past bij de stijl"). */
+:root[data-palet="zand"] {
+  --bg: #f6f5f0;
+  --vlak: #fffefa;
+  --vlak-2: #e9e7df;
+  --inkt: #242725;
+  --inkt-2: #55574f;
+  --inkt-3: #606157;
+  --lijn: #d8d6ca;
+  --lijn-sterk: #b5b2a2;
+  --accent: #685131;
+  --accent-inkt: #ffffff;
+  --accent-zacht: #ebe4d5;
+  --schaduw: 0 1px 2px rgba(36, 39, 37, .05), 0 10px 28px rgba(36, 39, 37, .07);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-palet="zand"]:not([data-theme="light"]) {
+    --bg: #1b201d;
+    --vlak: #272d28;
+    --vlak-2: #343c34;
+    --inkt: #f7f5e9;
+    --inkt-2: #cbcdc0;
+    --inkt-3: #bcbfb0;
+    --lijn: #465146;
+    --lijn-sterk: #647063;
+    --accent: #e0c58f;
+    --accent-inkt: #27271f;
+    --accent-zacht: #453f2f;
+    --schaduw: 0 1px 2px rgba(0, 0, 0, .3), 0 10px 28px rgba(0, 0, 0, .28);
+  }
+}
+:root[data-palet="zand"][data-theme="dark"] {
+  --bg: #1b201d;
+  --vlak: #272d28;
+  --vlak-2: #343c34;
+  --inkt: #f7f5e9;
+  --inkt-2: #cbcdc0;
+  --inkt-3: #bcbfb0;
+  --lijn: #465146;
+  --lijn-sterk: #647063;
+  --accent: #e0c58f;
+  --accent-inkt: #27271f;
+  --accent-zacht: #453f2f;
+  --schaduw: 0 1px 2px rgba(0, 0, 0, .3), 0 10px 28px rgba(0, 0, 0, .28);
+}
+
+/* Terracotta: de kleur die bij de stijl Blokken hoort (alleen via "Past bij de stijl"). */
+:root[data-palet="terracotta"] {
+  --bg: #f9f4ed;
+  --vlak: #fffcf8;
+  --vlak-2: #eee5da;
+  --inkt: #49352f;
+  --inkt-2: #68534a;
+  --inkt-3: #6f594e;
+  --lijn: #e4d7c8;
+  --lijn-sterk: #c9b49f;
+  --accent: #994833;
+  --accent-inkt: #ffffff;
+  --accent-zacht: #f3e0d6;
+  --schaduw: 0 1px 2px rgba(73, 53, 47, .05), 0 10px 28px rgba(73, 53, 47, .07);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-palet="terracotta"]:not([data-theme="light"]) {
+    --bg: #30251f;
+    --vlak: #3e3029;
+    --vlak-2: #493a32;
+    --inkt: #fff1e5;
+    --inkt-2: #dccabc;
+    --inkt-3: #d0baaa;
+    --lijn: #5e4940;
+    --lijn-sterk: #83695d;
+    --accent: #f0b09b;
+    --accent-inkt: #431f19;
+    --accent-zacht: #5a3d32;
+    --schaduw: 0 1px 2px rgba(0, 0, 0, .3), 0 10px 28px rgba(0, 0, 0, .28);
+  }
+}
+:root[data-palet="terracotta"][data-theme="dark"] {
+  --bg: #30251f;
+  --vlak: #3e3029;
+  --vlak-2: #493a32;
+  --inkt: #fff1e5;
+  --inkt-2: #dccabc;
+  --inkt-3: #d0baaa;
+  --lijn: #5e4940;
+  --lijn-sterk: #83695d;
+  --accent: #f0b09b;
+  --accent-inkt: #431f19;
+  --accent-zacht: #5a3d32;
+  --schaduw: 0 1px 2px rgba(0, 0, 0, .3), 0 10px 28px rgba(0, 0, 0, .28);
+}

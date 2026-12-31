@@ -8,7 +8,7 @@ type Antwoord = { data: unknown; error: unknown; status: number };
 const stoppen: (() => unknown)[] = [];
 afterEach(() => { while (stoppen.length) stoppen.pop()!(); });
 
-async function opstelling(opties: { herhaaltaken?: boolean }, keren: Rij[] = []) {
+async function opstelling(opties: { herhaaltaken?: boolean }, keren: Rij[] = [], zonderMigratie = false) {
   const gevraagd: Record<string, string> = {};
   const rpcs: { naam: string; p: Record<string, unknown> }[] = [];
   const stand = { schrijf: (async () => ({ data: 1, error: null, status: 200 })) as () => Promise<Antwoord> };
@@ -22,8 +22,9 @@ async function opstelling(opties: { herhaaltaken?: boolean }, keren: Rij[] = [])
     k.select = (v: string) => { gevraagd[tabel] = v; return k; };
     k.gt = (_c: string, v: string) => { na = v; return k; };
     for (const m of ['eq', 'is', 'or', 'in', 'order', 'limit']) k[m] = () => k;
-    k.then = (ok: (r: Antwoord) => unknown) =>
-      Promise.resolve({ data: (rijen[tabel] ?? []).filter(r => r.id > na).map(r => ({ ...r })), error: null, status: 200 }).then(ok);
+    k.then = (ok: (r: Antwoord) => unknown) => zonderMigratie && (tabel === 'task_occurrences' || (tabel === 'tasks' && gevraagd.tasks.includes('recurrence')))
+      ? Promise.resolve({ data: null, error: tabel === 'task_occurrences' ? { code: 'PGRST205' } : { code: '42703' }, status: 400 }).then(ok)
+      : Promise.resolve({ data: (rijen[tabel] ?? []).filter(r => r.id > na).map(r => ({ ...r })), error: null, status: 200 }).then(ok);
     return k;
   };
   const kanaal = { state: 'joined', on: () => kanaal, subscribe: (cb: (s: string) => void) => { cb('SUBSCRIBED'); return kanaal; } };
@@ -94,5 +95,28 @@ describe('met de optie', () => {
     await o.sync.acties.taakKeerWijzigen(TAAK, '2026-12-11', 'los-1', { title: 'Later stofzuigen', due_date: '2026-12-12', assignee_member_id: null });
     expect(o.rpcs).toEqual([{ naam: 'edit_task_occurrence', p: { p_task: TAAK, p_date: '2026-12-11', p_id: 'los-1', p_version: null,
       p_title: 'Later stofzuigen', p_due_date: '2026-12-12', p_assignee: null } }]);
+  });
+  it('twee telefoons: een ander deed al iets anders met deze keer. Dan een melding, en de stand van de server', async () => {
+    const o = await opstelling({ herhaaltaken: true }, [keer({ version: 3 })]);
+    o.stand.schrijf = async () => {
+      o.rijen.task_occurrences = [keer({ state: 'skipped', done_on: null, done_by_member_id: null, version: 4 })];
+      return { data: null, error: { code: 'PT409', message: 'x' }, status: 409 };
+    };
+    const r = await o.sync.acties.taakKeerZetten(TAAK, '2026-12-04', 'open');
+    expect(r).toMatchObject({ ok: false, melding: { soort: 'conflict' } });
+    await o.sync.vernieuw();
+    expect(o.keren()).toEqual(['2026-12-04 skipped']);
+  });
+});
+
+describe('nieuwe app, maar de migratie staat er nog niet', () => {
+  it('met de optie: "wordt bijgewerkt", en geen lege lijst als waarheid', async () => {
+    const o = await opstelling({ herhaaltaken: true }, [], true);
+    expect(o.sync.toestand).toMatchObject({ status: 'offline', melding: { soort: 'bijwerken' }, laatstOpgehaald: null });
+  });
+  it('zonder de optie: alles werkt zoals nu', async () => {
+    const o = await opstelling({}, [], true);
+    expect(o.sync.toestand).toMatchObject({ melding: null, laatstOpgehaald: expect.any(String) });
+    expect(o.sync.toestand.taken).toHaveLength(1);
   });
 });

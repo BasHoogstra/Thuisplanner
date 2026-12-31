@@ -5,12 +5,12 @@ import type { Staat } from './acties';
 import type { AgendaWeergave } from './context';
 import { langeDatumHoofdletter, maandagVan, plusDagen, vanDatum, verschilInDagen, weekBereik, weekNummer } from './datum';
 import { taakPast, type GezinsFilter } from './filter';
-import { dagInhoud, maandBegin, plusMaanden } from './kalender';
-import type { Afspraak, Datum, LidId, Taak, Tijd, Vakantie } from './types';
+import { beschrijfDag, dagInhoud, maandBegin, plusMaanden } from './kalender';
+import type { Afspraak, Datum, Item, LidId, Taak, Tijd, Vakantie } from './types';
 import { TAAKWEERGAVE_STANDAARD, taakSoort, toonInLijst, vakantiesOp } from './vakantie';
 import { isTaak, isVoorbij, takenZonderDatum } from './vandaag';
 
-const MAANDEN = ['Januari', 'Februari', 'Maart', 'April', 'Mei', 'Juni', 'Juli', 'Augustus', 'September', 'Oktober', 'November', 'December'];
+export const MAANDEN = ['Januari', 'Februari', 'Maart', 'April', 'Mei', 'Juni', 'Juli', 'Augustus', 'September', 'Oktober', 'November', 'December'];
 
 /** Nu: de dag en de tijd waarmee de app rekent. */
 export interface Klok { vandaag: Datum; nu: Tijd }
@@ -103,6 +103,32 @@ export function dagBeeld(staat: Pick<Staat, 'items' | 'vakanties'>, datum: Datum
     isVandaag, verleden,
     voorbij: a => verleden || (isVandaag && isVoorbij(a, nu)),
   };
+}
+
+/** De afspraken van een periode (tot en met `tot`) per dag, alleen dagen met iets, met het gezinsfilter toegepast. */
+function perDag(items: Item[], van: Datum, tot: Datum, filter: GezinsFilter): { datum: Datum; afspraken: Afspraak[] }[] {
+  const uit: { datum: Datum; afspraken: Afspraak[] }[] = [];
+  for (let datum = van; datum <= tot; datum = plusDagen(datum, 1)) {
+    const { afspraken } = dagInhoud(items, datum, filter);
+    if (afspraken.length) uit.push({ datum, afspraken });
+  }
+  return uit;
+}
+const maandEind = (d: Datum): Datum => plusDagen(plusMaanden(d, 1), -1);
+
+/** Hoeveel afspraken er in de maand van deze datum staan. */
+export function aantalInMaand(items: Item[], datum: Datum, filter: GezinsFilter): number {
+  return perDag(items, maandBegin(datum), maandEind(datum), filter).reduce((n, d) => n + d.afspraken.length, 0);
+}
+/** De afspraken na de gekozen dag, tot en met het eind van die maand. */
+export function laterInMaand(items: Item[], datum: Datum, filter: GezinsFilter): { datum: Datum; afspraken: Afspraak[] }[] {
+  return perDag(items, plusDagen(datum, 1), maandEind(datum), filter);
+}
+
+/** De beschrijving van een dag voor schermlezers, met de vakantie erbij: "2 afspraken, 1 taak, Vakantie Frankrijk". */
+export function beschrijfBeeld({ afspraken, open, vakanties }: Pick<DagBeeld, 'afspraken' | 'open' | 'vakanties'>): string {
+  return [...(afspraken.length || open.length || !vakanties.length ? [beschrijfDag(afspraken.length, open.length)] : []),
+    ...vakanties.map(({ v }) => `Vakantie ${v.naam}`)].join(', ');
 }
 
 export interface TakenBeeld {

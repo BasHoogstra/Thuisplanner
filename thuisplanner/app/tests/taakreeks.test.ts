@@ -1,5 +1,6 @@
 // Herhalende taken (besluit 15): keren, afvinken per keer, "alleen deze" en gemiste keren. Fictieve gegevens.
 import { describe, expect, it } from 'vitest';
+import { plusDagen } from '../src/lib/datum';
 import type { Herhaalregel } from '../src/lib/herhaalregel';
 import { kerenTussen, type KeerAfwijking } from '../src/lib/taakreeks';
 
@@ -60,5 +61,20 @@ describe('gemiste keren', () => {
   it('de volgende keer vervangt ook als die al is afgevinkt', () => {
     expect(keren(VR, { freq: 'daily' }, VR, '2026-12-05', '2026-12-05', [{ datum: '2026-12-05', staat: 'gedaan' }]))
       .toEqual(['2026-12-05 gedaan']);
+  });
+});
+
+describe('zomertijd en maandeinde', () => {
+  it.each(['2027-03-28', '2027-10-31'])('elke dag rond de klokwissel van %s: geen dag dubbel of overgeslagen', wissel => {
+    const van = plusDagen(wissel, -2), tot = plusDagen(wissel, 2);
+    expect(keren(van, { freq: 'daily' }, van, tot, van)).toEqual([-2, -1, 0, 1, 2].map(n => `${plusDagen(wissel, n)} open`));
+    expect(keren(wissel, WEEK, wissel, plusDagen(wissel, 7), wissel)).toEqual([`${wissel} open`, `${plusDagen(wissel, 7)} open`]);
+  });
+  it('maandelijks op de 31e slaat korte maanden over; gemist na zeven dagen weg', () => {
+    expect(keren('2027-01-31', { freq: 'monthly' }, '2027-01-31', '2027-05-31', '2027-01-31')).toEqual(['2027-01-31 open', '2027-03-31 open', '2027-05-31 open']);
+    expect(keren('2027-01-31', { freq: 'monthly' }, '2027-01-31', '2027-02-28', '2027-02-08')).toEqual([]);
+  });
+  it('jaarlijks op 29 februari staat alleen in een schrikkeljaar', () => {
+    expect(keren('2028-02-29', { freq: 'yearly' }, '2028-02-29', '2032-12-31', '2028-02-29')).toEqual(['2028-02-29 open', '2032-02-29 open']);
   });
 });

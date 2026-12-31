@@ -208,7 +208,7 @@ Alles wat niet herkend wordt, blijft in de titel staan. De titel krijgt een hoof
   boodschappenzin meer dan één item op.
 - **Iets bestaands wijzigen met een zin** ("zwemles gaat niet door"). Bewerken blijft het formulier.
 - **AI, spraak en foto's.**
-- **Herhalende taken.** Die bestaan nog niet in het model (zie besluit V3).
+- **Herhalende taken.** Die bestonden nog niet in het model (zie besluit V3); zie §16.
 
 ### 4.4 Privé: de enige plek waar een fout duur is
 
@@ -338,3 +338,71 @@ geen aparte knop of apart veld. Het ontwerp:
 
 Ontwerp, nulmeting en volgorde staan in `docs/thuisplanner-spullen-documenten.md` §13. Het aansluiten op
 `SnelInvoer.tsx` gebeurt pas na een afzonderlijk akkoord.
+
+## 12. Aanvulling: "boodschappen halen" en woorden bij de iconen (15 december 2026, lokaal)
+Volgens U2 en K-9 van de UX-audit (`docs/thuisplanner-ux-audit-2026-12.md`; besluit van de producteigenaar, 14 december):
+
+- Noemt de zin alleen de klus ("morgen boodschappen halen", "boodschappen doen"), dan wordt het een **taak** en blijven de
+  woorden in de titel. Op de kaart staat **Toch als boodschap**. Met een tijd of herhaling blijft het een afspraak.
+  Staat er wél wat er gekocht moet worden ("boodschappen halen: melk"), dan verandert er niets.
+- Onder de iconen in de balk staan de woorden **Formulier** en **Foto**. Onder 390 px breed alleen de iconen, zodat het veld
+  ruimte houdt.
+
+## 13. Aanvulling: herhalingen die nog niet kunnen (17 december 2026, lokaal)
+De + maakte stil iets anders van "om de week" en van meer weekdagen. Nu herkent hij ze en zegt hij het vóór het bewaren.
+De herhaling zelf is niet gebouwd; die hoort bij TP-07 en TP-08.
+
+- **Een ritme** ("om de week", "elke twee weken", "elke werkdag", "elke eerste maandag van de maand", "twee keer per week"):
+  het item komt er één keer in. Op de kaart: `Herhalen kan zo nog niet ("om de week"): dit komt er één keer in.`
+- **Meer weekdagen** ("elke dinsdag en donderdag", "ma, wo en vr", "maandag t/m vrijdag"): wekelijks op de eerstgenoemde dag,
+  met de melding dat de andere dagen apart moeten.
+- De woorden gaan uit de titel en blijven in het veld staan. Onder Aanpassen → Herhalen zet **Niet herkennen** ze terug.
+- Ongewijzigd: "elke dinsdag", "elke week" en gewone zinnen met "en". Ook "dinsdag en donderdag" zonder "elke" is niet aangepast.
+- Na de Codex-review (#147):
+  - Een gewone datum in de zin gaat voor op de eerste weekdag: "elke week vanaf 10 november op dinsdag en donderdag" begint op 10 november. "tot <datum>" blijft de laatste keer, ook met een weekdag erbij ("tot zondag 20 december"). Een tijdsbereik als "9-10" is een tijd, geen begindatum.
+  - "vanaf" valt weg uit de titel als het bij een herkende datum hoort.
+  - "zo" en "ma" tellen alleen als dag als ze los staan: met een komma erachter, aan het eind, na "en", of vóór een tijd. In "op di, zo vroeg mogelijk" is "zo" dus geen zondag.
+  - "om de week te vieren" is geen ritme, maar alleen als "te" er direct (of één woord verder) op volgt. Een "te" verderop in de zin ("… om oefeningen te doen") houdt "om de week" niet tegen.
+
+## 14. Aanvulling: herkende woorden lichten op tijdens het typen (19 december 2026, lokaal)
+Agenda 2.0, variant B (P1 punt 6 van het agenda-beslispakket van 13 december; geldt in A en B, de invoer is gelijk):
+
+- Terwijl je typt, krijgen de woorden die de kaart gebruikt een zachte achtergrond in het veld zelf: "**morgen**
+  **om 15:00** tandarts". De letters blijven gewoon; de titel licht niet op.
+- Alleen wat de kaart echt gebruikt, licht op. Een dag bij een boodschap (die kan nog niet), twee namen bij een taak en
+  een onderdeel dat je met **Niet herkennen** terugzette, lichten niet op. Kies je zelf een andere dag, tijd, persoon of
+  vakantie, dan licht dat stuk van de zin ook niet meer op.
+- Bij een vraag of een bijlage licht niets op.
+- Het is alleen beeld: schermlezers horen de kaart, zoals voorheen.
+- Wat de herkenning herkent, verandert niet. `lib/zin.ts` legt alleen vast bij welk onderdeel elk woord hoort
+  (`onderdeelPerWoord`), en alleen als de kaart dat onderdeel ook gebruikt. `lib/markering.ts` legt de zin daarmee in
+  stukken en leest hem niet opnieuw. Zo licht bij "morgen morgen bellen" het eerste "morgen" op (de dag) en niet het
+  tweede (de titel), en licht "9-10" in "9-10 hockey" op als tijd.
+- "Privé" licht alleen op bij een afspraak, en niet meer als je hem met één tik op gedeeld zet.
+- Een ritme dat nog niet kan (§13: "om de week", "elke werkdag") licht niet op: het item komt er één keer in. Bij meer
+  weekdagen ("elke dinsdag en donderdag") licht alleen op wat de kaart gebruikt: "elke dinsdag". Begint de reeks op een eigen
+  datum ("vanaf 10 november"), dan licht die op en de weekdagen niet.
+
+## 15. De + volgens het Plus Designlab, variant B (29 december 2026, lokaal)
+Vervangt het uiterlijk van §10; de regels van §4 blijven gelden.
+
+- **Venster:** compact en zwevend, hooguit 76% van het scherm, omlaag vegen sluit. Eerst het veld, daaronder **Mijn snelacties** en
+  een paar voorbeelden. Zodra je typt, komt daar de kaart voor in de plaats.
+- **Mijn snelacties:** zelf te kiezen, per gezinslid en op dit toestel. Boodschappen, Agenda, Taken en Verjaardagen gaan verder in hetzelfde
+  veld. Spullen en Vakantie openen hun eigen venster.
+- **Direct verwerken:** geen bevestigingsscherm. Eén vraag als er iets nodigs ontbreekt: een afspraak zonder dag, tenzij het tijdstip
+  vandaag nog komt; en een boodschap met een dag (dat kan het datamodel nog niet).
+- **Leren** (`lib/plus.ts`): alleen van een uitdrukkelijke keuze (een andere soort, of ja/nee bij een bijna-naam). Een naam pas na het opslaan. Nooit van iets wat
+  privé is. Wat er nu in de zin staat, wint altijd. Alleen op dit toestel, te wissen met "Eerdere keuzes vergeten", en weg bij uitloggen.
+- **Ongedaan maken** werkt nu ook online na toevoegen, zolang niemand het item intussen aanpaste.
+- **Eén item:** elke toevoeging is één rij. Weergaven tonen dezelfde rij, dus afvinken werkt overal door.
+
+## 16. Aanvulling: herhalende taken (31 december 2026, lokaal; achter `VITE_HERHAALTAKEN`)
+Alleen met de schakelaar aan (besluit 15, PR #143). Zonder de schakelaar blijft alles zoals in §4 en §13.
+
+- Een zin met een herhaling, zonder tijd of plek, wordt een **herhalende taak**: "elke vrijdag stofzuigen". Met een tijd of plek blijft
+  het een afspraak, met de regels van §13.
+- Ook meer dagen ("elke dinsdag en donderdag", "elke maandag t/m vrijdag", "elke werkdag") en om de twee weken ("om de week").
+  De eerste keer is de eerste dag die past; "tot <datum>" is de laatste keer.
+- Wat een reeks niet kan ("om de dag", "elk weekend", "elke eerste maandag"), komt er één keer in, met de melding van §13.
+- De snelactie Taken maakt ook een reeks. Bij een vakantie hoort in v1 geen reeks.

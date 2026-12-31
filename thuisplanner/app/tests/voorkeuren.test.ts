@@ -15,7 +15,7 @@ describe('lezen', () => {
   it('een onbekende sleutel of waarde telt niet; de rest wel', () => {
     const v = uitOpslag({ startscherm: 'agenda', 'agenda.weergave': 'jaar', geheim: 'x', 'overzicht.taken': 'nee', 'agenda.wie': 'ik' });
     expect(v.startscherm).toBe('agenda');
-    expect(v.agendaWeergave).toBe('week');
+    expect(v.agendaWeergave).toBe('maand');
     expect(v.overzicht.taken).toBe(true);
     expect(v.agendaWie).toBe('ik');
   });
@@ -34,10 +34,10 @@ describe('lezen', () => {
 
 describe('wijzigen', () => {
   it('een geldige waarde wijzigt alleen die sleutel', () => {
-    const v = metWaarde(STANDAARD, 'agenda.weergave', 'maand');
-    expect(v).toEqual({ ...STANDAARD, agendaWeergave: 'maand' });
+    const v = metWaarde(STANDAARD, 'agenda.weergave', 'week');
+    expect(v).toEqual({ ...STANDAARD, agendaWeergave: 'week' });
     expect(isStandaard(v)).toBe(false);
-    expect(isStandaard(metWaarde(v, 'agenda.weergave', 'week'))).toBe(true);
+    expect(isStandaard(metWaarde(v, 'agenda.weergave', 'maand'))).toBe(true);
   });
 
   it('een ongeldige waarde of sleutel verandert niets', () => {

@@ -72,14 +72,14 @@ export function kerenOp(r: HerhaalTaak, datum: Datum, vandaag: Datum): Taak[] {
 }
 
 /**
- * Wat een lijst van een reeks toont, zodat hij nooit volloopt: de gemiste keer, die van vandaag (of anders de eerstvolgende)
- * en wat de afgelopen week is afgevinkt.
+ * Wat een lijst van een reeks toont, zodat hij nooit volloopt: hoogstens één open keer (de gemiste, anders die van vandaag,
+ * anders de eerstvolgende) en wat de afgelopen week is afgevinkt. Is de gemiste keer afgevinkt, dan komt de volgende.
  */
 export function lijstKeren(r: HerhaalTaak, vandaag: Datum): Taak[] {
   const reeks = alsReeks(r);
   const eerder = kerenTussen(reeks, plusDagen(vandaag, -TERUG_DAGEN), vandaag, vandaag);
   const vooruit: TaakKeer[] = [];
-  let volgende = eerder.find(k => k.datum === vandaag && k.staat === 'open');
+  let volgende = eerder.find(k => k.staat !== 'gedaan');
   for (let i = 0; !volgende && i < VOORUIT_DAGEN.length; i++) {
     const keren = kerenTussen(reeks, plusDagen(vandaag, 1), plusDagen(vandaag, VOORUIT_DAGEN[i]), vandaag);
     volgende = keren.find(k => k.staat === 'open');

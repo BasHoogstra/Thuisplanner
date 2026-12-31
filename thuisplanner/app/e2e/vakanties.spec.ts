@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import { naarMeer } from './hulp-meer';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { kiesWeergave } from './hulp-agenda';
 
 // F8 Vakanties (V1.3) in de demo, op 360 px, 390 px en desktop (de projecten), plus 320 px: het overzicht, de
@@ -12,26 +13,35 @@ async function geenHorizontaleScroll(p: Page, wat: string) {
   expect(breed, `${wat}: pagina is breder dan het scherm`).toBeLessThanOrEqual(scherm);
 }
 async function naarVakantie(p: Page, naam: string) {
-  await p.getByRole('navigation', { name: 'Hoofdnavigatie' }).getByRole('link', { name: 'Meer' }).click();
+  await naarMeer(p);
   await p.getByRole('button', { name: /^Vakanties:/ }).click();
   await p.getByRole('button', { name: new RegExp(`^${naam},`) }).click();
   await expect(p.getByRole('heading', { level: 1, name: naam })).toBeVisible();
 }
-/** De persoonskeuze: alle groepen zichtbaar binnen het scherm (geen schuiven), elke knop minstens 44 px hoog. */
+/**
+ * De persoonskeuze (U4): op de telefoon één rij die zelf schuift, met de gekozen knop helemaal in beeld; op desktop alles in
+ * beeld. Elke knop minstens 44 px hoog. Dat de pagina zelf niet schuift, controleert geenHorizontaleScroll.
+ */
 async function persoonskeuzeGoed(p: Page, aantal = 6) {
   const groep = p.getByRole('radiogroup', { name: 'Paklijst van' });
   const knoppen = groep.getByRole('radio');
   await expect(knoppen).toHaveCount(aantal);   // vier leden, Gezamenlijk en de extra lijst Oma (demo)
   const breedte = p.viewportSize()!.width;
+  const telefoon = breedte < 960;
+  const inBeeld = async (b: Locator, wat: string) => {
+    const box = (await b.boundingBox())!;
+    expect(box.x, `${wat} links buiten beeld`).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width, `${wat} rechts buiten beeld`).toBeLessThanOrEqual(breedte);
+  };
+  const regels = new Set<number>();
   for (const b of await knoppen.all()) {
-    await expect(b).toBeVisible();
     const box = (await b.boundingBox())!;
     expect(box.height, 'knop lager dan 44 px').toBeGreaterThanOrEqual(44);
-    expect(box.x, 'knop links buiten beeld').toBeGreaterThanOrEqual(0);
-    expect(box.x + box.width, 'knop rechts buiten beeld').toBeLessThanOrEqual(breedte);
+    regels.add(Math.round(box.y));
+    if (!telefoon) await inBeeld(b, 'knop');
   }
-  const overloop = await groep.evaluate(e => e.scrollWidth > e.clientWidth);
-  expect(overloop, 'persoonskeuze schuift horizontaal').toBe(false);
+  if (telefoon) expect(regels.size, 'persoonskeuze staat niet op één rij').toBe(1);
+  await inBeeld(groep.getByRole('radio', { checked: true }), 'gekozen knop');
 }
 
 test.beforeEach(async ({ page }) => {
@@ -72,6 +82,31 @@ test('persoonskeuze: alle personen zichtbaar en makkelijk te raken (en op 320 px
     await page.emulateMedia({ colorScheme: 'dark' });
     await persoonskeuzeGoed(page);
   }
+});
+
+test('U4: in de laatste week opent de kaart op het Overzicht Inpakken, daarvoor niet', async ({ page }) => {
+  const viaKaart = async (deel: string) => {
+    await page.getByRole('navigation', { name: 'Hoofdnavigatie' }).getByRole('link', { name: 'Overzicht' }).click();
+    await page.getByRole('region', { name: 'Vakantie', exact: true }).getByRole('button').click();
+    await expect(page.getByRole('tab', { name: deel })).toHaveAttribute('aria-selected', 'true');
+  };
+  await page.goto(START);
+  await viaKaart('Regelen');   // nog negen dagen
+  // De demo schuift mee met de klok, dus het vertrek zelf naar over zeven dagen.
+  await page.getByRole('button', { name: 'Frankrijk aanpassen' }).click();
+  const v = page.getByRole('dialog', { name: 'Vakantie aanpassen' });
+  await v.locator('input[type="date"]').first().fill('2026-10-28');
+  await v.getByRole('button', { name: 'Opslaan' }).click();
+  await viaKaart('Inpakken');
+});
+
+test('U4: de laatste persoon in de rij is te bereiken en staat na kiezen helemaal in beeld', async ({ page }) => {
+  await page.goto(START + '#/vakanties/v-frankrijk');
+  await page.getByRole('tab', { name: 'Inpakken' }).click();
+  await page.getByRole('radio', { name: /^Oma,/ }).click();
+  await expect(page.getByRole('radio', { name: /^Oma,/ })).toHaveAttribute('aria-checked', 'true');
+  await persoonskeuzeGoed(page);
+  await geenHorizontaleScroll(page, 'persoonsrij');
 });
 
 test('inpakken: toevoegen, afvinken, dubbel, en de gekozen persoon staat in kop en invoerveld', async ({ page }) => {
@@ -248,7 +283,7 @@ test('Agenda en slimme +: op een vakantiedag toevoegen; de taak staat op die dag
   // De + van die dag is de slimme + met die datum; "voor Frankrijk" koppelt de taak aan de vakantie.
   await vrijdag.getByRole('button', { name: 'Toevoegen op vrijdag 30 oktober' }).click();
   const venster = page.getByRole('dialog');
-  await venster.getByLabel('Wat wil je regelen?').fill('Paspoorten controleren voor Frankrijk');
+  await venster.getByLabel('Wat wil je toevoegen?').fill('Paspoorten controleren voor Frankrijk');
   await expect(venster.locator('.kaart-regel')).toContainText('Frankrijk');
   await geenHorizontaleScroll(page, 'slimme + vanuit de agenda');
   await venster.getByRole('button', { name: 'Toevoegen' }).click();
@@ -275,7 +310,7 @@ test('Later nodig: ingeklapt, één tik naar Nu te kopen, gelijk bij de vakantie
     const nu = page.locator('section', { has: page.getByRole('heading', { name: /^Nu te kopen \d+$/ }) });
     const aantal = await nu.getByRole('checkbox').count();
     const knop = page.getByRole('button', { name: /^Later nodig 4/ });
-    await expect(knop).toHaveAttribute('aria-expanded', 'false');
+    await expect(knop).toHaveAttribute('aria-pressed', 'false');
     await expect(page.getByRole('list', { name: 'Later nodig' })).toHaveCount(0);
     await knop.click();
     const later = page.getByRole('list', { name: 'Later nodig' });
@@ -284,6 +319,7 @@ test('Later nodig: ingeklapt, één tik naar Nu te kopen, gelijk bij de vakantie
     expect((await nuKopen.boundingBox())!.height, 'Nu kopen lager dan 44 px').toBeGreaterThanOrEqual(44);
     await geenHorizontaleScroll(page, `later nodig ${breed ?? ''}`);
     await nuKopen.click();
+    await page.getByRole('button', { name: /^Nu te kopen/ }).click();
     await expect(nu.getByRole('checkbox')).toHaveCount(aantal + 1);
     await expect(nu.getByRole('checkbox', { name: 'Zonnebrand factor 50' })).toBeVisible();
     // Afvinken op de gewone lijst geldt ook bij de vakantie (één boodschap).
@@ -367,7 +403,7 @@ test('slimme +: "voor Frankrijk" koppelt een boodschap (Later nodig) en een taak
     const venster = page.getByRole('dialog');
     const zin = async (tekst: string) => {
       await page.locator('.nav-plus').click();
-      await venster.getByLabel('Wat wil je regelen?').fill(tekst);
+      await venster.getByLabel('Wat wil je toevoegen?').fill(tekst);
     };
     // De verzendknop in de invoerbalk; een melding van de vorige toevoeging verdwijnt zodra de + opent.
     const verstuur = () => venster.getByRole('button', { name: 'Toevoegen' }).click();
@@ -413,4 +449,18 @@ test('slimme +: "voor Frankrijk" koppelt een boodschap (Later nodig) en een taak
     await expect(page.getByRole('button', { name: 'Zonnebrand. Meer' })).toContainText('later nodig');
     await geenHorizontaleScroll(page, `regelen ${breed ?? ''}`);
   }
+});
+
+test('de eerstvolgende vakantie heeft een grote kaart met aftellen en wat er nog te doen is; past op 320 px', async ({ page }) => {
+  await page.goto('./?nu=2026-10-10T11:20#/vakanties');
+  if (page.viewportSize()!.width < 960) await page.setViewportSize({ width: 320, height: 700 });
+  const kaart = page.locator('.vak-kaart.groot');
+  await expect(kaart).toHaveCount(1);
+  await expect(kaart).toContainText('Nog 9 dagen');
+  await expect(kaart).toContainText('3 te regelen');
+  await expect(kaart).toContainText('7/40 ingepakt');
+  await expect(kaart).toHaveAccessibleName(/nog 9 dagen, 3 te regelen, 7 van 40 ingepakt\. Openen$/);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
+  await kaart.click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Frankrijk' })).toBeVisible();
 });

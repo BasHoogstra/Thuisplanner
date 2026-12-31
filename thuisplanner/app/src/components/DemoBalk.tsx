@@ -1,13 +1,6 @@
-import { useApp } from '../lib/context';
+import { Bovenbalk } from './Bovenbalk';
 
-/** Altijd zichtbaar, maar klein: dit is een demo met verzonnen gegevens. */
+/** "Demo" staat er altijd, klein: dit zijn verzonnen gegevens. De uitleg staat in het accountmenu en bij Meer. */
 export function DemoBalk() {
-  const { gaNaar } = useApp();
-  return (
-    <div className="demobalk" role="note">
-      <span className="demo-label">Demo</span>
-      <span className="demobalk-tekst">Fictief gezin · niets wordt opgeslagen</span>
-      <a href="#/meer" onClick={e => { e.preventDefault(); gaNaar('meer'); }}>Uitleg</a>
-    </div>
-  );
+  return <Bovenbalk label="Demo" menu={<p className="menu-wie">Fictief gezin · niets wordt opgeslagen</p>} />;
 }

@@ -1,36 +1,120 @@
+import { useState } from 'react';
+import { MenuRij } from '../../components/Bovenbalk';
 import { Afgerond } from '../../components/DagBlok';
+import { IcAgenda, IcPlus, IcPotlood, IcVink } from '../../components/Iconen';
+import { Leeg } from '../../components/Leeg';
+import { NietOpgeslagen, useInvoerRij } from '../../components/NietOpgeslagen';
 import { TaakRij } from '../../components/Rijen';
+import { Venster } from '../../components/Venster';
 import { ZonderDatum } from '../../components/ZonderDatum';
 import { takenBeeld } from '../../lib/agenda';
 import { useApp } from '../../lib/context';
-import { dagLabel } from '../../lib/datum';
+import { dagLabel, langeDatum, maandagVan, plusDagen } from '../../lib/datum';
+import { nieuwId } from '../../lib/store';
+import { staatErAl, vindReeks } from '../../lib/taakreeks';
 import type { Taak } from '../../lib/types';
+
+const taken = (n: number) => `${n} ${n === 1 ? 'taak' : 'taken'}`;
 
 /**
  * Taken als weergave binnen de Agenda (besluit Bas, 10 november 2026): dezelfde taken als op Vandaag en in plannen, met
  * dezelfde rij en hetzelfde vinkje; geen eigen lijst en geen eigen opslag. Te laat, vandaag en de komende dagen, dan
  * "Zonder datum" (met de taken uit plannen) zoals in Dag en Week. Afgerond van de afgelopen week staat ingeklapt. Het
- * gezinsfilter geldt ook hier.
+ * gezinsfilter geldt ook hier. Bovenaan tellers die naar hun groep springen (alleen groepen met iets erin), en per taak
+ * een snelmenu om haar te verzetten.
  */
 export function TakenWeergave() {
   const { staat, agenda, vandaag } = useApp();
-  const { teLaat, vandaag: nu, later, klaar, leeg } = takenBeeld(staat, agenda.filter, vandaag);
-  const groep = (id: string, kop: string, lijst: Taak[], metDag: boolean) => lijst.length > 0 && (
-    <section aria-labelledby={id} className="blok taken-groep">
-      <h2 id={id} className="sectie-kop">{kop}</h2>
-      <ul className="lijst" aria-label={kop}>
-        {lijst.map(t => <TaakRij key={t.id} t={t} metLidKleur extra={metDag ? dagLabel(t.datum!, vandaag) : undefined} />)}
-      </ul>
-    </section>
-  );
+  const [menu, zetMenu] = useState<{ t: Taak; bij: HTMLElement } | null>(null);
+  const beeld = takenBeeld(staat, agenda.filter, vandaag);
+  const meer = (t: Taak, bij: HTMLElement) => zetMenu({ t, bij });
+  const groepen = [
+    { id: 'h-taken-te-laat', kop: 'Te laat', soort: ' laat', lijst: beeld.teLaat, metDag: true },
+    { id: 'h-taken-vandaag', kop: 'Vandaag', soort: ' nu', lijst: beeld.vandaag, metDag: false },
+    { id: 'h-taken-later', kop: 'Komende dagen', soort: '', lijst: beeld.later, metDag: true },
+  ].filter(g => g.lijst.length > 0);
+  function naar(id: string) {
+    const kop = document.getElementById(id);
+    const rustig = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    kop?.closest('section')?.scrollIntoView?.({ behavior: rustig ? 'auto' : 'smooth', block: 'start' });
+    kop?.focus({ preventScroll: true });
+  }
   return (
     <div className="taken-weergave">
-      {leeg && <p className="stil-tekst taken-leeg">Geen open taken.</p>}
-      {groep('h-taken-te-laat', 'Te laat', teLaat, true)}
-      {groep('h-taken-vandaag', 'Vandaag', nu, false)}
-      {groep('h-taken-later', 'Komende dagen', later, true)}
-      <Afgerond taken={klaar} naam="Afgerond, afgelopen week" />
-      <ZonderDatum />
+      {groepen.length > 1 && (
+        <div className="taken-tellers" role="group" aria-label="Naar een groep taken">
+          {groepen.map(g => (
+            <button key={g.id} type="button" className={`taken-teller${g.soort}`} onClick={() => naar(g.id)}
+              aria-label={`${g.kop}: ${taken(g.lijst.length)}. Naar de lijst`}>
+              <strong>{g.lijst.length}</strong>{g.kop}
+            </button>
+          ))}
+        </div>
+      )}
+      <TaakVoorVandaag />
+      {beeld.leeg && <Leeg icoon={<IcVink width={26} height={26} />} titel="Geen open taken" tekst="Schiet je iets te binnen? Typ het hierboven." />}
+      {groepen.map(g => (
+        <section key={g.id} aria-labelledby={g.id} className={`blok taken-groep${g.soort}`}>
+          <h2 id={g.id} className="sectie-kop" tabIndex={-1}>{g.kop}</h2>
+          <ul className="lijst" aria-label={g.kop}>
+            {g.lijst.map(t => <TaakRij key={t.id} t={t} metLidKleur meer={meer} extra={g.metDag ? dagLabel(t.datum!, vandaag) : undefined} />)}
+          </ul>
+        </section>
+      ))}
+      <Afgerond taken={beeld.klaar} naam="Afgerond, afgelopen week" />
+      <ZonderDatum meer={meer} />
+      {menu && <TaakMenu t={menu.t} bij={menu.bij} sluit={() => zetMenu(null)} />}
     </div>
+  );
+}
+
+/** Typen en Enter: een taak voor vandaag. Voor een andere dag of persoon is er de + of het venster van de taak. */
+function TaakVoorVandaag() {
+  const app = useApp();
+  const [titel, zetTitel] = useState('');
+  const invoer = useInvoerRij('taken-vandaag', async ([t]) => {
+    const nieuw: Taak = { id: nieuwId('t'), soort: 'taak', titel: t, datum: app.vandaag, voor: null, klaar: false, klaarOp: null };
+    return !(await app.toevoegen([nieuw], `${t} staat bij vandaag`)).length;
+  });
+  // Zie ItemVenster: de knop handelt het af, zodat het ook werkt waar formulieren verzenden geblokkeerd is.
+  function voegToe(e: { preventDefault(): void }) {
+    e.preventDefault();
+    const t = titel.trim().replace(/\s+/g, ' ');
+    if (!t) return;
+    zetTitel('');
+    invoer.bewaar([t]);
+  }
+  return (
+    <>
+      <form className="snel taak-snel" onSubmit={voegToe}>
+        <label className="sr-only" htmlFor="snel-taak">Taak voor vandaag toevoegen</label>
+        <input id="snel-taak" value={titel} onChange={e => zetTitel(e.target.value)} placeholder="Nieuwe taak voor vandaag" autoComplete="off" maxLength={200} />
+        <button className="knop" type="submit" onClick={voegToe} aria-label="Taak toevoegen"><IcPlus width={20} height={20} /></button>
+      </form>
+      <NietOpgeslagen invoer={invoer} />
+    </>
+  );
+}
+
+/** Verzetten met één tik. Lukt het niet, dan zegt de app dat zelf en blijft de taak op haar dag staan. */
+function TaakMenu({ t, bij, sluit }: { t: Taak; bij: HTMLElement; sluit: () => void }) {
+  const { bijwerken, openItem, staat, vandaag, wijzigTaakKeer } = useApp();
+  // Een keer van een herhalende taak: alleen deze keer verhuist, en niet naar een dag waarop de reeks al staat.
+  const reeks = vindReeks(staat.items, t.voorkomenVan);
+  const maandag = plusDagen(maandagVan(vandaag), 7), morgen = plusDagen(vandaag, 1);
+  const dagen = [
+    { naam: 'Vandaag', datum: vandaag }, { naam: 'Morgen', datum: morgen }, ...(maandag === morgen ? [] : [{ naam: 'Volgende week', datum: maandag }]),
+  ].filter(d => d.datum !== t.datum && !(reeks && staatErAl(staat.items, reeks, t.datum!, d.datum)));
+  const zet = (datum: Taak['datum'], melding: string) => () => { sluit(); void (reeks ? wijzigTaakKeer(reeks.id, t.datum!, { ...t, datum }, melding) : bijwerken({ ...t, datum }, melding)); };
+  return (
+    <Venster titel={t.titel} sluit={sluit} bij={bij}>
+      {reeks && <p className="stil-tekst">Verzetten geldt alleen voor deze keer.</p>}
+      <ul className="menu-lijst">
+        {dagen.map(d => <MenuRij key={d.naam} icoon={<IcAgenda />} titel={d.naam} sub={langeDatum(d.datum)} doe={zet(d.datum, `${t.titel} staat op ${langeDatum(d.datum)}`)} />)}
+        {/* Een vakantievoorbereiding zonder datum wacht op haar moment en zou hier uit beeld verdwijnen: dat kiest men in het venster. */}
+        {t.datum && !t.vakantieId && <MenuRij icoon={<IcAgenda />} titel="Geen datum" sub="Naar Zonder datum, onderaan" doe={zet(null, `${t.titel} heeft geen datum meer`)} />}
+        <MenuRij icoon={<IcPotlood />} titel="Aanpassen" sub="Naam, dag, wie en meer" doe={() => { sluit(); openItem(t.id); }} />
+      </ul>
+    </Venster>
   );
 }

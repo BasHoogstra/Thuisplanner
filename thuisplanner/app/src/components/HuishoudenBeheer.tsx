@@ -6,6 +6,7 @@ import { useApp } from '../lib/context';
 import { UitnodigingenVoorJou } from './Onboarding';
 import { magBeheerderUitnodigen, magBeheren, mailBezig, mailOpnieuw, mailStatussen, mailTekst, magOpnieuwMailen, nodigUit, openUitnodigingen, ROL_TEKST,
   trekIn, voegLidToe, type MailStatus, type NieuweUitnodiging, type OpenUitnodiging } from '../lib/lokaal/beheer';
+import { geldigAdres } from '../lib/lokaal/code';
 import type { Rol } from '../lib/lokaal/sessie';
 
 const datumTekst = (d: Date | string) => new Date(d).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long' });
@@ -130,7 +131,11 @@ function LidToevoegen({ opKlaar }: { opKlaar: (naam: string) => void }) {
 }
 
 function Uitnodigen({ rol, opNieuw }: { rol: Rol | undefined; opNieuw: () => void }) {
-  const beheer = useApp().lokaal!.beheer;
+  const { beheer, omgeving } = useApp().lokaal!;
+  // Besluit B3: online is het e-mailadres verplicht. In de besloten bèta krijgt alleen een uitgenodigd adres een nieuw
+  // account (k1_registratie_toegestaan); een uitnodiging zonder adres loopt voor de genodigde dood. Lokaal (fictieve
+  // accounts zonder mail) blijft uitnodigen met alleen een link mogelijk.
+  const adresVerplicht = omgeving !== 'lokaal';
   // Uit te nodigen profielen: volwassenen zonder account (de database weigert kinderen en gekoppelde leden).
   const profielen = beheer.leden.filter(l => l.status === 'active' && l.kind === 'adult' && !l.has_account);
   const mag = magBeheerderUitnodigen(rol);
@@ -144,6 +149,11 @@ function Uitnodigen({ rol, opNieuw }: { rol: Rol | undefined; opNieuw: () => voi
 
   const maak = async (e: { preventDefault(): void }) => {
     e.preventDefault();
+    if (adresVerplicht && !geldigAdres(email)) {
+      zetFout('Vul het e-mailadres in van wie je uitnodigt, bijvoorbeeld naam@voorbeeld.nl.');
+      document.getElementById('uitnodiging-email')?.focus();
+      return;
+    }
     zetBezig(true); zetFout(null); zetGekopieerd(false);
     const r = await nodigUit(beheer.client, beheer.huishouden.id, voor === 'nieuw' ? null : voor, mag ? nieuweRol : 'member', { email });
     zetBezig(false);
@@ -172,11 +182,11 @@ function Uitnodigen({ rol, opNieuw }: { rol: Rol | undefined; opNieuw: () => voi
         </select>
       </label>
       <label className="veld">
-        <span className="veld-label">E-mailadres (optioneel)</span>
+        <span className="veld-label">{adresVerplicht ? 'E-mailadres' : 'E-mailadres (optioneel)'}</span>
         <input id="uitnodiging-email" type="email" inputMode="email" value={email} maxLength={254} onChange={e => zetEmail(e.target.value)}
-          autoComplete="off" autoCapitalize="none" spellCheck={false} aria-describedby="uitnodiging-email-hulp" />
+          autoComplete="off" autoCapitalize="none" spellCheck={false} aria-required={adresVerplicht} aria-describedby="uitnodiging-email-hulp" />
       </label>
-      <p id="uitnodiging-email-hulp" className="veld-hulp">Dan kan alleen iemand met dit adres accepteren. Die ziet de uitnodiging na het inloggen ook zonder link.</p>
+      <p id="uitnodiging-email-hulp" className="veld-hulp">Alleen iemand met dit adres kan accepteren. Die ziet de uitnodiging na het inloggen ook zonder link.</p>
       {mag ? (
         <div className="segment twee" role="radiogroup" aria-label="Rol">
           {(['admin', 'member'] as const).map(r => (

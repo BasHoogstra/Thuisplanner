@@ -5,11 +5,13 @@ import userEvent from '@testing-library/user-event';
 import { App } from '../src/App';
 import { useLokaleStaat } from '../src/lib/lokaal/staat';
 import { lokaleConfig, type Momentopname, type Sessie } from '../src/lib/lokaal/sessie';
+import { ietsGepland, takenBuiten, vandaagPerLid, weekVan } from '../src/lib/overzicht';
 import { beginStaat, reducer } from '../src/lib/store';
 import { keuzeVan, metKeren, nieuwRitme, regelUitKeuze, staatErAl, verplaatsReeks, vindTaak } from '../src/lib/taakreeks';
 import type { HerhaalTaak, Huishouden, Item, Taak } from '../src/lib/types';
 import { takenOp, takenOverzicht } from '../src/lib/vandaag';
 import { begrijp } from '../src/lib/zin';
+import { maakZoekindex, zoek } from '../src/lib/zoeken';
 
 const DO = '2026-12-03', VR = '2026-12-04';   // donderdag en vrijdag
 const reeks = (x: Partial<HerhaalTaak> = {}): HerhaalTaak => ({ id: 'r1', soort: 'taakreeks', titel: 'Stofzuigen', datum: VR, voor: null,
@@ -29,14 +31,34 @@ describe('lijsten en de Agenda', () => {
     expect(vindTaak(items, 'r1@2027-03-05', DO)?.titel).toBe('Stofzuigen');
     expect(vindTaak(items, 'r1@2027-03-06', DO)).toBeUndefined();
   });
-  it('gemist blijft naast de volgende keer staan; afgevinkt verhuist naar klaar', () => {
-    expect(taken(metKeren([reeks()], '2026-12-06'))).toEqual([VR, '2026-12-11']);
+  it('hoogstens één open keer: de gemiste, en pas na afvinken de volgende; afgevinkt verhuist naar klaar', () => {
+    expect(taken(metKeren([reeks()], '2026-12-06'))).toEqual([VR]);
+    expect(taken(metKeren([reeks({ afwijkingen: [{ datum: VR, staat: 'gedaan', klaarOp: '2026-12-06' }] })], '2026-12-06'))).toEqual([`${VR} klaar`, '2026-12-11']);
     expect(taken(metKeren([reeks()], '2026-12-11'))).toEqual(['2026-12-11']);   // de nieuwe keer vervangt de gemiste
     expect(taken(metKeren([reeks({ afwijkingen: [{ datum: VR, staat: 'gedaan', klaarOp: VR }] })], VR))).toEqual([`${VR} klaar`, '2026-12-11']);
   });
   it('codex: vooruit afgevinkt terwijl de keer van vandaag nog openstaat, staat ook bij afgerond', () => {
     const r = reeks({ datum: DO, regel: { freq: 'daily', interval: 1, until: null }, afwijkingen: [{ datum: '2026-12-05', staat: 'gedaan', klaarOp: DO }] });
     expect(taken(metKeren([r], DO))).toEqual([DO, '2026-12-05 klaar']);
+  });
+  it('de tellingen van het Overzicht: elke keer telt één keer, de reeks zelf nooit', () => {
+    const items = metKeren([reeks()], VR);
+    expect(ietsGepland([reeks()], VR)).toBe(false);
+    expect(ietsGepland(items, VR)).toBe(true);
+    expect(vandaagPerLid(items, VR, '09:00', []).flatMap(l => l.taken.map(t => t.id))).toEqual([`r1@${VR}`]);
+    expect(Object.values(takenBuiten(items, VR, weekVan([], VR, 0).map(d => d.datum))).reduce((a, b) => a + b, 0)).toBe(0);
+    expect(weekVan(items, VR, 1).flatMap(d => takenOp(items, d.datum).map(t => t.id))).toEqual(['r1@2026-12-11']);
+  });
+  it('zoeken: een reeks is één uitkomst, de open keer eerst; afgelopen is de laatst afgevinkte keer', () => {
+    const los: Taak = { id: 'los', soort: 'taak', titel: 'Stofzuigen', datum: '2026-12-12', voor: null, klaar: false, reeksId: 'r1' };
+    const vind = (items: Item[], vandaag: string) => zoek(maakZoekindex({ gegevens: { items: metKeren(items, vandaag), vakanties: [], pakitems: [], plannen: [] },
+      spullen: null, huishouden: { naam: 'Test', ik: 'm1', leden: [] }, vandaag, plannen: false }), 'stofz');
+    const r = reeks({ afwijkingen: [{ datum: VR, staat: 'gedaan', klaarOp: VR }, { datum: '2026-12-11', staat: 'losgemaakt' }] });
+    expect(vind([r, los], VR)).toHaveLength(1);
+    expect(JSON.stringify(vind([r], VR))).toContain('r1@2026-12-18');
+    const af = reeks({ regel: { freq: 'weekly', interval: 1, until: VR }, afwijkingen: [{ datum: VR, staat: 'gedaan', klaarOp: VR }] });
+    expect(JSON.stringify(vind([af], '2027-03-01'))).toContain(`r1@${VR}`);
+    expect(vind([reeks({ regel: { freq: 'weekly', interval: 1, until: VR } })], '2027-03-01')).toEqual([]);
   });
   it('zonder reeksen blijft de lijst precies hetzelfde object', () => {
     const items: Item[] = [{ id: 'b', soort: 'boodschap', naam: 'Melk', afgevinkt: false }];
@@ -108,12 +130,12 @@ describe('de zin', () => {
 });
 
 describe('demo', () => {
-  async function maak() {
+  async function maak(zin = 'elke vrijdag stofzuigen') {
     const user = userEvent.setup();
     render(<App />);
     await user.click(screen.getByRole('button', { name: 'Toevoegen' }));
     const v = within(screen.getByRole('dialog'));
-    await user.type(v.getByLabelText('Wat wil je regelen?'), 'elke vrijdag stofzuigen');
+    await user.type(v.getByLabelText('Wat wil je toevoegen?'), zin);
     return { user, v };
   }
   const open = async (user: ReturnType<typeof userEvent.setup>) => {
@@ -171,7 +193,7 @@ describe('demo', () => {
     const user = userEvent.setup();
     render(<App />);
     await user.click(screen.getByRole('button', { name: 'Toevoegen' }));
-    await user.type(screen.getByLabelText('Wat wil je regelen?'), 'stofzuigen');
+    await user.type(screen.getByLabelText('Wat wil je toevoegen?'), 'stofzuigen');
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Formulier' }));
     const d = within(screen.getByRole('dialog'));
     expect(d.queryByRole('button', { name: 'Elke dag' })).not.toBeInTheDocument();
@@ -189,6 +211,38 @@ describe('demo', () => {
     await user.click(v.getByRole('button', { name: 'Formulier' }));
     await user.click(screen.getByRole('tab', { name: 'Taak' }));
     expect(within(screen.getByRole('dialog')).queryByText('Herhalen?')).not.toBeInTheDocument();
+  });
+  it.each(['Lijst', 'Gezinshub', 'Dagritme', 'Weekplanner', 'Volgende actie', 'Tegels'])('Overzicht, %s: de keer van vandaag staat er één keer, en afvinken geldt voor die keer', async naam => {
+    localStorage.clear();
+    const { user, v } = await maak('elke dag stofzuigen');
+    await user.click(v.getByRole('button', { name: 'Toevoegen' }));
+    await user.click(screen.getByRole('link', { name: 'Overzicht' }));
+    await user.click(screen.getByRole('button', { name: /^Weergave: / }));
+    const menu = within(screen.getByRole('dialog', { name: 'Weergave' }));
+    await user.click(within(menu.getByRole('group', { name: 'Indeling van je Overzicht' })).getByRole('radio', { name: new RegExp(`^${naam}`) }));
+    await user.click(menu.getByRole('button', { name: 'Sluiten' }));
+    const main = within(screen.getByRole('main'));
+    const meer = main.queryByRole('button', { name: /^Daarna \d+ ta/ });   // Volgende actie: de andere taken staan ingeklapt
+    if (meer) await user.click(meer);
+    const open = () => main.queryAllByRole('checkbox', { name: 'Stofzuigen' }).filter(x => x.getAttribute('aria-checked') !== 'true');
+    expect(open()).toHaveLength(1);
+    await user.click(open()[0]);
+    // Wat er dan nog open staat, is hoogstens de keer van morgen.
+    expect(open().map(x => /morgen/i.test(x.closest('li, .focus-taak-rij')!.textContent!))).toEqual(open().map(() => true));
+    expect(open().length).toBeLessThanOrEqual(1);
+    expect(main.getByRole('button', { name: /afgerond vandaag/ })).toBeInTheDocument();
+  });
+  it('Agenda, Taken: "naar morgen" verhuist alleen deze keer; een dag waarop de reeks al staat, is er niet', async () => {
+    const { user, v } = await maak();
+    await user.click(v.getByRole('button', { name: 'Toevoegen' }));
+    await user.click(screen.getByRole('tab', { name: 'Taken' }));
+    await user.click(screen.getByRole('button', { name: /^Meer.*Stofzuigen/ }));
+    const d = within(screen.getByRole('dialog'));
+    expect(d.getByText('Verzetten geldt alleen voor deze keer.')).toBeInTheDocument();
+    expect(d.queryByRole('button', { name: /^Morgen/ })).not.toBeInTheDocument();   // daar staat zij al
+    await user.click(d.getByRole('button', { name: /^Vandaag/ }));
+    expect(screen.getAllByRole('checkbox', { name: 'Stofzuigen' })).toHaveLength(2);   // de losse keer van vandaag, en de reeks zelf een week later
+    expect(screen.queryByText('morgen')).not.toBeInTheDocument();
   });
   it('ongedaan maken zet precies één keer terug', () => {
     const s = { ...beginStaat(DO), items: [reeks()] as Item[] };

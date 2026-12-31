@@ -1,3 +1,4 @@
+import { naarMeer } from './hulp-meer';
 import { expect, test, type Page } from '@playwright/test';
 
 // Plannen, stap C (besluit 18, gate "Meerdere verantwoordelijken"), op 360 px, 390 px en desktop.
@@ -43,7 +44,7 @@ test('één taak met twee personen: titel, formulier en Agenda laten niemand val
   const vink = page.getByRole('checkbox', { name: 'Muren schilderen' });
   await expect(vink).toBeVisible();
   await vink.click();
-  await page.getByRole('navigation', { name: 'Hoofdnavigatie' }).getByRole('link', { name: 'Meer' }).click();
+  await naarMeer(page);
   await page.getByRole('button', { name: /^Plannen:/ }).click();
   await expect(page.getByRole('button', { name: /^Zolder verbouwen, Bezig, 3 van 10 klaar/ })).toBeVisible();
 });

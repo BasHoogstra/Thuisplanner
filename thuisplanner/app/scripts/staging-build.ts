@@ -150,7 +150,10 @@ export function bewaking(mode: string, env: Record<string, string | undefined>, 
     // Staging: ook vóór het inloggen zichtbaar dat dit de testomgeving is. Bèta en productie: gewoon "Thuisplanner"
     // (de rustige bètamarkering staat op het inlogscherm en in Meer, besluit O7), nooit "(demo)".
     transformIndexHtml(html) {
-      return omgeving ? html.replace(/<title>[^<]*<\/title>/, `<title>${TITEL[omgeving]}</title>`) : html;
+      if (!omgeving) return html;
+      const met = html.replace(/<title>[^<]*<\/title>/, `<title>${TITEL[omgeving]}</title>`);
+      // Op een beginscherm lijken de testomgeving en de bèta precies op elkaar: een andere naam onder het icoon.
+      return omgeving === 'staging' ? met.replace(/(apple-mobile-web-app-title" content=")Thuisplanner"/, '$1Thuis test"') : met;
     },
     generateBundle(_opties, bundel) {
       for (const [naam, deel] of Object.entries(bundel)) {

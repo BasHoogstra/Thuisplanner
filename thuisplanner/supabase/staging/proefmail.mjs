@@ -6,8 +6,8 @@
 // bevestiging, en zet ze alleen in de omgeving van dit ene proces (LETTERMINT_TOKEN, PROEF_AAN). Dit script toont nooit
 // het token of het volledige adres; alleen statuscodes, de uitkomst en het message_id.
 //   node --experimental-strip-types staging/proefmail.mjs
-// Afzender: die van staging uit thuisplanner/omgevingen.json. LETTERMINT_API_URL alleen voor de lokale tests (de
-// adapter accepteert dan uitsluitend een adres op deze computer).
+// Afzender: die van de omgeving in KG_OMGEVING (staging of beta; standaard staging) uit thuisplanner/omgevingen.json.
+// LETTERMINT_API_URL alleen voor de lokale tests (de adapter accepteert dan uitsluitend een adres op deze computer).
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -19,12 +19,13 @@ const HIER = path.dirname(fileURLToPath(import.meta.url));
 export const verkort = adres => String(adres).replace(/^(.)[^@]*@/, '$1…@');
 
 /** De proefmail zelf: onderwerp en tekst zonder geheimen, met een tijdstip om hem te herkennen. */
-export function proefbericht(aan, moment = new Date()) {
+export function proefbericht(aan, moment = new Date(), omgeving = 'staging') {
+  const naam = `Thuisplanner (${omgeving})`;
   const tijd = moment.toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
-  const tekst = `Dit is een proefmail van Thuisplanner (staging), verstuurd op ${tijd}.\n\n`
+  const tekst = `Dit is een proefmail van ${naam}, verstuurd op ${tijd}.\n\n`
     + 'Je hoeft niets te doen. We controleren alleen of de mail aankomt, niet in de spam terechtkomt, en maar één keer aankomt.';
-  return { aan, onderwerp: 'Thuisplanner (staging): proefmail', tekst,
-    html: `<p>Dit is een proefmail van Thuisplanner (staging), verstuurd op ${tijd}.</p><p>Je hoeft niets te doen. We controleren alleen of de mail aankomt, niet in de spam terechtkomt, en maar één keer aankomt.</p>` };
+  return { aan, onderwerp: `${naam}: proefmail`, tekst,
+    html: `<p>Dit is een proefmail van ${naam}, verstuurd op ${tijd}.</p><p>Je hoeft niets te doen. We controleren alleen of de mail aankomt, niet in de spam terechtkomt, en maar één keer aankomt.</p>` };
 }
 
 /**
@@ -59,18 +60,20 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const aan = (process.env.PROEF_AAN ?? '').trim();
   if (!process.env.LETTERMINT_TOKEN) { console.log('GEWEIGERD: geen token (gebruik staging/proefmail.ps1).'); process.exit(2); }
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(aan) || aan.length > 254) { console.log('GEWEIGERD: geen geldig ontvangstadres.'); process.exit(2); }
+  const omgeving = process.env.KG_OMGEVING ?? 'staging';
+  if (!['staging', 'beta'].includes(omgeving)) { console.log('GEWEIGERD: alleen staging of beta.'); process.exit(2); }
   const omgevingen = JSON.parse(readFileSync(path.join(HIER, '../../omgevingen.json'), 'utf8'));
   const env = new Map(Object.entries({
     LETTERMINT_TOKEN: process.env.LETTERMINT_TOKEN,
-    MAIL_AFZENDER: omgevingen.staging.mailAfzender,
+    MAIL_AFZENDER: omgevingen[omgeving].mailAfzender,
     ...(process.env.LETTERMINT_ROUTE ? { LETTERMINT_ROUTE: process.env.LETTERMINT_ROUTE } : {}),
     ...(process.env.LETTERMINT_API_URL ? { LETTERMINT_API_URL: process.env.LETTERMINT_API_URL } : {}),
   }));
   globalThis.Deno = { env: { get: k => env.get(k) } };
   const { lettermint } = await import('../functions/_gedeeld/aanbieder.ts');
-  console.log(`afzender: ${omgevingen.staging.mailAfzender}; ontvanger: ${verkort(aan)}; route: ${env.get('LETTERMINT_ROUTE') ?? '(standaard)'}`);
+  console.log(`afzender: ${omgevingen[omgeving].mailAfzender}; ontvanger: ${verkort(aan)}; route: ${env.get('LETTERMINT_ROUTE') ?? '(standaard)'}`);
   let r;
-  try { r = await proef(lettermint(), proefbericht(aan), process.env.PROEF_PAUZE_MS ? { pauzeMs: Number(process.env.PROEF_PAUZE_MS) } : {}); }
+  try { r = await proef(lettermint(), proefbericht(aan, new Date(), omgeving), process.env.PROEF_PAUZE_MS ? { pauzeMs: Number(process.env.PROEF_PAUZE_MS) } : {}); }
   catch (e) { console.log('FOUT: ' + String(e?.message ?? e).slice(0, 80)); process.exitCode = 1; }
   if (r) {
     const regel = p => (p.ok ? `aangenomen, message_id ${p.berichtId}` : `niet aangenomen of onzeker${p.status ? ` (status ${p.status})` : ''}: ${p.melding}`);

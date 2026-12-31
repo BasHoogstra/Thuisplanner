@@ -80,8 +80,8 @@ test('desktop: elke dag een eigen kolom; iPhone en tablet: alle dagen in één l
 test('de + van een lege dag opent de zin met die dag', async ({ page }) => {
   await kiesDag(page, 'woensdag 7 oktober');
   await page.getByRole('button', { name: 'Toevoegen op woensdag 7 oktober' }).click();
-  await expect(venster(page).getByLabel('Wat wil je regelen?')).toBeVisible();
-  await venster(page).getByLabel('Wat wil je regelen?').fill('Fietsen ophalen');
+  await expect(venster(page).getByLabel('Wat wil je toevoegen?')).toBeVisible();
+  await venster(page).getByLabel('Wat wil je toevoegen?').fill('Fietsen ophalen');
   await venster(page).getByRole('button', { name: 'Toevoegen' }).click();
   await expect(venster(page)).toBeHidden();
   await expect(page.locator('section.week-dag').and(page.getByRole('region', { name: /^woensdag 7 oktober$/ }))).toContainText('Fietsen ophalen');

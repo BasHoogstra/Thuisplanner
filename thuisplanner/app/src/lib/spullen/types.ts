@@ -11,7 +11,7 @@ export type Zichtbaarheid = 'gedeeld' | 'persoonlijk';
 
 /** De velden van een aankoopdossier waarvoor een status bestaat (de controlekaart en de antwoorden van de +). */
 export type SpulVeld = 'naam' | 'categorie' | 'merk' | 'model' | 'serienummer' | 'aankoopdatum' | 'winkel' | 'prijs'
-  | 'bestelnummer' | 'garantieTot' | 'extraGarantieTot' | 'extraGarantieAanbieder';
+  | 'bestelnummer' | 'ruimte' | 'garantieTot' | 'extraGarantieTot' | 'extraGarantieAanbieder';
 
 export interface Spul extends SyncVelden {
   id: string;
@@ -25,6 +25,10 @@ export interface Spul extends SyncVelden {
   /** In centen; nooit een kommagetal. */
   prijsCenten?: number;
   bestelnummer?: string;
+  /** Waar het staat (Keuken, Garage). Alleen als de opslag dit kan bewaren (SpullenOpslag.ruimtes). */
+  ruimte?: string;
+  /** Een productfoto als adres (blob:). Alleen als de opslag dit kan bewaren. */
+  foto?: string;
   /** Commerciële garantie (fabrikant of winkel), zoals de gebruiker die invoert. Nooit berekend. */
   garantieTot?: Datum;
   /** Aanvullende (verlengde) garantie, zoals de gebruiker die invoert. */

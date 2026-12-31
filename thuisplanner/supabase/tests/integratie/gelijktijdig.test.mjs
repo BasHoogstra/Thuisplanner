@@ -674,3 +674,57 @@ test('R2 claimronde: na het verlopen van de claim pakt een andere ronde de rij; 
     assert.equal((await db.query('select status from private.uitnodigingsmails where id = $1', [ids[0]])).rows[0].status, 'aangenomen');
   });
 });
+
+// ============================== Herhalende taken (besluit 15) ==============================
+// Zonder migratie 20261216120000 bestaat dit niet: dan overslaan, zoals bij de claimronde.
+const metTaakreeksen = async () => (await db.query(`select to_regprocedure('public.set_task_occurrence(uuid,date,text,integer,date)') is not null as ok`)).rows[0].ok;
+async function taakreeks(prefix) {
+  const { sam, noa, h } = await huishoudenMetLeden(prefix);
+  const reeks = randomUUID();
+  await alsDoe(sam, `insert into public.tasks (id, household_id, title, due_date, recurrence_freq) values ($1, $2, 'Stofzuigen', '2026-12-04', 'weekly')`, [reeks, h]);
+  return { sam, noa, h, reeks };
+}
+const zetKeer = (c, reeks, staat, versie = null) => c.query(`select public.set_task_occurrence($1, '2026-12-04', $2, $3, '2026-12-04')`, [reeks, staat, versie]);
+const kerenVan = async reeks => (await db.query('select state, version from public.task_occurrences where task_id = $1', [reeks])).rows;
+
+test('Herhalende taken: twee telefoons vinken dezelfde keer tegelijk af: één vinkje, geen fout', zonderTegenproef, async t => {
+  if (!(await metTaakreeksen())) return t.skip('migratie voor herhalende taken niet aanwezig');
+  const { sam, noa, reeks } = await taakreeks('t1');
+  const uitkomst = await race(
+    async c1 => { await als(c1, sam); await zetKeer(c1, reeks, 'done'); },
+    async c2 => { await als(c2, noa); return volg(zetKeer(c2, reeks, 'done')); });
+  assert.ok(!uitkomst.fout2, uitkomst.fout2?.message);
+  assert.deepEqual(await kerenVan(reeks), [{ state: 'done', version: 1 }]);
+});
+
+test('Herhalende taken: de één zet een keer weer open terwijl de ander hem verwijdert: één wint, de ander krijgt een conflict', zonderTegenproef, async t => {
+  if (!(await metTaakreeksen())) return t.skip('migratie voor herhalende taken niet aanwezig');
+  const { sam, noa, reeks } = await taakreeks('t2');
+  await alsDoe(sam, `select public.set_task_occurrence($1, '2026-12-04', 'done', null, '2026-12-04')`, [reeks]);
+  const uitkomst = await race(
+    async c1 => { await als(c1, sam); await zetKeer(c1, reeks, 'open', 1); },
+    async c2 => { await als(c2, noa); return volg(zetKeer(c2, reeks, 'skipped', 1)); });
+  assert.equal(uitkomst.fout2?.code, 'PT409');
+  assert.deepEqual(await kerenVan(reeks), [{ state: 'open', version: 2 }]);
+});
+
+test('Herhalende taken: "alleen deze" tegelijk op twee telefoons: er komt één losse taak', zonderTegenproef, async t => {
+  if (!(await metTaakreeksen())) return t.skip('migratie voor herhalende taken niet aanwezig');
+  const { sam, noa, reeks } = await taakreeks('t3');
+  const los = (c, titel) => c.query(`select public.edit_task_occurrence($1, '2026-12-04', $2, null, $3, '2026-12-05', null)`, [reeks, randomUUID(), titel]);
+  const uitkomst = await race(
+    async c1 => { await als(c1, sam); await los(c1, 'Van Sam'); },
+    async c2 => { await als(c2, noa); return volg(los(c2, 'Van Noa')); });
+  assert.ok(uitkomst.fout2, 'de tweede krijgt een melding');
+  assert.deepEqual((await db.query('select title from public.tasks where series_task_id = $1', [reeks])).rows, [{ title: 'Van Sam' }]);
+});
+
+test('Herhalende taken: afvinken terwijl de reeks wordt verwijderd: geen vinkje op een verwijderde reeks', zonderTegenproef, async t => {
+  if (!(await metTaakreeksen())) return t.skip('migratie voor herhalende taken niet aanwezig');
+  const { sam, noa, reeks } = await taakreeks('t4');
+  const uitkomst = await race(
+    async c1 => { await als(c1, sam); await c1.query('update public.tasks set deleted_at = now() where id = $1', [reeks]); },
+    async c2 => { await als(c2, noa); return volg(zetKeer(c2, reeks, 'done')); });
+  assert.ok(uitkomst.fout2, 'de tweede krijgt een melding');
+  assert.deepEqual(await kerenVan(reeks), []);
+});

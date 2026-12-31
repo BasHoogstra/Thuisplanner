@@ -1,18 +1,26 @@
 // Gedeelde hulp voor de lokale e2e-tests (twee fictieve accounts tegen de lokale Supabase-stack).
 import { readFileSync } from 'node:fs';
 import { createClient } from '@supabase/supabase-js';
+import { naarMeer } from '../e2e/hulp-meer';
+import { kiesWeergave } from '../e2e/hulp-agenda';
 import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 
 export const venster = (p: Page) => p.getByRole('dialog');
-export const nav = (p: Page, naam: string) => p.getByRole('navigation', { name: 'Hoofdnavigatie' }).getByRole('link', { name: naam }).click();
+export const nav = (p: Page, naam: string) => naam === 'Meer' ? naarMeer(p) : p.getByRole('navigation', { name: 'Hoofdnavigatie' }).getByRole('link', { name: naam }).click();
 export const SYNC = { timeout: 15_000 };
+
+/** De Agenda opent op de maand; deze tests kijken in de week. */
+export async function agendaWeek(p: Page) {
+  await nav(p, 'Agenda');
+  await kiesWeergave(p, 'Week');
+}
 
 /**
  * Het Overzicht toont alleen de eerstvolgende afspraken (besluit 19). Deze tests draaien op de echte klok: kijk daarom in
  * de Agenda bij vandaag, zodat een afspraak van vanochtend (Zwemles 09:15) ook 's middags en in de CI te vinden is.
  */
 export async function agendaVandaag(p: Page) {
-  await nav(p, 'Agenda');
+  await agendaWeek(p);
   const knop = p.getByRole('button', { name: 'Naar vandaag' });
   if (await knop.count()) await knop.click();
 }
