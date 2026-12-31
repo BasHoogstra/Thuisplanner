@@ -25,7 +25,7 @@
     "toestemmingVersie": "2026-10-26"
   },
   "functies": {
-    "_uitleg": "Het statusoverzicht op de pagina 'De toekomst van Thuisplanner' (/toekomst). status: 'beta' (label 'Gebouwd, in test': gebouwd in een testversie en wordt nu getest; zegt niet dat de app klaar is), 'ontwikkeling' (wordt nu gebouwd, nog niet in de testversie), 'toekomst' (label 'Toekomstplan': besloten, nog niet gebouwd). Bron: docs/productkompas-beslissingen.md (besluiten 12–16), docs/roadmap.md, de code op thuisplanner-deel2 en thuisplanner-vakanties. Laat de eigenaar deze lijst aftekenen vóór publicatie; beloof niets wat er niet is.",
+    "_uitleg": "Het statusoverzicht op de pagina 'De toekomst van Thuisplanner' (/toekomst). status: 'beta' (label 'Gebouwd, in test': gebouwd in een testversie en wordt nu getest; zegt niet dat de app klaar is), 'ontwikkeling' (wordt nu gebouwd, nog niet in de testversie), 'toekomst' (label 'Toekomstplan': besloten, nog niet gebouwd). Bron: docs/productkompas-beslissingen.md (besluiten 12–16), docs/roadmap.md, de app in de besloten bèta (31 december 2026). Laat de eigenaar deze lijst aftekenen vóór publicatie; beloof niets wat er niet is.",
     "lijst": [
       { "naam": "Vandaag", "status": "beta", "tekst": "Wat er nu aandacht nodig heeft, rustig op één scherm." },
       { "naam": "Gezinsagenda", "status": "beta", "tekst": "Per dag, week of maand, met herhalende afspraken en één keer anders." },
@@ -35,9 +35,12 @@
       { "naam": "Privé als \"bezet\"", "status": "beta", "tekst": "Anderen zien dat je er niet bent, niet waarom." },
       { "naam": "Kinderen zonder eigen account", "status": "beta", "tekst": "Ze staan in de planning, zonder account." },
       { "naam": "Inloggen met een code en uitnodigen", "status": "beta", "tekst": "Geen wachtwoord; huisgenoten uitnodigen per link of mail." },
-      { "naam": "Vakanties en paklijsten", "status": "ontwikkeling", "tekst": "Aftellen, een paklijst per persoon en gezamenlijk, voorbereidingen als taken." },
-      { "naam": "\"Later nodig\" op de boodschappenlijst", "status": "ontwikkeling", "tekst": "Wat je voor later nodig hebt, staat klaar zonder de lijst van nu te vullen." },
-      { "naam": "Mijn spullen & documenten", "status": "ontwikkeling", "tekst": "Facturen en kassabonnen bij je aankopen bewaren, met aankoopdatum, winkel en garantie bij elkaar." },
+      { "naam": "Vakanties en paklijsten", "status": "beta", "tekst": "Aftellen, een paklijst per persoon en gezamenlijk, voorbereidingen als taken." },
+      { "naam": "\"Later nodig\" op de boodschappenlijst", "status": "beta", "tekst": "Wat je voor later nodig hebt, staat klaar zonder de lijst van nu te vullen." },
+      { "naam": "Mijn spullen & documenten", "status": "beta", "tekst": "Facturen en kassabonnen bij je aankopen bewaren, met aankoopdatum, winkel en garantie bij elkaar." },
+      { "naam": "Zoeken", "status": "beta", "tekst": "Eén zoekveld voor wat jullie in Thuisplanner bewaren." },
+      { "naam": "Eigen stijl en kleuren", "status": "beta", "tekst": "Ieder kiest zelf hoe de app eruitziet; wat jullie delen, blijft gelijk." },
+      { "naam": "Meer weergaven van je overzicht", "status": "ontwikkeling", "tekst": "Zoals een tijdlijn, een weergave per gezinslid en een compacte weergave." },
       { "naam": "Terugkerende taken", "status": "toekomst", "tekst": "Elke dag, op vaste weekdagen, om de week, maandelijks of jaarlijks." },
       { "naam": "Herinneringen", "status": "toekomst", "tekst": "Een kleine, rustige set die je zelf aanzet, met stille uren." },
       { "naam": "Huishoudkennis, contacten en verjaardagen", "status": "toekomst", "tekst": "Huisarts, school, verzekeraar, familie; persoonlijk of gedeeld." },

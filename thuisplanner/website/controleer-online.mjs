@@ -7,7 +7,7 @@
 //   ... --melding                                         de lanceringsmelding staat aan (anders: uit, geen functies)
 //
 // Controleert per pagina: status, CSP en de andere beveiligingsheaders, vindbaarheid, de testbalk, geen bronnen van
-// buiten, geen script of formulier (met de melding aan: alleen het formulier en lanceringsmelding.js op de homepage);
+// buiten, geen script of formulier (op de homepage alleen website.js, en met de melding aan het formulier met zijn script);
 // verder 404, robots.txt, de stijl (cache) en het lettertype. Met de melding uit: /api/lanceringsmelding bestaat niet.
 // Met de melding aan: de functies antwoorden (alleen met ongeldige verzoeken, dus zonder iets op te slaan of te mailen),
 // de meldingpagina's, de privacytekst en, op het echte domein, dat www doorstuurt naar het hoofddomein.
@@ -33,7 +33,7 @@ export async function controleerOnline(basisUrl, { test = false, melding = false
     const { r, tekst } = await haal(pad);
     controleer(r.status === 200, `${pad}: status ${r.status}`);
     const h = r.headers;
-    const CSP = csp({ turnstile: melding && pad === '/' });
+    const CSP = csp(pad !== '/' ? {} : melding ? { turnstile: true } : { demo: true });
     controleer(h.get('content-security-policy') === CSP, `${pad}: CSP ${h.get('content-security-policy') === CSP ? 'zoals verwacht' : 'wijkt af: ' + h.get('content-security-policy')}`);
     controleer(h.get('x-content-type-options') === 'nosniff', `${pad}: nosniff`);
     controleer(/max-age=\d+/.test(h.get('strict-transport-security') ?? ''), `${pad}: HSTS`);
@@ -45,14 +45,18 @@ export async function controleerOnline(basisUrl, { test = false, melding = false
     else controleer(!noindexHeader && /content="index, follow"/.test(tekst), `${pad}: vindbaar`);
     controleer(test === /class="testbalk"/.test(tekst), `${pad}: testbalk ${test ? 'aanwezig' : 'afwezig'}`);
     let rest = tekst.replace(/<script type="application\/ld\+json">[^<]*<\/script>/g, '');
-    if (melding && pad === '/') {
-      // Precies één formulier (naar de eigen functie) en één eigen script; Turnstile wordt pas bij gebruik geladen.
-      const formulieren = rest.match(/<form\b[^>]*>/g) ?? [];
+    if (pad === '/') {
+      // Alleen de eigen scripts, elk precies één keer: de voorbeelden, en met de melding aan ook de lanceringsmelding.
+      const EIGEN = ['<script src="/website.js" defer>', ...(melding ? ['<script src="/lanceringsmelding.js" defer>'] : [])];
       const scripts = rest.match(/<script\b[^>]*>/g) ?? [];
-      controleer(formulieren.length === 1 && /id="lanceringsformulier" action="\/api\/lanceringsmelding" method="post"/.test(formulieren[0])
-        && scripts.length === 1 && scripts[0] === '<script src="/lanceringsmelding.js" defer>',
-        '/: alleen het formulier van de lanceringsmelding en lanceringsmelding.js');
-      rest = rest.replace(/<form\b[^>]*id="lanceringsformulier"[^>]*>/, '').replace('<script src="/lanceringsmelding.js" defer></script>', '');
+      controleer(scripts.length === EIGEN.length && EIGEN.every(x => scripts.includes(x)), '/: alleen de eigen scripts');
+      for (const x of EIGEN) rest = rest.replace(x + '</script>', '');
+      if (melding) {
+        // Precies één formulier, naar de eigen functie; Turnstile wordt pas bij gebruik geladen.
+        const formulieren = rest.match(/<form\b[^>]*>/g) ?? [];
+        controleer(formulieren.length === 1 && /id="lanceringsformulier" action="\/api\/lanceringsmelding" method="post"/.test(formulieren[0]), '/: alleen het formulier van de lanceringsmelding');
+        rest = rest.replace(/<form\b[^>]*id="lanceringsformulier"[^>]*>/, '');
+      }
       controleer(!/<script|<form|<iframe/i.test(rest), '/: verder geen script, formulier of frame');
     } else {
       controleer(!/<script|<form|<iframe/i.test(rest), `${pad}: geen script, formulier of frame`);
@@ -70,6 +74,8 @@ export async function controleerOnline(basisUrl, { test = false, melding = false
   }
   const f = await fetcher(basis + '/lettertypen/manrope-latin.woff2');
   controleer(f.status === 200 && /font\/woff2/.test(f.headers.get('content-type') ?? ''), `lettertype: ${f.status} ${f.headers.get('content-type')}`);
+  const demo = await fetcher(basis + '/website.js');
+  controleer(demo.status === 200 && /javascript/.test(demo.headers.get('content-type') ?? ''), `/website.js: ${demo.status}`);
   const n = await haal('/bestaat-niet-' + Date.now());
   controleer(n.r.status === 404 && /Deze pagina bestaat niet/.test(n.tekst), `404: status ${n.r.status}`);
   const robots = await haal('/robots.txt');
