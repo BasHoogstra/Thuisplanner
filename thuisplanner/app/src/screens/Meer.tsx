@@ -9,6 +9,7 @@ import type { Item, SyncVelden } from '../lib/types';
 import { feedbackAdres, feedbackLink } from '../lib/feedback';
 import { IcPijl, IcVerstuur } from '../components/Iconen';
 import { OverDezeApp } from '../components/Diagnose';
+import { VERSIE } from '../lib/sessielogboek';
 
 const ZONDER_INHOUD_NAAM = { afspraak: 'Afspraak', taak: 'Taak', boodschap: 'Boodschap' } as const;
 const naamVan = (i: Item) => (i.sync === 'zonder-inhoud'
@@ -197,8 +198,8 @@ function MeerLokaal() {
         </ul>
       </section>}
 
-      {/* P1 sessiebehoud iPhone: alleen met VITE_SESSIEDIAGNOSE=aan; anders precies de Meer van daarvoor. */}
-      {lokaal.sessiediagnose && <OverDezeApp />}
+      {/* P1 sessiebehoud iPhone: alleen met VITE_SESSIEDIAGNOSE=aan; anders alleen de versie (bijwerken, lib/versie.ts). */}
+      {lokaal.sessiediagnose ? <OverDezeApp /> : <p className="stil-tekst blok">Versie {VERSIE}</p>}
     </div>
   );
 }

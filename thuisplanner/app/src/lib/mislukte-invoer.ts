@@ -13,6 +13,8 @@ export class MislukteInvoer {
 
   volgendNr() { return ++this.teller; }
   van = (plek: string): Mislukt[] => this.plekken.get(plek) ?? GEEN;
+  /** Staat er nog ergens invoer die niet is opgeslagen? */
+  heeftIets() { return this.plekken.size > 0; }
   voeg(plek: string, m: Mislukt) { this.zet(plek, [...this.van(plek), m].sort((a, b) => a.nr - b.nr)); }
   /** Haalt alles van deze plek weg (opnieuw proberen of laten vallen). */
   neem(plek: string): Mislukt[] { const m = this.van(plek); this.zet(plek, GEEN); return m; }

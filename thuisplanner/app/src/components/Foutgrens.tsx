@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { feedbackAdres } from '../lib/feedback';
 
 /**
  * De foutgrens (N2, docs/thuisplanner-beta-voorbereiding.md Q4): loopt een scherm vast, dan geen wit scherm maar een
@@ -44,8 +45,11 @@ export class Foutgrens extends Component<{ plek: string; omgeving?: string; slui
   }
 }
 
-/** De mail van "Meld dit": tijdstip, scherm, omgeving en het soort fout; geen inhoud, geen foutmelding. */
-export function meldLink({ moment, plek, omgeving, soort }: { moment: Date; plek: string; omgeving?: string; soort: string }): string {
+/**
+ * De mail van "Meld dit": tijdstip, scherm, omgeving en het soort fout; geen inhoud, geen foutmelding. Naar het
+ * feedbackadres uit de build; zonder ingesteld adres kiest de gebruiker zelf een ontvanger (lib/feedback.ts).
+ */
+export function meldLink({ moment, plek, omgeving, soort, adres = feedbackAdres() }: { moment: Date; plek: string; omgeving?: string; soort: string; adres?: string | null }): string {
   const tijd = `${moment.getFullYear()}-${tweecijfers(moment.getMonth() + 1)}-${tweecijfers(moment.getDate())} `
     + `${tweecijfers(moment.getHours())}:${tweecijfers(moment.getMinutes())}`;
   // Alleen een bekende, korte naam van het soort fout (TypeError, RangeError, ...); iets anders wordt "Error".
@@ -60,7 +64,7 @@ export function meldLink({ moment, plek, omgeving, soort }: { moment: Date; plek
     '',
     'Wat deed je net? (mag je weglaten)',
   ];
-  return `mailto:?subject=${encodeURIComponent(`Thuisplanner: ${plek} liep vast`)}&body=${encodeURIComponent(regels.join('\n'))}`;
+  return `mailto:${adres ?? ''}?subject=${encodeURIComponent(`Thuisplanner: ${plek} liep vast`)}&body=${encodeURIComponent(regels.join('\n'))}`;
 }
 
 const tweecijfers = (n: number) => String(n).padStart(2, '0');
