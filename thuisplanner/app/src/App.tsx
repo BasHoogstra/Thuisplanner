@@ -157,9 +157,10 @@ function LokaleApp({ config }: { config: LokaleConfig }) {
   const [bekijk, zetBekijk] = useState<UitnodigingVoorMij | null>(null);
   // "Later" op Vandaag: de melding blijft weg tot de app opnieuw opent; de lijst in Meer blijft.
   const [later, zetLater] = useState<ReadonlySet<string>>(() => new Set());
-  // Terug in de app (ander tabblad, telefoon weer aan): is er intussen een uitnodiging bijgekomen of vervallen?
+  // Terug in de app (ander tabblad, telefoon weer aan): meteen de nieuwste gegevens, en is er intussen een uitnodiging
+  // bijgekomen of vervallen?
   useEffect(() => {
-    const opZicht = () => { if (document.visibilityState === 'visible') { void sessie.opnieuwVerbinden(); void sessie.verversUitnodigingen(); } };
+    const opZicht = () => { if (document.visibilityState === 'visible') { void sessie.opnieuwVerbinden(); void sessie.verversUitnodigingen(); void sessie.nakijken(); } };
     // Netwerk terug: direct opnieuw proberen (nooit uitloggen door een netwerkstoring; zie Sessie.wachtOpVerbinding).
     const opOnline = () => { void sessie.opnieuwVerbinden(); };
     document.addEventListener('visibilitychange', opZicht);
