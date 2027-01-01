@@ -265,6 +265,12 @@ export const SCHEMA_PER_STAND = Object.freeze({
     Object.freeze({ schema: 'private', relaties: 14, functies: 147, policies: 0 }),
     Object.freeze({ schema: 'public', relaties: 21, functies: 55, policies: 46 }),
   ]),
+  // Plus de daggrens voor de uitlegmail (migratie 20261214120000; nog niet online): één kolom en één vervangen functie,
+  // dus dezelfde aantallen.
+  '20261214120000': Object.freeze([
+    Object.freeze({ schema: 'private', relaties: 14, functies: 147, policies: 0 }),
+    Object.freeze({ schema: 'public', relaties: 21, functies: 55, policies: 46 }),
+  ]),
 });
 
 // De opslag (Storage) per stand: tot en met migratie 27 niets; vanaf migratie 29 precies de privé-bucket "documenten" en
