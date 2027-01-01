@@ -2,7 +2,7 @@
 // schermen S1–S3. De regels zelf (eenmalig, verlopen, ingetrokken, rechten, scheiding) dwingt de database af; die
 // staan in de RLS-matrix en de lokale e2e. Hier: dat de app het token veilig behandelt en de juiste functies aanroept.
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { LidRij } from '../../sync/thuisplanner-sync.js';
 import { bewaarUitnodiging, leesUitnodiging, maakLink, tokenUit, vangUitnodiging, vergeetUitnodiging } from '../src/lib/uitnodiging';
 import { foutTekst, Sessie, type LokaleConfig, type Momentopname, type UitnodigingVoorMij } from '../src/lib/lokaal/sessie';
@@ -68,6 +68,7 @@ function nepClient(antwoorden: Record<string, { data?: unknown; error?: { code?:
     rpc: async (naam: string, args: unknown) => {
       aanroepen.push({ naam, args });
       if (naam === 'my_memberships') return { data: lijst.current, error: null };
+      if (naam === 'create_household' && typeof antwoorden[naam]?.data === 'string') lijst.current = [...lijst.current, { household_id: antwoorden[naam].data, role: 'owner' }];
       return { data: null, error: null, ...antwoorden[naam] };
     },
     from: (tabel: string) => {
@@ -92,7 +93,6 @@ describe('sessie: huishouden aanmaken, accepteren en kiezen', () => {
     const s = new Sessie(CONFIG, { maakClient: () => n.client, maakSync: nepSync });
     await s.herstel();
     expect(s.momentopname().fase).toBe('geen-huishouden');
-    n.lijst.current = [{ household_id: 'h-nieuw', role: 'owner' }];
     const r = await s.maakHuishouden('Familie Test', 'Tester');
     expect(r).toEqual({ ok: true, waarde: 'h-nieuw' });
     expect(n.aanroepen.find(a => a.naam === 'create_household')?.args).toEqual({ p_name: 'Familie Test', p_display_name: 'Tester' });
@@ -273,6 +273,19 @@ describe('S1 en S2', () => {
     expect(screen.getByRole('button', { name: 'Accepteren' })).toBeTruthy();
   });
 
+  it.each([['actief', true], ['geen-huishouden', false]])('S2: al gebruikt bij fase %s: alleen met een huishouden een knop daarheen, nooit "geaccepteerd"', async (fase, knop) => {
+    const sluit = vi.fn();
+    const accepteerUitnodiging = vi.fn(async () => ({ ok: false, fout: 'Deze uitnodiging is al gebruikt.', code: 'TPU03' }));
+    render(<UitnodigingAccepteren sessie={nepSessie({ accepteerUitnodiging })} snap={{ ...SNAP, fase: fase as typeof SNAP.fase }} bron={{ soort: 'link', token: T }} sluit={sluit} />);
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Accepteren' })); });
+    expect(screen.getByRole('alert').textContent).toBe('Deze uitnodiging is al gebruikt.');
+    expect(screen.queryByText('Je bent nu lid van dit huishouden.')).toBeNull();
+    expect(!!screen.queryByRole('button', { name: 'Accepteren' })).toBe(!knop);
+    const naar = screen.queryByRole('button', { name: 'Naar mijn huishouden' });
+    expect(!!naar).toBe(knop);
+    if (naar) { fireEvent.click(naar); expect(sluit).toHaveBeenCalledOnce(); }
+  });
+
   it('S1: "Uitnodigingen voor jou" bovenaan; Bekijken opent de uitnodiging (accepteren gebeurt daar, nooit vanzelf)', () => {
     const opBekijk = vi.fn();
     const accepteerUitnodigingOpId = vi.fn();
@@ -413,5 +426,243 @@ describe('S3: Meer → Huishouden, per rol', () => {
     render(<Ctx.Provider value={ctx}><HuishoudenBeheer /></Ctx.Provider>);
     fireEvent.click(screen.getByRole('button', { name: 'Uitnodiging voor Smit bekijken' }));
     expect(bekijk).toHaveBeenCalledWith(expect.objectContaining({ id: 'i9' }));
+  });
+});
+
+// Controle vóór de eerste gezinnen van buiten: een storing is geen "geen huishouden", en een weggevallen antwoord bij een
+// eenmalige stap geeft geen tweede huishouden of een onterechte "al gebruikt". Met de echte supabase-js (die zet de status
+// op het antwoord, niet op de fout) en een nagebootste server.
+describe('sessie bij een storing', () => {
+  type Antwoord = { status: number; body?: unknown } | 'weg';
+  function server(mijn: string[], maakSync = nepSync) {
+    const stand = { toegang: 'ok', lid: [...mijn], rol: {} as Record<string, string>, gebruikt: new Set<string>(), roep: [] as string[], fout: {} as Record<string, Antwoord | undefined>, verlies: new Set<string>(), daarna: {} as Record<string, Antwoord>, tijdens: {} as Record<string, (() => Promise<unknown>) | undefined> };
+    const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+    const f = (async (u: RequestInfo | URL, init?: RequestInit) => {
+      const pad = new URL(String(u instanceof Request ? u.url : u)).pathname.split('/').pop()!;
+      stand.roep.push(pad);
+      const tijdens = stand.tijdens[pad];
+      if (tijdens) { stand.tijdens[pad] = undefined; await tijdens(); }   // iets wat de gebruiker intussen doet
+      const fout = stand.fout[pad];
+      if (fout === 'weg') throw new TypeError('Failed to fetch');
+      if (fout) return json(fout.body ?? { message: 'storing' }, fout.status);
+      const klaar = (body: unknown) => { if (stand.verlies.delete(pad)) { Object.assign(stand.fout, stand.daarna); throw new TypeError('Failed to fetch'); } return json(body); };
+      if (pad === 'mijn_toegang') return klaar(stand.toegang);
+      if (pad === 'my_memberships') return klaar(stand.lid.map(h => ({ household_id: h, role: stand.rol[h] ?? 'owner' })));
+      if (pad === 'mag_huishouden_maken') return klaar(true);
+      if (pad === 'create_household' || pad === 'accept_invite') {
+        const h = `h${stand.lid.length + 1}`;
+        if (pad === 'accept_invite') {   // zoals de echte server: eenmalig, en nooit als eigenaar
+          const token = (JSON.parse(String(init?.body)) as { p_token: string }).p_token;
+          if (stand.gebruikt.has(token)) return json({ code: 'TPU03', message: 'Uitnodiging is al gebruikt' }, 400);
+          stand.gebruikt.add(token);
+          stand.rol[h] = 'member';
+        }
+        stand.lid.push(h);
+        return klaar(h);
+      }
+      if (pad === 'households') return klaar([{ id: 'x', name: 'Gezin' }]);
+      return klaar([]);
+    }) as typeof fetch;
+    const client = createClient('http://127.0.0.1:54321', 'x', { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: f } });
+    client.auth.getSession = (async () => ({ data: { session: { user: { id: 'u1', email: 'tester@example.com' } } }, error: null })) as never;
+    return { stand, sessie: new Sessie(CONFIG, { maakClient: () => client, maakSync }) };
+  }
+
+  it.each<[string, string, Antwoord]>([
+    ['geen netwerk', 'my_memberships', 'weg'], ['een time-out', 'my_memberships', { status: 504 }], ['een serverfout', 'my_memberships', { status: 500 }],
+    ['een verlopen token', 'my_memberships', { status: 401, body: { code: 'PGRST303', message: 'JWT expired' } }],
+  ])('bestaand gezin, starten met %s: "geen verbinding", nooit het welkomstscherm; daarna vanzelf verder', async (_n, pad, antwoord) => {
+    const { stand, sessie } = server(['h1']);
+    stand.fout[pad] = antwoord;
+    await sessie.herstel();
+    expect(sessie.momentopname().fase).toBe('verbinding');
+    stand.fout = {};
+    await sessie.opnieuwVerbinden();
+    expect(sessie.momentopname()).toMatchObject({ fase: 'actief', huishouden: { id: 'h1' } });
+  });
+
+  it.each(['mijn_toegang', 'mag_huishouden_maken'])('leeg antwoord terwijl %s uitvalt: wachten in plaats van raden', async pad => {
+    const { stand, sessie } = server([]);
+    stand.fout[pad] = { status: 503 };
+    await sessie.herstel();
+    expect(sessie.momentopname().fase).toBe('verbinding');
+    stand.fout = {};
+    await sessie.opnieuwVerbinden();
+    expect(sessie.momentopname()).toMatchObject({ fase: 'geen-huishouden', magHuishouden: true });
+  });
+
+  it('geen toegang door onderhoud: het onderhoudsscherm, en na afloop verder zonder herladen; echt geen lid meer: niets anders', async () => {
+    let meld: (t: unknown) => void = () => {};
+    const { stand, sessie } = server(['h1'], ((o: { opWijziging: typeof meld }) => { meld = o.opWijziging; return { toestand: { status: 'verbonden', leden: [] }, start: async () => {}, stop: async () => {} }; }) as never);
+    await sessie.herstel();
+    meld({ status: 'geen-toegang', leden: [] });
+    await new Promise(r => setTimeout(r, 50));
+    expect(sessie.momentopname()).toMatchObject({ fase: 'actief', toestand: { status: 'geen-toegang' } });
+    stand.toegang = 'onderhoud';
+    meld({ status: 'geen-toegang', leden: [] });
+    await vi.waitFor(() => expect(sessie.momentopname().fase).toBe('onderhoud'));
+    stand.toegang = 'ok';
+    await sessie.opnieuwVerbinden();
+    expect(sessie.momentopname()).toMatchObject({ fase: 'actief', huishouden: { id: 'h1' } });
+  });
+
+  it('een oudere database zonder deze functies (404) blijft werken', async () => {
+    const { stand, sessie } = server([]);
+    const nietGevonden = { status: 404, body: { code: 'PGRST202', message: 'not found' } };
+    stand.fout = { mijn_toegang: nietGevonden, mag_huishouden_maken: nietGevonden };
+    await sessie.herstel();
+    expect(sessie.momentopname()).toMatchObject({ fase: 'geen-huishouden', magHuishouden: null });
+  });
+
+  it('aanmaken gelukt maar het antwoord viel weg: het huishouden gaat open, precies één keer', async () => {
+    const { stand, sessie } = server([]);
+    await sessie.herstel();
+    stand.verlies.add('create_household');
+    expect((await sessie.maakHuishouden('Gezin', 'Tester')).ok).toBe(false);   // niet geraden; het huishouden staat wel open
+    expect(sessie.momentopname()).toMatchObject({ fase: 'actief', huishouden: { id: 'h1' } });
+    expect(stand.lid).toEqual(['h1']);
+  });
+
+  it('accepteren gelukt maar het antwoord viel weg: eerlijk "al gebruikt", en het huishouden staat wel klaar', async () => {
+    const { stand, sessie } = server([]);
+    await sessie.herstel();
+    stand.verlies.add('accept_invite');
+    expect(await sessie.accepteerUitnodiging('a'.repeat(64), null)).toMatchObject({ ok: false, code: 'TPU03' });
+    expect(sessie.momentopname()).toMatchObject({ fase: 'actief', huishouden: { id: 'h1' } });
+  });
+
+  it('accepteren kwam de eerste keer niet aan: de tweede, automatische poging lukt', async () => {
+    const { stand, sessie } = server([]);
+    await sessie.herstel();
+    stand.fout.accept_invite = 'weg';
+    stand.tijdens.accept_invite = async () => { queueMicrotask(() => { stand.fout = {}; }); };
+    expect(await sessie.accepteerUitnodiging('a'.repeat(64), null)).toEqual({ ok: true, waarde: 'h1' });
+  });
+
+  it('review PR #178: A kwam nooit aan, B is geaccepteerd en iemand anders gebruikte A: A telt niet als gelukt', async () => {
+    const { stand, sessie } = server([]);
+    await sessie.herstel();
+    stand.fout.accept_invite = 'weg';
+    expect((await sessie.accepteerUitnodiging('a'.repeat(64), null)).ok).toBe(false);
+    stand.fout = {};
+    expect(await sessie.accepteerUitnodiging('b'.repeat(64), null)).toEqual({ ok: true, waarde: 'h1' });
+    stand.gebruikt.add('a'.repeat(64));
+    expect(await sessie.accepteerUitnodiging('a'.repeat(64), null)).toMatchObject({ ok: false, code: 'TPU03' });
+  });
+
+  it('antwoord én controle weg: eerlijk melden, en opnieuw proberen maakt geen tweede huishouden', async () => {
+    const { stand, sessie } = server([]);
+    await sessie.herstel();
+    stand.verlies.add('create_household');
+    stand.daarna = { my_memberships: 'weg' };
+    expect((await sessie.maakHuishouden('Gezin', 'Tester')).ok).toBe(false);
+    expect((await sessie.maakHuishouden('Gezin', 'Tester')).ok).toBe(false);   // nog steeds geen verbinding: niets dubbel
+    stand.fout = {};
+    expect((await sessie.maakHuishouden('Gezin', 'Tester')).ok).toBe(false);   // niet geraden; het huishouden staat wel open
+    expect(stand.lid).toEqual(['h1']);
+    expect(sessie.momentopname()).toMatchObject({ fase: 'actief', huishouden: { id: 'h1' } });
+  });
+
+  it('review PR #178: na een onzekere aanmaak wordt een andere uitnodiging echt geaccepteerd, en opent dát huishouden', async () => {
+    const { stand, sessie } = server([]);
+    await sessie.herstel();
+    stand.verlies.add('create_household');
+    stand.daarna = { my_memberships: 'weg' };
+    expect((await sessie.maakHuishouden('Gezin', 'Tester')).ok).toBe(false);
+    stand.fout = {};
+    expect(await sessie.accepteerUitnodiging('b'.repeat(64), null)).toEqual({ ok: true, waarde: 'h2' });
+    expect(stand.roep.filter(p => p === 'accept_invite')).toHaveLength(1);
+    expect(sessie.momentopname()).toMatchObject({ fase: 'actief', huishouden: { id: 'h2' } });
+  });
+
+  it('review PR #178: wordt die uitnodiging geweigerd, dan meldt de app dat, en maakt opnieuw aanmaken geen tweede huishouden', async () => {
+    const { stand, sessie } = server([]);
+    await sessie.herstel();
+    stand.verlies.add('create_household');
+    stand.daarna = { my_memberships: 'weg' };
+    await sessie.maakHuishouden('Gezin', 'Tester');
+    stand.fout = { accept_invite: { status: 400, body: { code: 'P0001', message: 'verlopen' } } };
+    expect((await sessie.accepteerUitnodiging('b'.repeat(64), null)).ok).toBe(false);
+    stand.fout = {};
+    expect((await sessie.maakHuishouden('Gezin', 'Tester')).ok).toBe(false);   // niet geraden; het huishouden staat wel open
+    expect(stand.lid).toEqual(['h1']);
+    expect(sessie.momentopname()).toMatchObject({ fase: 'actief', huishouden: { id: 'h1' } });
+  });
+
+  it('review PR #178: twee onzekere stappen na elkaar; het aanmaken herhalen opent precies het goede huishouden', async () => {
+    const { stand, sessie } = server([]);
+    await sessie.herstel();
+    const zonderNet = async (pad: string, stap: () => Promise<{ ok: boolean }>) => {
+      stand.verlies.add(pad);
+      stand.daarna = { my_memberships: 'weg', accept_invite: 'weg' };   // ook alles erna krijgt geen antwoord
+      expect((await stap()).ok).toBe(false);
+      stand.fout = {};
+    };
+    const maak = () => sessie.maakHuishouden('Gezin', 'Tester'), neem = () => sessie.accepteerUitnodiging('b'.repeat(64), null);
+    await zonderNet('create_household', maak);
+    await zonderNet('accept_invite', neem);
+    expect((await maak()).ok).toBe(false);
+    expect(stand.lid).toEqual(['h1', 'h2']);   // niets dubbel gedaan
+    expect(sessie.momentopname()).toMatchObject({ fase: 'actief', huishouden: { id: 'h1' } });
+  });
+
+  it('review PR #178: op een ander toestel lid geworden en de uitnodiging kwam niet aan: nooit ten onrechte "gelukt"', async () => {
+    const { stand, sessie } = server([]);
+    await sessie.herstel();
+    stand.lid.push('h1'); stand.rol.h1 = 'member';   // elders; dit tabblad weet het nog niet
+    stand.fout.accept_invite = 'weg';
+    expect((await sessie.accepteerUitnodiging('b'.repeat(64), null)).ok).toBe(false);
+    stand.fout = {};
+    expect(await sessie.accepteerUitnodiging('b'.repeat(64), null)).toEqual({ ok: true, waarde: 'h2' });
+  });
+
+  it('review PR #178: uitgelogd tijdens de controle vooraf: aanmaken gaat niet meer naar de server', async () => {
+    const { stand, sessie } = server([]);
+    await sessie.herstel();
+    stand.tijdens.my_memberships = () => sessie.uitloggen();
+    expect((await sessie.maakHuishouden('Gezin', 'Tester')).ok).toBe(false);
+    expect(stand.roep).not.toContain('create_household');
+  });
+
+  it('review PR #178: uitgelogd terwijl het antwoord wegviel: geen tweede poging onder een ander account', async () => {
+    const { stand, sessie } = server([]);
+    await sessie.herstel();
+    stand.fout.accept_invite = 'weg';
+    stand.tijdens.accept_invite = () => sessie.uitloggen();
+    expect((await sessie.accepteerUitnodiging('b'.repeat(64), null)).ok).toBe(false);
+    expect(stand.roep.filter(p => p === 'accept_invite')).toHaveLength(1);
+  });
+
+  it('een uitnodiging die een ander al gebruikte, blijft een weigering', async () => {
+    const { stand, sessie } = server([]);
+    await sessie.herstel();
+    stand.gebruikt.add('b'.repeat(64));
+    expect(await sessie.accepteerUitnodiging('b'.repeat(64), null)).toMatchObject({ ok: false, code: 'TPU03' });
+    expect(stand.lid).toEqual([]);
+  });
+
+  it.each([['vóór de tweede poging', false], ['tijdens de eerste poging', true]])('review PR #178: A kwam nooit aan en elders is B gemaakt (%s): nooit "gelukt", niets dubbel, en B staat open', async (_n, tijdens) => {
+    const { stand, sessie } = server([]);
+    await sessie.herstel();
+    const elders = async () => { stand.lid.push('h-b'); };
+    stand.fout.create_household = 'weg';
+    if (tijdens) stand.tijdens.create_household = elders;
+    expect((await sessie.maakHuishouden('A', 'Tester')).ok).toBe(false);
+    if (!tijdens) {
+      await elders();
+      stand.fout = {};
+      expect((await sessie.maakHuishouden('A', 'Tester')).ok).toBe(false);
+    }
+    expect(stand.roep.filter(p => p === 'create_household')).toHaveLength(1);
+    expect(sessie.momentopname()).toMatchObject({ fase: 'actief', huishouden: { id: 'h-b' } });
+  });
+
+  it('kwam het verzoek nooit aan, dan maakt opnieuw proberen het huishouden alsnog', async () => {
+    const { stand, sessie } = server([]);
+    await sessie.herstel();
+    stand.fout.create_household = 'weg';
+    expect((await sessie.maakHuishouden('Gezin', 'Tester')).ok).toBe(false);
+    stand.fout = {};
+    expect(await sessie.maakHuishouden('Gezin', 'Tester')).toEqual({ ok: true, waarde: 'h1' });
   });
 });
