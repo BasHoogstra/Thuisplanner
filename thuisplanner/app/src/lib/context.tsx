@@ -121,7 +121,7 @@ export interface LokaalContext {
   /** Account in Meer (KG-5H deel 2): overal uitloggen en het adres wijzigen. */
   accountBeheer: {
     /** wissen: na de waarschuwing gekozen om onbevestigde opdrachten van dit toestel te wissen (P2). */
-    uitloggenOveral: (opties?: { wissen?: boolean }) => Promise<void>;
+    uitloggenOveral: (opties?: { wissen?: boolean }) => Promise<Uitkomst>;
     wijzigAdres: (nieuw: string) => Promise<Uitkomst>;
     /** captchaToken: een vers Turnstile-token, na TPK06 (eerst een captcha). */
     bevestigAdres: (email: string, code: string, captchaToken?: string | null) => Promise<Uitkomst<'gewijzigd' | 'nog-een'>>;

@@ -161,9 +161,10 @@ function LokaleApp({ config }: { config: LokaleConfig }) {
   const [bekijk, zetBekijk] = useState<UitnodigingVoorMij | null>(null);
   // "Later" op Vandaag: de melding blijft weg tot de app opnieuw opent; de lijst in Meer blijft.
   const [later, zetLater] = useState<ReadonlySet<string>>(() => new Set());
-  // Terug in de app (ander tabblad, telefoon weer aan): is er intussen een uitnodiging bijgekomen of vervallen?
+  // Terug in de app (ander tabblad, telefoon weer aan): meteen de nieuwste gegevens, en is er intussen een uitnodiging
+  // bijgekomen of vervallen?
   useEffect(() => {
-    const opZicht = () => { if (document.visibilityState === 'visible') { void sessie.opnieuwVerbinden(); void sessie.verversUitnodigingen(); } };
+    const opZicht = () => { if (document.visibilityState === 'visible') { void sessie.opnieuwVerbinden(); void sessie.verversUitnodigingen(); void sessie.nakijken(); } };
     // Netwerk terug: direct opnieuw proberen (nooit uitloggen door een netwerkstoring; zie Sessie.wachtOpVerbinding).
     const opOnline = () => { void sessie.opnieuwVerbinden(); };
     document.addEventListener('visibilitychange', opZicht);
@@ -178,7 +179,8 @@ function LokaleApp({ config }: { config: LokaleConfig }) {
   if (snap.fase === 'start') return <EvenGeduld sessie={sessie} />;
   if (!snap.account) return <Inloggen sessie={sessie} snap={snap} uitnodiging={uitnodiging !== null} />;
   // Ingelogd met een uitnodiging: eerst die (ook als je al in een ander huishouden zit). Accepteren gebeurt nooit vanzelf.
-  if (uitnodiging) return <UitnodigingAccepteren sessie={sessie} snap={snap} bron={{ soort: 'link', token: uitnodiging }} sluit={sluitUitnodiging} />;
+  // Een eigen key per link: een tweede link in hetzelfde tabblad begint schoon, zonder de melding van de vorige.
+  if (uitnodiging) return <UitnodigingAccepteren key={uitnodiging} sessie={sessie} snap={snap} bron={{ soort: 'link', token: uitnodiging }} sluit={sluitUitnodiging} />;
   if (bekijk) return <UitnodigingAccepteren key={bekijk.id} sessie={sessie} snap={snap} bron={{ soort: 'lijst', u: bekijk }} sluit={() => zetBekijk(null)} />;
   if (snap.fase === 'geen-huishouden') return <Welkom sessie={sessie} snap={snap} opUitnodiging={zetUitnodiging} opBekijk={zetBekijk} />;
   if (snap.fase !== 'actief' || !snap.toestand || !snap.huishouden) return <EvenGeduld sessie={sessie} />;

@@ -178,6 +178,8 @@ export function UitnodigingAccepteren({ sessie, snap, bron, sluit }: { sessie: S
   const u = bron.soort === 'lijst' ? bron.u : null;
   const naamNodig = !u?.profiel;
   useNaamVoorstel(sessie, zetEigenNaam);
+  // Al gebruikt of al lid, en er is een huishouden: daarheen, want opnieuw accepteren kan niet meer.
+  const klaar = (fout?.code === 'TPU03' || fout?.code === 'TPU07') && snap.fase === 'actief';
 
   const accepteer = async (e: { preventDefault(): void }) => {
     e.preventDefault();
@@ -260,7 +262,12 @@ export function UitnodigingAccepteren({ sessie, snap, bron, sluit }: { sessie: S
           <UitlogKnop label="Uitloggen en met een ander adres inloggen" className="knop breed stil" aantal={() => sessie.onbevestigdAantal()}
             uitloggen={wissen => void sessie.uitloggen({ wissen })} />
         )}
-        <button type="submit" className="knop breed" disabled={bezig}>{bezig ? 'Even geduld…' : 'Accepteren'}</button>
+        {klaar ? (
+          <>
+            {fout?.code === 'TPU03' && <p>Heb je deze uitnodiging zelf al geaccepteerd? Dan staat het huishouden voor je klaar.</p>}
+            <button type="button" className="knop breed" onClick={nietNu} disabled={bezig}>Naar mijn huishouden</button>
+          </>
+        ) : <button type="submit" className="knop breed" disabled={bezig}>{bezig ? 'Even geduld…' : 'Accepteren'}</button>}
         {u ? (
           !weigeren ? (
             <div className="keuzes">
