@@ -60,9 +60,8 @@ test.beforeEach(async ({ page }) => {
 
 test('de band met het formulier: label, toestemming niet vooraf aangevinkt, privacylink; Turnstile pas bij gebruik', async ({ page }) => {
   await page.goto('/');
-  const band = page.locator('.blok-band');
-  await expect(band).not.toHaveClass(/blok-band-kort/);
-  await expect(band.getByRole('heading', { name: 'Binnenkort meer rust in jouw gezin.' })).toBeVisible();
+  const band = page.locator('#lancering');
+  await expect(band.getByRole('heading', { name: 'Meer overzicht. Meer tijd voor elkaar.' })).toBeVisible();
   await expect(band).toContainText('Laat je e-mailadres achter');
   const formulier = page.locator('#lanceringsformulier');
   await expect(formulier.getByLabel('E-mailadres')).toHaveAttribute('type', 'email');
@@ -70,7 +69,7 @@ test('de band met het formulier: label, toestemming niet vooraf aangevinkt, priv
   await expect(formulier.getByRole('checkbox')).toHaveAttribute('required', '');
   await expect(formulier.getByRole('link', { name: 'privacyverklaring' })).toHaveAttribute('href', '/privacy#lanceringsmelding');
   // De hoofdactie is nu de aanmelding.
-  await expect(page.locator('.hero2-tekst a.knop-hoofd')).toHaveText('Houd mij op de hoogte');
+  await expect(page.locator('.herobuttons a.knop-tweede')).toHaveText('Houd mij op de hoogte');
   // Bij openen wordt Turnstile niet geladen; pas zodra iemand het formulier gebruikt.
   await page.waitForLoadState('networkidle');
   expect(turnstileGeladen).toEqual([]);
@@ -193,76 +192,50 @@ test('met het toetsenbord: veld, vakje en knop zijn bereikbaar en werken', async
   expect((await rijen(page))[0].email).toBe('lotte@voorbeeld.nl');
 });
 
-test.describe('afwerking 4g, met de melding aan', () => {
-  test('N1 en N3: de kop raakt de cirkel niet, en knop en formulier blijven binnen het scherm', async ({ page }) => {
-    for (const breedte of [320, 360, 390, 430]) {
+test.describe('de homepage, met de melding aan', () => {
+  test('de knoppen in de kop en de opening brengen je naar het formulier, dat binnen het scherm past', async ({ page }) => {
+    for (const breedte of [320, 390, 768, 1280]) {
       await page.setViewportSize({ width: breedte, height: 800 });
-      await page.goto('/');
-      const raakt = await page.evaluate(() => {
-        const band = document.querySelector('.blok-band')!.getBoundingClientRect();
-        const c = getComputedStyle(document.querySelector('.blok-band')!, '::after');
-        const links = band.right - parseFloat(c.right) - parseFloat(c.width);
-        const onder = band.top + parseFloat(c.top) + parseFloat(c.height);
-        const r = document.createRange(); r.selectNodeContents(document.querySelector('#h-lancering')!);
-        return [...r.getClientRects()].some(q => q.right > links && q.top < onder);
-      });
-      expect(raakt, `op ${breedte}`).toBe(false);
-      const vorm = (await page.locator('#lanceringsformulier').boundingBox())!;
-      expect(vorm.x + vorm.width, `op ${breedte}`).toBeLessThanOrEqual(breedte - 20);
-      await expect(page.locator('#lanceringsformulier button')).toHaveText('Houd mij op de hoogte');
-    }
-  });
-
-  test('O1: de knop halverwege alleen op telefoons, en hij brengt je naar het formulier', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto('/');
-    await expect(page.locator('.midden-actie a')).toBeHidden();
-    await page.setViewportSize({ width: 390, height: 800 });
-    await expect(page.locator('.midden-actie a')).toBeVisible();
-    await page.locator('.midden-actie a').click();
-    await expect(page).toHaveURL(/#lancering$/);
-    await expect(page.locator('#lanceringsformulier')).toBeInViewport();
-  });
-
-  test('de knopteksten passen: alle grote knoppen binnen de marge, van 320 tot 1280 px', async ({ page }) => {
-    for (const breedte of [320, 360, 390, 430, 480, 500, 520, 540, 600, 639, 768, 1024, 1280]) {
-      await page.setViewportSize({ width: breedte, height: 800 });
-      for (const pad of ['/', '/toekomst']) {
-        await page.goto(pad);
-        expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${pad} op ${breedte}`).toBeLessThanOrEqual(0);
-        for (const knop of await page.locator('.knoppen .knop-groot, .midden-actie .knop, #lanceringsformulier button').all()) {
-          const r = await knop.boundingBox();
-          if (!r) continue; // verborgen op deze breedte
-          expect(r.x, `${pad} op ${breedte}`).toBeGreaterThanOrEqual(20);
-          expect(r.x + r.width, `${pad} op ${breedte}`).toBeLessThanOrEqual(breedte - 20);
-        }
+      for (const knop of ['.kop-knop', '.herobuttons .knop-tweede']) {
+        await page.goto('/');
+        await page.locator(knop).click();
+        await expect(page).toHaveURL(/#lancering$/);
+        await expect(page.locator('#lancering')).toBeInViewport();
+        const vorm = (await page.locator('#lanceringsformulier').boundingBox())!;
+        expect(vorm.x, `op ${breedte}`).toBeGreaterThanOrEqual(18);
+        expect(vorm.x + vorm.width, `op ${breedte}`).toBeLessThanOrEqual(breedte - 18);
       }
     }
   });
 
-  test('de zin onder de hoofdknop staat ook op telefoons, binnen de marge', async ({ page }) => {
-    for (const breedte of [320, 360, 390, 430, 1280]) {
-      await page.setViewportSize({ width: breedte, height: 900 });
-      await page.goto('/');
-      const noot = page.locator('.hero2-noot');
-      await expect(noot).toHaveText('Ontvang één e-mail zodra Thuisplanner beschikbaar is.');
-      await expect(noot).toBeVisible();
-      const r = (await noot.boundingBox())!;
-      expect(r.x + r.width, `op ${breedte}`).toBeLessThanOrEqual(breedte);
+  test('de knopteksten passen: alle grote knoppen binnen de marge, van 320 tot 1280 px', async ({ page }) => {
+    for (const [pad, breed] of [['/', false], ['/', true], ['/toekomst', false], ['/toekomst', true]] as const) {
+      await page.goto(pad);
+      // Ook met een breed systeemlettertype: de site valt zonder Inter terug op de letter van het toestel.
+      if (breed) await page.evaluate(() => document.documentElement.style.setProperty('--font', 'Verdana, "DejaVu Sans", sans-serif'));
+      for (const breedte of [320, 360, 390, 430, 480, 500, 520, 540, 600, 639, 768, 1024, 1280]) {
+        await page.setViewportSize({ width: breedte, height: 800 });
+        const m = await page.evaluate(w => ({
+          past: document.documentElement.scrollWidth <= w,
+          buiten: [...document.querySelectorAll('main .knop, .kop-knop')].filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.left < 17.9 || r.right > w - 17.9); }).map(e => e.textContent),
+        }), breedte);
+        expect(m, `${pad} op ${breedte}${breed ? ', breed lettertype' : ''}`).toEqual({ past: true, buiten: [] });
+      }
     }
   });
 
-  test('Frisse Warme Rust: de hoofdknop is donkergroen, licht en donker; op de groene band steekt hij af', async ({ page }) => {
-    const kleur = (s: string) => page.locator(s).first().evaluate(e => getComputedStyle(e).backgroundColor);
-    for (const [schema, groen] of [['light', 'rgb(23, 107, 99)'], ['dark', 'rgb(124, 196, 182)']] as const) {
-      await page.emulateMedia({ colorScheme: schema });
-      await page.goto('/');
-      expect(await kleur('.hero2-knoppen .knop-hoofd'), schema).toBe(groen);
-      expect(await kleur('#lanceringsformulier button'), schema).toBe(groen);
-      await page.goto('/toekomst');
-      const band = await kleur('.blok-band');
-      expect(await kleur('.blok-band .knoppen .knop-hoofd'), schema).not.toBe(band);
-    }
+  test('de voorbeelden staan los van het formulier: gebruiken ervan laadt geen Turnstile en verstuurt niets', async ({ page }) => {
+    await page.goto('/');
+    await page.locator('#quickadd').click();
+    await page.getByLabel('Wat wil je toevoegen?').fill('lotte@voorbeeld.nl');
+    await page.keyboard.press('Enter');
+    await page.locator('#smartinput').fill('melk');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#smartresult')).toContainText('Voorbeeldvoorstel');
+    expect(turnstileGeladen).toEqual([]);
+    expect(await rijen(page)).toEqual([]);
+    expect(await mails(page)).toEqual([]);
+    await expect(page.locator('#phone [name], #smartdemo [name]')).toHaveCount(0);
   });
 
   test('toestemming ongewijzigd: tekst en versie zoals vastgelegd', async ({ page }) => {

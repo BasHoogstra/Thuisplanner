@@ -12,10 +12,10 @@
 //                                testversie", niet vindbaar, lanceringsmelding uit
 //   De publicatiebouw vraagt daarnaast publicatieVrijgegeven: true in gegevens.json (pas na beoordeling door de eigenaar).
 //
-// De site heeft geen cookies, geen analyse en geen verzoeken naar andere sites; de CSP dwingt dat af. JavaScript en een
-// formulier zijn er alleen als de lanceringsmelding aan staat (gegevens.json, lanceringsmelding.modus 'aan', pas na
-// akkoord en met een aangesloten achterkant): dan één eigen script dat Turnstile pas laadt als iemand het formulier
-// gebruikt. Staat de melding uit (de standaard), dan is er geen script, geen formulier en geen invoerveld.
+// De site heeft geen cookies, geen analyse en geen verzoeken naar andere sites; de CSP dwingt dat af. Alleen de homepage
+// heeft JavaScript: website.js voor de voorbeelden (alles in het geheugen van de pagina; de velden hebben geen naam en geen
+// formulier, dus er kan niets worden verstuurd). Een formulier is er alleen als de lanceringsmelding aan staat
+// (gegevens.json, lanceringsmelding.modus 'aan'): dan ook lanceringsmelding.js, dat Turnstile pas laadt bij gebruik.
 import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -25,6 +25,7 @@ const HIER = path.dirname(fileURLToPath(import.meta.url));
 const ONTWERP = path.resolve(HIER, '../ontwerp/v1');
 const TURNSTILE = 'https://challenges.cloudflare.com';
 const EIGEN_SCRIPT = '<script src="/lanceringsmelding.js" defer>';
+const DEMO_SCRIPT = '<script src="/website.js" defer>';
 const STATUS = {
   beta: { tekst: 'Gebouwd, in test', klasse: 'status-beta' },
   ontwikkeling: { tekst: 'In ontwikkeling', klasse: 'status-ontwikkeling' },
@@ -81,10 +82,11 @@ export function instellingFouten(g, { publicatie, test = false }) {
 const escape = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const OPEN = '<span class="nog-invullen">nog in te vullen</span>';
 
-/** De Content-Security-Policy. Standaard niets van buiten, geen scripts en geen formulieren. */
-export function csp({ turnstile = false, formulier = false } = {}) {
+/** De Content-Security-Policy. Standaard niets van buiten, geen scripts en geen formulieren; `demo`: de homepage zonder
+ *  formulier, met alleen het eigen script (en zonder connect-src: dat script kan nergens verbinding mee maken). */
+export function csp({ turnstile = false, formulier = false, demo = false } = {}) {
   if (turnstile) return `default-src 'none'; script-src 'self' ${TURNSTILE}; frame-src ${TURNSTILE}; connect-src 'self' ${TURNSTILE}; style-src 'self'; font-src 'self'; img-src 'self'; media-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests`;
-  return `default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; media-src 'self'; base-uri 'none'; form-action ${formulier ? "'self'" : "'none'"}; frame-ancestors 'none'; upgrade-insecure-requests`;
+  return `default-src 'none'; ${demo ? "script-src 'self'; " : ''}style-src 'self'; font-src 'self'; img-src 'self'; media-src 'self'; base-uri 'none'; form-action ${formulier ? "'self'" : "'none'"}; frame-ancestors 'none'; upgrade-insecure-requests`;
 }
 
 /** De beveiligingsheaders (Cloudflare Pages, _headers). */
@@ -111,14 +113,14 @@ export function headers({ publicatie, lancering = false }) {
     '  Cache-Control: public, max-age=2592000',
     '',
   ];
-  if (lancering) {
-    // Alleen de homepage (met het formulier) mag Turnstile laden. "! Naam" haalt de header van /* eerst weg, zodat er
-    // niet twee CSP's tegelijk gelden. De pagina's voor bevestigen en afmelden posten alleen naar /api, zonder script.
-    for (const [pad, opties] of [['/', { turnstile: true }], ['/index.html', { turnstile: true }],
-      ['/melding-bevestigen', { formulier: true }], ['/melding-bevestigen.html', { formulier: true }],
-      ['/melding-afmelden', { formulier: true }], ['/melding-afmelden.html', { formulier: true }]]) {
-      regels.push(pad, '  ! Content-Security-Policy', `  Content-Security-Policy: ${csp(opties)}`, '');
-    }
+  // De homepage heeft een eigen script, en met de lanceringsmelding aan ook Turnstile. "! Naam" haalt de header van /*
+  // eerst weg, zodat er niet twee CSP's tegelijk gelden. De pagina's voor bevestigen en afmelden posten alleen naar /api,
+  // zonder script.
+  const thuis = lancering ? { turnstile: true } : { demo: true };
+  for (const [pad, opties] of [['/', thuis], ['/index.html', thuis], ...(lancering ? [
+    ['/melding-bevestigen', { formulier: true }], ['/melding-bevestigen.html', { formulier: true }],
+    ['/melding-afmelden', { formulier: true }], ['/melding-afmelden.html', { formulier: true }]] : [])]) {
+    regels.push(pad, '  ! Content-Security-Policy', `  Content-Security-Policy: ${csp(opties)}`, '');
   }
   return regels.join('\n');
 }
@@ -137,19 +139,20 @@ function statusoverzichtHtml(lijst) {
   }).join('\n');
 }
 
-/** Wat een pagina aan scripts en formulieren mag bevatten. Met de lanceringsmelding uit: niets. */
+/** Wat een pagina aan scripts en formulieren mag bevatten. Met de lanceringsmelding uit: alleen de voorbeelden op de homepage. */
 export function controleerVeilig(naam, html, { lancering }) {
   const zonderLd = html.replace(/<script type="application\/ld\+json">[^<]*<\/script>/g, '');
   for (const [s] of zonderLd.matchAll(/<script\b[^>]*>/gi)) {
-    if (!(lancering && naam === 'index.html' && s === EIGEN_SCRIPT)) throw new Error(`${naam}: script niet toegestaan (${s})`);
+    if (!(naam === 'index.html' && (s === DEMO_SCRIPT || (lancering && s === EIGEN_SCRIPT)))) throw new Error(`${naam}: script niet toegestaan (${s})`);
   }
   if (/<iframe|javascript:|\son[a-z]+=/i.test(html)) throw new Error(`${naam}: geen frames of event-handlers toegestaan`);
   for (const [f] of html.matchAll(/<form\b[^>]*>/gi)) {
     if (!lancering) throw new Error(`${naam}: geen formulier zolang de lanceringsmelding uit staat`);
     if (!/\saction="\/api\/lanceringsmelding(\/bevestig|\/afmelden)?"/.test(f) || !/\smethod="post"/.test(f)) throw new Error(`${naam}: formulier alleen naar /api/lanceringsmelding (${f})`);
   }
-  // De interactieve demo (homepage) gebruikt drie keuzerondjes zonder formulier: alleen die zijn toegestaan.
-  const zonderDemo = naam === 'index.html' ? html.replace(/<input class="demo-keuze-veld" type="radio" name="demo-zin" id="demo-[abc]"( checked)?>/g, '') : html;
+  // De voorbeelden op de homepage: tekstvelden zonder naam (die kan een formulier niet versturen) en gewone knoppen.
+  const zonderDemo = naam === 'index.html'
+    ? html.replace(/<input id="[a-z]+" type="text"(?:(?!\sname=)[^>])*>/g, '').replace(/<button\b(?=[^>]*\stype="button")(?:(?!\s(?:name|form[a-z]*)=)[^>])*>/g, '') : html;
   if (!lancering && /<input|<textarea|<select|<button/i.test(zonderDemo)) throw new Error(`${naam}: geen invoervelden zolang de lanceringsmelding uit staat`);
 }
 
@@ -186,16 +189,9 @@ export function bouw({ publicatie = false, test = false, gegevens = JSON.parse(r
     TESTBALK: test ? '\n  <p class="testbalk" role="note">Besloten testversie · niet openbaar · inhoud en gegevens kunnen nog veranderen</p>' : '',
     CONTACT_MAIL: mail,
     STATUSOVERZICHT: statusoverzichtHtml(gegevens.functies.lijst),
-    // De belangrijkste actie. Zolang de melding uit staat, zegt de knop eerlijk dat aanmelden binnenkort kan.
-    LANCERING_KNOP: lancering ? 'Houd mij op de hoogte' : 'Lanceringsmail · binnenkort',
-    // De hoofdactie is altijd iets wat werkt: zolang de lanceringsmelding uit staat "Bekijk hoe het werkt" (de demo),
-    // met de melding aan de aanmelding. Nooit een knop die een werkende aanmelding suggereert.
-    HOOFDACTIE_HREF: lancering ? '/#lancering' : '/#zo-werkt-het',
-    HOOFDACTIE_TEKST: lancering ? 'Houd mij op de hoogte' : 'Bekijk hoe het werkt',
-    HOOFDACTIE_KLASSE: 'knop-hoofd',
-    // Dezelfde actie, korter voor de knop in de kopbalk.
-    KOPACTIE_TEKST: lancering ? 'Houd mij op de hoogte' : 'Bekijk hoe het werkt',
-    BAND_KLASSE: lancering ? '' : ' blok-band-kort',
+    // De hoofdactie is altijd iets wat werkt: de aanmelding, of zolang die uit staat het voorbeeld op de homepage.
+    HOOFDACTIE_HREF: lancering ? '/#lancering' : '/#ontdek',
+    HOOFDACTIE_TEKST: lancering ? 'Houd mij op de hoogte' : 'Ontdek de app',
     TURNSTILE_SITEKEY: escape(gegevens.lanceringsmelding.turnstileSitekey),
     TOESTEMMING_VERSIE: escape(gegevens.lanceringsmelding.toestemmingVersie),
   };
@@ -208,9 +204,9 @@ export function bouw({ publicatie = false, test = false, gegevens = JSON.parse(r
   });
   const aan = new Set([lancering ? 'lancering-aan' : 'lancering-uit', b.ingeschreven ? 'ingeschreven' : 'niet-ingeschreven']);
 
-  // Design System v1 en de eigen stijl in één bestand, de tokens eerst (dezelfde basis die de app later laadt).
+  // Design System v1, de gedeelde stijl en de vernieuwde website in één bestand, in die volgorde.
   // Zonder commentaar: dat is voor de ontwikkelaar, niet voor de bezoeker.
-  const stijl = (readFileSync(path.join(ONTWERP, 'tokens.css'), 'utf8') + '\n' + readFileSync(path.join(src, 'stijl.css'), 'utf8'))
+  const stijl = (readFileSync(path.join(ONTWERP, 'tokens.css'), 'utf8') + '\n' + readFileSync(path.join(src, 'stijl.css'), 'utf8') + '\n' + readFileSync(path.join(src, 'website.css'), 'utf8'))
     .replace(/\/\*[\s\S]*?\*\//g, '');
   const stijlNaam = `stijl.${createHash('sha256').update(stijl).digest('hex').slice(0, 10)}.css`;
   waarden.STIJL = '/' + stijlNaam;
@@ -228,7 +224,8 @@ export function bouw({ publicatie = false, test = false, gegevens = JSON.parse(r
         TITEL: escape(titel), BESCHRIJVING: escape(beschrijving), CANONIEK: `${gegevens.basisUrl}/${pad}`,
         ROBOTS: vindbaar ? 'index, follow' : 'noindex, nofollow',
         LD: p === 'index.html' ? `\n  <script type="application/ld+json">${ld}</script>` : '',
-        SCRIPT: lancering && p === 'index.html' ? `\n  ${EIGEN_SCRIPT}</script>` : '',
+        SCRIPT: p === 'index.html' ? `\n  ${DEMO_SCRIPT}</script>${lancering ? `\n  ${EIGEN_SCRIPT}</script>` : ''}` : '',
+        BODY_KLASSE: p === 'index.html' ? ' class="thuis"' : '',
       })
       + vul(bron.replace(/^<!--[\s\S]*?-->\s*/, ''))
       + vul(deel('voet.html')),
@@ -241,7 +238,9 @@ export function bouw({ publicatie = false, test = false, gegevens = JSON.parse(r
   copyFileSync(path.join(ONTWERP, 'lettertypen', 'manrope-latin.woff2'), path.join(uit, 'lettertypen', 'manrope-latin.woff2'));
   copyFileSync(path.join(ONTWERP, 'lettertypen', 'OFL.txt'), path.join(uit, 'lettertypen', 'OFL.txt'));
   for (const f of ['pictogram.svg', 'logo.svg', 'logo-donker.svg']) copyFileSync(path.join(ONTWERP, f), path.join(uit, f));
-  // De schermopname van de app (homepage, onder de demo): video en poster, alleen van de eigen site (media-src 'self').
+  copyFileSync(path.join(src, 'beeldmerk.svg'), path.join(uit, 'beeldmerk.svg'));
+  copyFileSync(path.join(src, 'website.js'), path.join(uit, 'website.js'));
+  // De beelden, alleen van de eigen site. Die van de vorige homepage blijven op hun adres bestaan.
   mkdirSync(path.join(uit, 'media'), { recursive: true });
   for (const f of readdirSync(path.join(src, 'media'))) copyFileSync(path.join(src, 'media', f), path.join(uit, 'media', f));
   if (lancering) copyFileSync(path.join(src, 'lanceringsmelding.js'), path.join(uit, 'lanceringsmelding.js'));
