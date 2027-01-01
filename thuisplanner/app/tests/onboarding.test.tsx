@@ -68,6 +68,7 @@ function nepClient(antwoorden: Record<string, { data?: unknown; error?: { code?:
     rpc: async (naam: string, args: unknown) => {
       aanroepen.push({ naam, args });
       if (naam === 'my_memberships') return { data: lijst.current, error: null };
+      if (naam === 'create_household' && typeof antwoorden[naam]?.data === 'string') lijst.current = [...lijst.current, { household_id: antwoorden[naam].data, role: 'owner' }];
       return { data: null, error: null, ...antwoorden[naam] };
     },
     from: (tabel: string) => {
@@ -92,7 +93,6 @@ describe('sessie: huishouden aanmaken, accepteren en kiezen', () => {
     const s = new Sessie(CONFIG, { maakClient: () => n.client, maakSync: nepSync });
     await s.herstel();
     expect(s.momentopname().fase).toBe('geen-huishouden');
-    n.lijst.current = [{ household_id: 'h-nieuw', role: 'owner' }];
     const r = await s.maakHuishouden('Familie Test', 'Tester');
     expect(r).toEqual({ ok: true, waarde: 'h-nieuw' });
     expect(n.aanroepen.find(a => a.naam === 'create_household')?.args).toEqual({ p_name: 'Familie Test', p_display_name: 'Tester' });
@@ -518,7 +518,7 @@ describe('sessie bij een storing', () => {
     const { stand, sessie } = server([]);
     await sessie.herstel();
     stand.verlies.add('create_household');
-    expect(await sessie.maakHuishouden('Gezin', 'Tester')).toEqual({ ok: true, waarde: 'h1' });
+    expect((await sessie.maakHuishouden('Gezin', 'Tester')).ok).toBe(false);   // niet geraden; het huishouden staat wel open
     expect(sessie.momentopname()).toMatchObject({ fase: 'actief', huishouden: { id: 'h1' } });
     expect(stand.lid).toEqual(['h1']);
   });
@@ -558,8 +558,9 @@ describe('sessie bij een storing', () => {
     expect((await sessie.maakHuishouden('Gezin', 'Tester')).ok).toBe(false);
     expect((await sessie.maakHuishouden('Gezin', 'Tester')).ok).toBe(false);   // nog steeds geen verbinding: niets dubbel
     stand.fout = {};
-    expect(await sessie.maakHuishouden('Gezin', 'Tester')).toEqual({ ok: true, waarde: 'h1' });
+    expect((await sessie.maakHuishouden('Gezin', 'Tester')).ok).toBe(false);   // niet geraden; het huishouden staat wel open
     expect(stand.lid).toEqual(['h1']);
+    expect(sessie.momentopname()).toMatchObject({ fase: 'actief', huishouden: { id: 'h1' } });
   });
 
   it('review PR #178: na een onzekere aanmaak wordt een andere uitnodiging echt geaccepteerd, en opent dát huishouden', async () => {
@@ -583,8 +584,9 @@ describe('sessie bij een storing', () => {
     stand.fout = { accept_invite: { status: 400, body: { code: 'P0001', message: 'verlopen' } } };
     expect((await sessie.accepteerUitnodiging('b'.repeat(64), null)).ok).toBe(false);
     stand.fout = {};
-    expect(await sessie.maakHuishouden('Gezin', 'Tester')).toEqual({ ok: true, waarde: 'h1' });
+    expect((await sessie.maakHuishouden('Gezin', 'Tester')).ok).toBe(false);   // niet geraden; het huishouden staat wel open
     expect(stand.lid).toEqual(['h1']);
+    expect(sessie.momentopname()).toMatchObject({ fase: 'actief', huishouden: { id: 'h1' } });
   });
 
   it('review PR #178: twee onzekere stappen na elkaar; het aanmaken herhalen opent precies het goede huishouden', async () => {
@@ -599,8 +601,9 @@ describe('sessie bij een storing', () => {
     const maak = () => sessie.maakHuishouden('Gezin', 'Tester'), neem = () => sessie.accepteerUitnodiging('b'.repeat(64), null);
     await zonderNet('create_household', maak);
     await zonderNet('accept_invite', neem);
-    expect(await maak()).toEqual({ ok: true, waarde: 'h1' });
+    expect((await maak()).ok).toBe(false);
     expect(stand.lid).toEqual(['h1', 'h2']);   // niets dubbel gedaan
+    expect(sessie.momentopname()).toMatchObject({ fase: 'actief', huishouden: { id: 'h1' } });
   });
 
   it('review PR #178: op een ander toestel lid geworden en de uitnodiging kwam niet aan: nooit ten onrechte "gelukt"', async () => {
@@ -636,6 +639,22 @@ describe('sessie bij een storing', () => {
     stand.gebruikt.add('b'.repeat(64));
     expect(await sessie.accepteerUitnodiging('b'.repeat(64), null)).toMatchObject({ ok: false, code: 'TPU03' });
     expect(stand.lid).toEqual([]);
+  });
+
+  it.each([['vóór de tweede poging', false], ['tijdens de eerste poging', true]])('review PR #178: A kwam nooit aan en elders is B gemaakt (%s): nooit "gelukt", niets dubbel, en B staat open', async (_n, tijdens) => {
+    const { stand, sessie } = server([]);
+    await sessie.herstel();
+    const elders = async () => { stand.lid.push('h-b'); };
+    stand.fout.create_household = 'weg';
+    if (tijdens) stand.tijdens.create_household = elders;
+    expect((await sessie.maakHuishouden('A', 'Tester')).ok).toBe(false);
+    if (!tijdens) {
+      await elders();
+      stand.fout = {};
+      expect((await sessie.maakHuishouden('A', 'Tester')).ok).toBe(false);
+    }
+    expect(stand.roep.filter(p => p === 'create_household')).toHaveLength(1);
+    expect(sessie.momentopname()).toMatchObject({ fase: 'actief', huishouden: { id: 'h-b' } });
   });
 
   it('kwam het verzoek nooit aan, dan maakt opnieuw proberen het huishouden alsnog', async () => {

@@ -629,14 +629,13 @@ export class Sessie {
   }
 
   /**
-   * Aanmaken zonder antwoord (het kan toch gelukt zijn): account → de huishoudens van vlak vóór de eerste poging.
-   * Opnieuw doen mag niet zomaar: dat gaf een tweede huishouden.
+   * Staat er op de server een huishouden dat dit scherm nog niet kent (elders gemaakt, of van een vorige poging zonder
+   * antwoord)? null = geen antwoord.
    */
-  private onzeker = new Map<string, Set<string>>();
-  /** De huishoudens van dit account, vers van de server; null = geen antwoord. */
-  private async lidVan(): Promise<{ household_id: string; role: string }[] | null> {
+  private async onbekendHuishouden(): Promise<boolean | null> {
     const r = await this.client.rpc('my_memberships');
-    return r.error ? null : (r.data as { household_id: string; role: string }[] | null) ?? [];
+    if (r.error) return null;
+    return ((r.data as { household_id: string }[] | null) ?? []).some(x => !this.snap.huishoudens.some(h => h.id === x.household_id));
   }
   /** Nog hetzelfde account? Vlak vóór elke wijziging, want tijdens het wachten kan iemand wisselen van account. */
   private nogVan(account: string): boolean { return this.snap.account?.id === account; }
@@ -668,25 +667,16 @@ export class Sessie {
   async maakHuishouden(naam: string, eigenNaam: string): Promise<Uitkomst<string>> {
     const account = this.snap.account;
     if (!account) return { ok: false, fout: 'Log eerst in.' };
-    // Na een weggevallen antwoord eerst kijken of het toch gelukt is: alleen door zelf aan te maken word je eigenaar.
-    const voor = await this.lidVan();
-    if (!voor || !this.nogVan(account.id)) return mislukt(null);   // geen verbinding of een ander account: niets doen
-    const eerder = this.onzeker.get(account.id);
-    const bekend = eerder ?? new Set(voor.map(x => x.household_id));
-    const gemaakt = (lijst: { household_id: string; role: string }[] | null) => lijst?.find(x => x.role === 'owner' && !bekend.has(x.household_id))?.household_id;
-    let id = eerder ? gemaakt(voor) : undefined;
-    if (!id) {
-      const r: Antwoord = await this.client.rpc('create_household', { p_name: naam, p_display_name: eigenNaam });
-      if (!r.error && typeof r.data === 'string') id = r.data;
-      else {
-        if (!zonderAntwoord(r)) { this.onzeker.delete(account.id); return mislukt(r.error); }
-        this.onzeker.set(account.id, bekend);
-        id = gemaakt(await this.lidVan());
-        if (!id) return mislukt(r.error);
-      }
-    }
-    this.onzeker.delete(account.id);
-    return this.open(account.id, id);
+    // Alleen het antwoord op déze aanvraag telt als gelukt. Kent dit scherm een huishouden nog niet, dan maakt de app niets
+    // aan (dat gaf een tweede huishouden) en haalt hij de echte stand op: wat er staat, gaat open met zijn eigen naam.
+    const klaar = async () => { await this.opnieuw(); return { ok: false as const, fout: 'Je hebt al een huishouden. Dat staat voor je klaar.' }; };
+    const onbekend = await this.onbekendHuishouden();
+    if (onbekend === null || !this.nogVan(account.id)) return mislukt(null);   // geen verbinding of een ander account: niets doen
+    if (onbekend) return klaar();
+    const r: Antwoord = await this.client.rpc('create_household', { p_name: naam, p_display_name: eigenNaam });
+    if (!r.error && typeof r.data === 'string') return this.open(account.id, r.data);
+    if (zonderAntwoord(r) && this.nogVan(account.id) && await this.onbekendHuishouden() && this.nogVan(account.id)) return klaar();
+    return mislukt(r.error);
   }
 
   /**
