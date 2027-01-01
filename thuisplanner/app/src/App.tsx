@@ -175,7 +175,8 @@ function LokaleApp({ config }: { config: LokaleConfig }) {
   if (snap.fase === 'start') return <EvenGeduld sessie={sessie} />;
   if (!snap.account) return <Inloggen sessie={sessie} snap={snap} uitnodiging={uitnodiging !== null} />;
   // Ingelogd met een uitnodiging: eerst die (ook als je al in een ander huishouden zit). Accepteren gebeurt nooit vanzelf.
-  if (uitnodiging) return <UitnodigingAccepteren sessie={sessie} snap={snap} bron={{ soort: 'link', token: uitnodiging }} sluit={sluitUitnodiging} />;
+  // Een eigen key per link: een tweede link in hetzelfde tabblad begint schoon, zonder de melding van de vorige.
+  if (uitnodiging) return <UitnodigingAccepteren key={uitnodiging} sessie={sessie} snap={snap} bron={{ soort: 'link', token: uitnodiging }} sluit={sluitUitnodiging} />;
   if (bekijk) return <UitnodigingAccepteren key={bekijk.id} sessie={sessie} snap={snap} bron={{ soort: 'lijst', u: bekijk }} sluit={() => zetBekijk(null)} />;
   if (snap.fase === 'geen-huishouden') return <Welkom sessie={sessie} snap={snap} opUitnodiging={zetUitnodiging} opBekijk={zetBekijk} />;
   if (snap.fase !== 'actief' || !snap.toestand || !snap.huishouden) return <EvenGeduld sessie={sessie} />;
