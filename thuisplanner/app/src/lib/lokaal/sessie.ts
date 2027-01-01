@@ -629,8 +629,8 @@ export class Sessie {
   }
 
   /**
-   * Eenmalige stappen zonder antwoord (ze kunnen toch gelukt zijn): account en stap → de huishoudens van vlak vóór de
-   * eerste poging. Opnieuw doen mag niet zomaar: dat gaf een tweede huishouden, of "al gebruikt" terwijl je al lid was.
+   * Aanmaken zonder antwoord (het kan toch gelukt zijn): account → de huishoudens van vlak vóór de eerste poging.
+   * Opnieuw doen mag niet zomaar: dat gaf een tweede huishouden.
    */
   private onzeker = new Map<string, Set<string>>();
   /** De huishoudens van dit account, vers van de server; null = geen antwoord. */
@@ -641,37 +641,23 @@ export class Sessie {
   /** Nog hetzelfde account? Vlak vóór elke wijziging, want tijdens het wachten kan iemand wisselen van account. */
   private nogVan(account: string): boolean { return this.snap.account?.id === account; }
   /** Het huishouden van een gelukte stap openen. */
-  private async openNa(account: string, sleutel: string, id: string): Promise<Uitkomst<string>> {
-    this.onzeker.delete(sleutel);
+  private async open(account: string, id: string): Promise<Uitkomst<string>> {
     if (!this.nogVan(account)) return mislukt(null);   // intussen uitgelogd of een ander account
     bewaarKeuze(account, id);
     await this.opnieuw();
     return { ok: true, waarde: id };
   }
   /**
-   * Accepteren mag na een weggevallen antwoord gewoon opnieuw: de server laat elke uitnodiging maar één keer toe. Alleen
-   * zijn antwoord over déze uitnodiging telt. "Al gebruikt" (TPU03) na een eigen onzekere poging is gelukt als er sindsdien
-   * precies één huishouden bij kwam waarvan je geen eigenaar bent; anders meldt de app gewoon de weigering.
+   * Accepteren mag na een weggevallen antwoord één keer vanzelf opnieuw: de server laat elke uitnodiging maar één keer toe.
+   * Alleen zijn antwoord over déze uitnodiging telt als gelukt. "Al gebruikt" of "al lid" kan komen doordat de eerste
+   * poging toch aankwam, maar dat is niet te bewijzen: de app haalt dan de huishoudens op en het scherm wijst de weg.
    */
-  private async accepteer(account: string, sleutel: string, stap: () => PromiseLike<Antwoord>): Promise<Uitkomst<string>> {
-    const voor = await this.lidVan();
-    if (!voor || !this.nogVan(account)) return mislukt(null);   // geen verbinding of een ander account: niets doen
-    const bekend = this.onzeker.get(sleutel) ?? new Set(voor.map(x => x.household_id));
+  private async accepteer(account: string, stap: () => PromiseLike<Antwoord>): Promise<Uitkomst<string>> {
     let r = await stap();
-    if (zonderAntwoord(r)) {
-      this.onzeker.set(sleutel, bekend);
-      if (!this.nogVan(account)) return mislukt(null);
-      r = await stap();
-      if (zonderAntwoord(r)) return mislukt(r.error);
-    }
-    if (!r.error && typeof r.data === 'string') return this.openNa(account, sleutel, r.data);
-    if (r.error?.code === 'TPU03' && this.onzeker.has(sleutel)) {
-      const nu = await this.lidVan();
-      if (!nu) return mislukt(null);
-      const erbij = nu.filter(x => x.role !== 'owner' && !bekend.has(x.household_id));
-      if (erbij.length === 1) return this.openNa(account, sleutel, erbij[0].household_id);
-    }
-    this.onzeker.delete(sleutel);
+    if (zonderAntwoord(r) && this.nogVan(account)) r = await stap();
+    if (!this.nogVan(account)) return mislukt(null);   // intussen uitgelogd of een ander account
+    if (!r.error && typeof r.data === 'string') return this.open(account, r.data);
+    if (r.error?.code === 'TPU03' || r.error?.code === 'TPU07') await this.opnieuw();
     return mislukt(r.error);
   }
 
@@ -683,10 +669,9 @@ export class Sessie {
     const account = this.snap.account;
     if (!account) return { ok: false, fout: 'Log eerst in.' };
     // Na een weggevallen antwoord eerst kijken of het toch gelukt is: alleen door zelf aan te maken word je eigenaar.
-    const sleutel = `${account.id}|maken`;
     const voor = await this.lidVan();
     if (!voor || !this.nogVan(account.id)) return mislukt(null);   // geen verbinding of een ander account: niets doen
-    const eerder = this.onzeker.get(sleutel);
+    const eerder = this.onzeker.get(account.id);
     const bekend = eerder ?? new Set(voor.map(x => x.household_id));
     const gemaakt = (lijst: { household_id: string; role: string }[] | null) => lijst?.find(x => x.role === 'owner' && !bekend.has(x.household_id))?.household_id;
     let id = eerder ? gemaakt(voor) : undefined;
@@ -694,13 +679,14 @@ export class Sessie {
       const r: Antwoord = await this.client.rpc('create_household', { p_name: naam, p_display_name: eigenNaam });
       if (!r.error && typeof r.data === 'string') id = r.data;
       else {
-        if (!zonderAntwoord(r)) { this.onzeker.delete(sleutel); return mislukt(r.error); }
-        this.onzeker.set(sleutel, bekend);
+        if (!zonderAntwoord(r)) { this.onzeker.delete(account.id); return mislukt(r.error); }
+        this.onzeker.set(account.id, bekend);
         id = gemaakt(await this.lidVan());
         if (!id) return mislukt(r.error);
       }
     }
-    return this.openNa(account.id, sleutel, id);
+    this.onzeker.delete(account.id);
+    return this.open(account.id, id);
   }
 
   /**
@@ -710,7 +696,7 @@ export class Sessie {
   async accepteerUitnodiging(token: string, eigenNaam: string | null): Promise<Uitkomst<string>> {
     const account = this.snap.account;
     if (!account) return { ok: false, fout: 'Log eerst in.' };
-    return this.accepteer(account.id, `${account.id}|link:${token}`, () => this.client.rpc('accept_invite', { p_token: token, p_display_name: eigenNaam || null }));
+    return this.accepteer(account.id, () => this.client.rpc('accept_invite', { p_token: token, p_display_name: eigenNaam || null }));
   }
 
   /**
@@ -720,7 +706,7 @@ export class Sessie {
   async accepteerUitnodigingOpId(id: string, eigenNaam: string | null): Promise<Uitkomst<string>> {
     const account = this.snap.account;
     if (!account) return { ok: false, fout: 'Log eerst in.' };
-    const uit = await this.accepteer(account.id, `${account.id}|uitnodiging:${id}`, () => this.client.rpc('accept_invite_by_id', { p_invite: id, p_display_name: eigenNaam || null }));
+    const uit = await this.accepteer(account.id, () => this.client.rpc('accept_invite_by_id', { p_invite: id, p_display_name: eigenNaam || null }));
     if (!uit.ok) void this.verversUitnodigingen();
     return uit;
   }

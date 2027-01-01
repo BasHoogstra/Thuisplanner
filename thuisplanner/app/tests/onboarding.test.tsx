@@ -273,6 +273,19 @@ describe('S1 en S2', () => {
     expect(screen.getByRole('button', { name: 'Accepteren' })).toBeTruthy();
   });
 
+  it.each([['actief', true], ['geen-huishouden', false]])('S2: al gebruikt bij fase %s: alleen met een huishouden een knop daarheen, nooit "geaccepteerd"', async (fase, knop) => {
+    const sluit = vi.fn();
+    const accepteerUitnodiging = vi.fn(async () => ({ ok: false, fout: 'Deze uitnodiging is al gebruikt.', code: 'TPU03' }));
+    render(<UitnodigingAccepteren sessie={nepSessie({ accepteerUitnodiging })} snap={{ ...SNAP, fase: fase as typeof SNAP.fase }} bron={{ soort: 'link', token: T }} sluit={sluit} />);
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Accepteren' })); });
+    expect(screen.getByRole('alert').textContent).toBe('Deze uitnodiging is al gebruikt.');
+    expect(screen.queryByText('Je bent nu lid van dit huishouden.')).toBeNull();
+    expect(!!screen.queryByRole('button', { name: 'Accepteren' })).toBe(!knop);
+    const naar = screen.queryByRole('button', { name: 'Naar mijn huishouden' });
+    expect(!!naar).toBe(knop);
+    if (naar) { fireEvent.click(naar); expect(sluit).toHaveBeenCalledOnce(); }
+  });
+
   it('S1: "Uitnodigingen voor jou" bovenaan; Bekijken opent de uitnodiging (accepteren gebeurt daar, nooit vanzelf)', () => {
     const opBekijk = vi.fn();
     const accepteerUitnodigingOpId = vi.fn();
@@ -501,14 +514,40 @@ describe('sessie bij een storing', () => {
     expect(sessie.momentopname()).toMatchObject({ fase: 'geen-huishouden', magHuishouden: null });
   });
 
-  it.each(['create_household', 'accept_invite'])('%s gelukt maar het antwoord viel weg: het huishouden gaat open, precies één keer', async pad => {
+  it('aanmaken gelukt maar het antwoord viel weg: het huishouden gaat open, precies één keer', async () => {
     const { stand, sessie } = server([]);
     await sessie.herstel();
-    stand.verlies.add(pad);
-    const r = pad === 'create_household' ? await sessie.maakHuishouden('Gezin', 'Tester') : await sessie.accepteerUitnodiging('a'.repeat(64), null);
-    expect(r).toEqual({ ok: true, waarde: 'h1' });
+    stand.verlies.add('create_household');
+    expect(await sessie.maakHuishouden('Gezin', 'Tester')).toEqual({ ok: true, waarde: 'h1' });
     expect(sessie.momentopname()).toMatchObject({ fase: 'actief', huishouden: { id: 'h1' } });
     expect(stand.lid).toEqual(['h1']);
+  });
+
+  it('accepteren gelukt maar het antwoord viel weg: eerlijk "al gebruikt", en het huishouden staat wel klaar', async () => {
+    const { stand, sessie } = server([]);
+    await sessie.herstel();
+    stand.verlies.add('accept_invite');
+    expect(await sessie.accepteerUitnodiging('a'.repeat(64), null)).toMatchObject({ ok: false, code: 'TPU03' });
+    expect(sessie.momentopname()).toMatchObject({ fase: 'actief', huishouden: { id: 'h1' } });
+  });
+
+  it('accepteren kwam de eerste keer niet aan: de tweede, automatische poging lukt', async () => {
+    const { stand, sessie } = server([]);
+    await sessie.herstel();
+    stand.fout.accept_invite = 'weg';
+    stand.tijdens.accept_invite = async () => { queueMicrotask(() => { stand.fout = {}; }); };
+    expect(await sessie.accepteerUitnodiging('a'.repeat(64), null)).toEqual({ ok: true, waarde: 'h1' });
+  });
+
+  it('review PR #178: A kwam nooit aan, B is geaccepteerd en iemand anders gebruikte A: A telt niet als gelukt', async () => {
+    const { stand, sessie } = server([]);
+    await sessie.herstel();
+    stand.fout.accept_invite = 'weg';
+    expect((await sessie.accepteerUitnodiging('a'.repeat(64), null)).ok).toBe(false);
+    stand.fout = {};
+    expect(await sessie.accepteerUitnodiging('b'.repeat(64), null)).toEqual({ ok: true, waarde: 'h1' });
+    stand.gebruikt.add('a'.repeat(64));
+    expect(await sessie.accepteerUitnodiging('a'.repeat(64), null)).toMatchObject({ ok: false, code: 'TPU03' });
   });
 
   it('antwoord én controle weg: eerlijk melden, en opnieuw proberen maakt geen tweede huishouden', async () => {
@@ -548,9 +587,7 @@ describe('sessie bij een storing', () => {
     expect(stand.lid).toEqual(['h1']);
   });
 
-  it.each([
-    ['de uitnodiging', 'h2'], ['het aanmaken', 'h1'],
-  ])('review PR #178: twee onzekere stappen na elkaar; %s herhalen opent precies het goede huishouden', async (wat, verwacht) => {
+  it('review PR #178: twee onzekere stappen na elkaar; het aanmaken herhalen opent precies het goede huishouden', async () => {
     const { stand, sessie } = server([]);
     await sessie.herstel();
     const zonderNet = async (pad: string, stap: () => Promise<{ ok: boolean }>) => {
@@ -562,7 +599,7 @@ describe('sessie bij een storing', () => {
     const maak = () => sessie.maakHuishouden('Gezin', 'Tester'), neem = () => sessie.accepteerUitnodiging('b'.repeat(64), null);
     await zonderNet('create_household', maak);
     await zonderNet('accept_invite', neem);
-    expect(await (wat === 'de uitnodiging' ? neem() : maak())).toEqual({ ok: true, waarde: verwacht });
+    expect(await maak()).toEqual({ ok: true, waarde: 'h1' });
     expect(stand.lid).toEqual(['h1', 'h2']);   // niets dubbel gedaan
   });
 
@@ -576,13 +613,12 @@ describe('sessie bij een storing', () => {
     expect(await sessie.accepteerUitnodiging('b'.repeat(64), null)).toEqual({ ok: true, waarde: 'h2' });
   });
 
-  it.each(['create_household', 'accept_invite'])('review PR #178: uitgelogd tijdens de controle vooraf: %s gaat niet meer naar de server', async pad => {
+  it('review PR #178: uitgelogd tijdens de controle vooraf: aanmaken gaat niet meer naar de server', async () => {
     const { stand, sessie } = server([]);
     await sessie.herstel();
     stand.tijdens.my_memberships = () => sessie.uitloggen();
-    const r = pad === 'create_household' ? await sessie.maakHuishouden('Gezin', 'Tester') : await sessie.accepteerUitnodiging('b'.repeat(64), null);
-    expect(r.ok).toBe(false);
-    expect(stand.roep).not.toContain(pad);
+    expect((await sessie.maakHuishouden('Gezin', 'Tester')).ok).toBe(false);
+    expect(stand.roep).not.toContain('create_household');
   });
 
   it('review PR #178: uitgelogd terwijl het antwoord wegviel: geen tweede poging onder een ander account', async () => {
