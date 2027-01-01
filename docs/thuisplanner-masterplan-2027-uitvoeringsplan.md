@@ -119,6 +119,8 @@ startvoorwaarde).
     het huishouden werk bespaart;
   - schermafdrukken alleen als verwijzing of eigen weergave, niet overgenomen uit de app-winkels.
 - **Oplevering:** het rapport **vr 18 december**.
+- **Aanvulling 15 december 2026:** een verdieping per functie is klaar en staat buiten deze repository. Een praktijktest
+  met de hand volgt.
 
 ### TP-03 Agenda 2.0 (P1)
 
@@ -229,7 +231,10 @@ startvoorwaarde).
   - de assistent stelt voor; zelfstandig handelen alleen na eerder gegeven toestemming, zichtbaar en terug te draaien
     (C1);
   - meldingen alleen binnen besluit 20 (soorten, stille uren, vergrendelscherm);
-  - geen vergelijking per persoon.
+  - geen vergelijking per persoon;
+  - de centrale + herkent "om de week" en meer weekdagen bij taken, zoals besluit 15 al vraagt. Nu wordt "om de week" één losse
+    taak en blijft van twee weekdagen alleen de eerste over (gemeten in de demo, 15 december 2026). Voor afspraken hoort dit bij
+    TP-07 fase A (#50).
 - **Oplevering:**
   - pushmeldingen bij de gezinnen **11 januari** (planning A);
   - herhalende taken als eerstvolgende bouwstap na de verhuizing, januari 2027 (met een eigen migratie en gate 9);
@@ -323,8 +328,9 @@ startvoorwaarde).
 
 ### TP-13 Commerciële voorbereiding (P3)
 
-- **Status:** alleen het KvK-onderzoek loopt (sessie TP-13). KvK, D-U-N-S, het Google-project en de bedrijfsgegevens
-  zijn geparkeerd met een startvoorwaarde. De rest wacht op de productvalidatie.
+- **Status (bijgewerkt 15 december 2026):** het KvK-advies (#106) en de commerciële voorstellen liggen klaar, zonder
+  besluit. Commerciële stukken staan buiten deze repository. KvK, D-U-N-S, het Google-project en de bedrijfsgegevens
+  blijven geparkeerd met een startvoorwaarde. Prijs en verkoop wachten op de productvalidatie.
 - **Uitvoerder:** Claude (het onderzoek naar de KvK en de verplichtingen); later ChatGPT en Claude voor de markt (B7).
 - **Afhankelijkheden:** de productvalidatie (de bèta met 3–5 gezinnen, ≥ 30 dagen); B4.
 - **Acceptatiecriteria:**
