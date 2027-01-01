@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f2f4f1">
+<title>Thuisplanner · drie agendavarianten om te vergelijken</title>
+<meta name="claude:search" content="Drie klikbare iPhone-prototypes van een gezinsagenda om naast elkaar te testen: een variant dicht bij Apple Agenda, een verbeterde variant en een indeling in banen per gezinslid. Met een overzichtsscherm, gezinsfilters, invoer in één zin en persoonlijke voorkeuren, gevuld met een verzonnen gezin.">
+<link rel="stylesheet" href="gemeen.css">
+<style>
+  body { overflow-y: auto; }
+  main { max-width: 560px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 18px) 18px 40px; }
+  h1 { font: 700 28px/1.15 var(--font-kop); margin: 6px 0 6px; }
+  .var { display: block; text-decoration: none; color: inherit; padding: 16px; margin: 12px 0; }
+  .var .l { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--accent); color: var(--accent-inkt); font-weight: 800; margin-right: 10px; }
+  .var h2 { font-size: 19px; margin: 0; display: flex; align-items: center; }
+  .var p { margin: 8px 0 0; color: var(--inkt-2); font-size: 15.5px; }
+  ol, ul { padding-left: 20px; color: var(--inkt-2); font-size: 15.5px; }
+  li { margin: 6px 0; }
+  .klein { font-size: 13.5px; color: var(--inkt-3); }
+</style>
+</head>
+<body>
+<main>
+  <span class="proefbalk" style="padding:0"><b>PROEF</b><span>13 december 2026 · fictief gezin De Boer</span></span>
+  <h1>Drie agendavarianten</h1>
+  <p class="stil">Alle drie gebruiken dezelfde verzonnen afspraken, taken en boodschappen van Eva, Thomas, Lotte en Daan. Je bent Eva. Er wordt niets opgeslagen of verstuurd.</p>
+
+  <a class="kaart var" href="a.html"><h2><span class="l">A</span>Zo dicht mogelijk bij Apple Agenda</h2>
+    <p>Doorlopende maand met vier dichtheden (Compact, Gestapeld, Details, Lijst), de dag op een tijdraster met de weekstrook erboven, Meerdaags en Lijst. Het gezinsfilter werkt als "Agenda's" bij Apple: een lijst met schakelaars.</p></a>
+  <a class="kaart var" href="b.html"><h2><span class="l">B</span>Apple Agenda, verbeterd</h2>
+    <p>Dezelfde basis, met vijf verbeteringen die andere apps aantoonbaar beter doen: een week in portret, de maand met de gekozen dag eronder, gezinsfilters met één tik, invoer in één zin die meekijkt en een Vandaag-knop binnen duimbereik.</p></a>
+  <a class="kaart var" href="c.html"><h2><span class="l">C</span>Gezinsbanen (alternatief)</h2>
+    <p>Per persoon in plaats van per agenda: de dag in kolommen per gezinslid, de week als raster van personen en dagen, en het Overzicht begint met "Wie is waar".</p></a>
+
+  <h2 style="font-size:17px;margin:24px 0 4px">Zo vergelijk je eerlijk (ongeveer 10 minuten per variant)</h2>
+  <ol>
+    <li>Open de variant op je iPhone. Tip: zet hem met Deel → "Zet op beginscherm" op je beginscherm, dan opent hij schermvullend.</li>
+    <li>Zoek op: <b>wat doet Lotte morgen, en is Eva dan vrij?</b></li>
+    <li>Zoek op: <b>welke dag volgende week is het drukst?</b></li>
+    <li>Zet de agenda op <b>alleen de kinderen</b> en weer terug.</li>
+    <li>Voeg toe met de +: <b>"vrijdag 9:30 voetbalwedstrijd Lotte"</b>. Klopt wat de app herkent?</li>
+    <li>Verplaats de zwemles van vandaag een halfuur (houd vast en sleep in de dagweergave), en maak het weer ongedaan.</li>
+    <li>Verwijder alleen deze week de pianoles, en daarna de hele reeks.</li>
+    <li>Pas via Meer → Persoonlijk aan waar de app opent en wat er op je Overzicht staat.</li>
+  </ol>
+  <p class="stil">Geef per variant een cijfer voor <b>rust</b>, <b>snel vinden</b> en <b>snel toevoegen</b>, en noteer wat je mist of wat je stoort.</p>
+  <p class="klein">Ontwerpproef. Het werkt in Safari op de iPhone en in elke moderne browser, en volgt licht en donker van je toestel. Boodschappen, Vakanties en Plannen zijn hier alleen aangeduid; de functies zelf blijven in de app zoals ze zijn. Bronnen en onderbouwing: docs/thuisplanner-agenda-ux-beslispakket.md.</p>
+</main>
+</body>
+</html>

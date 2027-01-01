@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#f2f4f1">
+<title>Proef C · Gezinsbanen</title>
+<meta name="claude:search" content="Klikbaar iPhone-prototype C, een gezinsagenda in banen per persoon: overzicht, agenda, invoer in één zin en voorkeuren, met een verzonnen gezin. Onderdeel van een vergelijking van drie agendavarianten.">
+<link rel="stylesheet" href="gemeen.css">
+<style>
+  /* Variant C: een alternatieve indeling, per persoon in plaats van per agenda. De dag staat in banen (een kolom per
+     gezinslid, het hele gezin als brede band), de week als raster van personen × dagen, en het Overzicht begint met
+     "Wie is waar". Getoetst tegen de vraag: wie moet wanneer waar zijn, en wie brengt of haalt? */
+  .kop-c { position: sticky; top: 0; z-index: 10; background: var(--bg); border-bottom: 1px solid var(--lijn); }
+  .kop-c .r1 { display: flex; align-items: center; gap: 6px; padding: 2px 10px 0 16px; min-height: 48px; }
+  .kop-c h1 { font: 700 24px/1.1 var(--font-kop); margin: 0; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .kop-c h1 small { font: 500 14px var(--font); color: var(--inkt-2); margin-left: 6px; }
+  .kop-c .filterrij { padding: 0 16px 8px; }
+  .kop-c .filterrij .pil { min-height: 32px; font-size: 14px; padding: 0 10px; }
+  .weergave-knop { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 12px; border-radius: 999px; background: var(--vlak-2); font-size: 15px; font-weight: 600; }
+  .weergave-knop svg { width: 14px; height: 14px; transform: rotate(90deg); }
+  .baan-koppen { display: grid; padding: 4px 10px 6px 52px; gap: 0; }
+  .baan-koppen > span { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12.5px; color: var(--inkt-2); }
+  .baan-lijnen { position: absolute; inset: 0; display: grid; pointer-events: none; }
+  .baan-lijnen i { border-left: 1px dashed var(--lijn); }
+  .matrix { display: grid; grid-template-columns: 54px repeat(7, minmax(0, 1fr)); margin: 8px 6px 0; }
+  .matrix .kopcel { text-align: center; font-size: 12px; color: var(--inkt-3); padding: 4px 0; }
+  .matrix .kopcel b { display: block; font-size: 16px; color: var(--inkt); font-weight: 600; }
+  .matrix .kopcel.vandaag b { color: var(--accent); }
+  .matrix .naamcel { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 12px; color: var(--inkt-2); border-top: 1px solid var(--lijn); padding: 6px 0; }
+  .matrix .cel { overflow: hidden; min-width: 0; border-top: 1px solid var(--lijn); border-left: 1px solid var(--lijn); min-height: 66px; padding: 3px 2px; display: flex; flex-direction: column; gap: 2px; text-align: left; }
+  .matrix .cel.vandaag { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+  .matrix .cel span { font-size: 10.5px; line-height: 1.2; border-radius: 4px; padding: 1px 3px; background: color-mix(in srgb, var(--k) 18%, transparent); white-space: nowrap; overflow: hidden; font-variant-numeric: tabular-nums; }
+  .matrix .cel .nog { background: none; color: var(--inkt-3); }
+  .menu-optie { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 52px; padding: 0 14px; border-top: 1px solid var(--lijn); text-align: left; }
+  .menu-optie:first-child { border-top: 0; }
+  .menu-optie .v { color: var(--accent); font-weight: 700; }
+  .vandaag-zwevend { position: absolute; right: 14px; bottom: calc(var(--tab-h) + var(--veilig-onder) + 12px); z-index: 15; background: var(--vlak); color: var(--accent); font-weight: 700; border-radius: 999px; padding: 0 16px; min-height: 44px; box-shadow: var(--schaduw); border: 1px solid var(--lijn); display: inline-flex; align-items: center; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="gemeen.js"></script>
+<script src="overzicht.js"></script>
+<script>
+'use strict';
+(() => {
+  const { S, VANDAAG, esc, ICOON, plus, van, wd, maandag, plusMaand, MAANDEN, WD_KORT, LEDEN, afsprakenOp, takenOp, titelVan, kleurAfspraak, tijdlijn, taakRij, afspraakRij, hoofd, langeDatum, lid, isBezet } = TP;
+  const C = { weergave: 'banen', eersteKeer: true };
+  const WEERGAVEN = [['banen', 'Dag in banen', 'Een kolom per gezinslid'], ['week', 'Week per persoon', 'Wie wat doet, dag voor dag'], ['maand', 'Maand', 'Raster met de gekozen dag eronder'], ['taken', 'Taken', 'Te laat, vandaag, later, zonder datum']];
+  const naam = () => WEERGAVEN.find(w => w[0] === C.weergave)[1].split(' ')[0] === 'Dag' ? 'Dag' : WEERGAVEN.find(w => w[0] === C.weergave)[1].split(' ')[0];
+  const zichtbaar = () => LEDEN.filter(l => S.filter.size === 0 || S.filter.has(l.id));
+  const isNu = () => C.weergave === 'week' ? maandag(S.datum) === maandag(VANDAAG) : C.weergave === 'taken' ? true : S.datum === VANDAAG;
+
+  function kop(titel, sub = '', metStrip = false) {
+    return `<div class="kop-c"><div class="r1"><h1>${esc(titel)}${sub ? `<small>${esc(sub)}</small>` : ''}</h1><button class="weergave-knop" data-actie="menu">${naam()} ${ICOON.rechts}</button></div>
+      ${TP.filterChips()}${metStrip ? strip() : ''}</div>`;
+  }
+  function strip() {
+    const ma = maandag(S.datum);
+    return `<div class="strip" id="veeg-strip">${[0, 1, 2, 3, 4, 5, 6].map(n => { const d = plus(ma, n); return `<button data-actie="kies-dag" data-d="${d}" class="${d === VANDAAG ? 'vandaag' : ''}" aria-pressed="${d === S.datum}" aria-label="${langeDatum(d)}"><span class="wd">${WD_KORT[n + 1]}</span><span class="nr">${van(d).getDate()}</span></button>`; }).join('')}</div>`;
+  }
+  function banen() {
+    const leden = zichtbaar(); const n = leden.length;
+    const kol = leden.map(l => ({ id: l.id, past: a => a.wie.includes(l.id) }));
+    const heleDag = afsprakenOp(S.datum).filter(a => a.heleDag);
+    const tk = S.vk.takenInAgenda ? takenOp(S.datum).filter(t => !t.klaar) : [];
+    return kop(hoofd(TP.dagNaam(S.datum)), TP.dagNaam(S.datum).length < 10 ? langeDatum(S.datum) : '', true)
+      + `<div style="position:sticky;top:var(--kop-h,170px);z-index:8;background:var(--bg);border-bottom:1px solid var(--lijn)"><div class="baan-koppen" style="grid-template-columns:repeat(${n},1fr)">${leden.map(l => `<span><span class="avatar" style="--k:${l.k}">${l.naam[0]}</span>${l.naam}</span>`).join('')}</div>
+        ${heleDag.length ? `<div class="heledag" style="border-bottom:0"><span class="label">hele dag</span>${heleDag.map(a => `<button class="heledag-item" data-open="${a.bron.id}" data-op="${S.datum}" style="--k:${kleurAfspraak(a)}">${esc(titelVan(a))} <span class="stil" style="font-weight:400">· ${esc(TP.wieTekst(a.wie))}</span></button>`).join('')}</div>` : ''}</div>
+      <div id="veeg-dag" style="padding-top:12px;position:relative">${tijdlijn(S.datum, { kolommen: kol }).replace(/(<div class="tijdlijn"[^>]*>)/, `$1<div class="baan-lijnen" style="grid-template-columns:repeat(${n},1fr)">${leden.map(() => '<i></i>').join('')}</div>`)}</div>
+      ${tk.length ? `<section class="sectie"><div class="sectie-kop"><h2>Taken vandaag</h2></div><div class="kaart lijst">${tk.map(t => taakRij(t)).join('')}</div></section>` : ''}
+      <p class="proef-uitleg">Een afspraak met twee mensen staat in beide kolommen; een afspraak voor het hele gezin loopt als grijze band over alle kolommen. Houd vast en sleep om te verplaatsen.</p>`;
+  }
+  function week() {
+    const ma = maandag(S.datum); const dagen = [0, 1, 2, 3, 4, 5, 6].map(n => plus(ma, n));
+    const rijen = [...zichtbaar().map(l => ({ id: l.id, naam: l.naam, k: l.k, past: a => a.wie.includes(l.id) })), { id: '*', naam: 'Gezin', k: 'var(--lid-0)', past: a => a.wie.length === 0 }];
+    let html = `<div class="matrix"><span></span>${dagen.map(d => `<span class="kopcel${d === VANDAAG ? ' vandaag' : ''}">${WD_KORT[wd(d)]}<b>${van(d).getDate()}</b></span>`).join('')}`;
+    rijen.forEach(r => {
+      html += `<span class="naamcel">${r.id === '*' ? '<span class="avatar" style="--k:var(--lid-0)">G</span>' : `<span class="avatar" style="--k:${r.k}">${r.naam[0]}</span>`}${r.naam}</span>`;
+      dagen.forEach(d => {
+        const af = afsprakenOp(d).filter(r.past);
+        html += `<button class="cel${d === VANDAAG ? ' vandaag' : ''}" data-actie="kies-dag-banen" data-d="${d}" aria-label="${r.naam}, ${langeDatum(d)}: ${af.length ? af.map(a => (a.heleDag ? '' : a.start + ' ') + titelVan(a)).join(', ') : 'niets'}">${af.slice(0, 2).map(a => `<span style="--k:${kleurAfspraak(a)}">${a.heleDag ? '●' : a.start} ${esc(titelVan(a))}</span>`).join('')}${af.length > 2 ? `<span class="nog">+${af.length - 2}</span>` : ''}</button>`;
+      });
+    });
+    return kop(hoofd(MAANDEN[van(ma).getMonth()]), `week ${TP.weekNr(ma)}`) + `<div id="veeg-week">${html}</div></div>
+      <p class="proef-uitleg">Elke rij is een persoon, elke kolom een dag. Tik een vakje om die dag in banen te zien.</p>`;
+  }
+  function maand() {
+    const eerste = plusMaand(S.datum, 0); const m = van(eerste).getMonth(); let cel = '';
+    for (let d = maandag(eerste); ; d = plus(d, 1)) {
+      if (van(d).getMonth() !== m && d > eerste && wd(d) === 1) break;
+      const af = afsprakenOp(d);
+      const wie = [...new Set(af.flatMap(a => a.wie.length ? a.wie : ['*']))].slice(0, 4);
+      cel += van(d).getMonth() !== m ? '<div class="mdag leeg"></div>' : `<button class="mdag${d === VANDAAG ? ' vandaag' : ''}${d === S.datum ? ' gekozen' : ''}${d < VANDAAG ? ' voorbij' : ''}" data-actie="kies-dag" data-d="${d}" aria-label="${langeDatum(d)}: ${af.length} afspraken"><span class="nr">${van(d).getDate()}</span><span class="stippen">${wie.map(w => `<i style="--k:${w === '*' ? 'var(--lid-0)' : lid(w).k}"></i>`).join('')}</span></button>`;
+    }
+    const af = afsprakenOp(S.datum);
+    return kop(hoofd(MAANDEN[m]), String(van(eerste).getFullYear())) + `<div class="maand-koppen">${['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'].map(k => `<span>${k}</span>`).join('')}</div>
+      <div class="maand-blok" id="veeg-maand"><div class="maand-grid">${cel}</div></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin:12px 18px 6px"><b>${hoofd(TP.dagNaam(S.datum))}</b><button class="link" data-actie="kies-dag-banen" data-d="${S.datum}">In banen ›</button></div>
+      <div class="kaart lijst" style="margin:0 12px">${af.map(a => afspraakRij(a)).join('') || '<p class="leeg-tekst">Niets gepland</p>'}</div>
+      <p class="proef-uitleg">Een stip per persoon die die dag iets heeft (grijs = het hele gezin).</p>`;
+  }
+  function taken() { return kop('Taken') + TP.takenLijst(); }
+  function menu() {
+    const v = TP.venster(`<div class="venster-kop"><span style="min-width:72px"></span><h2>Weergave</h2><button class="link rechts" data-x>Gereed</button></div>
+      <div class="groep">${WEERGAVEN.map(([k, n, s]) => `<button class="menu-optie" data-w="${k}"><span>${n}<br><span class="stil" style="font-size:13.5px">${s}</span></span>${C.weergave === k ? '<span class="v">✓</span>' : ''}</button>`).join('')}</div>`);
+    v.el.querySelector('[data-x]').onclick = v.sluit;
+    v.el.querySelectorAll('[data-w]').forEach(b => b.onclick = () => { C.weergave = b.dataset.w; C.eersteKeer = true; v.sluit(); TP.render(); });
+  }
+
+  TP.start({
+    letter: 'C', naam: 'Gezinsbanen (alternatief)', standaard: 'banen',
+    weergaven: [['banen', 'Dag'], ['week', 'Week'], ['maand', 'Maand'], ['taken', 'Taken']],
+    zetWeergave: w => { C.weergave = w; C.eersteKeer = true; },
+    opAgenda: () => { C.eersteKeer = true; },
+    sub: () => C.weergave,
+    overzicht: () => TPOverzicht({ filter: 'chips', invoerBalk: true, wieIsWaar: true }),
+    agenda: () => ({ banen, week, maand, taken }[C.weergave])() + (!isNu() ? `<button class="vandaag-zwevend" data-actie="vandaag">Vandaag · ${WD_KORT[wd(VANDAAG)]} ${van(VANDAAG).getDate()}</button>` : ''),
+    plus: () => TP.snelleInvoer({ stijl: 'live', datum: S.scherm === 'agenda' ? S.datum : VANDAAG }),
+    actie(actie, el) {
+      if (TPOverzichtActie(actie, () => { C.weergave = 'taken'; })) return;
+      if (actie === 'menu') return menu();
+      if (actie === 'vandaag') { S.datum = VANDAAG; C.eersteKeer = true; return TP.render(); }
+      if (actie === 'kies-dag') { S.datum = el.dataset.d; C.eersteKeer = C.weergave === 'banen'; return TP.render(); }
+      if (actie === 'kies-dag-banen') { S.datum = el.dataset.d; C.weergave = 'banen'; C.eersteKeer = true; return TP.render(); }
+    },
+    naRender(sc, nieuw) {
+      if (S.scherm !== 'agenda') return;
+      const k = sc.querySelector('.kop-c'); if (k) sc.style.setProperty('--kop-h', k.offsetHeight + 'px');
+      if ((C.eersteKeer || nieuw) && C.weergave === 'banen') {
+        C.eersteKeer = false;
+        const u = S.datum === VANDAAG ? Math.max(6, new Date().getHours() - 1) : 7; const l = sc.querySelector('.tijdlijn');
+        if (l) sc.scrollTop = l.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop + (u - 6) * Number(l.dataset.uurh) - k.offsetHeight - 90;
+      }
+      const stap = n => { S.datum = C.weergave === 'maand' ? plusMaand(S.datum, n) : plus(S.datum, C.weergave === 'week' ? 7 * n : n); C.eersteKeer = true; TP.render(); };
+      TP.veeg(sc.querySelector('#veeg-strip'), () => { S.datum = plus(S.datum, 7); C.eersteKeer = true; TP.render(); }, () => { S.datum = plus(S.datum, -7); C.eersteKeer = true; TP.render(); });
+      TP.veeg(sc.querySelector('#veeg-dag'), () => stap(1), () => stap(-1));
+      TP.veeg(sc.querySelector('#veeg-week'), () => stap(1), () => stap(-1));
+      TP.veeg(sc.querySelector('#veeg-maand'), () => stap(1), () => stap(-1));
+    },
+  });
+})();
+</script>
+</body>
+</html>

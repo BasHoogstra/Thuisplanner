@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#f2f4f1">
+<title>Proef B · Apple Agenda, verbeterd</title>
+<meta name="claude:search" content="Klikbaar iPhone-prototype B, Apple Agenda met verbeteringen: overzicht, agenda, invoer in één zin en voorkeuren, met een verzonnen gezin. Onderdeel van een vergelijking van drie agendavarianten.">
+<link rel="stylesheet" href="gemeen.css">
+<style>
+  /* Variant B: de opbouw van Apple Agenda, met vijf aantoonbare verbeteringen uit andere apps:
+     1 week in portret (Fantastical, Readdle, Calendar 366), 2 raster en lijst in één scherm (Apple Lijst-modus,
+     Timepage), 3 filtersets met één tik (Fantastical), 4 invoer in één zin met live herkenning (Fantastical),
+     5 "Vandaag" met de datum binnen duimbereik (Apple iOS 27.3). */
+  .kop-b { position: sticky; top: 0; z-index: 10; background: var(--bg); border-bottom: 1px solid var(--lijn); }
+  .kop-b .r1 { display: flex; align-items: center; gap: 6px; padding: 2px 10px 0 16px; min-height: 48px; }
+  .kop-b h1 { font: 700 24px/1.1 var(--font-kop); margin: 0; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .kop-b h1 small { font: 500 14px var(--font); color: var(--inkt-2); margin-left: 6px; }
+  .weergave-knop { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 12px; border-radius: 999px; background: var(--vlak-2); font-size: 15px; font-weight: 600; }
+  .weergave-knop svg { width: 14px; height: 14px; transform: rotate(90deg); }
+  .kop-b .filterrij { padding: 0 16px 8px; }
+  .kop-b .filterrij .pil { min-height: 32px; font-size: 14px; padding: 0 10px; }
+  .strip .dots { display: flex; gap: 2px; height: 6px; }
+  .strip .dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--k); }
+  .weekdag { scroll-margin-top: 170px; }
+  .weekdag-kop { display: flex; align-items: baseline; gap: 8px; padding: 14px 18px 6px; font-weight: 700; }
+  .weekdag-kop .n { font-size: 15px; }
+  .weekdag-kop .s { font-size: 13px; color: var(--inkt-2); font-weight: 500; }
+  .weekdag-kop.vandaag .n { color: var(--accent); }
+  .weekdag.leeg .weekdag-kop { padding: 8px 18px 4px; color: var(--inkt-3); font-weight: 500; }
+  .weekdag.gekozen .weekdag-kop .n { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; }
+  .weekdag .kaart { margin: 0 12px; }
+  .rij.compact { min-height: 46px; padding: 8px 12px; }
+  .vandaag-zwevend { position: absolute; right: 14px; bottom: calc(var(--tab-h) + var(--veilig-onder) + 12px); z-index: 15; background: var(--vlak); color: var(--accent); font-weight: 700; border-radius: 999px; padding: 0 16px; min-height: 44px; box-shadow: var(--schaduw); border: 1px solid var(--lijn); display: inline-flex; align-items: center; }
+  .dag-onder { display: flex; justify-content: space-between; align-items: center; margin: 12px 18px 6px; }
+  .dag-onder b { font-size: 16px; }
+  .menu-optie { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 52px; padding: 0 14px; border-top: 1px solid var(--lijn); text-align: left; }
+  .menu-optie:first-child { border-top: 0; }
+  .menu-optie .v { color: var(--accent); font-weight: 700; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="gemeen.js"></script>
+<script src="overzicht.js"></script>
+<script>
+'use strict';
+(() => {
+  const { S, VANDAAG, esc, ICOON, plus, van, wd, maandag, plusMaand, MAANDEN, WD_KORT, afsprakenOp, takenOp, titelVan, kleurAfspraak, tijdlijn, taakRij, afspraakRij, hoofd, langeDatum, kortDag, lid } = TP;
+  const B = { weergave: 'week', eersteKeer: true };
+  const WEERGAVEN = [['week', 'Week', 'De hele week als lijst, dag voor dag'], ['maand', 'Maand', 'Raster met de gekozen dag eronder'], ['dag', 'Dag', 'Tijden op een raster'], ['taken', 'Taken', 'Te laat, vandaag, later, zonder datum']];
+  function naarDag(sc, glad) {
+    const s = sc.querySelector('#d-' + S.datum), k = sc.querySelector('.kop-b'); if (!s || !k) return;
+    const doel = s.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop - k.offsetHeight + 2;
+    sc.scrollTo({ top: doel, behavior: glad ? 'smooth' : 'auto' });
+  }
+  const naam = () => WEERGAVEN.find(w => w[0] === B.weergave)[1];
+
+  const isNu = () => B.weergave === 'week' ? maandag(S.datum) === maandag(VANDAAG) : B.weergave === 'maand' ? plusMaand(S.datum, 0) === plusMaand(VANDAAG, 0) && S.datum === VANDAAG : B.weergave === 'dag' ? S.datum === VANDAAG : true;
+  function kop(titel, sub = '') {
+    return `<div class="kop-b"><div class="r1"><h1>${esc(titel)}${sub ? `<small>${esc(sub)}</small>` : ''}</h1>
+      <button class="weergave-knop" data-actie="menu" aria-label="Weergave: ${naam()}">${naam()} ${ICOON.rechts}</button></div>
+      ${TP.filterChips()}${B.weergave === 'week' || B.weergave === 'dag' ? strip() : ''}</div>`;
+  }
+  function strip() {
+    const ma = maandag(S.datum);
+    return `<div class="strip" id="veeg-strip">${[0, 1, 2, 3, 4, 5, 6].map(n => {
+      const d = plus(ma, n); const af = afsprakenOp(d);
+      // Een stip per persoon (geen grijs drukte-streepje): wie heeft iets op die dag. Iedereen = één neutrale stip.
+      const wie = [...new Set(af.flatMap(a => a.wie.length ? a.wie : ['*']))].slice(0, 4);
+      const lbl = `${langeDatum(d)}: ${af.length ? af.length + ' afspraken' : 'niets gepland'}${wie.filter(w => w !== '*').length ? ', ' + wie.filter(w => w !== '*').map(w => lid(w).naam).join(', ') : ''}`;
+      return `<button data-actie="kies-dag" data-d="${d}" class="${d === VANDAAG ? 'vandaag' : ''}" aria-pressed="${d === S.datum}" aria-label="${lbl}"><span class="wd">${WD_KORT[n + 1]}</span><span class="nr">${van(d).getDate()}</span><span class="dots">${wie.map(w => `<i style="--k:${w === '*' ? 'var(--lid-0)' : lid(w).k}"></i>`).join('')}</span></button>`;
+    }).join('')}</div>`;
+  }
+  const dagLijst = (d, compact = true) => {
+    const af = afsprakenOp(d), tk = S.vk.takenInAgenda ? takenOp(d) : [];
+    const open = tk.filter(t => !t.klaar), klaar = tk.filter(t => t.klaar);
+    return { leeg: !af.length && !open.length, html: af.map(a => afspraakRij(a, { compact })).join('').replaceAll('class="rij', 'class="rij compact') + open.map(t => taakRij(t)).join('') + (klaar.length ? `<p class="leeg-tekst" style="padding:8px 14px">${klaar.length} afgerond</p>` : '') };
+  };
+  function week() {
+    const ma = maandag(S.datum);
+    const dagen = [0, 1, 2, 3, 4, 5, 6].map(n => {
+      const d = plus(ma, n); const { leeg, html } = dagLijst(d);
+      const titel = d === VANDAAG ? 'Vandaag' : d === plus(VANDAAG, 1) ? 'Morgen' : hoofd(WD_LANG_(d));
+      if (leeg) return `<section class="weekdag leeg${d === S.datum ? ' gekozen' : ''}" id="d-${d}"><div class="weekdag-kop"><span class="n">${titel} ${van(d).getDate()}</span><span class="s">· niets gepland</span></div></section>`;
+      return `<section class="weekdag${d === S.datum ? ' gekozen' : ''}" id="d-${d}"><div class="weekdag-kop${d === VANDAAG ? ' vandaag' : ''}"><span class="n">${titel} ${van(d).getDate()}</span>${d === VANDAAG || d === plus(VANDAAG, 1) ? `<span class="s">${langeDatum(d)}</span>` : ''}</div><div class="kaart lijst">${html}</div></section>`;
+    }).join('');
+    return kop(hoofd(MAANDEN[van(ma).getMonth()]), `week ${TP.weekNr(ma)}`) + `<div id="veeg-week">${dagen}</div>`;
+  }
+  const WD_LANG_ = d => TP.WD_LANG[wd(d)];
+  function maand() {
+    const eerste = plusMaand(S.datum, 0); const m = van(eerste).getMonth(); let cel = '';
+    for (let d = maandag(eerste); ; d = plus(d, 1)) {
+      if (van(d).getMonth() !== m && d > eerste && wd(d) === 1) break;
+      const af = afsprakenOp(d); const tk = S.vk.takenInAgenda ? takenOp(d).filter(t => !t.klaar) : [];
+      const vak = af.some(a => a.vakantie);
+      cel += van(d).getMonth() !== m ? '<div class="mdag leeg"></div>'
+        : `<button class="mdag${d === VANDAAG ? ' vandaag' : ''}${d === S.datum ? ' gekozen' : ''}${d < VANDAAG ? ' voorbij' : ''}${wd(d) > 5 ? ' weekend' : ''}" data-actie="kies-dag" data-d="${d}" aria-label="${langeDatum(d)}: ${af.length} afspraken${tk.length ? ', ' + tk.length + ' taken' : ''}"><span class="nr">${van(d).getDate()}</span><span class="balkjes">${af.filter(a => !a.vakantie).slice(0, 3).map(a => `<i style="--k:${kleurAfspraak(a)}"></i>`).join('')}</span>${vak ? '<span class="vak-band"></span>' : ''}</button>`;
+    }
+    const { leeg, html } = dagLijst(S.datum, false);
+    return kop(hoofd(MAANDEN[m]), String(van(eerste).getFullYear())) + `<div class="maand-koppen">${['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'].map(k => `<span>${k}</span>`).join('')}</div>
+      <div class="maand-blok" id="veeg-maand"><div class="maand-grid">${cel}</div></div>
+      <div class="dag-onder"><b>${hoofd(TP.dagNaam(S.datum))}${TP.dagNaam(S.datum).length < 10 ? ' · ' + langeDatum(S.datum) : ''}</b><button class="link" data-actie="open-dag">Tijden ›</button></div>
+      <div class="kaart lijst" style="margin:0 12px">${leeg ? '<p class="leeg-tekst">Niets gepland</p>' : html}</div>
+      <p class="proef-uitleg">Een balkje per afspraak in de kleur van wie het betreft; de groene band is een vakantie. Tik een dag: de afspraken staan eronder en je blijft in de maand.</p>`;
+  }
+  function heleDag(d) {
+    const af = afsprakenOp(d).filter(a => a.heleDag), tk = S.vk.takenInAgenda ? takenOp(d) : [];
+    if (!af.length && !tk.length) return '';
+    return `<div class="heledag"><span class="label">hele dag</span>${af.map(a => `<button class="heledag-item" data-open="${a.bron.id}" data-op="${d}" style="--k:${kleurAfspraak(a)}">${esc(titelVan(a))}</button>`).join('')}
+      ${tk.map(t => `<div class="heledag-taak${t.klaar ? ' taak-klaar' : ''}"><button class="vink-knop" data-vink="${t.id}" style="width:36px;height:34px;margin:0" aria-label="Afvinken: ${esc(t.titel)}"><span class="rondje${t.klaar ? ' klaar' : ''}" style="--k:${t.voor ? lid(t.voor).k : 'var(--lijn-sterk)'}"></span></button><button data-open="${t.id}" class="titel" style="text-align:left;flex:1">${esc(t.titel)}${t.voor ? ` <span class="stil">· ${lid(t.voor).naam}</span>` : ''}</button></div>`).join('')}</div>`;
+  }
+  function dag() {
+    return kop(hoofd(TP.dagNaam(S.datum)), TP.dagNaam(S.datum).length < 10 ? langeDatum(S.datum) : '') + `<div id="veeg-dag">${heleDag(S.datum)}<div style="padding-top:12px">${tijdlijn(S.datum)}</div></div>
+      <p class="proef-uitleg">Houd een afspraak even vast en sleep om hem te verplaatsen (per kwartier, met Ongedaan maken).</p>`;
+  }
+  function taken() { return kop('Taken') + TP.takenLijst(); }
+
+  function menu() {
+    const v = TP.venster(`<div class="venster-kop"><span style="min-width:72px"></span><h2>Weergave</h2><button class="link rechts" data-x>Gereed</button></div>
+      <div class="groep">${WEERGAVEN.map(([k, n, s]) => `<button class="menu-optie" data-w="${k}"><span>${n}<br><span class="stil" style="font-size:13.5px">${s}</span></span>${B.weergave === k ? '<span class="v">✓</span>' : ''}</button>`).join('')}</div>`);
+    v.el.querySelector('[data-x]').onclick = v.sluit;
+    v.el.querySelectorAll('[data-w]').forEach(b => b.onclick = () => { B.weergave = b.dataset.w; B.eersteKeer = true; v.sluit(); TP.render(); });
+  }
+
+  TP.start({
+    letter: 'B', naam: 'Apple Agenda, verbeterd', standaard: 'week',
+    weergaven: [['week', 'Week'], ['maand', 'Maand'], ['dag', 'Dag'], ['taken', 'Taken']],
+    zetWeergave: w => { B.weergave = w; B.eersteKeer = true; },
+    opAgenda: () => { B.eersteKeer = true; },
+    sub: () => B.weergave,
+    overzicht: () => TPOverzicht({ filter: 'chips', invoerBalk: true }),
+    agenda: () => ({ week, maand, dag, taken }[B.weergave])() + (S.scherm === 'agenda' && !isNu() ? `<button class="vandaag-zwevend" data-actie="vandaag">Vandaag · ${WD_KORT[wd(VANDAAG)]} ${van(VANDAAG).getDate()}</button>` : ''),
+    plus: () => TP.snelleInvoer({ stijl: 'live', datum: S.scherm === 'agenda' ? S.datum : VANDAAG }),
+    actie(actie, el) {
+      if (TPOverzichtActie(actie, () => { B.weergave = 'taken'; })) return;
+      if (actie === 'menu') return menu();
+      if (actie === 'vandaag') { S.datum = VANDAAG; B.eersteKeer = true; return TP.render(); }
+      if (actie === 'open-dag') { B.weergave = 'dag'; B.eersteKeer = true; return TP.render(); }
+      if (actie === 'kies-dag') {
+        S.datum = el.dataset.d; TP.render();
+        if (B.weergave === 'week') naarDag(document.querySelector('.scherm'), true);
+        if (B.weergave === 'dag') { B.eersteKeer = true; TP.render(); }
+      }
+    },
+    naRender(sc, nieuw) {
+      if (S.scherm !== 'agenda') return;
+      if (B.eersteKeer || nieuw) {
+        B.eersteKeer = false;
+        if (B.weergave === 'week' && S.datum !== maandag(S.datum)) naarDag(sc, false);
+        if (B.weergave === 'dag') { const u = S.datum === VANDAAG ? Math.max(6, new Date().getHours() - 1) : 7; const l = sc.querySelector('.tijdlijn'); const k = sc.querySelector('.kop-b'); if (l) sc.scrollTop = l.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop + (u - 6) * Number(l.dataset.uurh) - k.offsetHeight - 10; }
+      }
+      const stap = n => { S.datum = B.weergave === 'maand' ? plusMaand(S.datum, n) : plus(S.datum, B.weergave === 'week' ? 7 * n : n); B.eersteKeer = true; TP.render(); };
+      TP.veeg(sc.querySelector('#veeg-strip'), () => { S.datum = plus(S.datum, 7); B.eersteKeer = true; TP.render(); }, () => { S.datum = plus(S.datum, -7); B.eersteKeer = true; TP.render(); });
+      TP.veeg(sc.querySelector('#veeg-week'), () => stap(1), () => stap(-1));
+      TP.veeg(sc.querySelector('#veeg-dag'), () => stap(1), () => stap(-1));
+      TP.veeg(sc.querySelector('#veeg-maand'), () => stap(1), () => stap(-1));
+    },
+  });
+})();
+</script>
+</body>
+</html>
