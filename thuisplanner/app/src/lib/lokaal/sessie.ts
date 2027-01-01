@@ -188,6 +188,7 @@ export const isNetwerkfout = (e: unknown) => {
  * niets over het account (dus ook niet dat er geen huishouden is). postgrest-js zet de status op het antwoord, niet op de
  * fout. Een echte weigering (4xx met een code) is wel een antwoord.
  */
+type Antwoord = { data: unknown; error: { code?: string; message?: string } | null; status?: number };
 const zonderAntwoord = (r: { error: unknown; status?: number }) =>
   !!r.error && (isNetwerkfout(r.error) || r.status === 0 || r.status === 408 || r.status === 429 || (r.status ?? 0) >= 500);
 
@@ -627,48 +628,48 @@ export class Sessie {
     await this.begin(g, account.id, account.email);
   }
 
-  /** De ene stap zonder antwoord (kan toch gelukt zijn), met de huishoudens die er toen al waren. */
-  private onzeker: { account: string; sleutel: string; bekend: Set<string> } | null = null;
-  /** Eerdere onzekere stappen die achteraf gelukt bleken: account en stap → huishouden. */
-  private achteraf = new Map<string, string>();
   /**
-   * Eenmalige stappen (huishouden aanmaken, uitnodiging accepteren) mogen na een weggevallen antwoord niet zomaar opnieuw:
-   * dat gaf een tweede huishouden, of "deze uitnodiging is al gebruikt" terwijl je al lid was. Daarom zoekt de app vóór
-   * elke volgende stap eerst uit hoe de onzekere afliep. Zo is er nooit meer dan één onzeker, en hoort een huishouden dat
-   * erbij kwam altijd bij de juiste stap. Alleen een herhaling van diezelfde stap opent het.
+   * Eenmalige stappen zonder antwoord (ze kunnen toch gelukt zijn): account en stap → de huishoudens van vlak vóór de
+   * eerste poging. Opnieuw doen mag niet zomaar: dat gaf een tweede huishouden, of "al gebruikt" terwijl je al lid was.
    */
-  private async eenmalig(account: string, actie: string, stap: () => PromiseLike<{ data: unknown; error: { code?: string; message?: string } | null; status?: number }>): Promise<Uitkomst<string>> {
-    const erbij = async (bekend: Set<string>): Promise<string[] | null> => {
-      const lid = await this.client.rpc('my_memberships');
-      if (lid.error) return null;
-      return ((lid.data as { household_id: string }[] | null) ?? []).map(x => x.household_id).filter(h => !bekend.has(h));
-    };
-    const sleutel = `${account}|${actie}`;
-    if (this.onzeker?.account !== account) this.onzeker = null;   // van een ander account
-    if (this.onzeker) {
-      const n = await erbij(this.onzeker.bekend);
-      if (!n) return mislukt(null);   // nog steeds geen verbinding: niets dubbel doen
-      if (n[0]) this.achteraf.set(this.onzeker.sleutel, n[0]);
-      this.onzeker = null;
-    }
-    let id = this.achteraf.get(sleutel) ?? null;
-    if (!id) {
-      const bekend = new Set([...this.snap.huishoudens.map(h => h.id), ...this.achteraf.values()]);
-      const r = await stap();
-      if (!r.error && typeof r.data === 'string') id = r.data;
-      else {
-        if (!zonderAntwoord(r)) return mislukt(r.error);
-        this.onzeker = { account, sleutel, bekend };
-        id = (await erbij(bekend))?.[0] ?? null;
-        if (!id) return mislukt(r.error);
-      }
-    }
-    this.onzeker = null;
-    this.achteraf.clear();
+  private onzeker = new Map<string, Set<string>>();
+  /** De huishoudens van dit account, vers van de server; null = geen antwoord. */
+  private async lidVan(): Promise<{ household_id: string; role: string }[] | null> {
+    const r = await this.client.rpc('my_memberships');
+    return r.error ? null : (r.data as { household_id: string; role: string }[] | null) ?? [];
+  }
+  /** Het huishouden van een gelukte stap openen. */
+  private async openNa(account: string, sleutel: string, id: string): Promise<Uitkomst<string>> {
+    this.onzeker.delete(sleutel);
     if (this.snap.account?.id !== account) return mislukt(null);   // intussen uitgelogd of een ander account
     bewaarKeuze(account, id);
     await this.opnieuw();
     return { ok: true, waarde: id };
+  }
+  /**
+   * Accepteren mag na een weggevallen antwoord gewoon opnieuw: de server laat elke uitnodiging maar één keer toe. Alleen
+   * zijn antwoord over déze uitnodiging telt. "Al gebruikt" (TPU03) na een eigen onzekere poging is gelukt als er sindsdien
+   * precies één huishouden bij kwam waarvan je geen eigenaar bent; anders meldt de app gewoon de weigering.
+   */
+  private async accepteer(account: string, sleutel: string, stap: () => PromiseLike<Antwoord>): Promise<Uitkomst<string>> {
+    const voor = await this.lidVan();
+    if (!voor) return mislukt(null);   // geen verbinding: nog niets doen
+    const bekend = this.onzeker.get(sleutel) ?? new Set(voor.map(x => x.household_id));
+    let r = await stap();
+    if (zonderAntwoord(r)) {
+      this.onzeker.set(sleutel, bekend);
+      r = await stap();
+      if (zonderAntwoord(r)) return mislukt(r.error);
+    }
+    if (!r.error && typeof r.data === 'string') return this.openNa(account, sleutel, r.data);
+    if (r.error?.code === 'TPU03' && this.onzeker.has(sleutel)) {
+      const nu = await this.lidVan();
+      if (!nu) return mislukt(null);
+      const erbij = nu.filter(x => x.role !== 'owner' && !bekend.has(x.household_id));
+      if (erbij.length === 1) return this.openNa(account, sleutel, erbij[0].household_id);
+    }
+    this.onzeker.delete(sleutel);
+    return mislukt(r.error);
   }
 
   /**
@@ -678,7 +679,25 @@ export class Sessie {
   async maakHuishouden(naam: string, eigenNaam: string): Promise<Uitkomst<string>> {
     const account = this.snap.account;
     if (!account) return { ok: false, fout: 'Log eerst in.' };
-    return this.eenmalig(account.id, 'maken', () => this.client.rpc('create_household', { p_name: naam, p_display_name: eigenNaam }));
+    // Na een weggevallen antwoord eerst kijken of het toch gelukt is: alleen door zelf aan te maken word je eigenaar.
+    const sleutel = `${account.id}|maken`;
+    const voor = await this.lidVan();
+    if (!voor) return mislukt(null);   // geen verbinding: niets dubbel doen
+    const eerder = this.onzeker.get(sleutel);
+    const bekend = eerder ?? new Set(voor.map(x => x.household_id));
+    const gemaakt = (lijst: { household_id: string; role: string }[] | null) => lijst?.find(x => x.role === 'owner' && !bekend.has(x.household_id))?.household_id;
+    let id = eerder ? gemaakt(voor) : undefined;
+    if (!id) {
+      const r: Antwoord = await this.client.rpc('create_household', { p_name: naam, p_display_name: eigenNaam });
+      if (!r.error && typeof r.data === 'string') id = r.data;
+      else {
+        if (!zonderAntwoord(r)) { this.onzeker.delete(sleutel); return mislukt(r.error); }
+        this.onzeker.set(sleutel, bekend);
+        id = gemaakt(await this.lidVan());
+        if (!id) return mislukt(r.error);
+      }
+    }
+    return this.openNa(account.id, sleutel, id);
   }
 
   /**
@@ -688,7 +707,7 @@ export class Sessie {
   async accepteerUitnodiging(token: string, eigenNaam: string | null): Promise<Uitkomst<string>> {
     const account = this.snap.account;
     if (!account) return { ok: false, fout: 'Log eerst in.' };
-    return this.eenmalig(account.id, `link:${token}`, () => this.client.rpc('accept_invite', { p_token: token, p_display_name: eigenNaam || null }));
+    return this.accepteer(account.id, `${account.id}|link:${token}`, () => this.client.rpc('accept_invite', { p_token: token, p_display_name: eigenNaam || null }));
   }
 
   /**
@@ -698,7 +717,7 @@ export class Sessie {
   async accepteerUitnodigingOpId(id: string, eigenNaam: string | null): Promise<Uitkomst<string>> {
     const account = this.snap.account;
     if (!account) return { ok: false, fout: 'Log eerst in.' };
-    const uit = await this.eenmalig(account.id, `uitnodiging:${id}`, () => this.client.rpc('accept_invite_by_id', { p_invite: id, p_display_name: eigenNaam || null }));
+    const uit = await this.accepteer(account.id, `${account.id}|uitnodiging:${id}`, () => this.client.rpc('accept_invite_by_id', { p_invite: id, p_display_name: eigenNaam || null }));
     if (!uit.ok) void this.verversUitnodigingen();
     return uit;
   }

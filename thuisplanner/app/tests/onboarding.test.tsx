@@ -422,9 +422,9 @@ describe('S3: Meer → Huishouden, per rol', () => {
 describe('sessie bij een storing', () => {
   type Antwoord = { status: number; body?: unknown } | 'weg';
   function server(mijn: string[], maakSync = nepSync) {
-    const stand = { toegang: 'ok', lid: [...mijn], roep: [] as string[], fout: {} as Record<string, Antwoord | undefined>, verlies: new Set<string>(), daarna: {} as Record<string, Antwoord> };
+    const stand = { toegang: 'ok', lid: [...mijn], rol: {} as Record<string, string>, gebruikt: new Set<string>(), roep: [] as string[], fout: {} as Record<string, Antwoord | undefined>, verlies: new Set<string>(), daarna: {} as Record<string, Antwoord> };
     const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
-    const f = (async (u: RequestInfo | URL) => {
+    const f = (async (u: RequestInfo | URL, init?: RequestInit) => {
       const pad = new URL(String(u instanceof Request ? u.url : u)).pathname.split('/').pop()!;
       stand.roep.push(pad);
       const fout = stand.fout[pad];
@@ -432,9 +432,19 @@ describe('sessie bij een storing', () => {
       if (fout) return json(fout.body ?? { message: 'storing' }, fout.status);
       const klaar = (body: unknown) => { if (stand.verlies.delete(pad)) { Object.assign(stand.fout, stand.daarna); throw new TypeError('Failed to fetch'); } return json(body); };
       if (pad === 'mijn_toegang') return klaar(stand.toegang);
-      if (pad === 'my_memberships') return klaar(stand.lid.map(h => ({ household_id: h, role: 'owner' })));
+      if (pad === 'my_memberships') return klaar(stand.lid.map(h => ({ household_id: h, role: stand.rol[h] ?? 'owner' })));
       if (pad === 'mag_huishouden_maken') return klaar(true);
-      if (pad === 'create_household' || pad === 'accept_invite') { const h = `h${stand.lid.length + 1}`; stand.lid.push(h); return klaar(h); }
+      if (pad === 'create_household' || pad === 'accept_invite') {
+        const h = `h${stand.lid.length + 1}`;
+        if (pad === 'accept_invite') {   // zoals de echte server: eenmalig, en nooit als eigenaar
+          const token = (JSON.parse(String(init?.body)) as { p_token: string }).p_token;
+          if (stand.gebruikt.has(token)) return json({ code: 'TPU03', message: 'Uitnodiging is al gebruikt' }, 400);
+          stand.gebruikt.add(token);
+          stand.rol[h] = 'member';
+        }
+        stand.lid.push(h);
+        return klaar(h);
+      }
       if (pad === 'households') return klaar([{ id: 'x', name: 'Gezin' }]);
       return klaar([]);
     }) as typeof fetch;
@@ -496,14 +506,14 @@ describe('sessie bij een storing', () => {
     const r = pad === 'create_household' ? await sessie.maakHuishouden('Gezin', 'Tester') : await sessie.accepteerUitnodiging('a'.repeat(64), null);
     expect(r).toEqual({ ok: true, waarde: 'h1' });
     expect(sessie.momentopname()).toMatchObject({ fase: 'actief', huishouden: { id: 'h1' } });
-    expect(stand.roep.filter(p => p === pad)).toHaveLength(1);
+    expect(stand.lid).toEqual(['h1']);
   });
 
   it('antwoord én controle weg: eerlijk melden, en opnieuw proberen maakt geen tweede huishouden', async () => {
     const { stand, sessie } = server([]);
     await sessie.herstel();
     stand.verlies.add('create_household');
-    stand.fout.my_memberships = 'weg';
+    stand.daarna = { my_memberships: 'weg' };
     expect((await sessie.maakHuishouden('Gezin', 'Tester')).ok).toBe(false);
     expect((await sessie.maakHuishouden('Gezin', 'Tester')).ok).toBe(false);   // nog steeds geen verbinding: niets dubbel
     stand.fout = {};
@@ -515,7 +525,7 @@ describe('sessie bij een storing', () => {
     const { stand, sessie } = server([]);
     await sessie.herstel();
     stand.verlies.add('create_household');
-    stand.fout.my_memberships = 'weg';
+    stand.daarna = { my_memberships: 'weg' };
     expect((await sessie.maakHuishouden('Gezin', 'Tester')).ok).toBe(false);
     stand.fout = {};
     expect(await sessie.accepteerUitnodiging('b'.repeat(64), null)).toEqual({ ok: true, waarde: 'h2' });
@@ -527,7 +537,7 @@ describe('sessie bij een storing', () => {
     const { stand, sessie } = server([]);
     await sessie.herstel();
     stand.verlies.add('create_household');
-    stand.fout.my_memberships = 'weg';
+    stand.daarna = { my_memberships: 'weg' };
     await sessie.maakHuishouden('Gezin', 'Tester');
     stand.fout = { accept_invite: { status: 400, body: { code: 'P0001', message: 'verlopen' } } };
     expect((await sessie.accepteerUitnodiging('b'.repeat(64), null)).ok).toBe(false);
@@ -543,7 +553,7 @@ describe('sessie bij een storing', () => {
     await sessie.herstel();
     const zonderNet = async (pad: string, stap: () => Promise<{ ok: boolean }>) => {
       stand.verlies.add(pad);
-      stand.daarna = { my_memberships: 'weg' };   // ook de controle erna krijgt geen antwoord
+      stand.daarna = { my_memberships: 'weg', accept_invite: 'weg' };   // ook alles erna krijgt geen antwoord
       expect((await stap()).ok).toBe(false);
       stand.fout = {};
     };
@@ -552,6 +562,24 @@ describe('sessie bij een storing', () => {
     await zonderNet('accept_invite', neem);
     expect(await (wat === 'de uitnodiging' ? neem() : maak())).toEqual({ ok: true, waarde: verwacht });
     expect(stand.lid).toEqual(['h1', 'h2']);   // niets dubbel gedaan
+  });
+
+  it('review PR #178: op een ander toestel lid geworden en de uitnodiging kwam niet aan: nooit ten onrechte "gelukt"', async () => {
+    const { stand, sessie } = server([]);
+    await sessie.herstel();
+    stand.lid.push('h1'); stand.rol.h1 = 'member';   // elders; dit tabblad weet het nog niet
+    stand.fout.accept_invite = 'weg';
+    expect((await sessie.accepteerUitnodiging('b'.repeat(64), null)).ok).toBe(false);
+    stand.fout = {};
+    expect(await sessie.accepteerUitnodiging('b'.repeat(64), null)).toEqual({ ok: true, waarde: 'h2' });
+  });
+
+  it('een uitnodiging die een ander al gebruikte, blijft een weigering', async () => {
+    const { stand, sessie } = server([]);
+    await sessie.herstel();
+    stand.gebruikt.add('b'.repeat(64));
+    expect(await sessie.accepteerUitnodiging('b'.repeat(64), null)).toMatchObject({ ok: false, code: 'TPU03' });
+    expect(stand.lid).toEqual([]);
   });
 
   it('kwam het verzoek nooit aan, dan maakt opnieuw proberen het huishouden alsnog', async () => {
