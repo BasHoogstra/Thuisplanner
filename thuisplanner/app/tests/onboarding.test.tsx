@@ -422,11 +422,13 @@ describe('S3: Meer → Huishouden, per rol', () => {
 describe('sessie bij een storing', () => {
   type Antwoord = { status: number; body?: unknown } | 'weg';
   function server(mijn: string[], maakSync = nepSync) {
-    const stand = { toegang: 'ok', lid: [...mijn], rol: {} as Record<string, string>, gebruikt: new Set<string>(), roep: [] as string[], fout: {} as Record<string, Antwoord | undefined>, verlies: new Set<string>(), daarna: {} as Record<string, Antwoord> };
+    const stand = { toegang: 'ok', lid: [...mijn], rol: {} as Record<string, string>, gebruikt: new Set<string>(), roep: [] as string[], fout: {} as Record<string, Antwoord | undefined>, verlies: new Set<string>(), daarna: {} as Record<string, Antwoord>, tijdens: {} as Record<string, (() => Promise<unknown>) | undefined> };
     const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
     const f = (async (u: RequestInfo | URL, init?: RequestInit) => {
       const pad = new URL(String(u instanceof Request ? u.url : u)).pathname.split('/').pop()!;
       stand.roep.push(pad);
+      const tijdens = stand.tijdens[pad];
+      if (tijdens) { stand.tijdens[pad] = undefined; await tijdens(); }   // iets wat de gebruiker intussen doet
       const fout = stand.fout[pad];
       if (fout === 'weg') throw new TypeError('Failed to fetch');
       if (fout) return json(fout.body ?? { message: 'storing' }, fout.status);
@@ -572,6 +574,24 @@ describe('sessie bij een storing', () => {
     expect((await sessie.accepteerUitnodiging('b'.repeat(64), null)).ok).toBe(false);
     stand.fout = {};
     expect(await sessie.accepteerUitnodiging('b'.repeat(64), null)).toEqual({ ok: true, waarde: 'h2' });
+  });
+
+  it.each(['create_household', 'accept_invite'])('review PR #178: uitgelogd tijdens de controle vooraf: %s gaat niet meer naar de server', async pad => {
+    const { stand, sessie } = server([]);
+    await sessie.herstel();
+    stand.tijdens.my_memberships = () => sessie.uitloggen();
+    const r = pad === 'create_household' ? await sessie.maakHuishouden('Gezin', 'Tester') : await sessie.accepteerUitnodiging('b'.repeat(64), null);
+    expect(r.ok).toBe(false);
+    expect(stand.roep).not.toContain(pad);
+  });
+
+  it('review PR #178: uitgelogd terwijl het antwoord wegviel: geen tweede poging onder een ander account', async () => {
+    const { stand, sessie } = server([]);
+    await sessie.herstel();
+    stand.fout.accept_invite = 'weg';
+    stand.tijdens.accept_invite = () => sessie.uitloggen();
+    expect((await sessie.accepteerUitnodiging('b'.repeat(64), null)).ok).toBe(false);
+    expect(stand.roep.filter(p => p === 'accept_invite')).toHaveLength(1);
   });
 
   it('een uitnodiging die een ander al gebruikte, blijft een weigering', async () => {

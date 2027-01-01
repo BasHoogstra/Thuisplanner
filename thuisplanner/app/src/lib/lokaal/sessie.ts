@@ -638,10 +638,12 @@ export class Sessie {
     const r = await this.client.rpc('my_memberships');
     return r.error ? null : (r.data as { household_id: string; role: string }[] | null) ?? [];
   }
+  /** Nog hetzelfde account? Vlak vóór elke wijziging, want tijdens het wachten kan iemand wisselen van account. */
+  private nogVan(account: string): boolean { return this.snap.account?.id === account; }
   /** Het huishouden van een gelukte stap openen. */
   private async openNa(account: string, sleutel: string, id: string): Promise<Uitkomst<string>> {
     this.onzeker.delete(sleutel);
-    if (this.snap.account?.id !== account) return mislukt(null);   // intussen uitgelogd of een ander account
+    if (!this.nogVan(account)) return mislukt(null);   // intussen uitgelogd of een ander account
     bewaarKeuze(account, id);
     await this.opnieuw();
     return { ok: true, waarde: id };
@@ -653,11 +655,12 @@ export class Sessie {
    */
   private async accepteer(account: string, sleutel: string, stap: () => PromiseLike<Antwoord>): Promise<Uitkomst<string>> {
     const voor = await this.lidVan();
-    if (!voor) return mislukt(null);   // geen verbinding: nog niets doen
+    if (!voor || !this.nogVan(account)) return mislukt(null);   // geen verbinding of een ander account: niets doen
     const bekend = this.onzeker.get(sleutel) ?? new Set(voor.map(x => x.household_id));
     let r = await stap();
     if (zonderAntwoord(r)) {
       this.onzeker.set(sleutel, bekend);
+      if (!this.nogVan(account)) return mislukt(null);
       r = await stap();
       if (zonderAntwoord(r)) return mislukt(r.error);
     }
@@ -682,7 +685,7 @@ export class Sessie {
     // Na een weggevallen antwoord eerst kijken of het toch gelukt is: alleen door zelf aan te maken word je eigenaar.
     const sleutel = `${account.id}|maken`;
     const voor = await this.lidVan();
-    if (!voor) return mislukt(null);   // geen verbinding: niets dubbel doen
+    if (!voor || !this.nogVan(account.id)) return mislukt(null);   // geen verbinding of een ander account: niets doen
     const eerder = this.onzeker.get(sleutel);
     const bekend = eerder ?? new Set(voor.map(x => x.household_id));
     const gemaakt = (lijst: { household_id: string; role: string }[] | null) => lijst?.find(x => x.role === 'owner' && !bekend.has(x.household_id))?.household_id;
