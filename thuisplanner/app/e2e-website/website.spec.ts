@@ -334,6 +334,32 @@ test('een onbekend adres geeft de 404-pagina met status 404', async ({ page }) =
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Deze pagina bestaat niet');
 });
 
+test('introductievideo: laadt pas na een tik, past op het scherm, en de gesproken tekst gaat open met het toetsenbord', async ({ page, request }) => {
+  const video: string[] = [];
+  page.on('request', r => { if (r.url().endsWith('.mp4')) video.push(r.url()); });
+  await page.goto('/');
+  const film = page.locator('#introductie video');
+  await film.scrollIntoViewIfNeeded();
+  await page.waitForLoadState('networkidle');
+  expect(video, 'geen video vóór het afspelen').toEqual([]);
+  expect(await film.evaluate((v: HTMLVideoElement) => [v.paused, v.autoplay, v.controls, v.preload])).toEqual([true, false, true, 'none']);
+  const r = (await film.boundingBox())!;
+  expect(r.width / r.height).toBeCloseTo(16 / 9, 1);
+  expect(r.x).toBeGreaterThanOrEqual(0);
+  expect(r.x + r.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  expect(r.width).toBeLessThanOrEqual(860);
+  // De browser vraagt een video in delen op (Safari eist dat).
+  const deel = await request.get('/media/introductie.mp4', { headers: { Range: 'bytes=100-199' } });
+  expect([deel.status(), deel.headers()['content-type'], deel.headers()['content-range'], (await deel.body()).length]).toEqual([206, 'video/mp4', 'bytes 100-199/2362438', 100]);
+  const kop = page.getByText('Lees de gesproken tekst');
+  await kop.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Melk nodig? Tik op de plus,')).toBeVisible();
+  // Tik op afspelen: dan pas vraagt de pagina de video op.
+  await film.evaluate((v: HTMLVideoElement) => { v.muted = true; void v.play().catch(() => undefined); });
+  await expect.poll(() => video.length).toBeGreaterThan(0);
+});
+
 test('toegankelijkheid: koppen in volgorde, afbeeldingen met alt, landmarks, en raakvlakken van minstens 44 px', async ({ page }) => {
   await page.goto('/');
   const niveaus = await page.locator('h1, h2, h3').evaluateAll(els => els.map(e => Number(e.tagName[1])));

@@ -208,10 +208,10 @@ test('de homepage: de goedgekeurde volgorde van onderdelen, eerlijk over wat er 
   const uit = tijdelijk();
   bouw({ uit });
   const html = lees(uit, 'index.html');
-  const volgorde = ['class="wrap hero"', 'class="featureline"', 'id="ontdek"', 'id="slim"', 'id="samen"', 'id="vragen"', 'id="lancering"', '<footer'].map(x => html.indexOf(x));
+  const volgorde = ['class="wrap hero"', 'class="featureline"', 'id="ontdek"', 'id="slim"', 'id="introductie"', 'id="samen"', 'id="vragen"', 'id="lancering"', '<footer'].map(x => html.indexOf(x));
   assert.ok(volgorde.every((n, i) => n > 0 && (i === 0 || n > volgorde[i - 1])), volgorde.join());
   assert.match(html, /<h1>Meer rust\.<br><em>Samen thuis\.<\/em><\/h1>/);
-  assert.equal((html.match(/<details\b/g) ?? []).length, 7);
+  assert.equal((html.match(/<details\b/g) ?? []).length, 8);   // zeven vragen en de gesproken tekst van de video
   // De adressen binnen de pagina van de vorige homepage blijven werken.
   for (const id of ['zo-werkt-het', 'momenten', 'vertrouwen', 'vragen', 'prijzen', 'meedoen', 'lancering']) assert.match(html, new RegExp(` id="${id}"`), id);
   // Wat er nog niet is, staat er als plan of als voorbeeld.
@@ -246,6 +246,24 @@ test('de beelden van de vorige homepage houden hun adres; media alleen van de ei
   const kop = leesHeaders(headers({ publicatie: true, lancering: true }));
   for (const pad of ['/', '/privacy', '/melding-bevestigen']) assert.match(headersVoor(kop, pad)['Content-Security-Policy'], /; media-src 'self'; /, pad);
   assert.match(headersVoor(kop, '/media/gezin-720.webp')['Cache-Control'], /max-age=/);
+});
+
+test('de introductievideo: na de slimme +, alleen op verzoek, met poster, ondertiteling in beeld en de gesproken tekst', () => {
+  const uit = tijdelijk();
+  bouw({ uit });
+  const html = lees(uit, 'index.html');
+  assert.ok(html.indexOf('id="slim"') < html.indexOf('id="introductie"') && html.indexOf('id="introductie"') < html.indexOf('id="samen"'));
+  const video = html.match(/<video[^>]*>/g);
+  assert.equal(video.length, 1);
+  for (const deel of ['controls', 'playsinline', 'preload="none"', 'poster="/media/introductie-poster.webp"', 'width="1280"', 'height="720"', 'aria-label="Introductievideo Thuisplanner, Nederlands ondertiteld"', 'aria-describedby="introfilm-noot"']) assert.ok(video[0].includes(deel), deel);
+  assert.doesNotMatch(video[0], /autoplay|loop|muted/);
+  assert.match(html, /<source src="\/media\/introductie\.mp4" type="video\/mp4">/);
+  assert.match(html, /Illustratieve appbeelden met fictieve gegevens\. Onderdelen en weergaven kunnen nog in test zijn\./);
+  assert.match(html, /<summary>Lees de gesproken tekst<\/summary>\s*<p>Een druk gezin:/);
+  // Klein genoeg, en de inhoudsopgave (moov) staat vóór het beeld: de video start zonder eerst helemaal te laden.
+  const mp4 = readFileSync(path.join(uit, 'media', 'introductie.mp4'));
+  assert.ok(mp4.length < 2_500_000 && mp4.indexOf('moov') < mp4.indexOf('mdat'));
+  assert.ok(readFileSync(path.join(uit, 'media', 'introductie-poster.webp')).length < 40_000);
 });
 
 test('de toekomstpagina: plannen als plannen, AI-hulp alleen na een kwaliteitsproef, gescheiden ouders als toekomstplan, geen datums', () => {

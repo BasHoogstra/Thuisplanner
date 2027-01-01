@@ -218,6 +218,18 @@ h1, h2 { font-weight: 730; }
 .smartresult.good .smarttitel { color: var(--accent); }
 .smartnote { margin-top: 12px; font-size: 12px; line-height: 1.5; color: #566a5d; }
 
+/* De introductievideo (videopakket van 1 januari 2027): speelt alleen na een tik, en laadt dan pas. */
+.introfilm { padding-block: clamp(2.5rem, 6vw, 5rem); }
+.introfilm-video { max-width: 860px; margin-inline: auto; overflow: hidden;
+  border-radius: 22px; background: #e7eee3; box-shadow: 0 16px 36px #233c3115; }
+.introfilm-video video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; }
+.introfilm-noot, .introfilm-transcript { max-width: 860px; margin: 0.9rem auto 0; }
+.introfilm-noot { font-size: 0.875rem; line-height: 1.5; color: var(--inkt-3); }
+.introfilm-transcript summary { min-height: 44px; padding: 11px 0; line-height: 22px; cursor: pointer; font-weight: 650; }
+.introfilm-transcript p { margin-top: 0.6rem; line-height: 1.6; }
+.introfilm-transcript summary:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+@media (max-width: 520px) { .introfilm-video { border-radius: 14px; } }
+
 .story { padding: 73px 0; background: #e7eee3; }
 .storygrid { display: grid; grid-template-columns: 1fr 1fr; gap: 85px; align-items: center; }
 .storyvisual { padding: 35px 36px; border: 1px solid #d8e0d4; border-radius: 22px; background: #f9faf4; box-shadow: 0 12px 24px #31563c12; transform: rotate(-1.5deg); }
