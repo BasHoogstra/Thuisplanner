@@ -1553,7 +1553,7 @@ end $$;
 rollback to savepoint sc;
 
 -- KG-M63 set_meldingen_pauze: alleen 0, 1, 4, 8 of 24 uur, met de klok van de server en alleen voor jezelf; tijdens de pauze
--- wel een proefmelding; stoppen zet een wachtende toewijzing weer aan de beurt.
+-- wel een proefmelding; verkorten zet een wachtende toewijzing op het nieuwe einde, stoppen zet haar meteen aan de beurt.
 savepoint sc;
 select pg_temp.zet(pg_temp.u('a002'), '{"meldingen.stil": false}');
 set local role authenticated;
@@ -1576,6 +1576,14 @@ do $$ begin
   perform pg_temp.moet((select fire_at from private.notification_log where user_id = pg_temp.u('a002') and soort = 's3') > now() + interval '3 hours',
     'KG-M63: toewijzing wacht niet op het einde van de pauze');
   perform pg_temp.moet(pg_temp.pak(now() + interval '3 minutes', pg_temp.u('a002'), 'proef') = 1, 'KG-M63: geen proefmelding tijdens de pauze');
+end $$;
+set local role authenticated;
+do $$ begin perform public.set_meldingen_pauze(1); end $$;
+reset role;
+do $$ begin
+  perform pg_temp.moet((select fire_at = to_timestamp(floor(extract(epoch from now())) + 3600) and geldig_tot = fire_at + interval '28 minutes'
+    from private.notification_log where user_id = pg_temp.u('a002') and soort = 's3'), 'KG-M63: toewijzing wacht na verkorten nog op het oude einde');
+  perform pg_temp.moet(pg_temp.pak(now() + interval '30 minutes', pg_temp.u('a002'), 's3') = 0, 'KG-M63: toewijzing tijdens de verkorte pauze');
 end $$;
 set local role authenticated;
 do $$ declare r record; begin

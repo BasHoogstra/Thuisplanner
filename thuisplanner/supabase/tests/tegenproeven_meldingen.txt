@@ -61,6 +61,7 @@ KG-M62|select pg_temp.vervang('private.meldingen_inhoud(uuid, timestamptz)', 'if
 KG-M62|select pg_temp.vervang('private.meldingen_inhoud(uuid, timestamptz)', 'if dagen < 0 and c.start_at is null and not c.eigen then return null; end if;', '');
 KG-M62|select pg_temp.vervang('private.meldingen_pak_op(uuid, integer, timestamptz)', 'then greatest(basis, p_nu) else basis end', 'then basis else basis end');
 KG-M63|select pg_temp.vervang('private.set_meldingen_pauze(integer)', 'and l.pogingen = 0 and l.fire_at > now();', 'and false;');
+KG-M63|select pg_temp.vervang('private.set_meldingen_pauze(integer)', 'and l.pogingen = 0 and l.fire_at > now();', 'and l.pogingen = 0 and l.fire_at > now() and p_uren = 0;');
 KG-M63|select pg_temp.vervang('private.set_meldingen_pauze(integer)', 'p_uren is null or p_uren not in (0, 1, 4, 8, 24)', 'p_uren is null');
 KG-M64|select pg_temp.vervang('private.meldingen_toegelaten(uuid)', '(c.iedereen or p_user = any (c.alleen_accounts))', '(c.iedereen or cardinality(c.alleen_accounts) = 0 or p_user = any (c.alleen_accounts))');
 KG-M64|select pg_temp.vervang('private.meldingen_inhoud(uuid, timestamptz)', 'if not private.meldingen_toegelaten(r.user_id) then return null; end if;', '');
