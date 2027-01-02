@@ -329,3 +329,19 @@ Dit kan pas ná B5.
   haalbaar. Na ongeveer 9 december schuift het eerste gezin op. Een nieuwe datum is dan een besluit van de
   producteigenaar.
 - **Kosten:** geen dubbele kosten meer. Staging staat op Free en de bèta-organisatie ook, tot de overdracht rond is.
+
+## 7. Vaste releasecontrole: een update logt niemand uit
+
+Aanleiding: P0 van 2 januari 2027, onverwacht uitloggen op de iPhones van Bas en Sanne. Geldt voor elke versie:
+
+1. **Automatisch in CI** (`npm run e2e:beta`, `e2e-beta/sessiebehoud.spec.ts`): twee ingelogde gebruikers krijgen een
+   reeks uitrollen na elkaar, ook na een nacht, tijdens een serverstoring en terwijl de sessie net wordt vernieuwd. Is
+   deze controle rood, dan gaat de versie niet live.
+2. **Vóór de uitrol, met de echte versies**, vanuit `thuisplanner/app`:
+   `npm run e2e:update -- <commit die live staat> <nieuwe commit>`. Dit bouwt beide versies met het verzonnen project en
+   draait tien rondes. Een gewone releasebuild weigert de proef, want die zou met de echte database praten.
+3. **Na de uitrol op een echte iPhone**, vanaf het beginscherm: de app openen en zien dat je nog ingelogd bent. Zo niet,
+   noteer dan welk scherm er staat: dat van Cloudflare of dat van Thuisplanner. Dat zijn twee losse aanmeldingen.
+
+De browserproef draait in Chromium met een nagebootste server. Hij bewijst niet hoe iOS de opslag van een beginschermapp
+behandelt; daarvoor is stap 3.

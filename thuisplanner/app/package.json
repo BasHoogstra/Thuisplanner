@@ -21,6 +21,7 @@
     "lokaal:seed": "node scripts/lokaal.mjs seed",
     "e2e:staging": "playwright test -c playwright.staging.config.ts",
     "e2e:beta": "playwright test -c playwright.beta.config.ts",
+    "e2e:update": "node scripts/update-proef.mjs",
     "e2e:lokaal": "playwright test -c playwright.lokaal.config.ts",
     "e2e:meldingen": "playwright test -c playwright.meldingen.config.ts",
     "screenshots:meldingen": "KG_SCREENSHOTS=1 playwright test -c playwright.meldingen.config.ts --grep @screenshot",
