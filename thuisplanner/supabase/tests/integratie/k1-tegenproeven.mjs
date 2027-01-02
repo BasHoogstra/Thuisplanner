@@ -54,6 +54,8 @@ const SABOTAGES = [
   { fn: 'private.k1_nieuwe_code(text,text,uuid,text,text,text)', bestand: 'besloten.test.mjs', test: 'L1', wat: 'registratiecontrole vóór de grenzen (het oude gedrag)',
     van: 'if a.aanvragen_kwartier >= g.aanvragen_kwartier or a.aanvragen_dag >= g.aanvragen_dag then',
     naar: "if (a.aanvragen_kwartier >= g.aanvragen_kwartier or a.aanvragen_dag >= g.aanvragen_dag) and not (p_soort = 'signup' and not private.k1_registratie_toegestaan(p_email)) then" },
+  { fn: 'private.k1_nieuwe_code(text,text,uuid,text,text,text)', bestand: 'besloten.test.mjs', test: 'daggrens uitlegmail', wat: 'uitlegmail zonder grens over alle adressen',
+    van: ') >= g.uitleg_per_dag then', naar: ') >= 1000000 then' },
   { fn: 'private.uitnodigingsmail_plek(uuid,text)', bestand: 'besloten.test.mjs', test: 'R4 per account', wat: 'geen grens per account',
     van: ') < g.per_account', naar: ') < 1000000' },
   { fn: 'private.uitnodigingsmail_plek(uuid,text)', bestand: 'besloten.test.mjs', test: 'R4 per adres', wat: 'geen grens per ontvanger',

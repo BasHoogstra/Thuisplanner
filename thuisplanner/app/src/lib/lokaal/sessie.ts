@@ -183,6 +183,15 @@ export const isNetwerkfout = (e: unknown) => {
   return !!f && (f.name === 'AuthRetryableFetchError' || f.status === 0);
 };
 
+/**
+ * Een databaseaanroep zonder bruikbaar antwoord: geen netwerk, een time-out of een storing van de server. Dan weten we
+ * niets over het account (dus ook niet dat er geen huishouden is). postgrest-js zet de status op het antwoord, niet op de
+ * fout. Een echte weigering (4xx met een code) is wel een antwoord.
+ */
+type Antwoord = { data: unknown; error: { code?: string; message?: string } | null; status?: number };
+const zonderAntwoord = (r: { error: unknown; status?: number }) =>
+  !!r.error && (isNetwerkfout(r.error) || r.status === 0 || r.status === 408 || r.status === 429 || (r.status ?? 0) >= 500);
+
 // De Nederlandse meldingen van de codelaag (functions/stuur-code) komen ongewijzigd door; Engelse meldingen van Supabase
 // Auth zelf niet: die worden een eigen tekst per situatie.
 const EIGEN_MELDING = /^(Inloggen met een code|Er zijn net al|Versturen lukt nu niet|Deze actie is niet beschikbaar)/;
@@ -297,6 +306,27 @@ export class Sessie {
     try { return await f(); } finally { this.eigenAfmelding--; }
   }
 
+  /**
+   * Afmelden bij Supabase. Geeft die een fout (geen netwerk, storing), dan is de sessie op dit toestel toch weg: anders
+   * was je na herladen weer ingelogd. true = de server heeft het ook verwerkt.
+   */
+  private afmeldenBijServer(scope: 'local' | 'global'): Promise<boolean> {
+    return this.inRij(() => this.eigenSignOut(async () => {
+      let gelukt = false;
+      try { gelukt = !(await this.client.auth.signOut({ scope }))?.error; } catch { /* mislukt: hieronder zelf opruimen */ }
+      if (!gelukt) try { authOpties(this.config).storage?.removeItem('thuisplanner-auth'); } catch { /* geen opslag */ }
+      return gelukt;
+    }));
+  }
+
+  /** Wat van een account op dit toestel staat en na afmelden weg moet (besluit 20): voorkeuren, uiterlijk, zoeken, plus. */
+  private vergeetToestelresten() {
+    vergeetVoorkeuren();
+    vergeetUiterlijk();
+    vergeetRecent();
+    vergeetPlus();
+  }
+
   abonneer = (f: () => void) => { this.luisteraars.add(f); return () => { this.luisteraars.delete(f); }; };
   momentopname = () => this.snap;
   /** De acties van de sync-module (alleen als er een actieve sessie is). */
@@ -384,7 +414,7 @@ export class Sessie {
   }
 
   async opnieuwVerbinden(): Promise<void> {
-    if (this.snap.fase !== 'verbinding') return;
+    if (this.snap.fase !== 'verbinding' && this.snap.fase !== 'onderhoud') return;
     if (this.verbindingsklok) { clearTimeout(this.verbindingsklok); this.verbindingsklok = null; }
     this.herstelBezig = null;
     this.snap = { ...this.snap, fase: 'start' };
@@ -418,17 +448,22 @@ export class Sessie {
     if (stand === 'code-nodig' || stand === 'sessie-ingetrokken') {
       void this.stopSync();
       this.log({ soort: 'afgemeld', reden: stand === 'code-nodig' ? 'TPA01' : 'TPA02' });
-      await this.inRij(() => this.eigenSignOut(() => this.client.auth.signOut({ scope: 'local' }))).catch(() => undefined);
+      this.vergeetToestelresten();
+      await this.afmeldenBijServer('local');
       if (this.actueel(g)) this.zet({ ...LEEG, fase: 'uitgelogd', fout: TOEGANG_TEKSTEN[stand === 'code-nodig' ? 'TPA01' : 'TPA02'] });
       return;
     }
     if (stand === 'onderhoud') { void this.stopSync(); this.zet({ fase: 'onderhoud', fout: TOEGANG_TEKSTEN.TPA03, toestand: null }); return; }
-    if (isNetwerkfout(lid.error)) { void this.stopSync(); this.wachtOpVerbinding(g); return; }
+    // Zonder antwoord is "geen huishouden" een gok: een bestaand gezin zou het welkomstscherm zien. Wachten en opnieuw.
+    if (lid.error) { void this.stopSync(); this.wachtOpVerbinding(g); return; }
     const rijen = (lid.data as { household_id: string; role?: string }[] | null) ?? [];
-    if (lid.error || rijen.length === 0) {
+    if (rijen.length === 0) {
       void this.stopSync();
+      // Leeg kan ook door onderhoud of een ingetrokken sessie komen; dat vertelt alleen mijn_toegang.
+      if (zonderAntwoord(toegang)) { this.wachtOpVerbinding(g); return; }
       const mag = await this.client.rpc('mag_huishouden_maken');
       if (!this.actueel(g)) return;
+      if (zonderAntwoord(mag)) { this.wachtOpVerbinding(g); return; }
       this.zet({ fase: 'geen-huishouden', huishouden: null, huishoudens: [], uitnodigingen, toestand: null,
         magHuishouden: typeof mag.data === 'boolean' ? mag.data : null });
       return;
@@ -454,7 +489,11 @@ export class Sessie {
       supabase: this.client,
       huishoudenId: eerste.household_id,
       opslag: veiligeOpslag(),
-      opWijziging: toestand => { if (this.sync === sync) this.zet({ toestand }); },
+      opWijziging: toestand => {
+        if (this.sync !== sync) return;
+        this.zet({ toestand });
+        if (toestand.status === 'geen-toegang') void this.waaromGeenToegang(sync);
+      },
       spullen: !!this.config.spullen,
       plannen: !!this.config.plannen,
     });
@@ -462,6 +501,15 @@ export class Sessie {
     this.zet({ fase: 'actief', huishouden: { id: eerste.household_id, naam, rol: (eerste.role ?? 'member') as Rol }, huishoudens, uitnodigingen, toestand: sync.toestand });
     // Starten loopt verder op de achtergrond; uitloggen tijdens het starten stopt deze sync (this.sync).
     await sync.start();
+  }
+
+  /**
+   * De sync ziet alleen dat het huishouden weg is. Bij onderhoud of een ingetrokken sessie geeft de database ook niets
+   * terug; dan is "geen toegang tot dit huishouden" onjuist en moet het juiste scherm verschijnen.
+   */
+  private async waaromGeenToegang(sync: Sync): Promise<void> {
+    const { data } = await this.client.rpc('mijn_toegang');
+    if (this.sync === sync && (data === 'onderhoud' || data === 'sessie-ingetrokken' || data === 'code-nodig')) await this.opnieuw();
   }
 
   /** Open uitnodigingen voor dit account; bij een fout (geen verbinding) een lege lijst: er verschijnt dan niets. */
@@ -502,6 +550,8 @@ export class Sessie {
     const c = await controleerBijServer(this.config.url, this.config.anonKey, { email: adres, code, toestel: leesToestel(adres), captchaToken });
     if (!this.actueel(g)) return { ok: true, waarde: undefined };
     if (!c.ok) return { ok: false, fout: c.fout, code: c.code };
+    // Een code van een adreswijziging (misschien van een ander account) bevestigt hier nooit iets.
+    if (c.type === 'email_change') return { ok: false, fout: 'Deze code hoort bij een adreswijziging. Vraag een nieuwe code aan om in te loggen.', code: 'TPK01' };
     bewaarToestel(adres, c.toestel);
     void this.stopSync();
     const v = await this.inRij(() => this.client.auth.verifyOtp({ token_hash: c.tokenHash, type: c.type }));
@@ -575,23 +625,27 @@ export class Sessie {
     await afmeldenToestel({ api: serverApi(this.client), toestel: browserToestel(), account, alleToestellen });
   }
 
-  /** Uitloggen op alle toestellen: alle sessies (direct, ook nog geldige toegangstokens) en alle bekende toestellen uit. */
-  async uitloggenOveral({ wissen = false }: { wissen?: boolean } = {}): Promise<void> {
+  /**
+   * Uitloggen op alle toestellen: alle sessies (direct, ook nog geldige toegangstokens) en alle bekende toestellen uit.
+   * Eerst de server, dan pas dit toestel: lukt het intrekken niet, dan blijf je ingelogd en zegt het scherm dat. Mislukt
+   * daarna het afmelden, dan is alleen dit toestel zeker uitgelogd; ook dat staat er dan bij.
+   */
+  async uitloggenOveral({ wissen = false }: { wissen?: boolean } = {}): Promise<Uitkomst> {
+    const mislukt = { ok: false as const, fout: 'Uitloggen op alle toestellen is niet gelukt. Controleer je verbinding en probeer het opnieuw.' };
     if (this.config.meldingen && this.snap.account) await this.meldingenAf(true);   // ook de andere pushtoestellen; zonder meldingen synchroon
+    try { if ((await this.client.rpc('mijn_toestellen_intrekken')).error) return mislukt; } catch { return mislukt; }
     if (wissen) this.wisOnbevestigd();
-    await this.client.rpc('mijn_toestellen_intrekken');
     vergeetToestellen();
-    vergeetVoorkeuren();   // besluit 20: de kopie van de persoonlijke voorkeuren hoort niet op een afgemeld toestel
-    vergeetUiterlijk();
-    vergeetRecent();
-    vergeetPlus();
+    this.vergeetToestelresten();
     const g = ++this.generatie;
     this.zet({ ...LEEG, fase: 'uitgelogd' });
     this.log({ soort: 'afgemeld', reden: 'gebruiker-overal' });
-    const afmelding = this.inRij(() => this.eigenSignOut(() => this.client.auth.signOut({ scope: 'global' })));
+    const afmelding = this.afmeldenBijServer('global');
     void this.stopSync();
-    await afmelding.catch(() => undefined);
-    if (this.actueel(g)) this.zet({ ...LEEG, fase: 'uitgelogd' });
+    const gelukt = await afmelding;
+    const fout = gelukt ? null : 'Dit toestel is uitgelogd, maar je andere toestellen misschien nog niet. Log opnieuw in en kies nog eens "Uitloggen op alle toestellen".';
+    if (this.actueel(g)) this.zet({ ...LEEG, fase: 'uitgelogd', fout });
+    return fout ? { ok: false, fout } : { ok: true, waarde: undefined };
   }
 
   /** Opnieuw beginnen met het huidige account (na aanmaken, accepteren, wisselen of verlaten). */
@@ -603,17 +657,54 @@ export class Sessie {
   }
 
   /**
+   * Staat er op de server een huishouden dat dit scherm nog niet kent (elders gemaakt, of van een vorige poging zonder
+   * antwoord)? null = geen antwoord.
+   */
+  private async onbekendHuishouden(): Promise<boolean | null> {
+    const r = await this.client.rpc('my_memberships');
+    if (r.error) return null;
+    return ((r.data as { household_id: string }[] | null) ?? []).some(x => !this.snap.huishoudens.some(h => h.id === x.household_id));
+  }
+  /** Nog hetzelfde account? Vlak vóór elke wijziging, want tijdens het wachten kan iemand wisselen van account. */
+  private nogVan(account: string): boolean { return this.snap.account?.id === account; }
+  /** Het huishouden van een gelukte stap openen. */
+  private async open(account: string, id: string): Promise<Uitkomst<string>> {
+    if (!this.nogVan(account)) return mislukt(null);   // intussen uitgelogd of een ander account
+    bewaarKeuze(account, id);
+    await this.opnieuw();
+    return { ok: true, waarde: id };
+  }
+  /**
+   * Accepteren mag na een weggevallen antwoord één keer vanzelf opnieuw: de server laat elke uitnodiging maar één keer toe.
+   * Alleen zijn antwoord over déze uitnodiging telt als gelukt. "Al gebruikt" of "al lid" kan komen doordat de eerste
+   * poging toch aankwam, maar dat is niet te bewijzen: de app haalt dan de huishoudens op en het scherm wijst de weg.
+   */
+  private async accepteer(account: string, stap: () => PromiseLike<Antwoord>): Promise<Uitkomst<string>> {
+    let r = await stap();
+    if (zonderAntwoord(r) && this.nogVan(account)) r = await stap();
+    if (!this.nogVan(account)) return mislukt(null);   // intussen uitgelogd of een ander account
+    if (!r.error && typeof r.data === 'string') return this.open(account, r.data);
+    if (r.error?.code === 'TPU03' || r.error?.code === 'TPU07') await this.opnieuw();
+    return mislukt(r.error);
+  }
+
+  /**
    * Het eerste (of een volgend) huishouden aanmaken. De database maakt de ingelogde gebruiker eigenaar
    * (create_household; hoogstens 10 eigen huishoudens). Daarna meteen dat huishouden openen.
    */
   async maakHuishouden(naam: string, eigenNaam: string): Promise<Uitkomst<string>> {
     const account = this.snap.account;
     if (!account) return { ok: false, fout: 'Log eerst in.' };
-    const r = await this.client.rpc('create_household', { p_name: naam, p_display_name: eigenNaam });
-    if (r.error || typeof r.data !== 'string') return { ok: false, fout: foutTekst(r.error) };
-    bewaarKeuze(account.id, r.data);
-    await this.opnieuw();
-    return { ok: true, waarde: r.data };
+    // Alleen het antwoord op déze aanvraag telt als gelukt. Kent dit scherm een huishouden nog niet, dan maakt de app niets
+    // aan (dat gaf een tweede huishouden) en haalt hij de echte stand op: wat er staat, gaat open met zijn eigen naam.
+    const klaar = async () => { await this.opnieuw(); return { ok: false as const, fout: 'Je hebt al een huishouden. Dat staat voor je klaar.' }; };
+    const onbekend = await this.onbekendHuishouden();
+    if (onbekend === null || !this.nogVan(account.id)) return mislukt(null);   // geen verbinding of een ander account: niets doen
+    if (onbekend) return klaar();
+    const r: Antwoord = await this.client.rpc('create_household', { p_name: naam, p_display_name: eigenNaam });
+    if (!r.error && typeof r.data === 'string') return this.open(account.id, r.data);
+    if (zonderAntwoord(r) && this.nogVan(account.id) && await this.onbekendHuishouden() && this.nogVan(account.id)) return klaar();
+    return mislukt(r.error);
   }
 
   /**
@@ -623,11 +714,7 @@ export class Sessie {
   async accepteerUitnodiging(token: string, eigenNaam: string | null): Promise<Uitkomst<string>> {
     const account = this.snap.account;
     if (!account) return { ok: false, fout: 'Log eerst in.' };
-    const r = await this.client.rpc('accept_invite', { p_token: token, p_display_name: eigenNaam || null });
-    if (r.error || typeof r.data !== 'string') return mislukt(r.error);
-    bewaarKeuze(account.id, r.data);
-    await this.opnieuw();
-    return { ok: true, waarde: r.data };
+    return this.accepteer(account.id, () => this.client.rpc('accept_invite', { p_token: token, p_display_name: eigenNaam || null }));
   }
 
   /**
@@ -637,11 +724,9 @@ export class Sessie {
   async accepteerUitnodigingOpId(id: string, eigenNaam: string | null): Promise<Uitkomst<string>> {
     const account = this.snap.account;
     if (!account) return { ok: false, fout: 'Log eerst in.' };
-    const r = await this.client.rpc('accept_invite_by_id', { p_invite: id, p_display_name: eigenNaam || null });
-    if (r.error || typeof r.data !== 'string') { void this.verversUitnodigingen(); return mislukt(r.error); }
-    bewaarKeuze(account.id, r.data);
-    await this.opnieuw();
-    return { ok: true, waarde: r.data };
+    const uit = await this.accepteer(account.id, () => this.client.rpc('accept_invite_by_id', { p_invite: id, p_display_name: eigenNaam || null }));
+    if (!uit.ok) void this.verversUitnodigingen();
+    return uit;
   }
 
   /** Een uitnodiging voor jou weigeren (decline_invite): gesloten, het e-mailadres is direct weg. */
@@ -676,18 +761,15 @@ export class Sessie {
   async uitloggen({ wissen = false }: { wissen?: boolean } = {}): Promise<void> {
     if (this.config.meldingen && this.snap.account) await this.meldingenAf();   // zonder meldingen: precies als voorheen (synchroon)
     if (wissen) this.wisOnbevestigd();
-    vergeetVoorkeuren();   // besluit 20: de kopie van de persoonlijke voorkeuren hoort niet op een afgemeld toestel
-    vergeetUiterlijk();
-    vergeetRecent();
-    vergeetPlus();
+    this.vergeetToestelresten();
     const g = ++this.generatie;
     this.zet({ ...LEEG, fase: 'uitgelogd' });
     // Het afmelden direct in de auth-rij zetten, vóór het (mogelijk trage) stoppen van de sync. Anders kan een
     // nieuwe inlog dit uitloggen inhalen en wist het late signOut het token van die nieuwe gebruiker.
     this.log({ soort: 'afgemeld', reden: 'gebruiker' });
-    const afmelding = this.inRij(() => this.eigenSignOut(() => this.client.auth.signOut({ scope: 'local' })));
+    const afmelding = this.afmeldenBijServer('local');
     void this.stopSync();   // de sync stopt meteen; op het afmelden van het kanaal wacht niets
-    await afmelding.catch(() => undefined);   // lokaal afmelden; een fout mag de rest niet tegenhouden
+    await afmelding;   // gooit nooit; ook zonder netwerk is de sessie daarna van dit toestel weg
     if (this.actueel(g)) this.zet({ ...LEEG, fase: 'uitgelogd' });
   }
 }
