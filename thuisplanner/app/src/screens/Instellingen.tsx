@@ -100,7 +100,7 @@ function Hub() {
             </li>
           ))}
         </ul>
-        <p className="stil-tekst instellingen-voet">Wordt bewaard bij je account en geldt op al je toestellen.{uiterlijk?.bewaard && (uiterlijk.opAccount ? ' Alleen stijl en kleur gelden per toestel.' : ' Alleen Uiterlijk geldt per toestel.')}</p>
+        <p className="stil-tekst instellingen-voet">Wordt bewaard bij je account en geldt op al je toestellen.{uiterlijk?.bewaard && (uiterlijk.opAccount ? ' Alleen stijl, kleur en de weergave van Taken gelden per toestel.' : ' Alleen Uiterlijk geldt per toestel.')}</p>
       </section>
       <Herstellen />
     </>

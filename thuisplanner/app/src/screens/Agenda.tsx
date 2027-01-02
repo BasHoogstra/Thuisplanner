@@ -12,6 +12,7 @@ import { leesVoorkeur, zetVoorkeur } from '../lib/vakantie';
 import { AgendaA } from './agenda/AgendaA';
 import { DagWeergave } from './agenda/DagWeergave';
 import { MaandWeergave } from './agenda/MaandWeergave';
+import { TakenVormKnop } from './agenda/TakenVormen';
 import { TakenWeergave } from './agenda/TakenWeergave';
 import { WeekWeergave } from './agenda/WeekWeergave';
 
@@ -39,7 +40,7 @@ function NaarBoven({ bij }: { bij: string }) {
 }
 
 function AgendaB() {
-  const { agenda, zetAgenda, vandaag, staat } = useApp();
+  const { agenda, zetAgenda, vandaag, staat, uiterlijk } = useApp();
   const { datum } = agenda;
   const weergave: AgendaWeergave = agenda.weergave === 'meerdaags' || agenda.weergave === 'lijst' ? 'dag' : agenda.weergave;   // alleen in A
   // Op iPhone en tablet: de periode, en daaronder twee compacte uitklapmenu's voor de weergave en wiens agenda (premium-upgrade,
@@ -72,7 +73,7 @@ function AgendaB() {
               <button type="button" className="icoonknop" onClick={() => stap(-1)} aria-label={`Vorige ${eenheid}`}><IcLinks /></button>
               <button type="button" className="icoonknop" onClick={() => stap(1)} aria-label={`Volgende ${eenheid}`}><IcPijl /></button>
             </div>
-          ) : <p className="week-titel"><span>Taken</span></p>}
+          ) : <><p className="week-titel"><span>Taken</span></p><TakenVormKnop /></>}
         </div>
         <div className="agenda-balk">
           {!breed && (
@@ -95,7 +96,8 @@ function AgendaB() {
               )}
             </div>
           )}
-          {breed ? <WiensAgenda /> : <WiensAgendaMenu />}
+          {/* De andere weergaven van Taken hebben het gezinsfilter zelf boven de lijst. */}
+          {!(weergave === 'taken' && uiterlijk && uiterlijk.uiterlijk.taken !== 'lijst') && (breed ? <WiensAgenda /> : <WiensAgendaMenu />)}
         </div>
         {weekLijst && <Weekstrip />}
       </header>

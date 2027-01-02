@@ -79,8 +79,8 @@ export function DetailVenster({ item, reeks, sluit, allesBewerken, terugNaar }: 
   // Besluit 18: alleen in de demo. Een taak hoort bij hoogstens één vakantie of plan. Een afgerond plan is niet te kiezen.
   const plannen = taak && plannenAan(app) ? (staat.plannen ?? []).filter(p => !p.afgerondOp || p.id === begin.plan) : [];
   const onderdelen = plan && plannenAan(app) ? onderdelenVan(staat.onderdelen ?? [], plan) : [];
-  // De drie standen alleen bij een plan-taak; elke andere taak blijft zoals ze was.
-  const metStatus = !!plan && plannenAan(app);
+  // De drie standen bij een plan-taak, en bij een taak die in Taken → Voortgang is gestart; elke andere taak blijft zoals ze was.
+  const metStatus = (!!plan || !!taak?.bezig) && plannenAan(app);
   const [paneel, zetPaneel] = useState<Paneel>(null);
   const [verwijderen, zetVerwijderen] = useState(false);
   const [fout, zetFout] = useState<string | null>(null);
