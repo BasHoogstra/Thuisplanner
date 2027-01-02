@@ -2,12 +2,13 @@
 // nabootsing in het geheugen, plus de vaste labels en teksten. Pure regels, zonder scherm.
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
-  heledagTijd, hersteld, isGeldig, isStandaard, kwartieren, MELDING_SLEUTELS, MELDINGEN_STANDAARD, meldingenStandaard, metWaarde,
+  heledagTijd, hersteld, isGeldig, isStandaard, kwartieren, metMeldingen, metPauze, pauzeTot, MELDING_SLEUTELS, MELDINGEN_STANDAARD, meldingenStandaard, metWaarde,
   SLEUTELS, STANDAARD, uitOpslag,
 } from '../src/lib/voorkeuren';
 import { endpointHash, geheugenApi, isGeldigeSleutels, isTijdzone, isToegelatenEndpoint, serverApi } from '../src/lib/meldingen/api';
+import { gaatAlsPush, PROFIEL_SLEUTELS, PROFIELEN, profielVan, zetPush, type Profiel } from '../src/lib/meldingen/profielen';
 import { labelVan } from '../src/lib/meldingen/toestel';
-import { afsprakenTekst, bereiktTekst, jaarlijksTekst, rustTekst, takenTekst, tijdKort, vakantieTekst } from '../src/screens/Meldingen';
+import { afsprakenTekst, bereiktTekst, jaarlijksTekst, pauzeTekst, profielNaam, rustTekst, takenTekst, tijdKort, vakantieTekst } from '../src/screens/Meldingen';
 
 const APPLE = 'https://web.push.apple.com/QGuQyavXutnMH';
 const P256DH = `BOr_publiek${'p'.repeat(76)}`;   // het formaat van de database: 80–100 base64url-tekens
@@ -15,22 +16,17 @@ const AUTH = 'geheim-auth-0123456';
 const sub = (endpoint = APPLE) => ({ endpoint, p256dh: P256DH, auth: AUTH });
 
 describe('voorkeurssleutels meldingen.* (contract §2)', () => {
-  it('precies de 18 sleutels van het contract, elk met een geldige standaard', () => {
-    expect(MELDING_SLEUTELS.sort()).toEqual([
-      'meldingen.aan', 'meldingen.afspraken', 'meldingen.afspraken.heledag', 'meldingen.afspraken.heledag.tijd',
-      'meldingen.afspraken.vooraf', 'meldingen.inhoud', 'meldingen.jaarlijks', 'meldingen.jaarlijks.tijd',
-      'meldingen.jaarlijks.vooraf', 'meldingen.stil', 'meldingen.stil.tot', 'meldingen.stil.van', 'meldingen.taken',
-      'meldingen.taken.tijd', 'meldingen.toegewezen', 'meldingen.vakantie', 'meldingen.vakantie.tijd', 'meldingen.vakantie.vooraf',
-    ]);
-    for (const k of MELDING_SLEUTELS) expect(isGeldig(k, MELDINGEN_STANDAARD[k])).toBe(true);
-    expect(Object.keys(SLEUTELS).filter(k => k.startsWith('meldingen.'))).toHaveLength(18);
+  it('elke sleutel heeft een geldige standaard (de lijst zelf bewaakt supabase/tests/voorkeuren-contract.js)', () => {
+    expect(MELDING_SLEUTELS).toHaveLength(30);
+    expect(Object.keys(SLEUTELS).filter(k => k.startsWith('meldingen.')).sort()).toEqual([...MELDING_SLEUTELS].sort());
+    for (const k of MELDING_SLEUTELS) expect(isGeldig(k, MELDINGEN_STANDAARD[k]), k).toBe(true);
   });
 
   it('vaste waarden: getallen, keuzes en tijden per kwartier binnen het bereik', () => {
-    expect(SLEUTELS['meldingen.afspraken.vooraf']).toEqual([0, 5, 10, 15, 30, 60, 120, 1440]);
-    expect(SLEUTELS['meldingen.jaarlijks.vooraf']).toEqual([0, 1, 7]);
-    expect(SLEUTELS['meldingen.vakantie.vooraf']).toEqual([1, 3, 7]);
-    expect(SLEUTELS['meldingen.afspraken.heledag']).toEqual(['uit', 'dag', 'avond']);
+    expect(SLEUTELS['meldingen.agenda.vooraf']).toEqual([0, 5, 10, 15, 30, 60, 120, 1440]);
+    expect(SLEUTELS['meldingen.verjaardagen.vooraf']).toEqual([0, 1, 7]);
+    expect(SLEUTELS['meldingen.vakanties.vooraf']).toEqual([1, 3, 7]);
+    expect(SLEUTELS['meldingen.agenda.heledag']).toEqual(['uit', 'dag', 'avond']);
     expect(SLEUTELS['meldingen.inhoud']).toEqual(['kort', 'details']);
     expect(kwartieren('06:00', '07:00')).toEqual(['06:00', '06:15', '06:30', '06:45', '07:00']);
     expect(SLEUTELS['meldingen.taken.tijd'][0]).toBe('06:00');
@@ -38,22 +34,26 @@ describe('voorkeurssleutels meldingen.* (contract §2)', () => {
     expect(SLEUTELS['meldingen.stil.van']).toHaveLength(96);
     expect(isGeldig('meldingen.taken.tijd', '08:10')).toBe(false);
     expect(isGeldig('meldingen.taken.tijd', '05:45')).toBe(false);
-    expect(isGeldig('meldingen.afspraken.heledag.tijd', '12:00')).toBe(false);
-    expect(isGeldig('meldingen.afspraken.heledag.tijd', '19:30')).toBe(true);
-    expect(isGeldig('meldingen.afspraken.vooraf', '30')).toBe(false);   // een getal, geen tekst
+    expect(isGeldig('meldingen.agenda.heledag.tijd', '12:00')).toBe(false);
+    expect(isGeldig('meldingen.agenda.heledag.tijd', '19:30')).toBe(true);
+    // Momenten: een lijst van 1 tot en met 5 verschillende keuzes.
+    for (const goed of [[30], [0, 1440], [0, 5, 10, 15, 30]]) expect(isGeldig('meldingen.agenda.vooraf', goed)).toBe(true);
+    for (const fout of [30, '30', [], [30, 30], [7], ['30'], [0, 5, 10, 15, 30, 60]]) expect(isGeldig('meldingen.agenda.vooraf', fout)).toBe(false);
+    for (const fout of [-1, 1.5, '0', 4_102_444_801]) expect(isGeldig('meldingen.pauze.tot', fout)).toBe(false);
+    expect(isGeldig('toString', 'x')).toBe(false);
     expect(isGeldig('meldingen.aan', 'true')).toBe(false);
   });
 
   it('ontbreekt een sleutel of is de waarde onbekend, dan geldt de standaard (geen backfill)', () => {
     expect(uitOpslag({}).meldingen).toEqual(MELDINGEN_STANDAARD);
-    const v = uitOpslag({ 'meldingen.inhoud': 'details', 'meldingen.afspraken.vooraf': 60, 'meldingen.taken.tijd': '25:00' });
+    const v = uitOpslag({ 'meldingen.inhoud': 'details', 'meldingen.agenda.vooraf': [60], 'meldingen.taken.tijd': '25:00' });
     expect(v.meldingen['meldingen.inhoud']).toBe('details');
-    expect(v.meldingen['meldingen.afspraken.vooraf']).toBe(60);
+    expect(v.meldingen['meldingen.agenda.vooraf']).toEqual([60]);
     expect(v.meldingen['meldingen.taken.tijd']).toBe('08:00');
   });
 
   it('hele dag: een tijd die niet bij de keuze past (wissel op een ander toestel) wordt de standaard van die keuze', () => {
-    const m = (heledag: string, tijd: string) => uitOpslag({ 'meldingen.afspraken.heledag': heledag, 'meldingen.afspraken.heledag.tijd': tijd }).meldingen;
+    const m = (heledag: string, tijd: string) => uitOpslag({ 'meldingen.agenda.heledag': heledag, 'meldingen.agenda.heledag.tijd': tijd }).meldingen;
     expect(heledagTijd(m('dag', '09:15'))).toBe('09:15');
     expect(heledagTijd(m('avond', '08:00'))).toBe('19:00');
     expect(heledagTijd(m('dag', '20:00'))).toBe('08:00');
@@ -73,20 +73,69 @@ describe('voorkeurssleutels meldingen.* (contract §2)', () => {
   });
 });
 
+describe('profielen, kanalen en pauze', () => {
+  const push = (p: Profiel) => (['agenda.herinnering', 'taken.toegewezen', 'taken.deadline', 'taken.verlopen', 'verjaardagen', 'vakanties'] as const)
+    .filter(k => gaatAlsPush(uitOpslag(PROFIELEN[p]).meldingen, k));
+  it('wat elk profiel nu als push geeft', () => {
+    expect(push('rustig')).toEqual(['agenda.herinnering', 'taken.deadline', 'taken.verlopen']);
+    expect(push('gebalanceerd')).toEqual(['agenda.herinnering', 'taken.toegewezen', 'taken.deadline', 'taken.verlopen', 'verjaardagen']);
+    expect(push('alles')).toHaveLength(6);
+  });
+  it('elk profiel vult precies de kanalen en gebeurtenissen, met geldige waarden, en wordt teruggevonden', () => {
+    for (const p of Object.keys(PROFIELEN) as Profiel[]) {
+      expect(Object.keys(PROFIELEN[p]).sort()).toEqual([...PROFIEL_SLEUTELS].sort());
+      for (const k of PROFIEL_SLEUTELS) expect(isGeldig(k, PROFIELEN[p][k]), `${p} ${k}`).toBe(true);
+      expect(profielVan(metMeldingen(STANDAARD, PROFIELEN[p]).meldingen)).toBe(p);
+    }
+  });
+  it('een wissel laat tijden, momenten, stille uren en inhoud staan; één afwijking is "Mijn voorkeuren"', () => {
+    const eigen = uitOpslag({ 'meldingen.agenda.vooraf': [5, 60], 'meldingen.stil.van': '23:00', 'meldingen.inhoud': 'details' });
+    const v = metMeldingen(eigen, PROFIELEN.rustig).meldingen;
+    expect([v['meldingen.agenda.vooraf'], v['meldingen.stil.van'], v['meldingen.inhoud']]).toEqual([[5, 60], '23:00', 'details']);
+    expect(profielNaam(metMeldingen(eigen, { 'meldingen.gebeurtenis.taken.toegewezen': 'uit' }).meldingen)).toBe('Mijn voorkeuren');
+  });
+  it('uit en weer aan komt terug bij hetzelfde profiel', () => {
+    let v = STANDAARD;
+    v = metWaarde(v, ...zetPush(v.meldingen, 'taken.toegewezen', false));
+    expect([gaatAlsPush(v.meldingen, 'taken.toegewezen'), profielVan(v.meldingen)]).toEqual([false, null]);
+    v = metWaarde(v, ...zetPush(v.meldingen, 'taken.toegewezen', true));
+    expect([gaatAlsPush(v.meldingen, 'taken.toegewezen'), profielVan(v.meldingen)]).toEqual([true, 'gebalanceerd']);
+  });
+  it('één ongeldige waarde: niets wijzigt', () => {
+    expect(metMeldingen(STANDAARD, { 'meldingen.inhoud': 'details', 'meldingen.agenda.vooraf': [] })).toBe(STANDAARD);
+  });
+  it('pauze: loopt van nu tot het einde, verlengen houdt het begin, stoppen stopt meteen, en middernacht staat erbij', () => {
+    const nu = new Date(2026, 11, 31, 20, 0).getTime();
+    const p = metPauze(STANDAARD, 1, nu);
+    expect(pauzeTot(p.meldingen, nu)).toBe(nu + 3_600_000);
+    expect(pauzeTot(p.meldingen, nu + 3_600_000)).toBeNull();
+    expect(pauzeTekst(p.meldingen, nu)).toBe('Tot 21:00');
+    const langer = metPauze(p, 8, nu + 600_000);
+    expect(langer.meldingen['meldingen.pauze.van']).toBe(nu / 1000);
+    expect(pauzeTekst(langer.meldingen, nu + 600_000)).toBe('Tot morgen 4:10');
+    expect(pauzeTot(metPauze(langer, 0, nu + 700_000).meldingen, nu + 700_000)).toBeNull();
+    expect(meldingenStandaard(p)).toBe(true);   // een pauze is geen afwijkende keuze
+  });
+});
+
 describe('teksten op het scherm', () => {
   const m = (o: Record<string, unknown> = {}) => uitOpslag(o).meldingen;
   it('de standaard leest zoals het ontwerp (§5.2)', () => {
     expect(afsprakenTekst(m())).toBe('30 min van tevoren');
-    expect(takenTekst(m())).toBe('Om 8:00, als er iets openstaat');
+    expect(takenTekst(m())).toBe('Om 8:00, als er iets openstaat, en als je er een krijgt');
     expect(jaarlijksTekst(m())).toBe('Op de dag om 8:00');
-    expect(vakantieTekst(m())).toBe('De avond voor vertrek');
-    expect(rustTekst(m())).toBe('22:00–7:00 · zonder details');
+    expect(vakantieTekst(m())).toBe('Uit');   // Gebalanceerd: vakanties geen push
+    expect(vakantieTekst(m(PROFIELEN.alles))).toBe('De avond voor vertrek');
+    expect(profielNaam(m())).toBe('Gebalanceerd');
+    expect(rustTekst(m())).toBe('21:30–7:00 · zonder details');
   });
   it('andere keuzes en uit', () => {
-    expect(afsprakenTekst(m({ 'meldingen.afspraken.vooraf': 1440 }))).toBe('1 dag van tevoren');
-    expect(afsprakenTekst(m({ 'meldingen.afspraken': false }))).toBe('Uit');
-    expect(vakantieTekst(m({ 'meldingen.vakantie.vooraf': 3, 'meldingen.vakantie.tijd': '09:00' }))).toBe('3 dagen ervoor om 9:00');
-    expect(vakantieTekst(m({ 'meldingen.vakantie.tijd': '09:00' }))).toBe('De dag voor vertrek om 9:00');
+    expect(afsprakenTekst(m({ 'meldingen.agenda.vooraf': [1440] }))).toBe('1 dag van tevoren');
+    expect(afsprakenTekst(m({ 'meldingen.agenda.vooraf': [1440, 0, 30] }))).toBe('30 min en 1 dag van tevoren, en op het moment zelf');
+    expect(jaarlijksTekst(m({ 'meldingen.verjaardagen.vooraf': [0, 7] }))).toMatch(/^Op de dag en .* om 8:00$/);
+    expect(afsprakenTekst(m({ 'meldingen.kanaal.agenda': 'uit' }))).toBe('Uit');
+    expect(vakantieTekst(m({ 'meldingen.kanaal.vakanties': 'push', 'meldingen.vakanties.vooraf': [3], 'meldingen.vakanties.tijd': '09:00' }))).toBe('3 dagen ervoor om 9:00');
+    expect(vakantieTekst(m({ 'meldingen.kanaal.vakanties': 'push', 'meldingen.vakanties.tijd': '09:00' }))).toBe('De dag voor vertrek om 9:00');
     expect(rustTekst(m({ 'meldingen.stil': false, 'meldingen.inhoud': 'details' }))).toBe('Geen stille uren · met details');
     expect(tijdKort('07:45')).toBe('7:45');
     expect(tijdKort('19:00')).toBe('19:00');

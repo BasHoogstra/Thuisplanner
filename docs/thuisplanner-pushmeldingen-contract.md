@@ -7,6 +7,9 @@
 - **Alleen lokaal.** Geen staging, geen bèta, geen migratie online, geen geheim, geen Pages-variabele. Pushen naar de
   eigen branch en een Draft PR mogen (staande toestemming A). Het migratienummer vraag je bij de PR aan de regie.
 
+> **Release M1 (31 december 2026).** §2, §3 en §5 zijn bijgewerkt voor het nieuwe instellingenmodel van migratie
+> `20261221120000`. Waar het ontwerp (§3.3, `alleen_accounts` in §6 en §8) iets anders zegt, geldt dit contract.
+
 ## 1. Wie raakt welke bestanden
 
 | Spoor | Mag wijzigen | Leest alleen |
@@ -21,20 +24,33 @@ en `voorkeur_geldig` is van 1a. Het **contracttest-bestand** dat die twee vergel
 
 ## 2. Voorkeurssleutels (`account_preferences.prefs`)
 
-De sleutels, waarden en standaarden staan in ontwerp §3.3. Ontbreekt een sleutel, dan geldt de standaard. Vaste
-waarden:
+Ontbreekt een sleutel, dan geldt de standaard (het profiel Gebalanceerd). De database (`private.voorkeur_geldig`,
+`private.meldingen_standaard`) en de app (`SLEUTELS`, `MELDINGEN_STANDAARD`) houden dezelfde lijst;
+`tests/voorkeuren-contract.js` bewaakt dat.
 
-| Sleutel | JSON-waarde |
-| --- | --- |
-| `meldingen.aan`, `.afspraken`, `.taken`, `.toegewezen`, `.jaarlijks`, `.vakantie`, `.stil` | `true` / `false` |
-| `meldingen.afspraken.vooraf` | getal uit `0, 5, 10, 15, 30, 60, 120, 1440` |
-| `meldingen.afspraken.heledag` | `"uit"`, `"dag"`, `"avond"` |
-| `meldingen.jaarlijks.vooraf` | getal uit `0, 1, 7` |
-| `meldingen.vakantie.vooraf` | getal uit `1, 3, 7` |
-| `meldingen.*.tijd`, `meldingen.stil.van`, `.tot` | `"HH:MM"`, met de minuten `00`, `15`, `30` of `45`, binnen het bereik van §3.3 |
-| `meldingen.inhoud` | `"kort"`, `"details"` |
+| Sleutel | JSON-waarde | Standaard |
+| --- | --- | --- |
+| `meldingen.aan`, `meldingen.stil` | `true` / `false` | `true` |
+| `meldingen.kanaal.<onderdeel>` (`agenda`, `taken`, `boodschappen`, `verjaardagen`, `vakanties`, `spullen`, `gezin`) | `"push"`, `"app"`, `"overzicht"`, `"uit"` | agenda, taken, verjaardagen en gezin `push`; de rest `app` |
+| `meldingen.gebeurtenis.agenda.<g>` (`herinnering`, `nieuw`, `gewijzigd`, `geannuleerd`) | `"volg"` of een kanaal | `volg`; `gewijzigd` `app` |
+| `meldingen.gebeurtenis.taken.<g>` (`toegewezen`, `deadline`, `verlopen`, `afgerond`) | `"volg"` of een kanaal | `volg`; `afgerond` `app` |
+| `meldingen.agenda.vooraf` | lijst van 1–5 verschillende uit `0, 5, 10, 15, 30, 60, 120, 1440` | `[30]` |
+| `meldingen.agenda.heledag`, `.heledag.tijd` | `"uit"`, `"dag"`, `"avond"`; 06:00–11:00 of 18:00–22:00 | `dag`, `08:00` |
+| `meldingen.taken.tijd` | `"HH:MM"` per kwartier | `08:00` |
+| `meldingen.verjaardagen.vooraf`, `.tijd` | lijst uit `0, 1, 7`; tijd | `[0]`, `08:00` |
+| `meldingen.vakanties.vooraf`, `.tijd` | lijst uit `1, 3, 7`; tijd | `[1]`, `19:00` |
+| `meldingen.stil.van`, `.tot` | `"HH:MM"` per kwartier | `21:30`, `07:00` |
+| `meldingen.pauze.van`, `.tot` | hele seconden sinds 1970; `0` = geen | `0` |
+| `meldingen.inhoud` | `"kort"`, `"details"` | `kort` |
 
-`reset_preferences('meldingen')` haalt alle sleutels met `meldingen.` weg.
+- `"volg"` betekent: het kanaal van het onderdeel. In M1 geeft alleen `push` een melding; `app` en `overzicht` worden
+  bewaard, maar de app toont ze pas als ze iets doen (M2 en M4).
+- De profielen (Rustig, Gebalanceerd, Alles volgen) staan niet in de opslag. Het zijn vaste waarden in
+  `app/src/lib/meldingen/profielen.ts`; wijkt er iets af, dan heet het "Mijn voorkeuren".
+- `reset_preferences('meldingen')` haalt alle sleutels met `meldingen.` weg.
+- **Herhalende taken:** de planner leest taken alleen via `private.meldingen_open_taken`. Migratie `20261224120000`
+  vervangt die functie door een versie per keer. Tot die online staat, mogen `VITE_MELDINGEN` en `VITE_HERHAALTAKEN`
+  niet samen aan; de online build weigert dat (`scripts/staging-build.ts`).
 
 ## 3. RPC's voor de app (`public.*`, `authenticated`, via `private.require_uid()`)
 
@@ -48,7 +64,9 @@ Patroon zoals `set_preference`: de logica in `private.*` (security definer, vast
 | `set_push_device_enabled` | `p_id uuid, p_enabled boolean` | `void` |
 | `unregister_push_device` | `p_id uuid` | `void` (onbekend of van een ander: geen fout, niets gebeurt) |
 | `my_push_devices` | `p_endpoint_hash text` (mag null) | `table (id uuid, label text, enabled boolean, last_ok_at timestamptz, is_dit_toestel boolean)` |
-| `meldingen_beschikbaar` | – | `table (actief boolean, soorten text[])` (soorten uit `s1`…`s5`; leeg als het account niet in `alleen_accounts` staat) |
+| `meldingen_beschikbaar` | – | `table (actief boolean, soorten text[])` (soorten uit `s1`…`s5`; leeg als het account niet is toegelaten: `alleen_accounts` noemt het niet en `iedereen` staat uit. Een lege lijst is niemand) |
+| `set_preferences` | `p_waarden jsonb` (alleen geldige sleutels, alles of niets) | `table (prefs, version)` |
+| `set_meldingen_pauze` | `p_uren integer` uit `0` (stoppen), `1`, `4`, `8`, `24` | `table (prefs, version)` |
 | `stuur_proefmelding` | `p_endpoint_hash text` | `void` (hoogstens één per minuut per toestel, anders `P0001` met `TPM01`) |
 | `set_item_reminder` | `p_item_soort text, p_item_id uuid, p_voorkomen date, p_stand text, p_minuten int, p_dag_offset smallint, p_tijd time` | `void` |
 | `clear_item_reminder` | `p_item_soort text, p_item_id uuid, p_voorkomen date` | `void` |
@@ -91,7 +109,7 @@ Patroon zoals `set_preference`: de logica in `private.*` (security definer, vast
   - `#/taak/<id>` (S3, eigen moment van een taak);
   - `#/vakanties/<id>` (S5);
   - `#/instellingen/meldingen` (proefmelding).
-- **`tag`:** `<soort>:<item-id of 'bundel'>:<datum>`.
+- **`tag`:** `<soort>:<item-id>:<datum>`, met `:<vooraf>` erachter als er meer momenten mogelijk zijn; voor de bundels (S1-, S2- en S3-bundels) `<soort>:bundel-<household_id>:<datum>`, zodat wie in twee huishoudens zit, voor elk huishouden een eigen melding houdt.
 - **`ts`:** het moment van het item in ms (voor `timestamp`).
 - **Teksten:** exact volgens ontwerp §4.2. Bij `kort` nooit een titel of een naam.
 
@@ -111,7 +129,7 @@ Patroon zoals `set_preference`: de logica in `private.*` (security definer, vast
 - **`sw.js`:** `renotify: false` en `timestamp: ts`; verder ongewijzigd.
 - **Routes in `uitHash()`:**
   - `#/agenda/<id>/<datum>`, `#/taak/<id>` en `#/vakanties/<id>`;
-  - `#/instellingen/meldingen[/afspraken|taken|jaarlijks|vakantie|rust|toestellen]`.
+  - `#/instellingen/meldingen[/afspraken|taken|jaarlijks|vakantie|rust|profiel|pauze|toestellen]`.
   
   Is het item er niet of niet zichtbaar, dan volgt één rustige regel, zonder te verraden of het privé was.
 - **Schakelaar:** `VITE_MELDINGEN=aan` (zoals `VITE_VOORKEUREN`). Zonder de schakelaar is er geen rij "Meldingen" en

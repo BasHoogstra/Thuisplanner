@@ -91,7 +91,7 @@ describe('demo met VITE_MELDINGEN=aan', () => {
     expect(screen.getByRole('group', { name: 'Rust' })).toBeDisabled();
     expect(screen.getByText('Zet meldingen aan om te kiezen waarover.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Afspraken: 30 min van tevoren' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Stille uren en vergrendelscherm: 22:00–7:00 · zonder details' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Stille uren en vergrendelscherm: 21:30–7:00 · zonder details' })).toBeInTheDocument();
     // Er is nog niets gevraagd: toestemming alleen na een tik (besluit 16).
     expect(nep.log).toEqual([]);
     await user.click(screen.getByRole('button', { name: /Persoonlijk/ }));
@@ -105,7 +105,7 @@ describe('demo met VITE_MELDINGEN=aan', () => {
     await user.click(screen.getByRole('switch', { name: 'Meldingen' }));
     const vel = screen.getByRole('dialog', { name: 'Meldingen aanzetten' });
     expect(nep.log).toEqual([]);   // nog geen systeemvraag
-    expect(within(vel).getByText(/Thuisplanner herinnert je aan afspraken, .* en vakanties\. Niet 's nachts \(22:00–7:00\)\./)).toBeInTheDocument();
+    expect(within(vel).getByText(/Thuisplanner herinnert je aan afspraken, .* en verjaardagen\. Niet 's nachts \(21:30–7:00\)\./)).toBeInTheDocument();
     expect(within(vel).getByRole('radio', { name: /Alleen de soort en tijd/ })).toBeChecked();
     expect(within(vel).getByRole('radio', { name: /Ook titel en naam/ })).not.toBeChecked();
     await user.click(within(vel).getByRole('radio', { name: /Ook titel en naam/ }));
@@ -113,9 +113,9 @@ describe('demo met VITE_MELDINGEN=aan', () => {
     const klaar = await screen.findByRole('dialog', { name: 'Meldingen staan aan' });
     expect(nep.log).toEqual(['vraag', 'abonneer']);
     expect(within(klaar).getByText('Meldingen staan aan op deze iPhone.')).toBeInTheDocument();
-    await user.click(within(klaar).getByRole('button', { name: 'Stuur een proefmelding' }));
+    await user.click(within(klaar).getByRole('button', { name: 'Stuur een testmelding' }));
     expect(await within(klaar).findByText('Proefmelding verstuurd. Hij komt zo binnen.')).toBeInTheDocument();
-    await user.click(within(klaar).getByRole('button', { name: 'Stuur een proefmelding' }));
+    await user.click(within(klaar).getByRole('button', { name: 'Stuur een testmelding' }));
     expect(await within(klaar).findByText(/één proefmelding per minuut/)).toBeInTheDocument();
     await user.click(within(klaar).getByRole('button', { name: 'Klaar' }));
 
@@ -150,17 +150,56 @@ describe('demo met VITE_MELDINGEN=aan', () => {
     expect(window.location.hash).toBe('#/instellingen/meldingen/afspraken');
     // Zeven keuzes, zonder 10 minuten (ontwerp §5.4).
     const lijst = screen.getByRole('group', { name: 'Afspraken met een tijd' });
-    expect(within(lijst).getAllByRole('radio')).toHaveLength(7);
-    await user.click(within(lijst).getByRole('radio', { name: '1 uur van tevoren' }));
+    expect(within(lijst).getAllByRole('checkbox')).toHaveLength(7);
+    // Minstens één moment blijft aan; er kan er een bij.
+    expect(within(lijst).getByRole('checkbox', { name: '30 minuten van tevoren' })).toBeDisabled();
+    await user.click(within(lijst).getByRole('checkbox', { name: '1 uur van tevoren' }));
     expect(await screen.findByText('Opgeslagen')).toBeInTheDocument();
     // Hele dag: de avond ervoor krijgt een passende tijd.
     await user.click(screen.getByRole('radio', { name: 'De avond ervoor' }));
     expect(screen.getByRole('combobox', { name: 'Tijd de avond ervoor' })).toHaveValue('19:00');
     await user.click(screen.getByRole('button', { name: /Meldingen/ }));
-    expect(screen.getByRole('button', { name: 'Afspraken: 1 uur van tevoren' })).toBeInTheDocument();
-    // Een taak voor jou: direct een schakelaar.
+    expect(screen.getByRole('button', { name: 'Afspraken: 30 min en 1 uur van tevoren' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^Taken:/ }));
     await user.click(screen.getByRole('switch', { name: 'Een taak voor jou' }));
     expect(screen.getByRole('switch', { name: 'Een taak voor jou' })).not.toBeChecked();
+    await user.click(screen.getByRole('button', { name: /Meldingen/ }));
+    expect(screen.getByRole('button', { name: 'Hoeveel meldingen: Mijn voorkeuren' })).toBeInTheDocument();
+  });
+
+  it('profiel: Gebalanceerd als begin, wisselen vult de onderwerpen in, eigen tijden blijven staan', async () => {
+    const user = userEvent.setup();
+    window.history.replaceState(null, '', '/?nu=2026-10-10T11:20#/instellingen/meldingen/profiel');
+    render(<App />);
+    expect(await screen.findByRole('radio', { name: /^Gebalanceerd/ })).toBeChecked();
+    expect(screen.queryByRole('radio', { name: /Mijn voorkeuren/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: /^Alles volgen/ }));
+    expect(await screen.findByText('Opgeslagen')).toBeInTheDocument();
+    act(() => { window.location.hash = '#/instellingen/meldingen'; });
+    expect(await screen.findByRole('button', { name: 'Vakanties: De avond voor vertrek' })).toBeInTheDocument();
+    act(() => { window.location.hash = '#/instellingen/meldingen/profiel'; });
+    await user.click(await screen.findByRole('radio', { name: /^Rustig/ }));
+    act(() => { window.location.hash = '#/instellingen/meldingen'; });
+    expect(await screen.findByRole('button', { name: 'Vakanties: Uit' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Afspraken: 30 min van tevoren' })).toBeInTheDocument();
+  });
+
+  it('pauze: een uur stil met de eindtijd erbij, en meteen weer te stoppen', async () => {
+    const user = userEvent.setup();
+    window.history.replaceState(null, '', '/?nu=2026-10-10T11:20#/instellingen/meldingen/pauze');
+    render(<App />);
+    expect(await screen.findByText('Even geen meldingen, op al je toestellen.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '1 uur' }));
+    expect(await screen.findByText(/^Gepauzeerd\. Tot (morgen )?\d{1,2}:\d{2} krijg je geen meldingen\.$/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Pauze stoppen' }));
+    expect(await screen.findByText('Even geen meldingen, op al je toestellen.')).toBeInTheDocument();
+  });
+
+  it('toont niets wat nog niet werkt: geen meldingenlijst, wijzigingen of dagoverzicht', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await naarMeldingen(user);
+    expect(document.body.textContent).not.toMatch(/dagoverzicht|weekoverzicht|in de app|geannuleerd|afgerond|boodschappen:/i);
   });
 
   it('uit op dit toestel en weer aan, zonder opnieuw te vragen', async () => {
@@ -235,7 +274,7 @@ describe('demo met VITE_MELDINGEN=aan', () => {
     await user.click(screen.getByRole('button', { name: /Meldingen/ }));
     await user.click(screen.getByRole('button', { name: 'Standaard meldingen herstellen' }));
     const vraag = screen.getByRole('dialog', { name: 'Standaard meldingen herstellen?' });
-    expect(within(vraag).getByText(/Afwijkingen bij een afspraak of taak blijven bewaard/)).toBeInTheDocument();
+    expect(within(vraag).getByText(/Je keuzes voor meldingen gaan terug naar de standaard/)).toBeInTheDocument();
     await user.click(within(vraag).getByRole('button', { name: 'Herstellen' }));
     expect(screen.getByRole('button', { name: /Stille uren en vergrendelscherm: .*zonder details/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Standaard meldingen herstellen' })).toBeDisabled();

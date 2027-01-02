@@ -304,7 +304,7 @@ Eén SQL-functie geeft per minuut de **kandidaten**: `(user_id, soort, item_id, 
 - **`private.meldingen_config`:** één rij met:
   - `actief boolean`: de noodschakelaar;
   - `soorten_aan text[]`: per soort aan of uit, zonder nieuwe build;
-  - `alleen_accounts uuid[]`: leeg = iedereen. Hiermee staat een fase eerst alleen bij Bas en Sanne aan.
+  - `alleen_accounts uuid[]`: leeg = niemand (sinds release M1; iedereen kan alleen met de aparte schakelaar `iedereen`). Hiermee staat een fase eerst alleen bij Bas en Sanne aan.
   
   Een RPC `meldingen_beschikbaar()` vertelt de app alleen of meldingen voor dit account beschikbaar zijn en welke
   soorten. De app toont alleen die soorten (geen grijze "binnenkort"-knoppen).
@@ -919,7 +919,7 @@ de privacyverklaring.
 - fase 2 groen, zonder openstaande P1-bevindingen;
 - de privacyverklaring noemt push;
 - de testersuitleg legt "op het beginscherm zetten" uit;
-- `alleen_accounts` leeg;
+- `iedereen` aan (sinds release M1; een lege `alleen_accounts` is niemand);
 - in de eerste week dezelfde nulnormen als fase 2, gemeten in het dagoverzicht van de bèta.
 
 ### Fase 4: afwijken per afspraak of taak (gezinnen ma 18 januari 2027)

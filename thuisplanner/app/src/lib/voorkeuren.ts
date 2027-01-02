@@ -53,54 +53,88 @@ export const SLEUTELS = {
   'overzicht.verder': [true, false],
   'agenda.weergave': ['dag', 'week', 'maand', 'taken'],
   'agenda.wie': ['iedereen', 'ik'],
-  'agenda.stijl': ['b', 'a'],   // migratie 20261215120000_agenda_stijl.sql
+  'agenda.stijl': ['b', 'a'],   // migratie 20261219120000_agenda_stijl.sql
   'meldingen.aan': [true, false],
-  'meldingen.afspraken': [true, false],
-  'meldingen.afspraken.vooraf': [0, 5, 10, 15, 30, 60, 120, 1440],
-  'meldingen.afspraken.heledag': ['uit', 'dag', 'avond'],
-  'meldingen.afspraken.heledag.tijd': [...HELEDAG_TIJDEN.dag, ...HELEDAG_TIJDEN.avond],
-  'meldingen.taken': [true, false],
+  'meldingen.kanaal.agenda': ['push', 'app', 'overzicht', 'uit'],
+  'meldingen.kanaal.taken': ['push', 'app', 'overzicht', 'uit'],
+  'meldingen.kanaal.boodschappen': ['push', 'app', 'overzicht', 'uit'],
+  'meldingen.kanaal.verjaardagen': ['push', 'app', 'overzicht', 'uit'],
+  'meldingen.kanaal.vakanties': ['push', 'app', 'overzicht', 'uit'],
+  'meldingen.kanaal.spullen': ['push', 'app', 'overzicht', 'uit'],
+  'meldingen.kanaal.gezin': ['push', 'app', 'overzicht', 'uit'],
+  // De afwijking per gebeurtenis; 'volg' = het kanaal van het onderdeel.
+  'meldingen.gebeurtenis.agenda.herinnering': ['volg', 'push', 'app', 'overzicht', 'uit'],
+  'meldingen.gebeurtenis.agenda.nieuw': ['volg', 'push', 'app', 'overzicht', 'uit'],
+  'meldingen.gebeurtenis.agenda.gewijzigd': ['volg', 'push', 'app', 'overzicht', 'uit'],
+  'meldingen.gebeurtenis.agenda.geannuleerd': ['volg', 'push', 'app', 'overzicht', 'uit'],
+  'meldingen.gebeurtenis.taken.toegewezen': ['volg', 'push', 'app', 'overzicht', 'uit'],
+  'meldingen.gebeurtenis.taken.deadline': ['volg', 'push', 'app', 'overzicht', 'uit'],
+  'meldingen.gebeurtenis.taken.verlopen': ['volg', 'push', 'app', 'overzicht', 'uit'],
+  'meldingen.gebeurtenis.taken.afgerond': ['volg', 'push', 'app', 'overzicht', 'uit'],
+  // Momenten: van de sleutels op .vooraf is de waarde een lijst van 1 tot en met 5 van deze keuzes (LIJST_MAX).
+  'meldingen.agenda.vooraf': [0, 5, 10, 15, 30, 60, 120, 1440],
+  'meldingen.agenda.heledag': ['uit', 'dag', 'avond'],
+  'meldingen.agenda.heledag.tijd': [...HELEDAG_TIJDEN.dag, ...HELEDAG_TIJDEN.avond],
   'meldingen.taken.tijd': DAGTIJDEN,
-  'meldingen.toegewezen': [true, false],
-  'meldingen.jaarlijks': [true, false],
-  'meldingen.jaarlijks.vooraf': [0, 1, 7],
-  'meldingen.jaarlijks.tijd': DAGTIJDEN,
-  'meldingen.vakantie': [true, false],
-  'meldingen.vakantie.vooraf': [1, 3, 7],
-  'meldingen.vakantie.tijd': DAGTIJDEN,
+  'meldingen.verjaardagen.vooraf': [0, 1, 7],
+  'meldingen.verjaardagen.tijd': DAGTIJDEN,
+  'meldingen.vakanties.vooraf': [1, 3, 7],
+  'meldingen.vakanties.tijd': DAGTIJDEN,
   'meldingen.stil': [true, false],
   'meldingen.stil.van': HELE_DAG_RONDOM,
   'meldingen.stil.tot': HELE_DAG_RONDOM,
+  // De pauze [van, tot) in hele seconden sinds 1970 (0 = geen); alleen set_meldingen_pauze schrijft ze.
+  'meldingen.pauze.van': [],
+  'meldingen.pauze.tot': [],
   'meldingen.inhoud': ['kort', 'details'],
 } as const satisfies Record<string, readonly (string | boolean | number)[]>;
 
 export type Sleutel = keyof typeof SLEUTELS;
-export type Waarde<S extends Sleutel> = (typeof SLEUTELS)[S][number];
-export type WaardeVan = string | boolean | number;
+/** De sleutels met een lijst als waarde (momenten vooraf) en die met een moment in seconden (de pauze). */
+export type LijstSleutel = Extract<Sleutel, `meldingen.${string}.vooraf`>;
+type PauzeSleutel = Extract<Sleutel, `meldingen.pauze.${string}`>;
+export type Waarde<S extends Sleutel> = S extends LijstSleutel ? readonly number[] : S extends PauzeSleutel ? number : (typeof SLEUTELS)[S][number];
+export type WaardeVan = string | boolean | number | readonly number[];
+/** Hoeveel momenten iemand hoogstens kiest. */
+export const LIJST_MAX = 5;
+const isLijst = (s: string): boolean => s.startsWith('meldingen.') && s.endsWith('.vooraf');
+const isPauze = (s: string): boolean => s.startsWith('meldingen.pauze.');
 
 /** De sleutels van de pushmeldingen; `reset_preferences('meldingen')` haalt precies deze weg. */
 export type MeldingSleutel = Extract<Sleutel, `meldingen.${string}`>;
 export type Meldingvoorkeuren = { [S in MeldingSleutel]: Waarde<S> };
 
-/** De standaarden van ontwerp §3.3. Ontbreekt een sleutel, dan geldt deze (geen backfill nodig). */
+/** De standaarden (private.meldingen_standaard): het profiel Gebalanceerd. Ontbreekt een sleutel, dan geldt deze (geen backfill nodig). */
 export const MELDINGEN_STANDAARD: Meldingvoorkeuren = Object.freeze({
   'meldingen.aan': true,
-  'meldingen.afspraken': true,
-  'meldingen.afspraken.vooraf': 30,
-  'meldingen.afspraken.heledag': 'dag',
-  'meldingen.afspraken.heledag.tijd': '08:00',
-  'meldingen.taken': true,
+  'meldingen.kanaal.agenda': 'push',
+  'meldingen.kanaal.taken': 'push',
+  'meldingen.kanaal.boodschappen': 'app',
+  'meldingen.kanaal.verjaardagen': 'push',
+  'meldingen.kanaal.vakanties': 'app',
+  'meldingen.kanaal.spullen': 'app',
+  'meldingen.kanaal.gezin': 'push',
+  'meldingen.gebeurtenis.agenda.herinnering': 'volg',
+  'meldingen.gebeurtenis.agenda.nieuw': 'volg',
+  'meldingen.gebeurtenis.agenda.gewijzigd': 'app',
+  'meldingen.gebeurtenis.agenda.geannuleerd': 'volg',
+  'meldingen.gebeurtenis.taken.toegewezen': 'volg',
+  'meldingen.gebeurtenis.taken.deadline': 'volg',
+  'meldingen.gebeurtenis.taken.verlopen': 'volg',
+  'meldingen.gebeurtenis.taken.afgerond': 'app',
+  'meldingen.agenda.vooraf': [30],
+  'meldingen.agenda.heledag': 'dag',
+  'meldingen.agenda.heledag.tijd': '08:00',
   'meldingen.taken.tijd': '08:00',
-  'meldingen.toegewezen': true,
-  'meldingen.jaarlijks': true,
-  'meldingen.jaarlijks.vooraf': 0,
-  'meldingen.jaarlijks.tijd': '08:00',
-  'meldingen.vakantie': true,
-  'meldingen.vakantie.vooraf': 1,
-  'meldingen.vakantie.tijd': '19:00',
+  'meldingen.verjaardagen.vooraf': [0],
+  'meldingen.verjaardagen.tijd': '08:00',
+  'meldingen.vakanties.vooraf': [1],
+  'meldingen.vakanties.tijd': '19:00',
   'meldingen.stil': true,
-  'meldingen.stil.van': '22:00',
+  'meldingen.stil.van': '21:30',
   'meldingen.stil.tot': '07:00',
+  'meldingen.pauze.van': 0,
+  'meldingen.pauze.tot': 0,
   'meldingen.inhoud': 'kort',
 }) as Meldingvoorkeuren;
 
@@ -121,16 +155,22 @@ export const STANDAARD: Voorkeuren = Object.freeze({
  * een wissel op een ander toestel), dan de standaard van die keuze.
  */
 export function heledagTijd(m: Meldingvoorkeuren): string {
-  const keuze = m['meldingen.afspraken.heledag'];
-  if (keuze === 'uit') return m['meldingen.afspraken.heledag.tijd'];
+  const keuze = m['meldingen.agenda.heledag'];
+  if (keuze === 'uit') return m['meldingen.agenda.heledag.tijd'];
   const lijst: readonly string[] = HELEDAG_TIJDEN[keuze];
-  const t = m['meldingen.afspraken.heledag.tijd'];
+  const t = m['meldingen.agenda.heledag.tijd'];
   return lijst.includes(t) ? t : keuze === 'dag' ? '08:00' : '19:00';
 }
 
 export function isGeldig(sleutel: string, waarde: unknown): sleutel is Sleutel {
-  const lijst = (SLEUTELS as Record<string, readonly unknown[]>)[sleutel];
-  return !!lijst && lijst.includes(waarde);
+  const lijst = Object.hasOwn(SLEUTELS, sleutel) ? (SLEUTELS as Record<string, readonly unknown[]>)[sleutel] : undefined;
+  if (!lijst) return false;
+  if (isPauze(sleutel)) return Number.isInteger(waarde) && (waarde as number) >= 0 && (waarde as number) <= 4_102_444_800;
+  if (isLijst(sleutel)) {
+    return Array.isArray(waarde) && waarde.length >= 1 && waarde.length <= LIJST_MAX && new Set(waarde).size === waarde.length
+      && waarde.every(w => lijst.includes(w));
+  }
+  return lijst.includes(waarde);
 }
 
 /** Wat de server of de cache bewaart (platte sleutels) → voorkeuren. Onbekend of ongeldig = de standaard. */
@@ -177,6 +217,26 @@ function weergaveNaarOpslag(v: Voorkeuren) {
   };
 }
 
+/** Meer meldingensleutels tegelijk (een profiel): alles of niets, zoals set_preferences op de server. */
+export function metMeldingen(v: Voorkeuren, waarden: Partial<Meldingvoorkeuren>): Voorkeuren {
+  if (!Object.entries(waarden).every(([k, w]) => isGeldig(k, w))) return v;
+  return uitOpslag({ ...naarOpslag(v), ...waarden });
+}
+
+/** De pauze zoals set_meldingen_pauze haar zet: vanaf nu, of bij 0 uur gestopt. */
+export const PAUZE_UREN = [1, 4, 8, 24] as const;
+export type PauzeUren = 0 | typeof PAUZE_UREN[number];
+export function metPauze(v: Voorkeuren, uren: PauzeUren, nuMs: number): Voorkeuren {
+  const nu = Math.floor(nuMs / 1000);
+  const loopt = pauzeTot(v.meldingen, nuMs) !== null;
+  const { 'meldingen.pauze.van': van, 'meldingen.pauze.tot': tot } = v.meldingen;
+  return metMeldingen(v, { 'meldingen.pauze.van': loopt || uren === 0 ? van : nu, 'meldingen.pauze.tot': uren === 0 ? Math.min(nu, tot) : nu + uren * 3600 });
+}
+/** Tot wanneer (ms) de meldingen nu gepauzeerd zijn, of null. */
+export function pauzeTot(m: Meldingvoorkeuren, nuMs: number): number | null {
+  return m['meldingen.pauze.van'] * 1000 <= nuMs && nuMs < m['meldingen.pauze.tot'] * 1000 ? m['meldingen.pauze.tot'] * 1000 : null;
+}
+
 /** Eén sleutel wijzigen; de uitkomst gaat door dezelfde controle als het lezen. */
 export function metWaarde(v: Voorkeuren, sleutel: Sleutel, waarde: WaardeVan): Voorkeuren {
   if (!isGeldig(sleutel, waarde)) return v;
@@ -198,9 +258,9 @@ export function magUit(v: Voorkeuren, deel: OverzichtDeel): boolean {
 export const isStandaard = (v: Voorkeuren): boolean =>
   JSON.stringify(weergaveNaarOpslag(v)) === JSON.stringify(weergaveNaarOpslag(STANDAARD));
 
-/** Staan de meldingenkeuzes op de standaard? */
+/** Staan de meldingenkeuzes op de standaard? (Een pauze is geen keuze: die loopt vanzelf af.) */
 export const meldingenStandaard = (v: Voorkeuren): boolean =>
-  MELDING_SLEUTELS.every(k => v.meldingen[k] === MELDINGEN_STANDAARD[k]);
+  MELDING_SLEUTELS.every(k => isPauze(k) || String(v.meldingen[k]) === String(MELDINGEN_STANDAARD[k]));
 
 /** Gewone hoofdschermen: een adres hiervan is geen link naar iets bijzonders (de telefoon onthoudt het gewoon). */
 const HOOFDSCHERMEN = new Set(['', 'vandaag', 'agenda', 'boodschappen', 'meer']);
