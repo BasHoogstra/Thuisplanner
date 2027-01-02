@@ -31,6 +31,8 @@ export interface AgendaStand {
   maandModus?: MaandModus;
   /** Taken zonder datum uitgeklapt (A8); leeg of false is dicht. Blijft staan tijdens het navigeren, niet na herladen. */
   zonderDatumOpen?: boolean;
+  /** Vanuit Mijn taken even de hele lijst bekijken; de gekozen weergave blijft Mijn taken. */
+  takenAlles?: boolean;
   /** De groep "Taken uit plannen" binnen Zonder datum uitgeklapt (besluit 18); dezelfde regels als hierboven. */
   planTakenOpen?: boolean;
 }

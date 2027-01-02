@@ -8,23 +8,23 @@ import { Vinkje } from '../../components/Rijen';
 import { Venster } from '../../components/Venster';
 import { ZonderDatum } from '../../components/ZonderDatum';
 import { useApp } from '../../lib/context';
-import { dagLabel } from '../../lib/datum';
+import { dagLabel, dagLabelKort } from '../../lib/datum';
 import { filterKeuzes, zelfdeFilter } from '../../lib/filter';
 import { taakMensen } from '../../lib/mensen';
 import { plannenAan } from '../../lib/plan';
-import { ONDERWERPEN, onderwerpVan, perOnderwerp, takenOverzicht, type Onderwerp, type TakenOverzicht } from '../../lib/taken-vorm';
+import { klaarVoorVandaag, ONDERWERPEN, onderwerpVan, perOnderwerp, takenOverzicht, type Onderwerp, type TakenOverzicht } from '../../lib/taken-vorm';
 import type { LidId, Taak } from '../../lib/types';
 import { TAKENVORMEN } from '../../lib/uiterlijk';
 import { achterstand } from '../../lib/vandaag';
 import { Letter } from '../overzicht/dag';
 
-type Meer = (t: Taak, bij: HTMLElement) => void;
-const taken = (n: number) => `${n} ${n === 1 ? 'taak' : 'taken'}`;
-const ICOON: Record<Onderwerp, typeof IcTaak> = { overig: IcTaak, vakanties: IcKoffer, plannen: IcPlan, spullen: IcSpullen };
+export type Meer = (t: Taak, bij: HTMLElement) => void;
+export const taken = (n: number) => `${n} ${n === 1 ? 'taak' : 'taken'}`;
+export const ICOON: Record<Onderwerp, typeof IcTaak> = { overig: IcTaak, vakanties: IcKoffer, plannen: IcPlan, spullen: IcSpullen };
 
 /** De knop in de kop van Taken: welke weergave jij wilt zien. Zonder Uiterlijk (VITE_UITERLIJK uit) is er geen keuze. */
 export function TakenVormKnop() {
-  const { uiterlijk } = useApp();
+  const { uiterlijk, zetAgenda } = useApp();
   const [open, zetOpen] = useState<HTMLElement | null>(null);
   if (!uiterlijk) return null;
   const nu = TAKENVORMEN.find(v => v.id === uiterlijk.uiterlijk.taken)!;
@@ -36,7 +36,7 @@ export function TakenVormKnop() {
           <ul className="lijst">
             {TAKENVORMEN.map(v => (
               <li key={v.id} className="rij">
-                <button type="button" className="rij-knop weergave-keuze" aria-pressed={v === nu} onClick={() => { uiterlijk.zet({ taken: v.id }); zetOpen(null); }}>
+                <button type="button" className="rij-knop weergave-keuze" aria-pressed={v === nu} onClick={() => { uiterlijk.zet({ taken: v.id }); zetAgenda({ takenAlles: false }); zetOpen(null); }}>
                   <span className="rij-inhoud"><span className="rij-titel">{v.naam}</span><span className="rij-sub">{v.sub}</span></span>
                   {v === nu && <IcVink className="weergave-gekozen" />}
                 </button>
@@ -76,11 +76,15 @@ function Mensen({ ids }: { ids: LidId[] }) {
   return <span className="tv-wie"><Letter lid={leden[0]} />{leden.length > 1 && <i aria-hidden="true">+{leden.length - 1}</i>}<span className="sr-only">{leden.map(l => l.naam).join(' en ')}</span></span>;
 }
 
-/** Eén taak: afvinken, openen en het snelmenu. onderwerp: met het label erbij (niet onder de kop van dat onderwerp zelf). */
-function Rij({ t, meer, onderwerp = true, children }: { t: Taak; meer: Meer; onderwerp?: boolean; children?: ReactNode }) {
+/**
+ * Eén taak: afvinken, openen en het snelmenu. onderwerp: met het label erbij (niet onder de kop van dat onderwerp zelf).
+ * kort: op één regel, met alleen de dag. smal: alleen het vinkje en de titel, voor een halve kaart.
+ */
+export function Rij({ t, meer, onderwerp = true, kort, smal, children }: { t: Taak; meer: Meer; onderwerp?: boolean; kort?: boolean; smal?: boolean; children?: ReactNode }) {
   const { wissel, openItem, staat, vandaag } = useApp();
   const w = onderwerpVan(t, staat), Icoon = ICOON[w.id];
   const laat = t.klaar ? '' : achterstand(t, vandaag);
+  const dag = laat ? 'te laat' : t.datum ? dagLabelKort(t.datum, vandaag) : '';
   const extra = [t.datum ? dagLabel(t.datum, vandaag) : 'Zonder datum', t.bezig && !t.klaar && 'Bezig', !onderwerp && w.naam].filter(Boolean).join(' · ');
   return (
     <li className={'dag-rij tv-rij' + (t.klaar ? ' klaar' : '')}>
@@ -91,30 +95,31 @@ function Rij({ t, meer, onderwerp = true, children }: { t: Taak; meer: Meer; ond
       <button type="button" className="dag-open" onClick={() => openItem(t.id)} aria-label={`${t.titel} openen`}>
         <span className="dag-tekst">
           <b>{t.titel}</b>
-          <small>
+          {smal || kort ? (!!(t.sync || (kort && !smal && dag)) && <small>{kort && !smal && <span className={laat ? 'te-laat' : undefined}>{dag}</span>}<SyncLabel sync={t.sync} /></small>) : <small>
             {onderwerp && w.id !== 'overig' && <span className="tv-label"><Icoon width={13} height={13} />{w.naam ?? ONDERWERPEN.find(x => x.id === w.id)!.naam}</span>}
             <span>{laat ? <span className="te-laat">te laat, {laat}{t.bezig ? ' · Bezig' : ''}</span> : extra}</span>
             <SyncLabel sync={t.sync} />
-          </small>
+          </small>}
         </span>
-        <Mensen ids={taakMensen(t)} />
+        {!smal && <Mensen ids={taakMensen(t)} />}
       </button>
-      {!t.sync && <button type="button" className="rij-meer" aria-haspopup="dialog" aria-label={`Meer voor ${t.titel}`} onClick={e => meer(t, e.currentTarget)}><IcMeer width={20} height={20} /></button>}
+      {!t.sync && !smal && <button type="button" className="rij-meer" aria-haspopup="dialog" aria-label={`Meer voor ${t.titel}`} onClick={e => meer(t, e.currentTarget)}><IcMeer width={20} height={20} /></button>}
       {children}
     </li>
   );
 }
 
 /** Een lijst met een grens, zodat een druk gezin geen eindeloze pagina krijgt. De rest is één tik weg. */
-function Lijst({ lijst, naam, max = 8, los, rij }: { lijst: Taak[]; naam: string; max?: number; los?: boolean; rij: (t: Taak) => ReactNode }) {
+export function Lijst({ lijst, naam, max = 8, precies, los, rij }: { lijst: Taak[]; naam: string; max?: number; /** Ook één taak te veel gaat achter de knop. */ precies?: boolean; los?: boolean; rij: (t: Taak) => ReactNode }) {
   const [alles, zetAlles] = useState(false);
   if (!lijst.length) return null;
   // Eén verborgen taak achter een knop is geen winst.
-  const kort = !alles && lijst.length > max + 1;
+  const teVeel = lijst.length > max + (precies ? 0 : 1);
+  const kort = !alles && teVeel;
   return (
     <>
       <ul className={'dag-lijst' + (los ? ' los' : '')} aria-label={naam}>{(kort ? lijst.slice(0, max) : lijst).map(rij)}</ul>
-      {lijst.length > max + 1 && <button type="button" className="dag-link" aria-expanded={alles} onClick={() => zetAlles(!alles)}>{alles ? 'Minder tonen' : `Nog ${taken(lijst.length - max)}`}<span className="sr-only"> bij {naam}</span></button>}
+      {teVeel && <button type="button" className="dag-link" aria-expanded={alles} onClick={() => zetAlles(!alles)}>{alles ? 'Minder tonen' : `Nog ${taken(lijst.length - max)}`}<span className="sr-only"> bij {naam}</span></button>}
     </>
   );
 }
@@ -141,21 +146,28 @@ function Eerder({ lijst, meer }: { lijst: Taak[]; meer: Meer }) {
   );
 }
 
+/** Hoe ver vandaag is: van het gezin, nooit per persoon (principe 9). */
+export function VandaagStand({ o, label }: { o: TakenOverzicht; label?: ReactNode }) {
+  const { vandaag } = useApp();
+  const n = o.vandaag.length, klaar = klaarVoorVandaag(o, vandaag).length, totaal = n + klaar;
+  return (
+    <div className="dag-eerst">
+      {label}
+      <span className="dag-eerst-titel">{n ? `${n} nog te doen` : klaar ? 'Klaar voor vandaag' : 'Niets voor vandaag'}</span>
+      {(totaal > 0 || o.teLaat.length > 0) && <span className="dag-eerst-sub">{[totaal > 0 && `${klaar} van ${totaal} afgerond`, o.teLaat.length > 0 && `${o.teLaat.length} te laat`].filter(Boolean).join(' · ')}</span>}
+      {totaal > 0 && <span className="tv-balk" aria-hidden="true"><span style={{ width: `${(100 * klaar) / totaal}%` }} /></span>}
+    </div>
+  );
+}
+
 interface VormProps { o: TakenOverzicht; meer: Meer }
 
 function Focus({ o, meer }: VormProps) {
-  const { vandaag } = useApp();
-  // Wat geen datum heeft, staat onderaan bij Zonder datum. Een taak van een latere dag die al af is, telt niet mee voor vandaag.
+  // Wat geen datum heeft, staat onderaan bij Zonder datum.
   const afgerond = o.klaarVandaag.filter(t => t.datum);
-  const n = o.vandaag.length, klaar = afgerond.filter(t => t.datum! <= vandaag).length, totaal = n + klaar;
   return (
     <>
-      <div className="dag-eerst">
-        <span className="dag-eerst-label"><IcAgenda width={18} height={18} />Vandaag</span>
-        <span className="dag-eerst-titel">{n ? `${n} nog te doen` : klaar ? 'Klaar voor vandaag' : 'Niets voor vandaag'}</span>
-        {(totaal > 0 || o.teLaat.length > 0) && <span className="dag-eerst-sub">{[totaal > 0 && `${klaar} van ${totaal} afgerond`, o.teLaat.length > 0 && `${o.teLaat.length} te laat`].filter(Boolean).join(' · ')}</span>}
-        {totaal > 0 && <span className="tv-balk" aria-hidden="true"><span style={{ width: `${(100 * klaar) / totaal}%` }} /></span>}
-      </div>
+      <VandaagStand o={o} label={<span className="dag-eerst-label"><IcAgenda width={18} height={18} />Vandaag</span>} />
       <Sectie titel="Te laat" lijst={o.teLaat} laat meer={meer} />
       <Sectie titel="Vandaag" lijst={o.vandaag} meer={meer} />
       <Sectie titel="Binnenkort" lijst={o.later} meer={meer} />
