@@ -4,8 +4,8 @@
 // token van vlak daarvoor geeft opnieuw de actieve sessie terug: zo vangt Supabase Auth een verloren antwoord op.
 //
 // Standaard is elke "uitrol" dezelfde build met andere bestandsnamen. Met KG_UPDATE_BUILDS (mappen, gescheiden door ;)
-// worden echte builds van verschillende versies na elkaar uitgerold.
-import { existsSync, readFileSync } from 'node:fs';
+// worden builds van verschillende versies na elkaar uitgerold; `npm run e2e:update` maakt ze met het verzonnen project.
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect as basis, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
@@ -36,6 +36,12 @@ function nagebootst(n: number): Uitrol {
       return uitMap(map, pad.replace(new RegExp(`_u${n}\\.js$`), '.js'));
     },
   };
+}
+// Een gewone releasebuild heeft het echte project in de bundel; de proef zou daar dan verzoeken heen sturen.
+for (const map of BUILDS) {
+  const adressen = new Set(readdirSync(path.join(map, 'assets')).filter(f => f.endsWith('.js'))
+    .flatMap(f => readFileSync(path.join(map, 'assets', f), 'utf8').match(/https:\/\/[a-z]{20}\.supabase\.co/g) ?? []));
+  if (adressen.size !== 1 || !adressen.has(PROJECT)) throw new Error(`Deze build gebruikt niet (alleen) het verzonnen project: ${map}. Gebruik npm run e2e:update.`);
 }
 const UITROLLEN: Uitrol[] = BUILDS.length
   ? BUILDS.map(m => ({ naam: m, bestand: (p: string) => uitMap(m, p) }))
