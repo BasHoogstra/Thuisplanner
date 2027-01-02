@@ -73,13 +73,13 @@ test('taak: toevoegen bij Eva, afvinken bij Thomas, afgevinkt bij Eva', async ()
 
 test('de centrale + in één zin (B2) en boodschappen per categorie (C1): Eva typt, Thomas ziet het', async () => {
   await eva.locator('.nav-plus').click();
-  await venster(eva).getByLabel('Wat wil je regelen?').fill('vandaag om 19:00 met Lotte naar de bieb');
+  await venster(eva).getByLabel('Wat wil je toevoegen?').fill('vandaag om 19:00 met Lotte naar de bieb');
   await venster(eva).getByRole('button', { name: 'Toevoegen' }).click();
   // In de Agenda bij vandaag: het Overzicht toont hoogstens 3 komende afspraken, en hoe vol het is hangt af van de klok.
   await agendaVandaag(thomas);
   await expect(thomas.getByText('Naar de bieb').first()).toBeVisible(SYNC);
   await eva.locator('.nav-plus').click();
-  await venster(eva).getByLabel('Wat wil je regelen?').fill('melk, bananen en luiers');
+  await venster(eva).getByLabel('Wat wil je toevoegen?').fill('melk, bananen en luiers');
   await venster(eva).getByRole('button', { name: 'Toevoegen' }).click();
   await nav(thomas, 'Boodschappen');
   await expect(thomas.getByRole('region', { name: 'Baby & kind' }).getByRole('checkbox', { name: 'Luiers' })).toBeVisible(SYNC);
@@ -197,7 +197,8 @@ test('onbevestigd: niet aangekomen → "niet bevestigd" op de rij, herstelkeuze 
   await nav(eva, 'Meer');
   await expect(eva.getByRole('region', { name: 'Niet bevestigd' })).toContainText('Regenjassen opruimen');
   await eva.getByRole('button', { name: 'Opnieuw proberen' }).click();
-  await expect(eva.getByText('Alles is door de server bevestigd.')).toBeVisible(SYNC);
+  await expect(eva.getByRole('heading', { level: 1, name: 'Meer' })).toBeVisible();
+  await expect(eva.getByRole('region', { name: 'Niet bevestigd' })).toHaveCount(0, SYNC);
   await expect(thomas.getByRole('checkbox', { name: 'Regenjassen opruimen' })).toHaveCount(1, SYNC);
 });
 
@@ -227,7 +228,8 @@ test('onbevestigd + herladen (P1): alleen de identiteit op het toestel; daarna o
   await expect(venster(eva).getByRole('heading', { name: 'Taak opnieuw invoeren' })).toBeVisible();
   await venster(eva).locator('#item-titel').fill('Fietsverlichting kopen');
   await venster(eva).getByRole('button', { name: 'Opslaan' }).click();
-  await expect(eva.getByText('Alles is door de server bevestigd.')).toBeVisible(SYNC);
+  await expect(eva.getByRole('heading', { level: 1, name: 'Meer' })).toBeVisible();
+  await expect(eva.getByRole('region', { name: 'Niet bevestigd' })).toHaveCount(0, SYNC);
   await expect.poll(bewaard, SYNC).toBe(0);
   await expect(thomas.getByRole('checkbox', { name: 'Fietsverlichting kopen' })).toHaveCount(1, SYNC);
   // Dezelfde opdracht-ID als vóór het herladen: nooit een tweede taak.
@@ -264,7 +266,8 @@ test('onbevestigd: "Vergeten op dit toestel" haalt hem alleen hier weg', async (
   await nav(eva, 'Meer');
   await expect(eva.getByRole('region', { name: 'Niet bevestigd' })).toContainText('Koffiefilters', SYNC);
   await eva.getByRole('button', { name: 'Vergeten op dit toestel' }).click();
-  await expect(eva.getByText('Alles is door de server bevestigd.')).toBeVisible();
+  await expect(eva.getByRole('heading', { level: 1, name: 'Meer' })).toBeVisible();
+  await expect(eva.getByRole('region', { name: 'Niet bevestigd' })).toHaveCount(0);
   await nav(eva, 'Boodschappen');
   await expect(eva.getByText('Koffiefilters')).toHaveCount(0);
 });

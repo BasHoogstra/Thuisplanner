@@ -74,8 +74,10 @@ test('de referenties per stand: staging (16 migraties) ongewijzigd; Vakanties pr
   const [p11, u11] = SCHEMA_PER_STAND['20261202120000'];
   assert.deepEqual([p11.relaties - p10.relaties, p11.functies - p10.functies, p11.policies - p10.policies], [2, 4, 0]);
   assert.deepEqual([u11.relaties - u10.relaties, u11.functies - u10.functies, u11.policies - u10.policies], [0, 3, 0]);
-  // Evenementen V1, ná P2: private +2 functies (triggers); public +3 tabellen en +9 policies.
-  const [p12, u12] = SCHEMA_PER_STAND['20261211120000'];
+  // De daggrens voor de uitlegmail: één kolom en een vervangen functie, dus niets erbij.
+  assert.deepEqual(SCHEMA_PER_STAND['20261214120000'], SCHEMA_PER_STAND['20261202120000']);
+  // Evenementen V1, ná de daggrens: private +2 functies (triggers); public +3 tabellen en +9 policies.
+  const [p12, u12] = SCHEMA_PER_STAND['20261222120000'];
   assert.deepEqual([p12.relaties - p11.relaties, p12.functies - p11.functies, p12.policies - p11.policies], [0, 2, 0]);
   assert.deepEqual([u12.relaties - u11.relaties, u12.functies - u11.functies, u12.policies - u11.policies], [3, 0, 9]);
   // Elke referentie hoort bij een migratie die in de repository staat, en een onbekende stand is een fout.

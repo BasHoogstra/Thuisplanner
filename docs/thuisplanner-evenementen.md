@@ -1,7 +1,7 @@
 # Thuisplanner Evenementen V1
 
-Stand: 11 december 2026. Status: **gebouwd op `claude/evenementen-v1`, niet uitgerold**. Migratie `20261211120000`
-(nummer gereserveerd door de regie, na P2 `20261202120000` en push 1a `20261203120000`) staat nergens online. Opdracht: Bas, 11 december 2026 (regiebord).
+Stand: 11 december 2026. Status: **gebouwd op `claude/evenementen-v1`, niet uitgerold**. Migratie `20261222120000`
+(nummer van de regie; tot 2 januari 2027 `20261211120000`) staat nergens online. Opdracht: Bas, 11 december 2026 (regiebord).
 
 ## 1. Doel
 
@@ -19,14 +19,14 @@ telefoon; de ander ziet het meteen.
 | Wat wordt rustiger? | De voorbereiding staat op één plek. **De items staan niet in het Overzicht en niet in de Agenda**, alleen het evenement zelf staat als dagregel in de Agenda (principe 8, besluit 19). |
 | Nieuwe hoofdtab? | Nee: een ingang onder Meer, zoals Vakanties en Plannen. |
 | Hergebruik | Het patroon van Plannen (tabellen, versies, sync-optie, schakelaar), de kaarten, blokken en voortgangsbalk van Vakanties en Plannen, en de afvinkrij van de paklijst. |
-| Gate 9 (nieuw domein) | RLS per huishouden, bewezen in `rls_tests.sql` (KG-T102) met tegenproeven. |
+| Gate 9 (nieuw domein) | RLS per huishouden, bewezen in `rls_tests.sql` (KG-T105) met tegenproeven. |
 | Uiteindelijke toets | Ja: het neemt een bekend gezinsprobleem weg zonder het startscherm drukker te maken. |
 
 **Buiten V1, wel mogelijk gemaakt:** toewijzen aan een lid (kolom later toe te voegen, items zijn eigen rijen), een
 koppeling met de boodschappenlijst, herinneringen en push, dupliceren en sjablonen, terugkerende verjaardagen,
 zichtbaarheid per item en AI.
 
-## 3. Datamodel (migratie 20261211120000)
+## 3. Datamodel (migratie 20261222120000)
 
 | Tabel | Kolommen | Bijzonder |
 | --- | --- | --- |
@@ -92,7 +92,7 @@ Zo is de functie ook weer uit te zetten zonder de database aan te raken.
 
 | Wat | Waar |
 | --- | --- |
-| RLS, rechten, triggers, seintjes (gate 9) | `supabase/tests/rls_tests.sql` KG-T102, plus 8 tegenproeven in `tegenproeven.txt` |
+| RLS, rechten, triggers, seintjes (gate 9) | `supabase/tests/rls_tests.sql` KG-T105, plus 8 tegenproeven in `tegenproeven.txt` |
 | Sync met twee leden en een buitenstaander, gelijktijdig afvinken, realtime | `supabase/tests/integratie/evenementen-sync.test.mjs` |
 | Eén datapad (demo en online dezelfde handelingen en uitkomst) | `app/tests/acties-contract.test.tsx` (online met `KG_CONTRACT=1` in CI) |
 | Berekeningen, omzetten, schakelaar, scherm, Agenda, Overzicht schoon | `app/tests/evenementen.test.tsx` |
@@ -110,10 +110,10 @@ van 21 december. Daarna gaat Evenementen op staging en de bèta-omgeving (`app.m
 
 De uitrol is doel-onafhankelijk. Per project (staging en bèta) geldt dezelfde reeks, elke stap met een apart akkoord:
 
-1. De migraties in nummervolgorde: P2 `20261202120000`, push 1a `20261203120000`, dan evenementen `20261211120000`.
-   Wie als eerste online gaat, bepaalt Bas; de volgorde van de nummers blijft. Toepassen gaat met
+1. De migraties in nummervolgorde: eerst wat er vóór `20261222120000` nog niet online staat, dan evenementen `20261222120000`.
+   Een lager nummer dan de hoogste online migratie wordt nooit meer toegepast: hernummer dan eerst. Toepassen gaat met
    `verbinding.ps1 -Bijwerken` voor het gekozen project.
-2. De nacontrole (`verbinding-controle.mjs`, 30 migraties) en `scheiding.mjs` tegen dat project.
+2. De nacontrole (`verbinding-controle.mjs`) en `scheiding.mjs` tegen dat project.
 3. Een build voor dat doel (`npm run build:staging` of `build:beta`) met `VITE_EVENEMENTEN=aan`, en de
    acceptatietest (§8).
 4. De import van Lynn's lijst in het huishouden van Bas, in hetzelfde project.

@@ -172,7 +172,7 @@ export function naarOnderdeel(r: PlanOnderdeelRij): PlanOnderdeel {
   return { id: r.id, planId: r.plan_id, naam: r.name, volgorde: r.position, versie: r.version, sync: syncStaat(r) };
 }
 
-// ---- Evenementen V1 (migratie 20261211120000) ----
+// ---- Evenementen V1 (migratie 20261222120000) ----
 export function naarEvenement(r: EvenementRij): Evenement {
   const e: Evenement = { id: r.id, naam: r.name, datum: r.occasion_date, gearchiveerdOp: r.archived_on ?? null, versie: r.version, sync: syncStaat(r) };
   if (r.description) e.omschrijving = r.description;

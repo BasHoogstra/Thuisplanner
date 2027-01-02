@@ -364,6 +364,12 @@ export const ONLINE_DOEL = 'beta';
  * schakelaars; zie het draaiboek. Een test houdt deze lijst gelijk aan de migraties.
  */
 export const SEED_TABELLEN = Object.freeze(['private.instellingen', 'private.k1_grenzen', 'private.k1_verzending', 'private.uitnodigingsmail_grenzen']);
+/**
+ * Bezorgmeldingen van Lettermint over een onbekende mail: alleen bericht-id, uitkomst en tijdstip, hoogstens een dag
+ * bewaard. Staging en de bèta delen één Lettermint-project, dus een melding van staging kan hier op elk moment bijkomen.
+ * Zulke rijen zijn geen gegevens van een gebruiker: ze maken een doel niet "vol" en mogen bij het terugzetten weg.
+ */
+export const VROEGE_MELDINGEN = 'private.uitnodigingsmail_vroege_meldingen';
 
 /** Het projectkenmerk uit DB_URL: directe host db.<kenmerk>.supabase.co (gebruiker postgres) of de pooler-gebruiker postgres.<kenmerk>. Anders null. */
 export function kenmerkUitDbUrl(url) {
@@ -430,6 +436,7 @@ export function doelLeegFouten(tellingen, manifest) {
   for (const naam of namen) {
     const n = tellingen?.[naam];
     if (typeof n !== 'number') f.push(`${naam}: niet geteld in het doel`);
+    else if (naam === VROEGE_MELDINGEN) continue;
     else if (SEED_TABELLEN.includes(naam) ? n > 1 : n > 0) f.push(`${naam}: ${n} rij(en) in het doel; het doel moet leeg zijn`);
   }
   if (tellingen?.['storage.objects'] !== 0) f.push(`storage.objects: ${tellingen?.['storage.objects'] ?? 'niet geteld'} bestand(en) in de bucket ${BUCKET}; die moet leeg zijn`);

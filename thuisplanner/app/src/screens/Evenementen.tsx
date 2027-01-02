@@ -6,6 +6,8 @@ import { useApp } from '../lib/context';
 import { dagLabel } from '../lib/datum';
 import { aftelTekst, deadlineTekst, itemsVan, lijstenVan, telItems, verdeelEvenementen, voortgangEvenement } from '../lib/evenement';
 import type { Evenement, EvenementItem, EvenementLijst } from '../lib/types';
+import { MeerTegel } from '../components/MeerTegel';
+import { NietOpgeslagen, useInvoerRij } from '../components/NietOpgeslagen';
 import { Vinkje } from '../components/Rijen';
 import { SyncLabel } from '../components/Lokaal';
 import { IcFeest, IcLinks, IcPijl, IcPlus, IcPunten } from '../components/Iconen';
@@ -113,6 +115,7 @@ export function ItemInvoer({ l }: { l: EvenementLijst }) {
   const app = useApp();
   const [naam, zetNaam] = useState('');
   const veld = useRef<HTMLInputElement>(null);
+  const invoer = useInvoerRij(`evenementlijst:${l.id}`, async ([n]) => (await app.evenementItemToevoegen(l, n)) === 'ok');
   const id = `ev-item-${l.id}`;
   function voegToe(e: { preventDefault(): void }) {
     e.preventDefault();
@@ -120,17 +123,19 @@ export function ItemInvoer({ l }: { l: EvenementLijst }) {
     if (!n) return;
     zetNaam('');
     veld.current?.focus();
-    // Meteen leeg voor het volgende item; mislukt het opslaan, dan komt je tekst terug (review PR #103).
-    void app.evenementItemToevoegen(l, n).then(u => {
-      if (u !== 'ok') zetNaam(nu => nu || n);
-    });
+    // Meteen leeg voor het volgende item. Mislukt het opslaan, dan staat dit item apart met "Opnieuw proberen", ook als je
+    // intussen al verder typte of wegging (review PR #103).
+    invoer.bewaar([n]);
   }
   return (
+    <>
     <form className="snel vak-snel" onSubmit={voegToe}>
       <label className="sr-only" htmlFor={id}>Item toevoegen aan {l.naam}</label>
       <input id={id} ref={veld} value={naam} onChange={e => zetNaam(e.target.value)} placeholder="Item toevoegen…" autoComplete="off" maxLength={200} />
       <button className="knop" type="submit" onClick={voegToe} aria-label={`Toevoegen aan ${l.naam}`}><IcPlus width={20} height={20} /></button>
     </form>
+    <NietOpgeslagen invoer={invoer} />
+    </>
   );
 }
 
@@ -212,26 +217,11 @@ function EvenementPagina({ e }: { e: Evenement }) {
 
 // ---------------------------------------------------------------- Ingang in Meer
 
-/** Voor Meer: één rij naar Evenementen (geen extra hoofdtab). */
-export function EvenementenRij() {
+/** Voor Meer en het snelmenu: de tegel Evenementen (geen extra hoofdtab). */
+export function EvenementenTegel() {
   const { staat, openEvenement } = useApp();
   const { actief } = verdeelEvenementen(staat.evenementen);
   const sub = !actief.length ? 'Samen iets voorbereiden'
     : actief.length === 1 ? actief[0].naam : `${actief[0].naam} en nog ${actief.length - 1}`;
-  return (
-    <section aria-label="Evenementen" className="blok meer-vakanties">
-      <ul className="lijst">
-        <li className="rij">
-          <button type="button" className="rij-knop" onClick={() => openEvenement(null)} aria-label={`Evenementen: ${sub}`}>
-            <span className="lid-avatar vak-icoon" aria-hidden="true"><IcFeest width={20} height={20} /></span>
-            <span className="rij-inhoud">
-              <span className="rij-titel">Evenementen</span>
-              <span className="rij-sub"><span className="plek">{sub}</span></span>
-            </span>
-            <IcPijl className="rij-pijl" />
-          </button>
-        </li>
-      </ul>
-    </section>
-  );
+  return <MeerTegel icoon={<IcFeest />} vlak="a" titel="Evenementen" sub={sub} doe={() => openEvenement(null)} />;
 }

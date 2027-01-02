@@ -2,7 +2,7 @@
 // Afvinken is direct (geen venster); de voortgang per lijst en voor het hele evenement loopt mee; het evenement staat in
 // de Agenda, de items niet (en ook niet in het Overzicht); online alleen met de schakelaar VITE_EVENEMENTEN.
 // Vaste demo-klok: woensdag 21 oktober 2026; het (fictieve) voorbeeld "Verjaardag Daan" valt over 9 dagen (vrijdag 30 oktober).
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App } from '../src/App';
 import { EvenementItemVenster, EvenementVenster, LijstVenster } from '../src/components/EvenementVensters';
@@ -275,6 +275,22 @@ describe('vensters: mislukt opslaan houdt het venster open met je invoer (review
     expect(sluit).toHaveBeenCalled();
   });
 
+  it('dubbel tikken bewaart één keer, en een antwoord na het sluiten opent of sluit niets meer', async () => {
+    let antwoord!: (id: string) => void;
+    const evenementToevoegen = vi.fn(() => new Promise<string>(r => { antwoord = r; }));
+    const sluit = vi.fn(), openEvenement = vi.fn();
+    const { unmount } = render(<Ctx.Provider value={ctx({ evenementToevoegen, openEvenement })}><EvenementVenster sluit={sluit} /></Ctx.Provider>);
+    const user = userEvent.setup();
+    await user.type(dlg().getByLabelText('Naam'), 'Feest');
+    await user.type(dlg().getByLabelText('Datum'), '2026-12-20');
+    await user.dblClick(dlg().getByRole('button', { name: 'Evenement maken' }));
+    expect(evenementToevoegen).toHaveBeenCalledTimes(1);
+    unmount();
+    await act(async () => { antwoord('e9'); });
+    expect(sluit).not.toHaveBeenCalled();
+    expect(openEvenement).not.toHaveBeenCalled();
+  });
+
   it('nieuw evenement: mislukt toevoegen → open; nieuwe lijst en item hernoemen idem', async () => {
     const user = userEvent.setup();
     const sluit = vi.fn();
@@ -307,16 +323,22 @@ describe('items: tweede review PR #103', () => {
     huishouden: { naam: 'Gezin', ik: 'm-eva', leden }, vandaag: V, lid: (id: string) => leden.find(l => l.id === id), meld: vi.fn(), ...extra,
   }) as unknown as AppContext;
 
-  it('mislukt toevoegen: de tekst komt terug in het veld; gelukt: het veld blijft leeg', async () => {
-    const evenementItemToevoegen = vi.fn().mockResolvedValueOnce('fout').mockResolvedValueOnce('ok');
+  it('mislukt toevoegen: de tekst gaat niet verloren, ook niet als je intussen verder typte; opnieuw proberen kan', async () => {
+    let antwoord!: (u: string) => void;
+    const evenementItemToevoegen = vi.fn().mockReturnValueOnce(new Promise(r => { antwoord = r; })).mockResolvedValue('ok');
     render(<Ctx.Provider value={ctx({ evenementItemToevoegen })}><ItemInvoer l={lijst()} /></Ctx.Provider>);
     const user = userEvent.setup();
     const veld = screen.getByLabelText('Item toevoegen aan Lijst');
     await user.type(veld, 'Slingers{Enter}');
     expect(evenementItemToevoegen).toHaveBeenCalledWith(expect.objectContaining({ id: 'l1' }), 'Slingers');
-    expect(veld).toHaveValue('Slingers');
-    await user.type(veld, '{Enter}');
-    expect(veld).toHaveValue('');
+    await user.type(veld, 'Ballon');
+    await act(async () => { antwoord('fout'); });
+    expect(veld).toHaveValue('Ballon');
+    expect(screen.getByRole('alert')).toHaveTextContent('Niet opgeslagen: Slingers');
+    await user.click(screen.getByRole('button', { name: 'Opnieuw proberen' }));
+    expect(evenementItemToevoegen).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'l1' }), 'Slingers');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(veld).toHaveValue('Ballon');
   });
 
   it('afvinken kan niet zolang het item nog synchroniseert (geen inhaalrace tussen afvinken en heropenen)', async () => {

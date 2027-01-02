@@ -50,7 +50,7 @@ export interface PlanOnderdeelRij {
   id: string; household_id?: string; plan_id: string; name: string; position: number; version: number;
   created_at?: string; updated_at?: string; wachtend?: boolean;
 }
-/** Evenementen V1 (migratie 20261211120000): gedeeld binnen het huishouden. De items zijn geen taken. */
+/** Evenementen V1 (migratie 20261222120000): gedeeld binnen het huishouden. De items zijn geen taken. */
 export interface EvenementRij {
   id: string; household_id?: string; name: string; occasion_date: string; description: string | null; archived_on: string | null;
   version: number; created_at?: string; updated_at?: string; wachtend?: boolean;
@@ -170,6 +170,8 @@ export interface Resultaat {
   mogelijkDubbel?: string;
   inhoudOntbreekt?: boolean;
   vervallen?: boolean;
+  /** Toevoegen met een vaste UUID: die rij bestond al en is intussen verwijderd. */
+  verwijderd?: boolean;
 }
 
 export interface NieuweAfspraak {
@@ -315,7 +317,7 @@ export declare function maakSync(o: {
   spullen?: boolean;
   /** Ook Plannen (migratie 20261111120000). Standaard uit: dan precies de zoekopdrachten van daarvoor. */
   plannen?: boolean;
-  /** Ook Evenementen (migratie 20261211120000). Standaard uit: dan precies de zoekopdrachten van daarvoor. */
+  /** Ook Evenementen (migratie 20261222120000). Standaard uit: dan precies de zoekopdrachten van daarvoor. */
   evenementen?: boolean;
 }): Sync;
 

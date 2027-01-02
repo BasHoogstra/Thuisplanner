@@ -1,6 +1,6 @@
 -- Thuisplanner · Evenementen V1 (bouwopdracht van Bas, 11 december 2026; docs/thuisplanner-evenementen.md).
--- ALLEEN LOKAAL, op een eigen stack. Niet naar staging of de bèta zonder een afzonderlijk akkoord. Nummer gereserveerd
--- door de regie (11 december): na P2 (20261202120000) en push 1a (20261203120000).
+-- ALLEEN LOKAAL, op een eigen stack. Niet naar staging of de bèta zonder een afzonderlijk akkoord. Nummer van de
+-- regie; hernummerd op 2 januari 2027 (was 20261211120000), want het moet na de hoogste online migratie komen.
 --
 -- Een evenement (verjaardag, Sinterklaas, verhuizing) is een tijdelijke, gedeelde omgeving binnen het huishouden, met
 -- eigen afvinklijsten. Uitbreidend: drie nieuwe tabellen; geen bestaande tabel, kolom of functie verandert.

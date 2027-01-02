@@ -59,7 +59,7 @@ export function heeftBetekenis(kern: string): boolean {
 
 export const VELD_NAAM: Record<SpulVeld, string> = {
   naam: 'Naam', categorie: 'Soort spul', merk: 'Merk', model: 'Model', serienummer: 'Serienummer',
-  aankoopdatum: 'Aankoopdatum', winkel: 'Winkel', prijs: 'Prijs', bestelnummer: 'Bestelnummer',
+  aankoopdatum: 'Aankoopdatum', winkel: 'Winkel', prijs: 'Prijs', bestelnummer: 'Bestelnummer', ruimte: 'Ruimte',
   garantieTot: 'Garantie tot', extraGarantieTot: 'Aanvullende garantie tot', extraGarantieAanbieder: 'Aanbieder aanvullende garantie',
 };
 
@@ -108,6 +108,58 @@ export function leesBedrag(tekst: string): number | null {
   const m = /^(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,2}))?$/.exec(t);
   if (!m) return null;
   return Number(m[1].replace(/\./g, '')) * 100 + (m[2] ? Number(m[2].padEnd(2, '0')) : 0);
+}
+
+// ---- Garantie en ruimte in de lijst ----
+
+/** Zoveel dagen vooraf valt een ingevoerde garantiedatum op (§4.6). */
+export const GARANTIE_DAGEN = 30;
+
+export type GarantieStand =
+  | { soort: 'geen' } | { soort: 'controleer' }
+  | { soort: 'bijna'; tot: Datum; dagen: number }
+  | { soort: 'later' | 'voorbij'; tot: Datum };
+
+/**
+ * De ingevoerde garantie zoals de lijst die toont. Een datum (winkel of aanvullend) binnen 30 dagen gaat voor; anders de
+ * laatste. Alleen bevestigde datums tellen mee. Een datum die voorbij is, is alleen een datum: nooit "verlopen" (§4.4).
+ */
+export function garantieStand(s: Spul, vandaag: Datum): GarantieStand {
+  const velden = (['garantieTot', 'extraGarantieTot'] as const).filter(v => s[v]);
+  if (!velden.length) return { soort: 'geen' };
+  const datums = velden.filter(v => veldStatus(s, v) === 'bevestigd').map(v => s[v]!).sort();
+  if (!datums.length) return { soort: 'controleer' };
+  const grens = plusDagen(vandaag, GARANTIE_DAGEN);
+  const bijna = datums.find(d => d >= vandaag && d <= grens);
+  if (bijna) return { soort: 'bijna', tot: bijna, dagen: Math.round((Date.parse(bijna) - Date.parse(vandaag)) / 86400000) };
+  const tot = datums[datums.length - 1];
+  return { soort: tot >= vandaag ? 'later' : 'voorbij', tot };
+}
+
+const MAAND_KORT = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
+
+export function garantieTekst(g: GarantieStand): string {
+  if (g.soort === 'geen') return 'Garantie niet ingevuld';
+  if (g.soort === 'controleer') return 'Garantiedatum nog controleren';
+  if (g.soort === 'bijna') return g.dagen === 0 ? 'Garantie t/m vandaag' : `Nog ${g.dagen} ${g.dagen === 1 ? 'dag' : 'dagen'} garantie`;
+  const [j, m, d] = g.tot.split('-').map(Number);
+  return `${g.soort === 'later' ? 'Garantie' : 'Opgegeven garantie'} t/m ${d} ${MAAND_KORT[m - 1]} ${j}`;
+}
+
+/** Dezelfde ruimte met een andere hoofdletter of spatie is één ruimte ("keuken" en "Keuken "). */
+export const ruimteSleutel = (s: Pick<Spul, 'ruimte'>) => (s.ruimte ?? '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('nl');
+
+const hoofdletter = (t: string) => t.charAt(0).toLocaleUpperCase('nl') + t.slice(1);
+
+/** De spullen per ruimte, op alfabet; zonder ruimte achteraan. */
+export function perRuimte(spullen: Spul[]): { sleutel: string; naam: string; spullen: Spul[] }[] {
+  const groepen = new Map<string, { sleutel: string; naam: string; spullen: Spul[] }>();
+  for (const s of spullen) {
+    const sleutel = ruimteSleutel(s);
+    if (!groepen.has(sleutel)) groepen.set(sleutel, { sleutel, naam: sleutel ? hoofdletter(s.ruimte!.trim().replace(/\s+/g, ' ')) : 'Zonder ruimte', spullen: [] });
+    groepen.get(sleutel)!.spullen.push(s);
+  }
+  return [...groepen.values()].sort((a, b) => Number(!a.sleutel) - Number(!b.sleutel) || a.naam.localeCompare(b.naam, 'nl'));
 }
 
 // ---- Zichtbaarheid (in het echte pad beslist de server; de demo bootst dat na door te filteren) ----
@@ -233,7 +285,7 @@ const SYN = new Map(SYNONIEMEN.flatMap(groep => groep.map(w => [w, groep] as con
 
 /** De zoekwoorden van een spul. */
 function woordenVan(s: Spul): string[] {
-  return normaal([s.naam, s.categorie, s.merk, s.model, s.winkel].filter(Boolean).join(' ')).split(' ').filter(Boolean);
+  return normaal([s.naam, s.categorie, s.merk, s.model, s.winkel, s.ruimte].filter(Boolean).join(' ')).split(' ').filter(Boolean);
 }
 
 /**

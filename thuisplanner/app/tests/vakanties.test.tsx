@@ -15,7 +15,7 @@ it('via Meer naar het overzicht: komend, en eerder ingeklapt', async () => {
   expect(screen.getByRole('heading', { level: 1, name: 'Vakanties' })).toBeInTheDocument();
   const komend = screen.getByRole('heading', { name: 'Komend' }).closest('section')!;
   expect(within(komend).getAllByRole('button').map(b => b.getAttribute('aria-label'))).toEqual([
-    'Frankrijk, 30 okt – 13 nov, nog 9 dagen. Openen', 'Kerst op Texel, vertrek 24 dec, nog 64 dagen. Openen', 'Noorwegen, nog geen datum. Openen',
+    'Frankrijk, 30 okt – 13 nov, nog 9 dagen, 3 te regelen, 7 van 40 ingepakt. Openen', 'Kerst op Texel, vertrek 24 dec, nog 64 dagen. Openen', 'Noorwegen, nog geen datum. Openen',
   ]);
   expect(screen.queryByRole('button', { name: /Italië/ })).not.toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: /Eerder/ }));
@@ -199,9 +199,10 @@ it('Later nodig: de demo, één tik naar Nu te kopen en weer terug, met ongedaan
   render(<App />);
   const nu = () => screen.getByRole('heading', { name: /^Nu te kopen/ }).closest('section')!;
   const nuAantal = within(nu()).getAllByRole('checkbox').length;
-  // Standaard ingeklapt, met het aantal.
+  // Twee lijsten naast elkaar; je begint bij Nu te kopen, met bij beide het aantal.
+  const naarNu = () => user.click(screen.getByRole('button', { name: /^Nu te kopen/ }));
   const knop = screen.getByRole('button', { name: /^Later nodig 4/ });
-  expect(knop).toHaveAttribute('aria-expanded', 'false');
+  expect(knop).toHaveAttribute('aria-pressed', 'false');
   expect(screen.queryByRole('list', { name: 'Later nodig' })).not.toBeInTheDocument();
   await user.click(knop);
   const later = screen.getByRole('list', { name: 'Later nodig' });
@@ -210,13 +211,16 @@ it('Later nodig: de demo, één tik naar Nu te kopen en weer terug, met ongedaan
   expect(within(later).getByRole('button', { name: 'Reisziektetabletten aanpassen' })).toHaveTextContent('Frankrijk');
   await user.click(within(later).getByRole('button', { name: 'Zonnebrand factor 50 nu kopen' }));
   expect(screen.getByRole('status')).toHaveTextContent('Zonnebrand factor 50 nu te kopen');
+  await naarNu();
   expect(within(nu()).getByRole('checkbox', { name: 'Zonnebrand factor 50' })).toBeInTheDocument();
   expect(within(nu()).getAllByRole('checkbox')).toHaveLength(nuAantal + 1);
   expect(screen.getByRole('button', { name: /^Later nodig 3/ })).toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: 'Ongedaan maken' }));
   expect(within(nu()).queryByRole('checkbox', { name: 'Zonnebrand factor 50' })).not.toBeInTheDocument();
   // Terug naar later via het gewone venster.
+  await user.click(screen.getByRole('button', { name: /^Later nodig 4/ }));
   await user.click(screen.getByRole('button', { name: 'Muggenspray nu kopen' }));
+  await naarNu();
   await user.click(within(nu()).getByRole('button', { name: 'Muggenspray aanpassen' }));
   await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Naar Later nodig' }));
   expect(within(nu()).queryByRole('checkbox', { name: 'Muggenspray' })).not.toBeInTheDocument();

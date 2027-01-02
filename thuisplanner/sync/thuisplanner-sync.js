@@ -52,7 +52,7 @@ const VELDEN_DOCKOPPELING = 'id,household_id,document_id,possession_id,version,c
 const VELDEN_PLAN = 'id,household_id,title,description,due_date,member_ids,closed_on,version,created_at,updated_at';
 const VELDEN_ONDERDEEL = 'id,household_id,plan_id,name,position,version,created_at,updated_at';
 const VELDEN_TAAK_PLAN = ',plan_id,plan_section_id,started_on';
-// Evenementen V1 (migratie 20261211120000). Alleen met de optie evenementen: true. Gedeeld binnen het huishouden. De items
+// Evenementen V1 (migratie 20261222120000). Alleen met de optie evenementen: true. Gedeeld binnen het huishouden. De items
 // zijn bewust geen taken: ze staan niet in het Overzicht of de Agenda.
 const VELDEN_EVENEMENT = 'id,household_id,name,occasion_date,description,archived_on,version,created_at,updated_at';
 const VELDEN_EVLIJST = 'id,household_id,occasion_id,name,due_date,position,version,created_at,updated_at';
@@ -298,7 +298,7 @@ const OPDRACHTEN = {
  *   zoekopdrachten precies die van vóór deze functie, ook op een database zonder de spullentabellen.
  * @param {boolean} [o.plannen]  ook Plannen ophalen (besluit 18, migratie 20261111120000): plannen, onderdelen en de
  *   planvelden van taken. Standaard uit: dan precies de zoekopdrachten van daarvoor, ook zonder die migratie.
- * @param {boolean} [o.evenementen]  ook Evenementen ophalen (migratie 20261211120000): evenementen, hun lijsten en items.
+ * @param {boolean} [o.evenementen]  ook Evenementen ophalen (migratie 20261222120000): evenementen, hun lijsten en items.
  *   Standaard uit: dan precies de zoekopdrachten van daarvoor, ook zonder die migratie.
  */
 export function maakSync({ supabase, huishoudenId, opWijziging = () => {}, vangnetMs = 30000, debounceMs = 150,
@@ -802,8 +802,9 @@ export function maakSync({ supabase, huishoudenId, opWijziging = () => {}, vangn
     try { r = await uitvoeren(); } catch (e) { r = { error: { onzeker: true, message: String(e?.message || e) } }; }
     if (laag) laag.tot = ++klok;   // het antwoord is binnen: een ronde die hierna begint, toont wat de server heeft
     if (!geldig(g)) { if (laag) lagen.delete(laag); return { ok: false, vervallen: true }; }
-    if (r.error || r.conflict) {
-      const melding = r.conflict ? { soort: 'conflict', tekst: MELDINGEN.conflict }
+    if (r.error || r.conflict || r.verwijderd) {
+      // Verwijderd (voegRijToe): niet geslaagd, maar geen fout om te tonen; de app voegt het onder een nieuwe UUID toe.
+      const melding = r.verwijderd ? null : r.conflict ? { soort: 'conflict', tekst: MELDINGEN.conflict }
         : nietGevonden && r.error?.code === 'P0002' ? { soort: 'weg', tekst: nietGevonden } : meldingVoor(foutVan(r));
       if (r.conflict && laag) {
         // Iemand anders wijzigde dit net (bijvoorbeeld de partner vinkte dezelfde boodschap al af). Niet eerst terug naar de
@@ -817,7 +818,7 @@ export function maakSync({ supabase, huishoudenId, opWijziging = () => {}, vangn
       if (terugdraaien) zet(terugdraaien(toestand));
       zet({ melding });
       vernieuw();
-      return { ok: false, melding };
+      return r.verwijderd ? { ok: false, verwijderd: true } : { ok: false, melding };
     }
     zet({ melding: null });
     vernieuw();
@@ -1035,6 +1036,15 @@ export function maakSync({ supabase, huishoudenId, opWijziging = () => {}, vangn
   const dubbelIsGoed = uitvoeren => async () => {
     const r = await uitvoeren();
     return r.error?.code === '23505' ? { data: [] } : r;
+  };
+  // Toevoegen met een vaste UUID van de app. Bestaat die al (23505: een eerdere poging kwam aan), dan telt dat alleen als
+  // geslaagd zolang de rij er nog staat. Verwijderde iemand haar intussen: { verwijderd: true }, zie schrijf.
+  const voegRijToe = (tabel, rij) => async () => {
+    const r = await supabase.from(tabel).insert(rij).select('id,version');
+    if (r.error?.code !== '23505') return r;
+    const nu = await supabase.from(tabel).select('id,version,deleted_at').eq('id', rij.id).eq('household_id', huishoudenId).maybeSingle();
+    if (nu.error) return nu;
+    return nu.data && !nu.data.deleted_at ? { data: [nu.data] } : { verwijderd: true };
   };
   const deels = n => ({ soort: 'deels', tekst: n === 1
     ? '1 item bleef staan omdat iemand het intussen had aangepast.'
@@ -1370,7 +1380,7 @@ export function maakSync({ supabase, huishoudenId, opWijziging = () => {}, vangn
     spulToevoegen(id, velden) {
       if (!spullen) return Promise.resolve({ ok: false, melding: { soort: 'fout', tekst: MELDINGEN.fout } });
       const rij = { id, household_id: huishoudenId, ...velden };
-      return schrijf(dubbelIsGoed(() => supabase.from('possessions').insert(rij).select('id,version')), {
+      return schrijf(voegRijToe('possessions', rij), {
         optimistisch: t => ({ spullen: [...t.spullen.filter(x => x.id !== id), { ...rij, version: 0, deleted_at: null, wachtend: true }].sort(SORTEER.spullen) }),
         terugdraaien: t => ({ spullen: t.spullen.filter(x => !(x.id === id && x.wachtend)) }),
       });
@@ -1424,7 +1434,7 @@ export function maakSync({ supabase, huishoudenId, opWijziging = () => {}, vangn
     planToevoegen(id, velden) {
       if (!plannen) return Promise.resolve({ ok: false, melding: { soort: 'fout', tekst: MELDINGEN.fout } });
       const rij = { id, household_id: huishoudenId, ...velden };
-      return schrijf(dubbelIsGoed(() => supabase.from('plans').insert(rij).select('id,version')), {
+      return schrijf(voegRijToe('plans', rij), {
         optimistisch: t => ({ plannen: [...t.plannen.filter(x => x.id !== id), { member_ids: [], ...rij, version: 0, wachtend: true }].sort(SORTEER.plannen) }),
         terugdraaien: t => ({ plannen: t.plannen.filter(x => !(x.id === id && x.wachtend)) }),
       });
@@ -1461,7 +1471,7 @@ export function maakSync({ supabase, huishoudenId, opWijziging = () => {}, vangn
     onderdeelToevoegen(id, velden) {
       if (!plannen) return Promise.resolve({ ok: false, melding: { soort: 'fout', tekst: MELDINGEN.fout } });
       const rij = { id, household_id: huishoudenId, ...velden };
-      return schrijf(dubbelIsGoed(() => supabase.from('plan_sections').insert(rij).select('id,version')), {
+      return schrijf(voegRijToe('plan_sections', rij), {
         optimistisch: t => ({ planOnderdelen: [...t.planOnderdelen.filter(x => x.id !== id), { position: 0, ...rij, version: 0, wachtend: true }].sort(SORTEER.planOnderdelen) }),
         terugdraaien: t => ({ planOnderdelen: t.planOnderdelen.filter(x => !(x.id === id && x.wachtend)) }),
       });
@@ -1480,14 +1490,14 @@ export function maakSync({ supabase, huishoudenId, opWijziging = () => {}, vangn
         terugdraaien: t => ({ planOnderdelen: terugZetten(t.planOnderdelen, o, 'planOnderdelen') }),
       });
     },
-    // ---- Evenementen (alleen met de optie evenementen; migratie 20261211120000) ----
+    // ---- Evenementen (alleen met de optie evenementen; migratie 20261222120000) ----
     // Toevoegen met een vaste UUID van de app (23505 = er al = gelukt), zoals Plannen. Wijzigen met versiecontrole.
     // Verwijderen = deleted_at (terugzetten: weer leeg); de lijsten en items van een verwijderd evenement blijven op de
     // server staan en komen met het evenement terug.
     evenementToevoegen(id, velden) {
       if (!evenementen) return Promise.resolve({ ok: false, melding: { soort: 'fout', tekst: MELDINGEN.fout } });
       const rij = { id, household_id: huishoudenId, ...velden };
-      return schrijf(dubbelIsGoed(() => supabase.from('occasions').insert(rij).select('id,version')), {
+      return schrijf(voegRijToe('occasions', rij), {
         optimistisch: t => ({ evenementen: [...t.evenementen.filter(x => x.id !== id), { description: null, archived_on: null, ...rij, version: 0, wachtend: true }].sort(SORTEER.evenementen) }),
         terugdraaien: t => ({ evenementen: t.evenementen.filter(x => !(x.id === id && x.wachtend)) }),
       });
@@ -1505,7 +1515,7 @@ export function maakSync({ supabase, huishoudenId, opWijziging = () => {}, vangn
     evenementLijstToevoegen(id, velden) {
       if (!evenementen) return Promise.resolve({ ok: false, melding: { soort: 'fout', tekst: MELDINGEN.fout } });
       const rij = { id, household_id: huishoudenId, ...velden };
-      return schrijf(dubbelIsGoed(() => supabase.from('occasion_lists').insert(rij).select('id,version')), {
+      return schrijf(voegRijToe('occasion_lists', rij), {
         optimistisch: t => ({ evenementLijsten: [...t.evenementLijsten.filter(x => x.id !== id), { due_date: null, position: 0, ...rij, version: 0, wachtend: true }].sort(SORTEER.evenementLijsten) }),
         terugdraaien: t => ({ evenementLijsten: t.evenementLijsten.filter(x => !(x.id === id && x.wachtend)) }),
         nietGevonden: MELDINGEN.evenementWeg,
@@ -1523,7 +1533,7 @@ export function maakSync({ supabase, huishoudenId, opWijziging = () => {}, vangn
     evenementItemToevoegen(id, velden) {
       if (!evenementen) return Promise.resolve({ ok: false, melding: { soort: 'fout', tekst: MELDINGEN.fout } });
       const rij = { id, household_id: huishoudenId, ...velden };
-      return schrijf(dubbelIsGoed(() => supabase.from('occasion_items').insert(rij).select('id,version')), {
+      return schrijf(voegRijToe('occasion_items', rij), {
         optimistisch: t => ({ evenementItems: [...t.evenementItems.filter(x => x.id !== id), { done_at: null, done_by_member_id: null, ...rij, created_at: new Date().toISOString(), version: 0, wachtend: true }].sort(SORTEER.evenementItems) }),
         terugdraaien: t => ({ evenementItems: t.evenementItems.filter(x => !(x.id === id && x.wachtend)) }),
         nietGevonden: MELDINGEN.evenementWeg,

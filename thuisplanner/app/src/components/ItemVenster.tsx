@@ -2,8 +2,9 @@ import { metMensen, taakMensen } from '../lib/mensen';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { useApp, type Soort } from '../lib/context';
 import { CONFLICT_IN_VENSTER, type Opgeslagen } from '../lib/acties';
+import { OPSLAAN_MISLUKT, useEenKeer } from '../lib/een-keer';
 import { dagLabel, isGeldigeDatum, langeDatum, langeDatumHoofdletter, plusDagen, verschilInDagen } from '../lib/datum';
-import { FREQUENTIES, herhalingTekst, vindAfspraak, wordtDubbel } from '../lib/herhaling';
+import { FREQUENTIES, herhalingTekst, losseKerenNogGedeeld, vindAfspraak, wordtDubbel } from '../lib/herhaling';
 import { splitsBoodschappen } from '../lib/boodschappen';
 import { isBezetVanAnder, magZichtbaarheidKiezen } from '../lib/rechten';
 import { nieuwId } from '../lib/store';
@@ -14,6 +15,8 @@ import { IcHerhaal, IcSlot } from './Iconen';
 import { Venster } from './Venster';
 import { OnbevestigdVenster } from './Lokaal';
 import { SnelInvoer, type Voorinvulling } from './SnelInvoer';
+import { SpulVenster } from './SpullenVensters';
+import { VakantieVenster } from './VakantieVensters';
 import { DetailVenster } from './DetailVenster';
 
 const SOORTEN: { id: Soort; label: string }[] = [
@@ -36,15 +39,19 @@ export type VensterOpdracht =
 
 /** Kiest het juiste venster: nieuw, bewerken, of alleen-lezen voor een privé-afspraak van een ander. */
 export function ItemVenster({ opdracht, sluit }: { opdracht: VensterOpdracht; sluit: () => void }) {
-  const { staat, huishouden } = useApp();
+  const { staat, huishouden, openSpullen } = useApp();
   // Nieuw: eerst de zin (B2, besluit V4/K1); "Alles invullen" opent het formulier met wat er al herkend is.
   const [vul, zetVul] = useState<Voorinvulling | null>(null);
+  // Een snelactie met een eigen venster: een spul (gedeeld of persoonlijk) of een vakantie (vertrek en terug).
+  const [eigen, zetEigen] = useState<'spul' | 'vakantie' | null>(null);
   // Bestaand: eerst het rustige overzicht (W1); "Alles bewerken" opent het volledige formulier.
   const [alles, zetAlles] = useState(false);
   // Wie het venster opende (de +): daar gaat de focus na sluiten heen, ook na de wissel van de zin naar het formulier.
   const opener = useRef(document.activeElement as HTMLElement | null);
   if (opdracht.type === 'nieuw') {
-    if (!vul) return <SnelInvoer standaard={{ soort: opdracht.soort, datum: opdracht.datum }} sluit={sluit} allesInvullen={zetVul} terugNaar={opener.current} />;
+    if (eigen === 'spul') return <SpulVenster sluit={sluit} terugNaar={opener.current} opBewaard={id => openSpullen(`spul/${encodeURIComponent(id)}`)} />;
+    if (eigen === 'vakantie') return <VakantieVenster sluit={sluit} terugNaar={opener.current} />;
+    if (!vul) return <SnelInvoer standaard={{ soort: opdracht.soort, datum: opdracht.datum }} sluit={sluit} allesInvullen={zetVul} eigenVenster={zetEigen} terugNaar={opener.current} />;
     return <Formulier soortBegin={vul.soort} datumBegin={vul.datum ?? opdracht.datum} voorinvulling={vul} sluit={sluit} terugNaar={opener.current} />;
   }
   // Een voorkomen van een herhalende afspraak heeft een berekend id ("reeks@datum").
@@ -177,9 +184,11 @@ function Formulier({ bestaand, soortBegin, datumBegin, herinvoerId, herinvoerPri
 
   // Via de klik op de knop (ook Enter in een veld "klikt" die knop), niet via het verzenden van het formulier:
   // zo werkt het ook in een afgeschermd frame waar formulieren verzenden niet mag.
-  async function bewaar(e: { preventDefault(): void }) {
+  // Eén keer tegelijk, en het venster wacht op het antwoord: lukt het niet, dan blijft je invoer staan (vervolg op #140).
+  const { bezig, bewaar } = useEenKeer(opslaan);
+  async function opslaan() {
     let uitkomst: Opgeslagen | void = undefined;
-    e.preventDefault();
+    let veilig = true;
     const t = titel.trim().replace(/\s+/g, ' ');
     if (!t) {
       zetFout({ veld: 'titel', tekst: soort === 'boodschap' ? 'Wat moet er gehaald worden?' : 'Geef het even een naam.' });
@@ -226,16 +235,16 @@ function Formulier({ bestaand, soortBegin, datumBegin, herinvoerId, herinvoerPri
       const wanneer = `${dagLabel(datum, vandaag).toLowerCase()}${a.start ? ' ' + a.start : ''}`;
       if (herinvoerId && app.lokaal) {
         // Zelfde opdracht, nu met inhoud; privé blijft privé en gedeeld blijft gedeeld (zo is hij aangemaakt).
-        app.lokaal.herinvoeren(herinvoerId, { ...a, zichtbaarheid: herinvoerPrive ? 'prive' : 'huishouden' }, `${t} staat in de agenda (${wanneer})`);
+        veilig = await app.lokaal.herinvoeren(herinvoerId, { ...a, zichtbaarheid: herinvoerPrive ? 'prive' : 'huishouden' }, `${t} staat in de agenda (${wanneer})`);
       } else if (reeks && vorig && bereik === 'deze') {
-        app.wijzigVoorkomen(reeks.id, vorig.datum, { ...a, id: nieuwId('a') }, `${t} aangepast (${wanneer})`);
+        uitkomst = await app.wijzigVoorkomen(reeks.id, vorig.datum, { ...a, id: nieuwId('a') }, `${t} aangepast (${wanneer})`);
       } else if (reeks && bereik === 'reeks') {
         uitkomst = await app.bijwerken({ ...a, id: reeks.id, versie: reeksVersieNu }, herhaling ? `Hele reeks ${t} aangepast` : `${t} herhaalt niet meer`);
       } else if (vorig) {
         uitkomst = await app.bijwerken({ ...a, versie: versieNu }, `${t} aangepast (${wanneer})`);
       } else {
-        app.toevoegen([a], herhaling ? `${t} staat in de agenda (${herhalingTekst(datum, herhaling).toLowerCase()})`
-          : `${t} staat in de agenda (${wanneer})`);
+        veilig = !(await app.toevoegen([a], herhaling ? `${t} staat in de agenda (${herhalingTekst(datum, herhaling).toLowerCase()})`
+          : `${t} staat in de agenda (${wanneer})`)).length;
       }
     } else if (soort === 'taak') {
       const vorig = bestaand?.soort === 'taak' ? bestaand : undefined;
@@ -247,24 +256,25 @@ function Formulier({ bestaand, soortBegin, datumBegin, herinvoerId, herinvoerPri
         // Dit formulier toont de vakantie niet; een bestaande koppeling blijft staan (F8). Uit de slimme +: de gekozen.
         vakantieId: vorig ? vorig.vakantieId : metVakantie && vakantieKeuze ? vakantieKeuze : undefined,
       };
-      if (herinvoerId && app.lokaal) app.lokaal.herinvoeren(herinvoerId, { ...taak, id: herinvoerId }, `${t} staat op de takenlijst`);
+      if (herinvoerId && app.lokaal) veilig = await app.lokaal.herinvoeren(herinvoerId, { ...taak, id: herinvoerId }, `${t} staat op de takenlijst`);
       else if (vorig) uitkomst = await app.bijwerken(taak, `${t} aangepast`);
       else {
         const v = taak.vakantieId ? staat.vakanties?.find(x => x.id === taak.vakantieId) : undefined;
-        app.toevoegen([taak], v ? `${t} staat bij de voorbereidingen van ${v.naam}` : dag === 'ooit' ? `${t} staat op de lijst voor later` : `${t} staat op de takenlijst`);
+        veilig = !(await app.toevoegen([taak], v ? `${t} staat bij de voorbereidingen van ${v.naam}` : dag === 'ooit' ? `${t} staat op de lijst voor later` : `${t} staat op de takenlijst`)).length;
       }
     } else if (herinvoerId && app.lokaal) {
       // Eén boodschap: dezelfde opdracht, dus niet splitsen in meerdere.
       const naam = t.charAt(0).toUpperCase() + t.slice(1);
-      app.lokaal.herinvoeren(herinvoerId, { id: herinvoerId, soort: 'boodschap', naam, afgevinkt: false }, `${naam} staat op de lijst`);
+      veilig = await app.lokaal.herinvoeren(herinvoerId, { id: herinvoerId, soort: 'boodschap', naam, afgevinkt: false }, `${naam} staat op de lijst`);
     } else if (bestaand?.soort === 'boodschap') {
       uitkomst = await app.bijwerken({ ...bestaand, naam: t.charAt(0).toUpperCase() + t.slice(1), versie: versieNu }, `${t} aangepast`);
-    } else if (metVakantie) {
-      app.voegBoodschappenToe(splitsBoodschappen(t), vakantieKeuze ?? undefined, laterKeuze);
     } else {
-      app.voegBoodschappenToe(splitsBoodschappen(t));
+      // Alleen wat niet veilig is, blijft in het veld staan; de rest is al opgeslagen.
+      const niet = await (metVakantie ? app.voegBoodschappenToe(splitsBoodschappen(t), vakantieKeuze ?? undefined, laterKeuze) : app.voegBoodschappenToe(splitsBoodschappen(t)));
+      if (niet.length) { zetTitel(niet.join(', ')); veilig = false; }
     }
     if (uitkomst === 'conflict') { zetConflict(true); return; }
+    if (uitkomst === 'fout' || !veilig) { zetFout({ veld: 'titel', tekst: OPSLAAN_MISLUKT }); return; }
     sluit();
   }
 
@@ -325,18 +335,20 @@ function Formulier({ bestaand, soortBegin, datumBegin, herinvoerId, herinvoerPri
     </div>
   );
 
+  const nogGedeeld = bestaand?.soort === 'afspraak' ? losseKerenNogGedeeld(staat.items, reeks?.id ?? bestaand.id) : null;
   const priveSchakel = (
     <label className="schakel">
       <input type="checkbox" id="item-prive" checked={prive} disabled={!!herinvoerId} onChange={e => zetPrive(e.target.checked)} />
       <span>
         Privé
         <small>Anderen zien alleen dat je bezet bent.</small>
+        {prive && nogGedeeld && <small role="status">{nogGedeeld}</small>}
       </span>
     </label>
   );
 
   return (
-    <Venster terugNaar={terugNaar} titel={herinvoerId ? (herinvoerPrive ? 'Privé-afspraak opnieuw invoeren' : `${NAAM[soort]} opnieuw invoeren`) : bestaand ? NAAM[soort] : 'Toevoegen'} sluit={sluit}>
+    <Venster terugNaar={terugNaar} titel={herinvoerId ? (herinvoerPrive ? 'Privé-afspraak opnieuw invoeren' : `${NAAM[soort]} opnieuw invoeren`) : bestaand ? NAAM[soort] : 'Toevoegen'} sluit={sluit} vast={bezig}>
       {herinvoerId && (
         <p className="stil-tekst herinvoer-uitleg">
           {herinvoerPrive ? 'Deze privé-afspraak' : soort === 'afspraak' ? 'Deze afspraak' : soort === 'taak' ? 'Deze taak' : 'Deze boodschap'} is
@@ -494,7 +506,7 @@ function Formulier({ bestaand, soortBegin, datumBegin, herinvoerId, herinvoerPri
           </div>
         )}
 
-        <button type="submit" className="knop breed" onClick={bewaar}>
+        <button type="submit" className="knop breed" onClick={bewaar} disabled={bezig}>
           {herinvoerId ? 'Opslaan' : !bestaand ? 'Toevoegen' : reeks ? (bereik === 'reeks' ? 'Hele reeks opslaan' : 'Alleen deze opslaan') : 'Opslaan'}
         </button>
         {bestaand?.soort === 'boodschap' && !bestaand.afgevinkt && (

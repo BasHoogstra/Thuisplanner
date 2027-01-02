@@ -265,11 +265,17 @@ export const SCHEMA_PER_STAND = Object.freeze({
     Object.freeze({ schema: 'private', relaties: 14, functies: 147, policies: 0 }),
     Object.freeze({ schema: 'public', relaties: 21, functies: 55, policies: 46 }),
   ]),
-  // Plus Evenementen V1 (migratie 20261211120000; nog niet online), ná P2 (20261202120000): +3 relaties in public
+  // Plus de daggrens voor de uitlegmail (migratie 20261214120000; nog niet online): één kolom en één vervangen functie,
+  // dus dezelfde aantallen.
+  '20261214120000': Object.freeze([
+    Object.freeze({ schema: 'private', relaties: 14, functies: 147, policies: 0 }),
+    Object.freeze({ schema: 'public', relaties: 21, functies: 55, policies: 46 }),
+  ]),
+  // Plus Evenementen V1 (migratie 20261222120000; nog niet online), ná de daggrens (20261214120000): +3 relaties in public
   // (occasions, occasion_lists, occasion_items), +9 policies (drie per tabel) en +2 functies in private (de triggers
   // guard_occasion_list en guard_occasion_item). Geen functie in public. Berekend op de stand ervoor; de nacontrole op de
   // lokale stack (CI) toetst het.
-  '20261211120000': Object.freeze([
+  '20261222120000': Object.freeze([
     Object.freeze({ schema: 'private', relaties: 14, functies: 149, policies: 0 }),
     Object.freeze({ schema: 'public', relaties: 24, functies: 55, policies: 55 }),
   ]),
@@ -519,6 +525,16 @@ export function splitsVerwacht(fouten, totStap6) {
 export function repoVersies() {
   const map = path.join(path.dirname(fileURLToPath(import.meta.url)), '../migrations');
   return readdirSync(map).filter(f => /^\d{14}_[a-z0-9_]+\.sql$/.test(f)).sort().map(f => f.slice(0, 14));
+}
+
+/**
+ * De opties voor node-postgres met een wachtwoord uit het geheugen. Bewust geen connectionString: node-postgres laat de (lege)
+ * waarden daaruit voorgaan op `password`, en leest dan stil PGPASSWORD of heeft geen wachtwoord. TLS als hieronder.
+ */
+export function databaseOpties(url, password, naam) {
+  const u = new URL(url);
+  return { host: u.hostname, port: Number(u.port || 5432), user: decodeURIComponent(u.username), database: u.pathname.slice(1), password,
+    ssl: { rejectUnauthorized: true, ca: supabaseRoots() }, application_name: naam, keepAlive: true };
 }
 
 async function verbind() {

@@ -105,6 +105,19 @@ Besluit 20 (bouwvoorstel §5.3) en de pushproef van besluit 16. Wat er is:
   `docs/thuisplanner-pushmeldingen-contract.md`. e2e zonder stack: `npm run e2e:meldingen`; schermafbeeldingen:
   `npm run screenshots:meldingen`.
 
+- Agenda 2.0: onder *Persoonlijke instellingen → Agenda en taken* kies je de indeling van de agenda (`agenda.stijl`).
+  In de demo altijd; met een server alleen met `VITE_AGENDA_A=aan` samen met `VITE_VOORKEUREN=aan`, en pas als migratie
+  `20261215120000` in die database staat: zonder die migratie weigert de server de keuze.
+
+- Uiterlijk: onder *Persoonlijke instellingen → Uiterlijk* kies je een kleur (Groen, Bordeaux, Blauw) en licht, donker of
+  je toestel (`src/lib/uiterlijk.ts`, `src/styles/uiterlijk.css`). In de demo altijd; met een server alleen met
+  `VITE_UITERLIJK=aan` samen met `VITE_VOORKEUREN=aan`. De keuze staat per account op het toestel, zonder migratie, en
+  verdwijnt bij uitloggen.
+- Stijlen en indelingen van het Overzicht: met de knop *Weergave* op het Overzicht, of onder *Uiterlijk* (zelfde schakelaar).
+  Een stijl (`src/styles/stijlen.css`) zet alleen variabelen: letters, vormen en vlakken. Een indeling
+  (`src/screens/overzicht/`, `src/styles/indelingen.css`) kiest wat waar staat; de gegevens zijn voor elke indeling dezelfde
+  (`overzicht/gegevens.ts`). Een nieuwe indeling is één component, een regel in `INDELINGEN` en een regel in `Vandaag.tsx`.
+
 Nog **niet**: het plannen en versturen van echte herinneringen (spoor 1a en 1b), en afwijken per afspraak of taak (fase 4).
 
 De checklist voor de proef op de telefoons (vooraf, per toestel, afsluiten) staat in
@@ -163,6 +176,20 @@ wat er gebeurt als de Access-sessie verlopen is (dan komt eerst de inlog van Acc
 
 Na de proef: **Opzeggen** op elk toestel en de abonnementbestanden verwijderen (wie het JSON heeft, kan dat toestel
 meldingen sturen).
+
+## Bijwerken zonder nieuw beginschermicoon
+
+iOS laadt een app op het beginscherm bij het openen meestal niet opnieuw, maar zet het oude scherm terug, met de oude code.
+Daarom kijkt de app zelf of er een nieuwe build op de server staat (`src/lib/versie.ts`): bij het openen, bij terugkeren en
+elke 15 minuten zolang hij open staat. De versie volgt uit de bestandsnamen in `index.html`; er is geen versienummer, geen
+cache en geen wijziging aan de service worker (besluit 17).
+
+- **Vanzelf herladen:** bij het openen, of terug na minstens een minuut, als je nog niets hebt aangeraakt en er niets
+  verloren kan gaan (open venster, getypte tekst, een opdracht die nog niet bevestigd is). Hoogstens één keer per 10 minuten.
+- **Anders:** één regel "Er is een nieuwe versie van Thuisplanner." met de knop Bijwerken.
+- **Alleen ingelogd (of in de demo):** wie op een inlogcode wacht, raakt zijn scherm nooit kwijt.
+- De versie staat onderaan in Meer. Staging heet op een nieuw beginschermicoon "Thuis test", zodat het niet op de bèta lijkt.
+- Een toestel met een build van vóór deze functie moet nog één keer zelf worden ververst.
 
 ## Sessiediagnose (P1 sessiebehoud iPhone)
 

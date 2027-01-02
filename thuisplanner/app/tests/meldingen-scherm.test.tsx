@@ -71,7 +71,7 @@ describe('zonder VITE_MELDINGEN=aan', () => {
   it('geen rij Meldingen, en een meldingenadres opent gewoon Persoonlijk', () => {
     window.history.replaceState(null, '', '/?nu=2026-10-10T11:20#/instellingen/meldingen/afspraken');
     render(<App />);
-    expect(screen.getByRole('heading', { level: 1, name: 'Persoonlijk' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Persoonlijke instellingen' })).toBeInTheDocument();
     expect(screen.queryByText(/Meldingen/)).not.toBeInTheDocument();
   });
 });

@@ -1,3 +1,4 @@
+import { naarMeer } from './hulp-meer';
 import { expect, test, type Page } from '@playwright/test';
 
 // Plannen, stap A (besluit 18), op 360 px, 390 px en desktop. Vaste demo-klok: woensdag 21 oktober 2026.
@@ -9,7 +10,7 @@ async function geenHorizontaleScroll(p: Page, wat: string) {
 }
 async function naarPlannen(p: Page) {
   await p.goto(START);
-  await p.getByRole('navigation', { name: 'Hoofdnavigatie' }).getByRole('link', { name: 'Meer' }).click();
+  await naarMeer(p);
   await p.getByRole('button', { name: /^Plannen:/ }).click();
   await expect(p.getByRole('heading', { level: 1, name: 'Plannen' })).toBeVisible();
 }
@@ -19,7 +20,7 @@ test('van Vandaag afvinken naar de voortgang in het plan, en terugdraaien', asyn
   await page.getByRole('checkbox', { name: 'Spullen naar de kringloop' }).click();
   await page.getByRole('button', { name: 'Ongedaan maken' }).click();
   await page.getByRole('checkbox', { name: 'Spullen naar de kringloop' }).click();
-  await page.getByRole('navigation', { name: 'Hoofdnavigatie' }).getByRole('link', { name: 'Meer' }).click();
+  await naarMeer(page);
   await page.getByRole('button', { name: /^Plannen:/ }).click();
   await page.getByRole('button', { name: /^Schuur opruimen, Bezig, 2 van 5 klaar/ }).click();
   await expect(page.getByRole('progressbar', { name: 'Taken klaar' })).toHaveAttribute('aria-valuenow', '2');
@@ -58,4 +59,17 @@ test('de tikvlakken zijn groot genoeg en het vel past op het scherm', async ({ p
   await dialoog.getByRole('button', { name: 'Plan en taken' }).scrollIntoViewIfNeeded();
   await expect(dialoog.getByRole('button', { name: 'Plan en taken' })).toBeVisible();
   await geenHorizontaleScroll(page, 'venster');
+});
+
+test('de kaart noemt de volgende stap; is alles gedaan, dan nodigt ze uit om af te ronden; past op 320 px', async ({ page }) => {
+  await naarPlannen(page);
+  if (page.viewportSize()!.width < 960) await page.setViewportSize({ width: 320, height: 700 });
+  const kaart = page.getByRole('button', { name: /^Schuur opruimen,/ });
+  await expect(kaart).toContainText('Volgende stapSpullen naar de kringloop');
+  await geenHorizontaleScroll(page, 'kaarten');
+  await kaart.click();
+  const open = page.locator('.rij.taak:not(.klaar) .vink-knop');
+  for (let n = await open.count(); n > 0; n--) { await open.first().click(); await expect(open).toHaveCount(n - 1); }
+  await page.getByRole('button', { name: 'Plannen', exact: true }).click();
+  await expect(page.getByRole('button', { name: /^Schuur opruimen, Alles klaar/ })).toContainText('Alles is klaar. Afronden?');
 });

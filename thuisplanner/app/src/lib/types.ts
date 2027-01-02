@@ -137,7 +137,7 @@ export interface PlanOnderdeel extends SyncVelden {
 }
 
 /**
- * Evenementen V1 (migratie 20261211120000): een tijdelijke, gedeelde omgeving binnen het huishouden (een verjaardag,
+ * Evenementen V1 (migratie 20261222120000): een tijdelijke, gedeelde omgeving binnen het huishouden (een verjaardag,
  * Sinterklaas, een verhuizing) met eigen afvinklijsten. Het evenement zelf staat in de Agenda; de items bewust niet.
  */
 export interface Evenement extends SyncVelden {

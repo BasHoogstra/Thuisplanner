@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
+import { kiesWeergave } from '../e2e/hulp-agenda';
 import { alsEva, nav, SYNC, telefoon, venster } from './hulp';
 
 // P7c (docs/thuisplanner-vakantietaken-zichtbaarheid.md §6.4 en §6.5, lokaal): wanneer een voorbereiding zonder datum in de
@@ -13,7 +14,7 @@ const over = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); 
 
 async function zonderDatum(p: Page) {
   await nav(p, 'Agenda');
-  await p.getByRole('tab', { name: 'Taken', exact: true }).click();
+  await kiesWeergave(p, 'Taken');
   const kop = p.locator('.taken-weergave').getByRole('button', { name: /^Zonder datum/ });
   if (await kop.count() && (await kop.getAttribute('aria-expanded')) !== 'true') await kop.click();
   return p.locator('.taken-weergave');

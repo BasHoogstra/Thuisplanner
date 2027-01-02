@@ -25,7 +25,7 @@ function opzet(items: Item[], id: string) {
   const ctx = {
     staat: { scenario: 'gewoon', items, vakanties: [], pakitems: [], koppelingen: [], weggeklikt: new Set(), vorige: null, melding: null },
     huishouden: { naam: 'Familie De Boer', ik: EVA, leden }, vandaag: V, nu: '09:00', uur: 9,
-    lid: (lid: string) => leden.find(l => l.id === lid), meld: vi.fn(), toevoegen: vi.fn(), ...f,
+    lid: (lid: string) => leden.find(l => l.id === lid), meld: vi.fn(), toevoegen: vi.fn(async () => []), ...f,
   } as unknown as AppContext;
   const sluit = vi.fn();
   render(<Ctx.Provider value={ctx}><ItemVenster opdracht={{ type: 'bewerk', id }} sluit={sluit} /></Ctx.Provider>);
@@ -196,4 +196,13 @@ it('review PR #55 (P3): reeks verwijderen met een onopgeslagen wijziging gooit n
   expect(o.verwijderReeks).not.toHaveBeenCalled();
   expect(o.bijwerken).not.toHaveBeenCalled();
   expect(o.wijzigVoorkomen).not.toHaveBeenCalled();
+});
+
+it('een reeks op privé zetten: het venster zegt dat een losse keer nog gedeeld is', async () => {
+  const reeks = afspraak({ id: 'r1', titel: 'Zwemles', datum: '2026-10-01', herhaling: { freq: 'wekelijks', tot: null, uitzonderingen: ['2026-10-08'] } });
+  const los = afspraak({ id: 'l1', titel: 'Zwemles', datum: '2026-10-09', reeksId: 'r1', origineleDatum: '2026-10-08' });
+  const o = opzet([reeks, los], voorkomenId('r1', '2026-10-22'));
+  expect(o.d().queryByText(/los aangepaste keer/)).not.toBeInTheDocument();
+  await o.user.click(o.d().getByRole('button', { name: /^Zichtbaar/ }));
+  expect(o.d().getByText(/los aangepaste keer blijft zichtbaar/)).toBeInTheDocument();
 });

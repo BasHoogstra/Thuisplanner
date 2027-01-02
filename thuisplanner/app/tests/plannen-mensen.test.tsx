@@ -272,7 +272,7 @@ describe.skip('T11 en T12: waar de server één persoon kent, kies je er één',
     const ctx = {
       staat: { scenario: 'gewoon', items: [taak({ versie: 1 })], vakanties: [], pakitems: [], koppelingen: [], plannen: [], onderdelen: [], planKoppelingen: [], weggeklikt: new Set(), vorige: null, melding: null },
       huishouden: { naam: 'Familie De Boer', ik: EVA, leden }, vandaag: V, nu: '09:00', uur: 9,
-      lid: (id: string) => leden.find(l => l.id === id), meld: vi.fn(), bijwerken, toevoegen: vi.fn(), wissel: vi.fn(),
+      lid: (id: string) => leden.find(l => l.id === id), meld: vi.fn(), bijwerken, toevoegen: vi.fn(async () => []), wissel: vi.fn(),
       ...(lokaal ? { lokaal: { omgeving: 'staging' } } : {}),
     } as unknown as AppContext;
     render(<Ctx.Provider value={ctx}><ItemVenster opdracht={{ type: 'bewerk', id: 't1' }} sluit={vi.fn()} /></Ctx.Provider>);

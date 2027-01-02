@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { expect, test } from '@playwright/test';
 import { nav, SYNC, telefoon } from './hulp';
 
-// Evenementen online (migratie 20261211120000), alleen met VITE_EVENEMENTEN=aan in de build: Eva maakt op haar telefoon
+// Evenementen online (migratie 20261222120000), alleen met VITE_EVENEMENTEN=aan in de build: Eva maakt op haar telefoon
 // een evenement met een lijst; Thomas ziet het op zijn eigen telefoon, vult aan en vinkt af; Eva ziet dat vanzelf (via de
 // server en de seintjes), ook na herladen. Fictief gezin (scripts/lokaal.mjs); nooit echte gegevens.
 test.skip(process.env.VITE_EVENEMENTEN !== 'aan', 'Evenementen staat uit (VITE_EVENEMENTEN)');

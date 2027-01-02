@@ -9,17 +9,17 @@ beforeEach(() => {
 it('toont Vandaag met begroeting en demo-markering', () => {
   render(<App />);
   expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Goedemorgen, Eva');
-  expect(screen.getByRole('note')).toHaveTextContent('Demo');
+  expect(screen.getByText('Demo')).toBeInTheDocument();
 });
 
 it('toevoegen via het centrale venster, met ongedaan maken', async () => {
   const user = userEvent.setup();
   render(<App />);
   await user.click(screen.getByRole('button', { name: 'Toevoegen' }));
-  const venster = screen.getByRole('dialog', { name: 'Toevoegen' });
+  const venster = screen.getByRole('dialog', { name: 'Iets toevoegen' });
   // De centrale + is één zin (B2): zonder soort vooraf; "ramen lappen vandaag" is een taak voor vandaag (zonder dag
   // zou hij geen datum krijgen, besluit V1, en dus niet op Vandaag staan).
-  await user.type(within(venster).getByLabelText('Wat wil je regelen?'), 'ramen lappen vandaag');
+  await user.type(within(venster).getByLabelText('Wat wil je toevoegen?'), 'ramen lappen vandaag');
   // De kaart zegt in gewone taal wat het wordt: een taak (vinkje) voor vandaag.
   expect(within(venster).getByText('Ramen lappen')).toBeInTheDocument();
   expect(venster.querySelector('.kaart-regel')).toHaveTextContent('Vandaag');
@@ -38,7 +38,7 @@ it('lege invoer wordt niet toegevoegd', async () => {
   const venster = screen.getByRole('dialog');
   // Een lege zin kan niet worden toegevoegd.
   expect(within(venster).getByRole('button', { name: 'Toevoegen' })).toBeDisabled();
-  await user.type(within(venster).getByLabelText('Wat wil je regelen?'), '   ');
+  await user.type(within(venster).getByLabelText('Wat wil je toevoegen?'), '   ');
   expect(within(venster).getByRole('button', { name: 'Toevoegen' })).toBeDisabled();
   // Via "Alles invullen" geldt de bestaande controle van het formulier.
   await user.click(within(venster).getByRole('button', { name: 'Formulier' }));

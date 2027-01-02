@@ -6,6 +6,7 @@ import { useApp } from '../lib/context';
 import type { Keuze } from '../lib/lokaal/staat';
 import type { LokaleConfig, Momentopname, Sessie } from '../lib/lokaal/sessie';
 import type { SyncVelden } from '../lib/types';
+import { Bovenbalk } from './Bovenbalk';
 import { Venster } from './Venster';
 import { CodeInloggen } from './CodeInloggen';
 
@@ -74,7 +75,7 @@ export function Wachten({ sessie, snap }: { sessie: Sessie; snap: Momentopname }
               {verbinding ? 'Je bent nog ingelogd. Zodra er weer verbinding is, gaat Thuisplanner vanzelf verder.' : snap.fout}
             </p>
           </header>
-          {verbinding && <button type="button" className="knop breed" onClick={() => void sessie.opnieuwVerbinden()}>Opnieuw proberen</button>}
+          <button type="button" className="knop breed" onClick={() => void sessie.opnieuwVerbinden()}>Opnieuw proberen</button>
         </div>
       </main>
     </div>
@@ -104,20 +105,24 @@ export function OmgevingsBalk({ omgeving }: { omgeving: LokaleConfig['omgeving']
 }
 
 /** Bovenaan, klein: welke omgeving, wie je bent, de verbinding, en wat de gebruiker moet weten. */
+/** Zolang alles goed gaat, hoeft niemand de verbinding te zien; een schermlezer kan haar altijd opvragen. */
+const MIS = ['offline', 'geen-toegang', 'gestopt'];
+
 export function LokaleBalk() {
-  const { lokaal, gaNaar } = useApp();
+  const { lokaal } = useApp();
   if (!lokaal) return null;
   const { status, opslagDuurzaam, syncMelding, openstaand } = lokaal;
+  const tekst = STATUS_TEKST[status] ?? status;
   return (
     <>
-      <div className="demobalk" role="note">
-        {OMGEVING_LABEL[lokaal.omgeving] && <span className="demo-label">{OMGEVING_LABEL[lokaal.omgeving]}</span>}
-        <span className="demobalk-tekst">
-          {lokaal.account} · <span className={'sync-status ' + status} data-status={status}>{STATUS_TEKST[status] ?? status}</span>
-          {openstaand.length > 0 && <> · {openstaand.length} niet bevestigd</>}
-        </span>
-        <a href="#/meer" onClick={e => { e.preventDefault(); gaNaar('meer'); }}>Account</a>
-      </div>
+      <Bovenbalk label={OMGEVING_LABEL[lokaal.omgeving] ?? undefined}
+        status={
+          <span className="balk-status">
+            <span className={'sync-status ' + status + (MIS.includes(status) ? '' : ' sr-only')} data-status={status}>{tekst}</span>
+            {openstaand.length > 0 && <span className="balk-open">{openstaand.length} niet bevestigd</span>}
+          </span>
+        }
+        menu={<p className="menu-wie"><span className="menu-adres">{lokaal.account}</span><span className={'menu-status ' + status}>{tekst}</span></p>} />
       {opslagDuurzaam === false && (
         <p className="sync-waarschuwing" role="alert">
           Deze browser bewaart niets op dit toestel. Wat nog niet is bevestigd, gaat verloren als je dit venster sluit.

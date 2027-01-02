@@ -1,4 +1,6 @@
+import { naarMeer } from './hulp-meer';
 import { expect, test, type Page } from '@playwright/test';
+import { openMaandDag, kiesWeergave } from './hulp-agenda';
 
 // Vaste demo-klok: zaterdag 10 oktober 2026, 11:20 (zie useKlok in App.tsx).
 const START = './?nu=2026-10-10T11:20';
@@ -34,7 +36,7 @@ test('Vandaag: begroeting, samenvatting, één nadrukkaart, demo-markering, geen
   await expect(page.getByText('Vandaag nog: 3 afspraken en 4 taken.')).toBeVisible();   // om 11:20 is de zwemles voorbij
   await expect(page.locator('.straks')).toHaveCount(1);
   await expect(page.locator('.straks')).toContainText('Voetbal');
-  await expect(page.locator('.demobalk')).toContainText('Demo');
+  await expect(page.locator('.bovenbalk')).toContainText('Demo');
   await expect(page.getByText('Gymtas inpakken vanavond?')).toBeVisible();
   // Besluit 19: de 3 eerstvolgende afspraken; Bezet van een ander telt mee.
   await expect(sectie(page, 'Afspraken')).toContainText('Bezet');
@@ -57,7 +59,7 @@ test('navigatie: vier bestemmingen, labels passen, adres volgt', async ({ page }
   await nav.getByRole('link', { name: 'Boodschappen' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Boodschappen');
   await geenHorizontaleScroll(page);
-  await nav.getByRole('link', { name: 'Meer' }).click();
+  await naarMeer(page);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Meer');
   await geenHorizontaleScroll(page);
   await nav.getByRole('link', { name: 'Overzicht' }).click();
@@ -155,7 +157,7 @@ test('privé: van een ander alleen "bezet"; eigen privé-afspraak met slotje', a
   await venster(page).getByRole('button', { name: 'Toevoegen' }).click();
   // Om 18:00 staat al Pizza bakken als derde afspraak; in de Dag van de Agenda staat de eigen privé-afspraak met slotje.
   await page.getByRole('navigation', { name: 'Hoofdnavigatie' }).getByRole('link', { name: 'Agenda' }).click();
-  await page.getByRole('tab', { name: 'Dag', exact: true }).click();
+  await kiesWeergave(page, 'Dag');
   await expect(page.locator('li', { hasText: 'Huisarts' })).toContainText('alleen voor jou');
 });
 
@@ -172,7 +174,7 @@ test('meedenken: "Niet nodig" laat het signaal verdwijnen zonder iets toe te voe
 });
 
 test('een rustige dag oogt rustig', async ({ page }) => {
-  await page.getByRole('navigation').getByRole('link', { name: 'Meer' }).click();
+  await naarMeer(page);
   await page.getByRole('button', { name: 'Rustige dag' }).click();
   await expect(page.getByText('Een rustige dag. Vandaag staat er niets gepland.')).toBeVisible();
   await expect(page.locator('.straks')).toHaveCount(0);
@@ -199,7 +201,7 @@ test('screenshots @screenshot', async ({ page }, info) => {
   await venster(page).getByLabel('Wat?').fill('Kapper');
   await page.screenshot({ path: pad('3-toevoegen') });
   await page.keyboard.press('Escape');
-  await page.getByRole('navigation').getByRole('link', { name: 'Meer' }).click();
+  await naarMeer(page);
   await page.getByRole('button', { name: 'Rustige dag' }).click();
   await page.waitForTimeout(5200); // melding laten verdwijnen
   await page.screenshot({ path: pad('4-rustige-dag') });
@@ -217,9 +219,9 @@ test('screenshots @screenshot', async ({ page }, info) => {
   await page.getByRole('checkbox', { name: 'Melk' }).click();
   await page.screenshot({ path: pad('8-boodschappen') });
   await page.getByRole('navigation').getByRole('link', { name: 'Agenda' }).click();
-  await page.getByRole('tab', { name: 'Maand', exact: true }).click();
+  await kiesWeergave(page, 'Maand');
   await page.screenshot({ path: pad('9-agenda-maand') });
-  await page.getByRole('cell').getByRole('button', { name: /^zaterdag 17 oktober/ }).click();
+  await openMaandDag(page, 'zaterdag 17 oktober');
   await naarFormulier(page);   // W1: eerst het overzicht; dit test het formulier (Alles bewerken)
   await page.screenshot({ path: pad('10-agenda-dag') });
   await page.getByRole('button', { name: /^Zwemles/ }).first().click();
@@ -249,11 +251,11 @@ test('los bestand werkt ook in een streng afgeschermd frame (zoals de gedeelde d
   const demo = page.frameLocator('#demo');
   await expect(demo.getByRole('heading', { level: 1 })).toContainText('Eva');
   await demo.getByRole('navigation', { name: 'Hoofdnavigatie' }).getByRole('link', { name: 'Agenda' }).click();
-  await demo.getByRole('tab', { name: 'Maand', exact: true }).click();
+  await kiesWeergave(demo, 'Maand');
   await expect(demo.getByRole('table', { name: 'Maandkalender' })).toBeVisible();
   // B2: de + opent de zin. Eerst de zin zelf in het frame, daarna het volledige formulier via "Alles invullen".
   await demo.locator('.nav-plus').click();
-  await demo.getByRole('dialog').getByLabel('Wat wil je regelen?').fill('tandarts morgen 14:00');
+  await demo.getByRole('dialog').getByLabel('Wat wil je toevoegen?').fill('tandarts morgen 14:00');
   await demo.getByRole('dialog').getByRole('button', { name: 'Toevoegen' }).click();
   await expect(demo.getByRole('status')).toContainText('Tandarts');
   await demo.locator('.nav-plus').click();

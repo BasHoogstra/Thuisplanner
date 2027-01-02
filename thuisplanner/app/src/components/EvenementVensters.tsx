@@ -4,14 +4,13 @@ import { useState } from 'react';
 import { useApp } from '../lib/context';
 import { CONFLICT_IN_VENSTER } from '../lib/acties';
 import { isGeldigeDatum } from '../lib/datum';
+import { OPSLAAN_MISLUKT, useEenKeer, useNogOpen } from '../lib/een-keer';
 import { itemsVan, lijstenVan } from '../lib/evenement';
 import type { Evenement, EvenementItem, EvenementLijst } from '../lib/types';
 import { useMeldingWegBijOpenen } from './VakantieVensters';
 import { Venster } from './Venster';
 
 const schoon = (s: string) => s.trim().replace(/\s+/g, ' ');
-/** Opslaan mislukte (geen verbinding of geweigerd): het venster blijft open met je invoer (review PR #103). */
-export const OPSLAAN_MISLUKT = 'Opslaan lukte niet. Je invoer staat er nog: probeer het zo opnieuw.';
 
 export function EvenementVenster({ bestaand, sluit }: { bestaand?: Evenement; sluit: () => void }) {
   const app = useApp();
@@ -27,8 +26,9 @@ export function EvenementVenster({ bestaand, sluit }: { bestaand?: Evenement; sl
   const [conflict, zetConflict] = useState(false);
   const aantalLijsten = bestaand ? lijstenVan(app.staat.evenementLijsten, bestaand.id).length : 0;
 
-  async function bewaar(e: { preventDefault(): void }) {
-    e.preventDefault();
+  // Opslaan loopt één keer tegelijk; een antwoord na het sluiten van het venster sluit of opent niets meer (zoals Plannen).
+  const nogOpen = useNogOpen();
+  const { bezig, bewaar } = useEenKeer(async () => {
     const n = schoon(naam);
     if (!n) { zetFout('Geef het evenement een naam.'); return; }
     if (!datum || !isGeldigeDatum(datum)) { zetFout('Kies de datum van het evenement.'); return; }
@@ -37,17 +37,18 @@ export function EvenementVenster({ bestaand, sluit }: { bestaand?: Evenement; sl
       const u = await app.evenementBijwerken({ ...bestaand, ...velden, versie: conflict ? bestaand.versie : beginVersie }, `${n} aangepast`);
       if (u === 'conflict') { zetConflict(true); return; }
       if (u !== 'ok') { zetFout(OPSLAAN_MISLUKT); return; }
-      sluit();
+      if (nogOpen()) sluit();
       return;
     }
     const id = await app.evenementToevoegen({ ...velden, gearchiveerdOp: null });
     if (!id) { zetFout(OPSLAAN_MISLUKT); return; }
+    if (!nogOpen()) return;
     sluit();
     app.openEvenement(id);
-  }
+  });
 
   return (
-    <Venster titel={bestaand ? 'Evenement aanpassen' : 'Nieuw evenement'} sluit={sluit}>
+    <Venster titel={bestaand ? 'Evenement aanpassen' : 'Nieuw evenement'} sluit={sluit} vast={bezig}>
       <form onSubmit={bewaar} noValidate>
         <label className="veld"><span className="veld-label">Naam</span>
           <input value={naam} maxLength={100} autoComplete="off" placeholder="Bijv. Verjaardag" autoFocus={!bestaand}
@@ -62,7 +63,7 @@ export function EvenementVenster({ bestaand, sluit }: { bestaand?: Evenement; sl
         <p className="stil-tekst plan-gedeeld">Iedereen in het huishouden ziet dit evenement en kan meehelpen.</p>
         {fout && <p className="veld-fout" role="alert">{fout}</p>}
         {conflict && <p className="veld-fout" role="alert">{CONFLICT_IN_VENSTER}</p>}
-        <button type="submit" className="knop breed" onClick={bewaar}>{bestaand ? 'Opslaan' : 'Evenement maken'}</button>
+        <button type="submit" className="knop breed" onClick={bewaar} disabled={bezig}>{bestaand ? 'Opslaan' : 'Evenement maken'}</button>
       </form>
       {bestaand && !verwijderen && (
         <>
@@ -96,8 +97,9 @@ export function LijstVenster({ evenementId, bestaand, sluit }: { evenementId: st
   const [conflict, zetConflict] = useState(false);
   const aantal = bestaand ? itemsVan(app.staat.evenementItems, bestaand.id).length : 0;
 
-  async function bewaar(e: { preventDefault(): void }) {
-    e.preventDefault();
+  // Opslaan loopt één keer tegelijk; een antwoord na het sluiten van het venster sluit of opent niets meer (zoals Plannen).
+  const nogOpen = useNogOpen();
+  const { bezig, bewaar } = useEenKeer(async () => {
     const n = schoon(naam);
     if (!n) { zetFout('Geef de lijst een naam.'); return; }
     if (deadline && !isGeldigeDatum(deadline)) { zetFout('Kies een geldige deadline.'); return; }
@@ -106,11 +108,11 @@ export function LijstVenster({ evenementId, bestaand, sluit }: { evenementId: st
       if (u === 'conflict') { zetConflict(true); return; }
       if (u !== 'ok') { zetFout(OPSLAAN_MISLUKT); return; }
     } else if (!(await app.evenementLijstToevoegen(evenementId, n, deadline || null))) { zetFout(OPSLAAN_MISLUKT); return; }
-    sluit();
-  }
+    if (nogOpen()) sluit();
+  });
 
   return (
-    <Venster titel={bestaand ? 'Lijst aanpassen' : 'Nieuwe lijst'} sluit={sluit}>
+    <Venster titel={bestaand ? 'Lijst aanpassen' : 'Nieuwe lijst'} sluit={sluit} vast={bezig}>
       <form onSubmit={bewaar} noValidate>
         <label className="veld"><span className="veld-label">Naam</span>
           <input value={naam} maxLength={60} autoComplete="off" placeholder="Bijv. Boodschappen" autoFocus={!bestaand}
@@ -121,7 +123,7 @@ export function LijstVenster({ evenementId, bestaand, sluit }: { evenementId: st
         </label>
         {fout && <p className="veld-fout" role="alert">{fout}</p>}
         {conflict && <p className="veld-fout" role="alert">{CONFLICT_IN_VENSTER}</p>}
-        <button type="submit" className="knop breed" onClick={bewaar}>{bestaand ? 'Opslaan' : 'Lijst toevoegen'}</button>
+        <button type="submit" className="knop breed" onClick={bewaar} disabled={bezig}>{bestaand ? 'Opslaan' : 'Lijst toevoegen'}</button>
       </form>
       {bestaand && !verwijderen && (
         <button type="button" className="tekstknop vak-verwijder" onClick={() => zetVerwijderen(true)}>Lijst verwijderen</button>
@@ -147,8 +149,9 @@ export function EvenementItemVenster({ item, sluit }: { item: EvenementItem; slu
   const [beginVersie] = useState(() => item.versie);
   const [conflict, zetConflict] = useState(false);
 
-  async function bewaar(e: { preventDefault(): void }) {
-    e.preventDefault();
+  // Opslaan loopt één keer tegelijk; een antwoord na het sluiten van het venster sluit of opent niets meer (zoals Plannen).
+  const nogOpen = useNogOpen();
+  const { bezig, bewaar } = useEenKeer(async () => {
     const n = schoon(naam);
     if (!n) { zetFout('Geef het item een naam.'); return; }
     if (n !== item.naam) {
@@ -156,18 +159,18 @@ export function EvenementItemVenster({ item, sluit }: { item: EvenementItem; slu
       if (u === 'conflict') { zetConflict(true); return; }
       if (u !== 'ok') { zetFout(OPSLAAN_MISLUKT); return; }
     }
-    sluit();
-  }
+    if (nogOpen()) sluit();
+  });
 
   return (
-    <Venster titel="Item aanpassen" sluit={sluit}>
+    <Venster titel="Item aanpassen" sluit={sluit} vast={bezig}>
       <form onSubmit={bewaar} noValidate>
         <label className="veld"><span className="veld-label">Naam</span>
           <input value={naam} maxLength={200} autoComplete="off" onChange={e => { zetNaam(e.target.value); zetFout(null); }} />
         </label>
         {fout && <p className="veld-fout" role="alert">{fout}</p>}
         {conflict && <p className="veld-fout" role="alert">{CONFLICT_IN_VENSTER}</p>}
-        <button type="submit" className="knop breed" onClick={bewaar}>Opslaan</button>
+        <button type="submit" className="knop breed" onClick={bewaar} disabled={bezig}>Opslaan</button>
       </form>
       <button type="button" className="tekstknop vak-verwijder" onClick={() => { app.evenementItemVerwijderen(item); sluit(); }}>Item verwijderen</button>
     </Venster>

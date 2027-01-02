@@ -5,7 +5,7 @@ import { dagLabel, verschilInDagen } from './datum';
 import type { Datum, Evenement, EvenementItem, EvenementLijst } from './types';
 import type { Scherm } from './context';
 
-/** Evenementen staat aan: altijd in de demo; in lokaal, staging en bèta alleen met de schakelaar VITE_EVENEMENTEN (en migratie 20261211120000). */
+/** Evenementen staat aan: altijd in de demo; in lokaal, staging en bèta alleen met de schakelaar VITE_EVENEMENTEN (en migratie 20261222120000). */
 export const evenementenAan = (app: { lokaal?: { evenementen?: boolean } }): boolean => !app.lokaal || !!app.lokaal.evenementen;
 
 /** Zonder Evenementen valt het scherm Evenementen terug op Vandaag (geen route ernaartoe). */

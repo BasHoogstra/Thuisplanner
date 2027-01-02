@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../lib/context';
 import { CONFLICT_IN_VENSTER } from '../lib/acties';
 import { isGeldigeDatum } from '../lib/datum';
+import { OPSLAAN_MISLUKT, useEenKeer, useNogOpen } from '../lib/een-keer';
 import type { Groep } from '../lib/store';
 import type { Boodschap, PakDoel, Pakitem, Paklijst, Vakantie, VakantieKoppeling } from '../lib/types';
 import { doelVan, groepNaam, isVoorbij, overneemBronnen, pakGroepen, paklijstNaamFout, periode, zelfdeDoel } from '../lib/vakantie';
@@ -21,7 +22,7 @@ export function useMeldingWegBijOpenen() {
 }
 
 /** Nieuwe vakantie of naam, datums en bestemming aanpassen; bij een bestaande ook verwijderen. */
-export function VakantieVenster({ bestaand, sluit }: { bestaand?: Vakantie; sluit: () => void }) {
+export function VakantieVenster({ bestaand, sluit, terugNaar }: { bestaand?: Vakantie; sluit: () => void; terugNaar?: HTMLElement | null }) {
   const app = useApp();
   const [naam, zetNaam] = useState(bestaand?.naam ?? '');
   const [vertrek, zetVertrek] = useState(bestaand?.vertrek ?? '');
@@ -29,13 +30,12 @@ export function VakantieVenster({ bestaand, sluit }: { bestaand?: Vakantie; slui
   const [bestemming, zetBestemming] = useState(bestaand?.bestemming ?? '');
   const [fout, zetFout] = useState<string | null>(null);
   const [verwijderen, zetVerwijderen] = useState(false);
-  const [bezig, zetBezig] = useState(false);
   // De versie bij het openen; bij een conflict blijft het venster open met je invoer (P1, review PR #54).
   const [beginVersie] = useState(() => bestaand?.versie);
   const [conflict, zetConflict] = useState(false);
 
-  async function bewaar(e: { preventDefault(): void }) {
-    e.preventDefault();
+  const nogOpen = useNogOpen();
+  const { bezig, bewaar } = useEenKeer(async () => {
     const n = naam.trim().replace(/\s+/g, ' ');
     if (!n) { zetFout('Geef de vakantie een naam.'); return; }
     if (vertrek && !isGeldigeDatum(vertrek)) { zetFout('Kies een geldige vertrekdatum.'); return; }
@@ -45,18 +45,19 @@ export function VakantieVenster({ bestaand, sluit }: { bestaand?: Vakantie; slui
     if (bestaand) {
       const u = await app.vakantieBijwerken({ ...bestaand, ...velden, versie: conflict ? bestaand.versie : beginVersie }, `${n} aangepast`);
       if (u === 'conflict') { zetConflict(true); return; }
-      sluit();
+      if (u !== 'ok') { zetFout(OPSLAAN_MISLUKT); return; }
+      if (nogOpen()) sluit();
       return;
     }
-    zetBezig(true);
     const id = await app.vakantieToevoegen(velden);
-    zetBezig(false);
+    if (!id) { zetFout(OPSLAAN_MISLUKT); return; }
+    if (!nogOpen()) return;
     sluit();
-    if (id) app.openVakantie(id);
-  }
+    app.openVakantie(id);
+  });
 
   return (
-    <Venster titel={bestaand ? 'Vakantie aanpassen' : 'Nieuwe vakantie'} sluit={sluit}>
+    <Venster titel={bestaand ? 'Vakantie aanpassen' : 'Nieuwe vakantie'} sluit={sluit} vast={bezig} terugNaar={terugNaar}>
       <form onSubmit={bewaar} noValidate>
         <label className="veld"><span className="veld-label">Naam</span>
           <input value={naam} maxLength={100} autoComplete="off" placeholder="Bijv. Frankrijk" autoFocus={!bestaand}
@@ -103,14 +104,21 @@ export function PakitemVenster({ p, sluit }: { p: Pakitem; sluit: () => void }) 
   const schoon = naam.trim().replace(/\s+/g, ' ');
   const verplaatst = !zelfdeDoel(doel, doelVan(p));
   const gewijzigd = (schoon && schoon !== p.naam) || verplaatst;
-  function bewaar(e: { preventDefault(): void }) {
-    e.preventDefault();
+  const [fout, zetFout] = useState<string | null>(null);
+  // Na een conflict: bewust opnieuw opslaan gaat met de actuele versie, en jouw wijzigingen gaan voor (zoals de melding zegt).
+  const naConflict = useRef(false);
+  // Wacht op het antwoord: lukt het niet, dan blijft het venster open met je invoer (vervolg op #140).
+  const nogOpen = useNogOpen();
+  const { bezig, bewaar } = useEenKeer(async () => {
     if (!schoon) return;
-    app.pakitemBijwerken(p, { ...(schoon !== p.naam ? { naam: schoon } : {}), ...(verplaatst ? { doel } : {}) });
-    sluit();
-  }
+    const basis = naConflict.current ? app.staat.pakitems.find(x => x.id === p.id) ?? p : p;
+    const u = await app.pakitemBijwerken(basis, { ...(schoon !== p.naam ? { naam: schoon } : {}), ...(verplaatst ? { doel } : {}) });
+    if (u === 'conflict') { naConflict.current = true; zetFout(CONFLICT_IN_VENSTER); return; }
+    if (u !== 'ok') { zetFout(OPSLAAN_MISLUKT); return; }
+    if (nogOpen()) sluit();
+  });
   return (
-    <Venster titel="Pakitem" sluit={sluit}>
+    <Venster titel="Pakitem" sluit={sluit} vast={bezig}>
       <form onSubmit={bewaar} noValidate>
         <label className="sr-only" htmlFor="pak-naam">Wat</label>
         <input id="pak-naam" className="detail-titel" value={naam} maxLength={100} autoComplete="off" onChange={e => zetNaam(e.target.value)} />
@@ -123,7 +131,8 @@ export function PakitemVenster({ p, sluit }: { p: Pakitem; sluit: () => void }) 
             </button>
           ))}
         </div>
-        {gewijzigd && <button type="submit" className="knop breed" onClick={bewaar}>Opslaan</button>}
+        {fout && <p className="veld-fout" role="alert">{fout}</p>}
+        {gewijzigd && <button type="submit" className="knop breed" onClick={bewaar} disabled={bezig}>Opslaan</button>}
       </form>
       <div className="detail-acties">
         <button type="button" className="tekstknop vak-verwijder" onClick={() => { app.pakitemVerwijderen(p); sluit(); }}>Verwijderen</button>
@@ -281,15 +290,23 @@ export function PaklijstVenster({ vakantie, bestaand, aantal = 0, gemaakt, sluit
   const [fout, zetFout] = useState<string | null>(null);
   const [verwijderen, zetVerwijderen] = useState(false);
   const schoon = naam.trim().replace(/\s+/g, ' ');
-  async function bewaar(e: { preventDefault(): void }) {
-    e.preventDefault();
+  const nogOpen = useNogOpen();
+  const { bezig, bewaar } = useEenKeer(async () => {
     const f = paklijstNaamFout(schoon, app.huishouden, app.staat.paklijsten, vakantie.id, bestaand?.id);
     if (f) { zetFout(f); return; }
-    if (bestaand) { if (schoon !== bestaand.naam) app.paklijstHernoemen(bestaand, schoon); sluit(); return; }
+    if (bestaand) {
+      const u = schoon !== bestaand.naam ? await app.paklijstHernoemen(bestaand, schoon) : 'ok';
+      if (u === 'conflict') { zetFout(CONFLICT_IN_VENSTER); return; }
+      if (u !== 'ok') { zetFout(OPSLAAN_MISLUKT); return; }
+      if (nogOpen()) sluit();
+      return;
+    }
     const id = await app.paklijstToevoegen(vakantie.id, schoon);
-    if (id) gemaakt?.(id);
+    if (!id) { zetFout(OPSLAAN_MISLUKT); return; }
+    if (!nogOpen()) return;
+    gemaakt?.(id);
     sluit();
-  }
+  });
   function weg() {
     if (!bestaand) return;
     if (aantal > 0 && !verwijderen) { zetVerwijderen(true); return; }
@@ -297,16 +314,16 @@ export function PaklijstVenster({ vakantie, bestaand, aantal = 0, gemaakt, sluit
     sluit();
   }
   return (
-    <Venster titel={bestaand ? 'Inpaklijst' : 'Nieuwe inpaklijst'} sluit={sluit}>
+    <Venster titel={bestaand ? 'Inpaklijst' : 'Nieuwe inpaklijst'} sluit={sluit} vast={bezig}>
       {!verwijderen && (
         <form onSubmit={bewaar} noValidate className="paklijst-form">
           <label className="veld">
             <span className="veld-label">Naam</span>
             <input value={naam} onChange={e => { zetNaam(e.target.value); zetFout(null); }} maxLength={40} autoComplete="off" autoFocus
               enterKeyHint="done" placeholder="Bijv. Oma, Paard, Strandspullen" aria-invalid={!!fout} aria-describedby={fout ? 'paklijst-fout' : undefined} />
-            {fout && <span className="veld-fout" id="paklijst-fout">{fout}</span>}
+            {fout && <span className="veld-fout" id="paklijst-fout" role="alert">{fout}</span>}
           </label>
-          <button type="submit" className="knop breed" onClick={bewaar}>{bestaand ? 'Opslaan' : 'Lijst toevoegen'}</button>
+          <button type="submit" className="knop breed" onClick={bewaar} disabled={bezig}>{bestaand ? 'Opslaan' : 'Lijst toevoegen'}</button>
           {!bestaand && <p className="stil-tekst pak-uitleg">Een lijst voor deze vakantie, naast die van het gezin en Gezamenlijk. Geen account nodig.</p>}
         </form>
       )}

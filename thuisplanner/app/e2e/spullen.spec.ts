@@ -1,12 +1,14 @@
+import { naarMeer } from './hulp-meer';
 import { expect, test, type Page } from '@playwright/test';
+import { kiesWeergave } from './hulp-agenda';
 
 // Mijn spullen & Documenten in de demo (docs/thuisplanner-spullen-documenten.md §9), op 360 px, 390 px en desktop (de
 // projecten), plus 320 px en donker. De demoflow: Meer → Spullen & documenten → de vaatwasser → de factuur → via de + een
 // voorbeeldbon toevoegen met nagespeelde herkenning → bevestigen → terugvinden met een vraag in de +.
 // Vaste demo-klok: woensdag 28 oktober 2026, 10:00.
 const START = './?nu=2026-10-28T10:00';
-const plus = (p: Page) => p.getByRole('dialog', { name: 'Toevoegen' });
-const veld = (p: Page) => plus(p).getByLabel('Wat wil je regelen?');
+const plus = (p: Page) => p.locator('.snel-vel');
+const veld = (p: Page) => plus(p).getByLabel('Wat wil je toevoegen?');
 const verstuur = (p: Page) => plus(p).getByRole('button', { name: 'Toevoegen', exact: true });
 
 async function geenHorizontaleScroll(p: Page) {
@@ -30,7 +32,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('Meer → Spullen & documenten: één rij, twee tabbladen, het dossier met garantie-uitleg', async ({ page }) => {
-  await page.getByRole('link', { name: 'Meer' }).click();
+  await naarMeer(page);
   await page.getByRole('button', { name: /^Spullen & documenten:/ }).click();
   await expect(page.getByRole('heading', { name: 'Spullen & documenten', level: 1 })).toBeVisible();
   await expect(page.getByText('Voorbeeldgegevens. Er wordt niets echt bewaard, ook geen bestanden.')).toBeVisible();
@@ -450,9 +452,21 @@ test('privacy P12: persoonlijk maken waarschuwt eerst voor de taken; daarna zijn
   await v2.getByRole('button', { name: 'Opslaan', exact: true }).click();
   await expect(page.getByText('Nog geen taken bij dit spul, zoals onderhoud.')).toBeVisible();
   await page.getByRole('navigation', { name: 'Hoofdnavigatie' }).getByRole('link', { name: 'Agenda' }).click();
-  await page.getByRole('tab', { name: 'Week', exact: true }).click();
+  await kiesWeergave(page, 'Week');
   await page.getByRole('button', { name: /^Zonder datum · / }).click();
   const lijst = page.getByRole('list', { name: 'Taken zonder datum' });
   await expect(lijst).toContainText('Filter schoonmaken');
   await expect(lijst).toContainText('Zout bijvullen');
+});
+
+test('de lijst toont documenten en een ingevoerde garantie, zegt nooit "verlopen" en past op 320 px', async ({ page }) => {
+  await page.goto('./?nu=2026-10-10T11:20#/spullen');
+  if (page.viewportSize()!.width < 960) await page.setViewportSize({ width: 320, height: 700 });
+  const rij = page.getByRole('button', { name: /Afwasser 3000/ });
+  await expect(rij).toContainText(/\d document/);
+  await expect(rij).toContainText('Garantie t/m 28 okt 2028');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
+  await page.goto('./?nu=2029-01-10T11:20#/spullen');
+  await page.reload();
+  await expect(page.getByRole('main')).not.toContainText(/verlopen/i);
 });

@@ -6,12 +6,12 @@ import type { AgendaWeergave } from './context';
 import { langeDatumHoofdletter, maandagVan, plusDagen, vanDatum, verschilInDagen, weekBereik, weekNummer } from './datum';
 import { evenementenOp } from './evenement';
 import { taakPast, type GezinsFilter } from './filter';
-import { dagInhoud, maandBegin, plusMaanden } from './kalender';
-import type { Afspraak, Datum, Evenement, Taak, Tijd, Vakantie } from './types';
+import { beschrijfDag, dagInhoud, maandBegin, plusMaanden } from './kalender';
+import type { Afspraak, Datum, Evenement, Item, LidId, Taak, Tijd, Vakantie } from './types';
 import { TAAKWEERGAVE_STANDAARD, taakSoort, toonInLijst, vakantiesOp } from './vakantie';
 import { isTaak, isVoorbij, takenZonderDatum } from './vandaag';
 
-const MAANDEN = ['Januari', 'Februari', 'Maart', 'April', 'Mei', 'Juni', 'Juli', 'Augustus', 'September', 'Oktober', 'November', 'December'];
+export const MAANDEN = ['Januari', 'Februari', 'Maart', 'April', 'Mei', 'Juni', 'Juli', 'Augustus', 'September', 'Oktober', 'November', 'December'];
 
 /** Nu: de dag en de tijd waarmee de app rekent. */
 export interface Klok { vandaag: Datum; nu: Tijd }
@@ -42,6 +42,24 @@ export function periode(weergave: AgendaWeergave, datum: Datum, vandaag: Datum):
 /** Eén periode verder (1) of terug (-1). */
 export function stapDatum(weergave: AgendaWeergave, datum: Datum, n: number): Datum {
   return weergave === 'dag' ? plusDagen(datum, n) : weergave === 'week' ? plusDagen(datum, 7 * n) : plusMaanden(datum, n);
+}
+
+/**
+ * Een week verder of terug in de doorlopende weeklijst (variant B, K2): je begint bovenaan, op maandag. In de week van
+ * vandaag begin je bij vandaag.
+ */
+export function stapWeek(datum: Datum, n: number, vandaag: Datum): Datum {
+  const maandag = plusDagen(maandagVan(datum), 7 * n);
+  return maandag === maandagVan(vandaag) ? vandaag : maandag;
+}
+
+/**
+ * De stippen onder een dag in de weekstrip: één per persoon met een afspraak, hoogstens vier (daarna "+"). null staat voor
+ * een afspraak van het hele gezin.
+ */
+export function dagStippen(afspraken: Afspraak[]): { wie: (LidId | null)[]; meer: boolean } {
+  const wie = [...new Set(afspraken.flatMap<LidId | null>(a => (a.wie.length ? a.wie : [null])))];
+  return { wie: wie.slice(0, 4), meer: wie.length > 4 };
 }
 
 function dagTitel(d: Datum, vandaag: Datum): string {
@@ -89,6 +107,32 @@ export function dagBeeld(staat: Pick<Staat, 'items' | 'vakanties'> & Partial<Pic
     isVandaag, verleden,
     voorbij: a => verleden || (isVandaag && isVoorbij(a, nu)),
   };
+}
+
+/** De afspraken van een periode (tot en met `tot`) per dag, alleen dagen met iets, met het gezinsfilter toegepast. */
+function perDag(items: Item[], van: Datum, tot: Datum, filter: GezinsFilter): { datum: Datum; afspraken: Afspraak[] }[] {
+  const uit: { datum: Datum; afspraken: Afspraak[] }[] = [];
+  for (let datum = van; datum <= tot; datum = plusDagen(datum, 1)) {
+    const { afspraken } = dagInhoud(items, datum, filter);
+    if (afspraken.length) uit.push({ datum, afspraken });
+  }
+  return uit;
+}
+const maandEind = (d: Datum): Datum => plusDagen(plusMaanden(d, 1), -1);
+
+/** Hoeveel afspraken er in de maand van deze datum staan. */
+export function aantalInMaand(items: Item[], datum: Datum, filter: GezinsFilter): number {
+  return perDag(items, maandBegin(datum), maandEind(datum), filter).reduce((n, d) => n + d.afspraken.length, 0);
+}
+/** De afspraken na de gekozen dag, tot en met het eind van die maand. */
+export function laterInMaand(items: Item[], datum: Datum, filter: GezinsFilter): { datum: Datum; afspraken: Afspraak[] }[] {
+  return perDag(items, plusDagen(datum, 1), maandEind(datum), filter);
+}
+
+/** De beschrijving van een dag voor schermlezers, met vakantie en evenement erbij: "2 afspraken, 1 taak, Vakantie Frankrijk". */
+export function beschrijfBeeld({ afspraken, open, vakanties, evenementen }: Pick<DagBeeld, 'afspraken' | 'open' | 'vakanties' | 'evenementen'>): string {
+  return [...(afspraken.length || open.length || !(vakanties.length + evenementen.length) ? [beschrijfDag(afspraken.length, open.length)] : []),
+    ...vakanties.map(({ v }) => `Vakantie ${v.naam}`), ...evenementen.map(e => `Evenement ${e.naam}`)].join(', ');
 }
 
 export interface TakenBeeld {

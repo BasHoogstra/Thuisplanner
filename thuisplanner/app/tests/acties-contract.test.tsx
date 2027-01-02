@@ -7,7 +7,8 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { maakSync } from '../../sync/thuisplanner-sync.js';
+import { lokaleDatum, maakSync } from '../../sync/thuisplanner-sync.js';
+import { plusDagen } from '../src/lib/datum';
 import { useDemoStaat } from '../src/lib/store';
 import { statusVelden } from '../src/lib/plan';
 import { useLokaleStaat } from '../src/lib/lokaal/staat';
@@ -94,10 +95,27 @@ async function contract(k: Kant, run: string) {
   await doe(a => a.ongedaan!());
   await k.wachtOp('later ongedaan', s => boodschapMet(s, melk)?.later !== true);
 
+  // Toevoegen en meteen ongedaan maken: precies wat er bij kwam, is weer weg (taak, afspraak en boodschap).
+  const spijt = `Spijttaak ${run}`, spijtAfspraak = `Spijtafspraak ${run}`, spijtKaas = `Spijtkaas ${run}`;
+  await doe(a => a.toevoegen([{ id: 't-spijt', soort: 'taak', titel: spijt, datum: VANDAAG, voor: null, klaar: false, klaarOp: null } as Item], 'Toegevoegd'));
+  await k.wachtOp('spijttaak toegevoegd', s => !!taakMet(s, spijt) && s.melding?.ongedaan === true);
+  await doe(a => a.ongedaan!());
+  await k.wachtOp('spijttaak weg', s => !taakMet(s, spijt) && s.melding?.tekst === 'Teruggezet');
+  await doe(a => a.toevoegen([{ ...afspraak, id: 'a-spijt', titel: spijtAfspraak }], 'Toegevoegd'));
+  await k.wachtOp('spijtafspraak toegevoegd', s => s.items.some(i => i.soort === 'afspraak' && i.titel === spijtAfspraak) && s.melding?.ongedaan === true);
+  await doe(a => a.ongedaan!());
+  await k.wachtOp('spijtafspraak weg', s => !s.items.some(i => i.soort === 'afspraak' && i.titel === spijtAfspraak) && s.melding?.tekst === 'Teruggezet');
+  await doe(a => a.voegBoodschappenToe([spijtKaas]));
+  await k.wachtOp('spijtboodschap toegevoegd', s => !!boodschapMet(s, spijtKaas) && s.melding?.ongedaan === true);
+  await doe(a => a.ongedaan!());
+  await k.wachtOp('spijtboodschap weg', s => !boodschapMet(s, spijtKaas) && s.melding?.tekst === 'Teruggezet');
+
   // Een vakantie met een pakitem; verwijderen en ongedaan maken.
   const naam = `Contractvakantie ${run}`;
   let vid: string | null = null;
-  await doe(async a => { vid = await a.vakantieToevoegen({ naam, vertrek: '2026-12-20', terug: '2026-12-27' }); });
+  // Vanaf de echte datum: de sync haalt paklijsten alleen op zolang de vakantie niet voorbij is (een vaste datum verloopt).
+  const vertrek = plusDagen(lokaleDatum(new Date()), 40);
+  await doe(async a => { vid = await a.vakantieToevoegen({ naam, vertrek, terug: plusDagen(vertrek, 7) }); });
   expect(vid).toBeTruthy();
   await k.wachtOp('vakantie toegevoegd', s => s.vakanties.some(v => v.id === vid && v.naam === naam));
   await doe(a => a.pakitemToevoegen(vid!, k.ik, 'Zonnebrand'));

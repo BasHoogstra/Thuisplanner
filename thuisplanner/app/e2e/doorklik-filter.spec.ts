@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { kiesFilter } from './hulp-agenda';
+import { kiesFilter, weergaveIs, filterIs } from './hulp-agenda';
 
 // Review PR #55/#56 (P2): elke doorklik vanaf het Overzicht (de koppen "Agenda" en "Alle taken", de telregel van de taken
 // en de regel "Hele dag") toont het hele gezin, ook als er in de Agenda eerder een persoon gekozen was. Gewone navigatie
@@ -7,13 +7,6 @@ import { kiesFilter } from './hulp-agenda';
 const START = './?nu=2026-10-10T11:20';
 const navLink = (p: Page, naam: string) => p.getByRole('navigation', { name: 'Hoofdnavigatie' }).getByRole('link', { name: naam });
 const venster = (p: Page) => p.getByRole('dialog');
-
-/** Welk filter staat aan: op de telefoon via de naam van de knop, op de laptop via de ingedrukte keuze. */
-async function filterIs(p: Page, naam: string) {
-  const knop = p.getByRole('button', { name: /^Wiens agenda/ });
-  if (await knop.isVisible()) await expect(knop).toHaveAccessibleName(`Wiens agenda: ${naam}`);
-  else await expect(p.getByRole('group', { name: 'Wiens agenda' }).getByRole('button', { name: naam, exact: true })).toHaveAttribute('aria-pressed', 'true');
-}
 
 async function kiesInAgenda(p: Page, naam: string) {
   await navLink(p, 'Agenda').click();
@@ -34,8 +27,8 @@ async function heleDag(p: Page, titel: string) {
 
 test.beforeEach(async ({ page }) => { await page.goto(START); });
 
-const DOORKLIKKEN: { naam: string; knop: (p: Page) => Locator; weergave: 'Week' | 'Dag' | 'Taken' }[] = [
-  { naam: 'de kop "Agenda"', knop: p => p.getByRole('button', { name: 'Agenda', exact: true }), weergave: 'Week' },
+const DOORKLIKKEN: { naam: string; knop: (p: Page) => Locator; weergave: 'Maand' | 'Dag' | 'Taken' }[] = [
+  { naam: 'de kop "Agenda"', knop: p => p.getByRole('button', { name: 'Agenda', exact: true }), weergave: 'Maand' },
   { naam: 'de kop "Alle taken"', knop: p => p.getByRole('button', { name: 'Alle taken', exact: true }), weergave: 'Taken' },
   { naam: 'de telregel van de taken', knop: p => p.getByRole('button', { name: /^Nog .* · alle taken$/ }), weergave: 'Taken' },
   { naam: 'de regel "Hele dag"', knop: p => p.getByRole('button', { name: /^Hele dag, / }), weergave: 'Dag' },
@@ -47,7 +40,7 @@ for (const lid of ['Daan', 'Lotte', 'Thomas']) {
       if (d.weergave === 'Dag') await heleDag(page, 'Koningsdag');
       await kiesInAgenda(page, lid);
       await d.knop(page).click();
-      await expect(page.getByRole('tab', { name: d.weergave, exact: true })).toHaveAttribute('aria-selected', 'true');
+      await weergaveIs(page, d.weergave);
       await filterIs(page, 'Iedereen');
       if (d.weergave === 'Taken') {
         // Taken van verschillende gezinsleden en zonder persoon staan er weer allemaal.
@@ -55,6 +48,8 @@ for (const lid of ['Daan', 'Lotte', 'Thomas']) {
         await expect(page.getByRole('list', { name: 'Vandaag' })).toContainText('Cadeautje voor Noor kopen');   // Eva
         await expect(page.getByRole('list', { name: 'Komende dagen' })).toContainText('Fietsband Lotte plakken');   // Thomas
         await expect(page.getByRole('list', { name: 'Te laat' })).toContainText('Toestemmingsformulier schoolreis');   // niemand
+      } else if (d.weergave === 'Maand' && await page.getByRole('tablist', { name: 'Weergave' }).isVisible()) {
+        await expect(page.locator('.maand-dag.vandaag')).toContainText('nog 2');   // laptop: vier afspraken, twee titels
       } else {
         await expect(page.getByRole('button', { name: /^Voetbal, 13:00/ }).first()).toBeVisible();   // Lotte
         await expect(page.getByRole('button', { name: /^Bezet, 15:00/ }).first()).toBeVisible();   // Thomas, privé: alleen "Bezet"
@@ -75,6 +70,6 @@ test('toetsenbord: de doorklikken zijn te bereiken en met Enter te gebruiken', a
   await knop.focus();
   await expect(knop).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('tab', { name: 'Taken', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await weergaveIs(page, 'Taken');
   await filterIs(page, 'Iedereen');
 });

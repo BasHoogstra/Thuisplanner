@@ -117,6 +117,18 @@ test('het script: uitkomst en exitcode; de uitvoer bevat nooit het token of het 
   assert.match(w.stdout, /status 401/);
 });
 
+test('beta: de afzender en de tekst van de bèta; een andere omgeving wordt geweigerd', async () => {
+  const env = { LETTERMINT_TOKEN: 't', PROEF_AAN: 'bas@test.invalid' };
+  const r = await script({ ...env, KG_OMGEVING: 'beta' });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.equal(verzoeken[0].body.from, 'Thuisplanner <noreply@mail.mijnthuisplanner.nl>');
+  assert.equal(verzoeken[0].body.subject, 'Thuisplanner (beta): proefmail');
+  assert.doesNotMatch(JSON.stringify(verzoeken[0].body), /staging/);
+  verzoeken.length = 0;
+  assert.equal((await script({ ...env, KG_OMGEVING: 'productie' })).status, 2);
+  assert.equal(verzoeken.length, 0);
+});
+
 test('het script weigert zonder token, zonder geldig adres, of met een API-adres buiten deze computer', async () => {
   assert.equal((await script({ PROEF_AAN: 'bas@test.invalid' })).status, 2);
   assert.equal((await script({ LETTERMINT_TOKEN: 't', PROEF_AAN: 'geen-adres' })).status, 2);

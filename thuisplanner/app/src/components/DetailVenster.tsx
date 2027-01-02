@@ -10,11 +10,12 @@
 // een gelijktijdige wijziging van een ander stil wordt overschreven.
 import { metMensen, taakMensen } from '../lib/mensen';
 import { CONFLICT_IN_VENSTER, type Opgeslagen } from '../lib/acties';
+import { OPSLAAN_MISLUKT } from '../lib/een-keer';
 import { onderdelenVan, plannenAan, statusVelden, TAAK_STATUSSEN, taakStatus, type TaakStatus } from '../lib/plan';
 import { useState, type ReactNode } from 'react';
 import { useApp } from '../lib/context';
 import { dagLabel, isGeldigeDatum, langeDatum, langeDatumHoofdletter, plusDagen, verschilInDagen } from '../lib/datum';
-import { herhalingTekst, wordtDubbel } from '../lib/herhaling';
+import { herhalingTekst, losseKerenNogGedeeld, wordtDubbel } from '../lib/herhaling';
 import { magZichtbaarheidKiezen } from '../lib/rechten';
 import { nieuwId } from '../lib/store';
 import { fase, kiesbareVakanties, MOMENT_NAAM, momentVanVakantie, wanneerInAgenda } from '../lib/vakantie';
@@ -91,11 +92,20 @@ export function DetailVenster({ item, reeks, sluit, allesBewerken, terugNaar }: 
   const [conflict, zetConflict] = useState(false);
   const versie = conflict ? item.versie : beginVersie;
   const reeksVersieNu = conflict ? reeks?.versie : reeksVersie;
-  const klaar = (u: Opgeslagen | void) => { if (u === 'conflict') zetConflict(true); else sluit(); };
+  // Lukt het niet, dan blijft het venster open met je invoer (vervolg op #140); bij een conflict met de uitleg daarover.
+  const klaar = (u: Opgeslagen | void) => { if (u === 'conflict') zetConflict(true); else if (u === 'fout') zetFout(OPSLAAN_MISLUKT); else sluit(); };
+  // Eén opslagactie tegelijk: nog eens klikken bij een trage verbinding verstuurt niets extra.
+  const [bezig, zetBezig] = useState(false);
+  async function opslaan(bereik?: 'deze' | 'reeks') {
+    if (bezig) return;
+    zetBezig(true);
+    try { await opslaanNu(bereik); } finally { zetBezig(false); }
+  }
 
   const losgemaakt = !!afspraak?.reeksId;
   const kanPrive = !!afspraak && magZichtbaarheidKiezen(afspraak, huishouden.ik);
   const herhaling = reeks?.herhaling ?? afspraak?.herhaling;
+  const nogGedeeld = afspraak && herhaling ? losseKerenNogGedeeld(staat.items, reeks?.id ?? afspraak.id) : null;
   const gewijzigd = titel.trim().replace(/\s+/g, ' ') !== begin.titel || dag !== begin.dag || start !== begin.start || eind !== begin.eind
     || wie.join() !== begin.wie.join() || plek.trim() !== begin.plek || prive !== begin.prive || vakantie !== begin.vakantie || plan !== begin.plan || onderdeel !== begin.onderdeel || status !== begin.status
     || inAgendaNu !== begin.inAgenda;
@@ -108,7 +118,7 @@ export function DetailVenster({ item, reeks, sluit, allesBewerken, terugNaar }: 
     zetPlek(begin.plek); zetPrive(begin.prive); zetVakantie(begin.vakantie); zetInAgenda(begin.inAgenda); zetPlan(begin.plan); zetOnderdeel(begin.onderdeel); zetStatus(begin.status); zetPaneel(p => (p === 'herhaling' ? p : null)); zetFout(null);
   }
 
-  async function opslaan(bereik?: 'deze' | 'reeks') {
+  async function opslaanNu(bereik?: 'deze' | 'reeks') {
     const t = titel.trim().replace(/\s+/g, ' ');
     if (!t) { zetFout('Geef het even een naam.'); return; }
     if (taak) {
@@ -145,7 +155,7 @@ export function DetailVenster({ item, reeks, sluit, allesBewerken, terugNaar }: 
       reeksId: vorig.reeksId, origineleDatum: vorig.origineleDatum,
     };
     const wanneer = `${dagLabel(doel, vandaag).toLowerCase()}${a.start ? ' ' + a.start : ''}`;
-    if (reeks && bereik === 'deze') { app.wijzigVoorkomen(reeks.id, vorig.datum, { ...a, id: nieuwId('a') }, `${t} aangepast (${wanneer})`); sluit(); }
+    if (reeks && bereik === 'deze') klaar(await app.wijzigVoorkomen(reeks.id, vorig.datum, { ...a, id: nieuwId('a') }, `${t} aangepast (${wanneer})`));
     else if (reeks) klaar(await app.bijwerken({ ...a, id: reeks.id, versie: reeksVersieNu }, `Hele reeks ${t} aangepast`));
     else klaar(await app.bijwerken({ ...a, versie }, `${t} aangepast (${wanneer})`));
   }
@@ -177,7 +187,7 @@ export function DetailVenster({ item, reeks, sluit, allesBewerken, terugNaar }: 
   );
 
   return (
-    <Venster titel={afspraak ? 'Afspraak' : 'Taak'} sluit={sluit} terugNaar={terugNaar}>
+    <Venster titel={afspraak ? 'Afspraak' : 'Taak'} sluit={sluit} vast={bezig} terugNaar={terugNaar}>
       <div className="detail">
         <label className="sr-only" htmlFor="detail-titel">Wat?</label>
         <input id="detail-titel" className="detail-titel" value={titel} maxLength={80} autoComplete="off"
@@ -240,6 +250,7 @@ export function DetailVenster({ item, reeks, sluit, allesBewerken, terugNaar }: 
               <span className="detail-waarde">{prive ? <><IcSlot /> Alleen voor jou</> : 'Voor het hele huishouden'}</span>
             </button>
           )}
+          {kanPrive && prive && nogGedeeld && <p className="detail-noot" role="status">{nogGedeeld}</p>}
           {taak && !plan && vakanties.length > 0 && rij('vakantie', 'Vakantie', vakanties.find(v => v.id === vakantie)?.naam ?? 'Geen')}
           {taak && !plan && paneel === 'vakantie' && (
             <div className="paneel">
@@ -303,18 +314,19 @@ export function DetailVenster({ item, reeks, sluit, allesBewerken, terugNaar }: 
           {afspraak?.notities && <p className="detail-noot">{afspraak.notities}</p>}
         </div>
 
-        {fout && <p className="veld-fout" role="alert">{fout}</p>}
+        {/* Staat je invoer intussen toch zo opgeslagen (het antwoord viel weg), dan is er niets meer om te melden. */}
+        {fout && gewijzigd && <p className="veld-fout" role="alert">{fout}</p>}
         {conflict && <p className="veld-fout" role="alert">{CONFLICT_IN_VENSTER}</p>}
 
         {gewijzigd ? (
           <div className="detail-acties">
             {reeks ? (
               <>
-                <button type="button" className="knop breed" onClick={() => opslaan('deze')}>Alleen deze opslaan</button>
-                <button type="button" className="knop breed stil" onClick={() => opslaan('reeks')}>Hele reeks opslaan</button>
+                <button type="button" className="knop breed" onClick={() => opslaan('deze')} disabled={bezig}>Alleen deze opslaan</button>
+                <button type="button" className="knop breed stil" onClick={() => opslaan('reeks')} disabled={bezig}>Hele reeks opslaan</button>
               </>
             ) : (
-              <button type="button" className="knop breed" onClick={() => opslaan()}>Opslaan</button>
+              <button type="button" className="knop breed" onClick={() => opslaan()} disabled={bezig}>Opslaan</button>
             )}
             <button type="button" className="tekstknop" onClick={weggooien}>Wijzigingen weggooien</button>
           </div>

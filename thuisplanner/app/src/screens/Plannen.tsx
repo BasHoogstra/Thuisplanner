@@ -5,13 +5,15 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useApp } from '../lib/context';
 import { dagLabel } from '../lib/datum';
 import { nieuwId } from '../lib/store';
-import { eindTekst, onderdelenVan, openTakenOpVolgorde, planStand, planTaakPast, sorteerPlannen, takenPerOnderdeel, takenVan, voortgang, type PlanFilter } from '../lib/plan';
+import { eindRest, eindTekst, onderdelenVan, openTakenOpVolgorde, planStand, planTaakPast, sorteerPlannen, takenPerOnderdeel, takenVan, voortgang, type PlanFilter } from '../lib/plan';
 import { taakMensen } from '../lib/mensen';
 import type { Plan, PlanOnderdeel, Taak } from '../lib/types';
+import { MeerTegel } from '../components/MeerTegel';
 import { TaakRij, Wie } from '../components/Rijen';
-import { IcLinks, IcPijl, IcPlan, IcPlus, IcPunten } from '../components/Iconen';
+import { IcLinks, IcPijl, IcPlan, IcPlus, IcPunten, IcVink } from '../components/Iconen';
 import { OnderdeelVenster, PlanVenster } from '../components/PlanVensters';
 import { BlokKop, Voortgang } from './Vakanties';
+import { NietOpgeslagen, useInvoerRij } from '../components/NietOpgeslagen';
 
 export function Plannen() {
   const { plan, staat } = useApp();
@@ -22,30 +24,50 @@ export function Plannen() {
 
 // ---------------------------------------------------------------- Overzicht
 
+const VLAKKEN = ['a', 'b', 'c', 'd'];
+
+/** Een plan in één oogopslag: waar het staat, wat de volgende stap is en wie die doet. Alles berekend uit de taken. */
 function PlanKaart({ p }: { p: Plan }) {
-  const { staat, vandaag, openPlan, huishouden } = useApp();
+  const { staat, vandaag, openPlan, huishouden, lid } = useApp();
   const taken = takenVan(staat.items, p.id);
   const { klaar, totaal } = voortgang(taken);
   const stand = planStand(p, taken);
-  const eind = eindTekst(p, vandaag);
-  const voorJou = taken.filter(t => !t.klaar && taakMensen(t).includes(huishouden.ik)).length;
-  const regel = [stand, eind].filter(Boolean).join(' · ');
+  const eind = eindTekst(p, vandaag), rest = eindRest(p, vandaag);
+  const voorJou = p.afgerondOp ? 0 : taken.filter(t => !t.klaar && taakMensen(t).includes(huishouden.ik)).length;
   const naam = [p.titel, stand, totaal ? `${klaar} van ${totaal} klaar` : null, eind].filter(Boolean).join(', ');
+  const volgende = p.afgerondOp ? undefined : openTakenOpVolgorde(taken)[0];
+  // Bij de volgende stap staat alleen wie díé taak doet; het gezelschap van het plan pas als er geen open taak is.
+  const mensen = (volgende ? taakMensen(volgende) : p.wie).flatMap(id => lid(id) ?? []);
+  // Een eigen zacht vlak per plan, zodat je ze herkent; het hoort bij de plek in de lijst en wordt niet bewaard.
+  const vlak = VLAKKEN[Math.max(0, staat.plannen.indexOf(p)) % VLAKKEN.length];
   return (
     <li>
-      <button type="button" className="vak-kaart plan-kaart" onClick={() => openPlan(p.id)} aria-label={`${naam}. Openen`}>
-        <span className="vak-kaart-naam">{p.titel}</span>
-        <span className="plan-kaart-stand">{regel}</span>
+      <button type="button" className={'vak-kaart plan-kaart' + (p.afgerondOp ? ' af' : '')} onClick={() => openPlan(p.id)} aria-label={`${naam}${volgende ? `, volgende: ${volgende.titel}` : ''}. Openen`}>
+        <span className="plan-kaart-kop">
+          <span className={`plan-embleem vlak-${vlak}`} aria-hidden="true">{totaal > 0 && klaar === totaal ? <IcVink width={24} height={24} /> : <IcPlan width={24} height={24} />}</span>
+          <span className="plan-kaart-tekst">
+            <span className="vak-kaart-naam">{p.titel}</span>
+            <span className="plan-kaart-stand">{[stand, eind].filter(Boolean).join(' · ')}{rest && <span className="plan-rest">{rest}</span>}</span>
+          </span>
+          <IcPijl className="rij-pijl" />
+        </span>
         {totaal > 0 && (
           <span className="plan-voortgang">
             <Voortgang klaar={klaar} totaal={totaal} label="Taken klaar" klein />
             <span className="plan-tel">{klaar} van {totaal} klaar</span>
           </span>
         )}
-        <span className="rij-sub">
-          <Wie ids={p.wie} klein />
-          {voorJou > 0 && !p.afgerondOp && <span className="plek">{voorJou} voor jou</span>}
-        </span>
+        {!p.afgerondOp && (
+          <span className="plan-volgende">
+            <span className="plan-volgende-tekst">
+              {volgende ? <><small>Volgende stap{taakMensen(volgende).length ? '' : ' · nog niemand'}</small>{volgende.titel}</> : totaal ? 'Alles is klaar. Afronden?' : 'Zet de eerste taak erin'}
+              {voorJou > 0 && <span className="plan-voorjou">{voorJou} voor jou</span>}
+            </span>
+            <span className="plan-mensen" aria-hidden="true">
+              {mensen.slice(0, 3).map(l => <span key={l.id} className="lid-avatar" style={{ background: l.kleur }}>{l.naam.charAt(0)}</span>)}
+            </span>
+          </span>
+        )}
       </button>
     </li>
   );
@@ -71,13 +93,19 @@ function PlanLijst({ nietGevonden }: { nietGevonden: boolean }) {
 
       {!staat.plannen.length ? (
         <section className="rust" aria-label="Nog geen plannen">
+          <span className="rust-cirkel plan-leeg-icoon" aria-hidden="true"><IcPlan width={26} height={26} /></span>
           <p className="rust-titel">Nog geen plannen.</p>
           <p className="rust-tekst">Iets groters dat jullie samen willen regelen, zoals de schuur opruimen?</p>
           <button type="button" className="knop vak-eerste" onClick={() => zetNieuw(true)}>Plan maken</button>
         </section>
       ) : (
         <>
-          {actief.length > 0 && <ul className="vak-kaarten plan-kaarten">{actief.map(p => <PlanKaart key={p.id} p={p} />)}</ul>}
+          {actief.length > 0 && (
+            <section aria-labelledby="h-plan-lopend">
+              <h2 id="h-plan-lopend" className="sectie-kop">Lopend <span className="teller">{actief.length}</span></h2>
+              <ul className="vak-kaarten plan-kaarten">{actief.map(p => <PlanKaart key={p.id} p={p} />)}</ul>
+            </section>
+          )}
           {afgerond.length > 0 && (
             <section aria-labelledby="h-plan-afgerond" className="vak-eerder">
               <h2 id="h-plan-afgerond" className="sectie-kop">
@@ -110,19 +138,25 @@ function TaakInvoer({ p, onderdeel, focusBijOpenen }: { p: Plan; onderdeel?: Pla
     e.preventDefault();
     const t = titel.trim().replace(/\s+/g, ' ');
     if (!t) return;
-    const nieuw: Taak = { id: nieuwId('t'), soort: 'taak', titel: t, datum: null, voor: null, klaar: false, klaarOp: null, planId: p.id,
-      ...(onderdeel ? { onderdeelId: onderdeel.id } : {}) };
-    app.toevoegen([nieuw], `${t} staat bij ${onderdeel?.naam ?? p.titel}`);
     zetTitel('');
     veld.current?.focus();
+    invoer.bewaar([t]);
   }
+  const invoer = useInvoerRij(`plan:${onderdeel?.id ?? p.id}`, async ([t]) => {
+    const nieuw: Taak = { id: nieuwId('t'), soort: 'taak', titel: t, datum: null, voor: null, klaar: false, klaarOp: null, planId: p.id,
+      ...(onderdeel ? { onderdeelId: onderdeel.id } : {}) };
+    return !(await app.toevoegen([nieuw], `${t} staat bij ${onderdeel?.naam ?? p.titel}`)).length;
+  });
 
   return (
+    <>
     <form className="snel vak-snel" onSubmit={voegToe}>
       <label className="sr-only" htmlFor={id}>Taak toevoegen</label>
       <input id={id} ref={veld} value={titel} onChange={e => zetTitel(e.target.value)} placeholder="Taak toevoegen…" autoComplete="off" maxLength={200} />
       <button className="knop" type="submit" onClick={voegToe} aria-label="Toevoegen aan plan"><IcPlus width={20} height={20} /></button>
     </form>
+    <NietOpgeslagen invoer={invoer} />
+    </>
   );
 }
 
@@ -206,6 +240,7 @@ function PlanPagina({ p }: { p: Plan }) {
         <p className="rij-sub plan-sub">
           <span className="plan-stand">{stand}</span>
           {eind && <span className="plek">{eind}</span>}
+          {eindRest(p, vandaag) && <span className="plek">{eindRest(p, vandaag)}</span>}
           <Wie ids={p.wie} klein />
         </p>
         {totaal > 0 && (
@@ -271,25 +306,10 @@ function PlanPagina({ p }: { p: Plan }) {
 // ---------------------------------------------------------------- Ingang in Meer
 
 /** Voor Meer: één rij naar Plannen. Voorlopige plek (besluit 18): na gebruikerstesten opnieuw beoordelen. */
-export function PlannenRij() {
+export function PlannenTegel() {
   const { staat, openPlan } = useApp();
   const actief = sorteerPlannen(staat.plannen.filter(p => !p.afgerondOp));
   const sub = !actief.length ? 'Wat jullie samen aanpakken'
     : actief.length === 1 ? actief[0].titel : `${actief[0].titel} en nog ${actief.length - 1}`;
-  return (
-    <section aria-label="Plannen" className="blok meer-vakanties">
-      <ul className="lijst">
-        <li className="rij">
-          <button type="button" className="rij-knop" onClick={() => openPlan(null)} aria-label={`Plannen: ${sub}`}>
-            <span className="lid-avatar vak-icoon" aria-hidden="true"><IcPlan width={20} height={20} /></span>
-            <span className="rij-inhoud">
-              <span className="rij-titel">Plannen</span>
-              <span className="rij-sub"><span className="plek">{sub}</span></span>
-            </span>
-            <IcPijl className="rij-pijl" />
-          </button>
-        </li>
-      </ul>
-    </section>
-  );
+  return <MeerTegel icoon={<IcPlan />} vlak="c" titel="Plannen" sub={sub} doe={() => openPlan(null)} />;
 }

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { weergaveIs } from './hulp-agenda';
 
 // Review PR #56 (P2): afspraken van de hele dag staan op het Overzicht op één compacte regel: de eerste titel (afgekapt
 // als die lang is), een telling, en een tik of Enter opent de hele dag in de Agenda. Ook met veel afspraken en lange
@@ -50,7 +51,7 @@ test('de regel "Hele dag" werkt met het toetsenbord en opent de hele dag in de A
   await regel.focus();
   await expect(regel).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('tab', { name: 'Dag', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await weergaveIs(page, 'Dag');
   await expect(page.locator('main')).toContainText('Studiedag Lotte met een heel lange titel');
 });
 

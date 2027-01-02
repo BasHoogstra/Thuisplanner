@@ -1,4 +1,4 @@
-// Evenementen V1 (migratie 20261211120000): de sync-module met de optie evenementen tegen een echte, LOKALE
+// Evenementen V1 (migratie 20261222120000): de sync-module met de optie evenementen tegen een echte, LOKALE
 // Supabase-stack, met twee telefoons in één huishouden (Sara en Tim) en een buitenstaander (Bo). Elk item is een eigen
 // rij: gelijktijdig afvinken overschrijft niets. Gate 9 voor het domein evenementen: rls_tests.sql (KG-T102).
 //   thuisplanner/supabase/tests/integratie/run.sh
@@ -184,4 +184,20 @@ test('realtime: een afvinking bereikt de partner via een seintje (zonder ophaalr
   const { ids: [a] } = await maak('Seintje', ['Ballonnen']);
   assert.ok((await sSara.acties.evenementItemAfvinken(item(sSara, a), true)).ok);
   await totdat(() => !!item(sTim, a)?.done_at, 15000, 'afvinking bij Tim via het kanaal');
+});
+
+test('opnieuw toevoegen met dezelfde UUID: staat het er nog, dan geslaagd; verwijderde de partner het, dan niet (zoals Plannen)', async () => {
+  const { e, l, ids: [a] } = await maak('Opnieuw', ['Slingers']);
+  const ev = { name: 'Opnieuw ' + run, occasion_date: '2026-12-20' }, li = { occasion_id: e, name: 'Boodschappen', position: 1 }, it = { occasion_id: e, list_id: l, name: 'Slingers' };
+  const weg = () => ({ deleted_at: new Date().toISOString() });
+  assert.ok((await sSara.acties.evenementToevoegen(e, ev)).ok);
+  assert.ok((await sSara.acties.evenementLijstToevoegen(l, li)).ok);
+  assert.ok((await sSara.acties.evenementItemToevoegen(a, it)).ok);
+  // Een nieuw item op een lijst die er nog is: het oude is door de partner verwijderd.
+  assert.ok((await sTim.acties.evenementItemBijwerken(item(sTim, a), weg())).ok);
+  assert.deepEqual(await sSara.acties.evenementItemToevoegen(a, it), { ok: false, verwijderd: true });
+  assert.ok((await sTim.acties.evenementLijstBijwerken(lijst(sTim, l), weg())).ok);
+  assert.deepEqual(await sSara.acties.evenementLijstToevoegen(l, li), { ok: false, verwijderd: true });
+  assert.ok((await sTim.acties.evenementBijwerken(evenement(sTim, e), weg())).ok);
+  assert.deepEqual(await sSara.acties.evenementToevoegen(e, ev), { ok: false, verwijderd: true });
 });
