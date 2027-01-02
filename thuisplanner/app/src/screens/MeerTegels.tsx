@@ -3,6 +3,8 @@ import { MeerTegel } from '../components/MeerTegel';
 import { Venster } from '../components/Venster';
 import { takenBeeld } from '../lib/agenda';
 import { useApp } from '../lib/context';
+import { evenementenAan } from '../lib/evenement';
+import { EvenementenTegel } from './Evenementen';
 import { PlannenTegel } from './Plannen';
 import { SpullenTegel } from './Spullen';
 import { VakantiesTegel } from './Vakanties';
@@ -25,6 +27,8 @@ export function MeerTegels() {
       <VakantiesTegel />
       {/* Plannen (besluit 18) online alleen met VITE_PLANNEN=aan. */}
       {(!lokaal || lokaal.plannen) && <PlannenTegel />}
+      {/* Evenementen online alleen met VITE_EVENEMENTEN=aan. */}
+      {evenementenAan({ lokaal }) && <EvenementenTegel />}
       <SpullenTegel />
     </ul>
   );

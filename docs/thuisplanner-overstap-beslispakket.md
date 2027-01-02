@@ -73,7 +73,7 @@ een nieuwe functie-uitrol nodig om de testomgeving gelijk te trekken. Dat is akk
 
 - **Pushmeldingen fase 1:** #99 (migratie 20261203120000), #96 en het al gemergde #98. Volgens planning A intern
   vanaf 17 december, gezinnen op 11 januari.
-- **Evenementen V1** (#103, migratie 20261211120000, schakelaar uit). Keuze A, B of C staat nog open; zie K3.
+- **Evenementen V1** (#103, migratie 20261222120000, schakelaar uit). Keuze A, B of C staat nog open; zie K3.
 - **Notities** (NT1–NT9), **Belangrijke dagen** (O1–O9), agenda fase A (vanaf 16 december), paklijstcategorieën,
   Plannen (echte versie), personalisatievoorstellen.
 - Regiebord #102, robuustere tests, de Codex-commandoregel, de Access-servicetoken voor de rooktest.

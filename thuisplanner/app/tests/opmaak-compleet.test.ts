@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 // maar is een scherm wel zijn vorm kwijt. Elke vaste klasse in een scherm heeft daarom opmaak, of staat hier met opzet.
 const SRC = path.resolve(__dirname, '../src');
 const ZONDER_OPMAAK = new Set([
-  'captcha', 'captcha-blok', 'herinvoer-uitleg', 'kolom-hoofd', 'later-lijst', 'nieuwe-versie', 'overzicht-blok', 'plan', 'plan-kaarten', 'plannen',
+  'captcha', 'captcha-blok', 'evenement', 'evenementen', 'herinvoer-uitleg', 'kolom-hoofd', 'later-lijst', 'nieuwe-versie', 'overzicht-blok', 'plan', 'plan-kaarten', 'plannen',
   'pushproef', 'pushproef-abonnement', 'pushproef-balk', 'pushproef-fout', 'pushproef-knoppen', 'pushproef-melding', 'pushproef-noot',
   'pushproef-stand', 'pushproef-terug', 'pushproef-uitleg', 'sp-docs', 'spullen', 'taken-onder',
   'vak-notitieblok', 'vak-paneel', 'vakanties', 'verder-blok', 'week-held-nu',

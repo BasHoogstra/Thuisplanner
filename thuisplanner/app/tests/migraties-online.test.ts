@@ -45,10 +45,10 @@ describe('het oordeel', () => {
     expect(migratieOordeel({ repo: REPO, online: { versie: null as unknown as string } }).fouten).toHaveLength(1);
     expect(migratieOordeel({ repo: REPO, online: { versie: 'x' } }).fouten).toHaveLength(1);
   });
-  it('de versies van de repository zelf: oplopend, alleen geldige namen, met schema_versie als laatste', () => {
+  it('de versies van de repository zelf: oplopend, alleen geldige namen, met de evenementen als laatste', () => {
     const v = migratieVersies();
     expect(v).toEqual([...v].sort());
-    expect(v.at(-1)).toBe('20261214120000');
+    expect(v.at(-1)).toBe('20261222120000');
     expect(v.every(x => /^\d{14}$/.test(x))).toBe(true);
   });
 });
@@ -105,7 +105,7 @@ describe('het script, zoals de GitHub-job en de build het aanroepen', { timeout:
       p.on('close', status => klaar({ status, stdout, stderr }));
     });
   it('online gelijk: exit 0', async () => {
-    antwoord = { status: 200, body: '"20261214120000"' };
+    antwoord = { status: 200, body: '"20261222120000"' };
     const r = await draai([]);
     expect(r.status, r.stderr).toBe(0);
     expect(r.stdout).toContain('staan online');

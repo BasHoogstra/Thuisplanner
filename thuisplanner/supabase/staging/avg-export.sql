@@ -105,6 +105,14 @@ select jsonb_pretty(jsonb_build_object(
                                    from public.plan_sections s where s.plan_id = p.id and s.household_id = h.id))
                   order by p.created_at)
                 from public.plans p where p.household_id = h.id), '[]'::jsonb),
+      'evenementen', coalesce((select jsonb_agg((to_jsonb(o) - 'household_id') || jsonb_build_object(
+                    'lijsten', (select jsonb_agg((to_jsonb(l) - 'household_id') || jsonb_build_object(
+                                  'items', (select jsonb_agg(to_jsonb(i) - array['household_id', 'occasion_id', 'list_id'] order by i.created_at)
+                                            from public.occasion_items i where i.list_id = l.id and i.household_id = h.id))
+                                  order by l.position, l.created_at)
+                               from public.occasion_lists l where l.occasion_id = o.id and l.household_id = h.id))
+                  order by o.occasion_date, o.created_at)
+                from public.occasions o where o.household_id = h.id), '[]'::jsonb),
       'uitnodigingen_die_ik_maakte', coalesce((select jsonb_agg(jsonb_build_object('gemaakt', i.created_at, 'verloopt', i.expires_at,
                   'rol', i.role, 'met_adres', i.invited_email is not null, 'geaccepteerd', i.accepted_at, 'ingetrokken', i.revoked_at)
                   order by i.created_at)

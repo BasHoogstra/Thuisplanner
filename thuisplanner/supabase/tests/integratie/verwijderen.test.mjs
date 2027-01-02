@@ -101,6 +101,10 @@ async function inhoud(h, m, naam) {
   await db.query(`insert into public.trip_packing_lists (household_id, trip_id, name) values ($1, $2, $3)`, [h, trip, 'Extra']);
   await db.query(`insert into public.plans (id, household_id, title, member_ids) values ($1, $2, $3, $4)`, [plan, h, 'Plan ' + naam, [m]]);
   await db.query(`insert into public.plan_sections (household_id, plan_id, name) values ($1, $2, 'Onderdeel')`, [h, plan]);
+  const evenement = randomUUID(), lijst = randomUUID();
+  await db.query(`insert into public.occasions (id, household_id, name, occasion_date) values ($1, $2, $3, current_date)`, [evenement, h, 'Feest ' + naam]);
+  await db.query(`insert into public.occasion_lists (id, household_id, occasion_id, name) values ($1, $2, $3, 'Lijst')`, [lijst, h, evenement]);
+  await db.query(`insert into public.occasion_items (household_id, occasion_id, list_id, name) values ($1, $2, $3, 'Item')`, [h, evenement, lijst]);
   return { prive, gedeeld, trip, plan };
 }
 
@@ -185,6 +189,7 @@ test('(a) heel huishouden op verzoek van de eigenaar: alles weg, partner zonder 
   assert.equal(await tel('select count(*) as n from public.households where id = $1', [h]), 0);
   assert.equal(await tel('select count(*) as n from auth.users where id = $1', [anna.id]), 0);
   for (const t of ['events', 'event_details', 'tasks', 'shopping_items', 'trips', 'trip_packing_items', 'trip_packing_lists', 'plans', 'plan_sections',
+    'occasions', 'occasion_lists', 'occasion_items',
     'possessions', 'documents', 'document_links', 'household_members', 'household_invites']) {
     assert.equal(await tel(`select count(*) as n from public.${t} where household_id = $1`, [h]), 0, `nog rijen in ${t}`);
   }

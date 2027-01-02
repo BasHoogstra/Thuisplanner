@@ -4,9 +4,10 @@
 import type { Staat } from './acties';
 import type { AgendaWeergave } from './context';
 import { langeDatumHoofdletter, maandagVan, plusDagen, vanDatum, verschilInDagen, weekBereik, weekNummer } from './datum';
+import { evenementenOp } from './evenement';
 import { taakPast, type GezinsFilter } from './filter';
 import { beschrijfDag, dagInhoud, maandBegin, plusMaanden } from './kalender';
-import type { Afspraak, Datum, Item, LidId, Taak, Tijd, Vakantie } from './types';
+import type { Afspraak, Datum, Evenement, Item, LidId, Taak, Tijd, Vakantie } from './types';
 import { TAAKWEERGAVE_STANDAARD, taakSoort, toonInLijst, vakantiesOp } from './vakantie';
 import { isTaak, isVoorbij, takenZonderDatum } from './vandaag';
 
@@ -84,7 +85,9 @@ export interface DagBeeld {
   open: Taak[];
   klaar: Taak[];
   vakanties: { v: Vakantie; vertrek: boolean }[];
-  /** Niets gepland: geen afspraak, geen taak en geen vakantie. */
+  /** Evenementen V1: het evenement zelf (de items niet). Leeg zonder de schakelaar. */
+  evenementen: Evenement[];
+  /** Niets gepland: geen afspraak, geen taak, geen vakantie en geen evenement. */
   leeg: boolean;
   isVandaag: boolean;
   verleden: boolean;
@@ -93,13 +96,14 @@ export interface DagBeeld {
 }
 
 /** Alles wat een weergave over één dag moet weten, met het gezinsfilter toegepast. */
-export function dagBeeld(staat: Pick<Staat, 'items' | 'vakanties'>, datum: Datum, filter: GezinsFilter, { vandaag, nu }: Klok): DagBeeld {
+export function dagBeeld(staat: Pick<Staat, 'items' | 'vakanties'> & Partial<Pick<Staat, 'evenementen'>>, datum: Datum, filter: GezinsFilter, { vandaag, nu }: Klok): DagBeeld {
   const { afspraken, taken } = dagInhoud(staat.items, datum, filter);
   const vakanties = vakantiesOp(staat.vakanties, datum);
+  const evenementen = evenementenOp(staat.evenementen ?? [], datum);
   const isVandaag = datum === vandaag, verleden = datum < vandaag;
   return {
-    afspraken, taken, open: taken.filter(t => !t.klaar), klaar: taken.filter(t => t.klaar), vakanties,
-    leeg: !afspraken.length && !taken.length && !vakanties.length,
+    afspraken, taken, open: taken.filter(t => !t.klaar), klaar: taken.filter(t => t.klaar), vakanties, evenementen,
+    leeg: !afspraken.length && !taken.length && !vakanties.length && !evenementen.length,
     isVandaag, verleden,
     voorbij: a => verleden || (isVandaag && isVoorbij(a, nu)),
   };
@@ -125,10 +129,10 @@ export function laterInMaand(items: Item[], datum: Datum, filter: GezinsFilter):
   return perDag(items, plusDagen(datum, 1), maandEind(datum), filter);
 }
 
-/** De beschrijving van een dag voor schermlezers, met de vakantie erbij: "2 afspraken, 1 taak, Vakantie Frankrijk". */
-export function beschrijfBeeld({ afspraken, open, vakanties }: Pick<DagBeeld, 'afspraken' | 'open' | 'vakanties'>): string {
-  return [...(afspraken.length || open.length || !vakanties.length ? [beschrijfDag(afspraken.length, open.length)] : []),
-    ...vakanties.map(({ v }) => `Vakantie ${v.naam}`)].join(', ');
+/** De beschrijving van een dag voor schermlezers, met vakantie en evenement erbij: "2 afspraken, 1 taak, Vakantie Frankrijk". */
+export function beschrijfBeeld({ afspraken, open, vakanties, evenementen }: Pick<DagBeeld, 'afspraken' | 'open' | 'vakanties' | 'evenementen'>): string {
+  return [...(afspraken.length || open.length || !(vakanties.length + evenementen.length) ? [beschrijfDag(afspraken.length, open.length)] : []),
+    ...vakanties.map(({ v }) => `Vakantie ${v.naam}`), ...evenementen.map(e => `Evenement ${e.naam}`)].join(', ');
 }
 
 export interface TakenBeeld {

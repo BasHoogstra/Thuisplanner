@@ -77,7 +77,7 @@ punten hieronder wringt het. Elk punt staat als keuze in §5.
 | #100 | Draaiboek voor de bèta-omgeving (docs) | TP-10/11 | Draft, CI groen | Merge door Bas, samen met #104 |
 | #99 | Pushmeldingen 1a (migratie 20261203120000) | TP-08/09, nodig voor de gezinnen op 11 januari | Ready, alleen `migraties-online` rood. Dat is terecht: de migratie staat nog niet online | Na de verhuizing (K3): online zetten, met een eigen akkoord |
 | #96 | Pushmeldingen 1b (Edge Function) | TP-08/09 | Draft, CI groen | Na #99 en de integratie (1d) |
-| #103 | Evenementen V1 (migratie 20261211120000) | TP-08 (pijler A: evenementen) | Draft. `migraties-online` rood (terecht), integratietests liepen nog | Na de verhuizing (K3), of eerder bij K3 B |
+| #103 | Evenementen V1 (migratie 20261222120000) | TP-08 (pijler A: evenementen) | Draft. `migraties-online` rood (terecht), integratietests liepen nog | Na de verhuizing (K3), of eerder bij K3 B |
 | #105 | Regiebord: beantwoorde vragen, "Later" | TP-12 | Draft, CI groen | Akkoord van Bas voor de P1-fix |
 | #102 | Regiebord-regressietest | TP-12 | Draft, CI groen | Merge door Bas (klein) |
 
