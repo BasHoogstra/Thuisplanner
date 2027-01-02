@@ -12,6 +12,10 @@ import { Venster } from './Venster';
 function Schets({ indeling, vlak, accent }: { indeling: IndelingSoort; vlak: string; accent: string }) {
   // [x, y, breedte, hoogte, dekking]
   const blokken: Record<IndelingSoort, [number, number, number, number, number][]> = {
+    tijdlijn: [[8, 6, 56, 13, 1], [8, 24, 8, 3, .7], [20, 23, 44, 5, .3], [8, 33, 8, 3, .7], [20, 32, 44, 5, .3], [8, 42, 8, 3, .7], [20, 41, 44, 5, .3], [17, 23, 1, 23, .6]],
+    gezinsfocus: [[8, 6, 56, 11, 1], [8, 20, 56, 13, .3], [8, 36, 27, 5, .55], [37, 36, 27, 5, .55], [8, 43, 27, 5, .55], [37, 43, 27, 5, .55]],
+    compact: [[8, 6, 56, 7, 1], ...[17, 22, 27, 34, 39, 44].map((y): [number, number, number, number, number] => [8, y, y === 17 || y === 34 ? 22 : 56, 3, y === 17 || y === 34 ? .8 : .3])],
+    mijn: [[8, 6, 56, 12, 1], [8, 21, 27, 11, .4], [37, 21, 27, 11, .4], [8, 35, 56, 12, .25]],
     lijst: [[8, 7, 26, 4, 1], [8, 15, 56, 13, .35], [8, 32, 56, 3, .25], [8, 38, 56, 3, .25], [8, 44, 38, 3, .25]],
     gezinshub: [[8, 6, 30, 5, 1], [8, 14, 56, 9, .55], [8, 26, 27, 20, .3], [37, 26, 27, 20, .2]],
     dagritme: [[8, 7, 30, 5, 1], [54, 5, 10, 9, .8], [8, 17, 56, 1, 1], [8, 22, 9, 3, .8], [21, 22, 43, 3, .3], [8, 30, 9, 3, .8], [21, 30, 34, 3, .3], [8, 38, 9, 3, .8], [21, 38, 40, 3, .3]],
@@ -126,7 +130,9 @@ export function WeergaveKnop() {
 }
 
 export function WeergaveMenu({ sluit }: { sluit: () => void }) {
-  const { voorkeuren, openInstellingen } = useApp();
+  const { voorkeuren, uiterlijk, openInstellingen } = useApp();
+  // Mijn Vandaag heeft een eigen knop Aanpassen; de vier onderdelen van de instellingen gelden daar niet.
+  const eigenKaarten = geldendeIndeling(uiterlijk!.uiterlijk) === 'mijn';
   return (
     <Venster titel="Weergave" sluit={sluit}>
       <div className="weergave-menu">
@@ -137,7 +143,7 @@ export function WeergaveMenu({ sluit }: { sluit: () => void }) {
         {/* Zonder persoonlijke instellingen (VITE_VOORKEUREN uit) is er geen scherm om naartoe te gaan. */}
         {voorkeuren && (
           <div className="weergave-verder">
-            <button type="button" className="link blok-link" onClick={() => { sluit(); openInstellingen('overzicht'); }}>Onderdelen aanpassen <IcPijl /></button>
+            {!eigenKaarten && <button type="button" className="link blok-link" onClick={() => { sluit(); openInstellingen('overzicht'); }}>Onderdelen aanpassen <IcPijl /></button>}
             <button type="button" className="link blok-link" onClick={() => { sluit(); openInstellingen(''); }}>Alle instellingen <IcPijl /></button>
           </div>
         )}

@@ -3384,6 +3384,57 @@ do $$ declare verwacht text; r text; begin
 end $$;
 set local role authenticated;
 
+-- KG-T102 (opdracht Bas van 29 december 2026; gate 9 voor deze uitbreiding van het domein voorkeuren) De weergave van Vandaag
+-- (account_preferences.overzicht) is strikt per account: een gezinslid ziet haar niet, schrijven kan alleen via
+-- set_overview_layout, alleen met bekende weergaven en kaarten (elk hoogstens één keer, geen vrije tekst); de andere voorkeuren
+-- blijven staan en andersom; zonder geldige sessie of als anon niets.
+do $$ declare
+  k constant text := '{"id": "eerst", "aan": true, "half": false, "dicht": false}';
+  goed constant text := '{"indeling": "mijn", "mijn": [' || k || ', {"id": "gezin", "aan": false, "half": true, "dicht": true}]}';
+  fout text; begin
+  perform pg_temp.als('sara');
+  perform public.set_preference('startscherm', '"agenda"');
+  if (select overzicht from public.account_preferences) is not null then raise exception 'KG-T102: een weergave zonder keuze'; end if;
+  perform public.set_overview_layout(goed::jsonb);
+  if (select overzicht from public.account_preferences) is distinct from goed::jsonb
+     or (select prefs from public.account_preferences) <> '{"startscherm": "agenda"}'::jsonb then raise exception 'KG-T102: weergave niet bewaard, of andere voorkeuren geraakt'; end if;
+  perform public.reset_preferences('weergave');
+  if (select overzicht from public.account_preferences) is distinct from goed::jsonb then raise exception 'KG-T102: herstellen van voorkeuren raakt de weergave'; end if;
+  foreach fout in array array[
+    '{}', '[]', '"mijn"', 'null',
+    '{"indeling": "mijn"}',
+    '{"indeling": "eigen", "mijn": [' || k || ']}',
+    '{"indeling": null, "mijn": [' || k || ']}',
+    '{"indeling": "mijn", "mijn": []}',
+    '{"indeling": "mijn", "mijn": ["eerst"]}',
+    '{"indeling": "mijn", "mijn": [' || k || ', ' || k || ']}',
+    '{"indeling": "mijn", "mijn": [' || k || '], "notitie": "vrije tekst"}',
+    '{"indeling": "mijn", "mijn": [{"id": "notitie", "aan": true, "half": false, "dicht": false}]}',
+    '{"indeling": "mijn", "mijn": [{"id": "eerst", "aan": "ja", "half": false, "dicht": false}]}',
+    '{"indeling": "mijn", "mijn": [{"id": "eerst", "aan": true, "half": false}]}',
+    '{"indeling": "mijn", "mijn": [{"id": "eerst", "aan": true, "half": false, "dicht": false, "naam": "vrije tekst"}]}'] loop
+    if pg_temp.fout(format('select public.set_overview_layout(%L)', fout)) is distinct from '22023' then raise exception 'KG-T102: geaccepteerd: %', fout; end if;
+  end loop;
+  if pg_temp.fout('select public.set_overview_layout(null)') is distinct from '22023' then raise exception 'KG-T102: lege weergave'; end if;
+  if not pg_temp.faalt('update public.account_preferences set overzicht = null') then raise exception 'KG-T102: direct wijzigen'; end if;
+  -- Tim (lid van hetzelfde huishouden) ziet de weergave van Sara niet en schrijft alleen zijn eigen rij.
+  perform pg_temp.als('tim');
+  if pg_temp.aantal('select 1 from public.account_preferences where overzicht is not null') <> 0 then raise exception 'KG-T102: een gezinslid leest andermans weergave'; end if;
+  perform public.set_overview_layout(('{"indeling": "compact", "mijn": [' || k || ']}')::jsonb);
+  if (select overzicht ->> 'indeling' from public.account_preferences) is distinct from 'compact' then raise exception 'KG-T102: eigen weergave niet bewaard'; end if;
+  perform pg_temp.als('sara');
+  if (select overzicht from public.account_preferences) is distinct from goed::jsonb then raise exception 'KG-T102: weergave van een ander gewijzigd'; end if;
+  perform pg_temp.als_met('tim', '[{"method": "password", "timestamp": 1}]'::jsonb, current_setting('test.tim'));
+  if pg_temp.fout(format('select public.set_overview_layout(%L)', goed)) is distinct from 'TPA01' then raise exception 'KG-T102: schrijven zonder geldige sessie'; end if;
+  set local role anon;
+  if not pg_temp.faalt('select overzicht from public.account_preferences') then raise exception 'KG-T102: anon leest de weergave'; end if;
+  if not pg_temp.faalt(format('select public.set_overview_layout(%L)', goed)) then raise exception 'KG-T102: anon schrijft een weergave'; end if;
+  reset role;
+  set local role authenticated;
+  perform pg_temp.ok('KG-T102');
+end $$;
+set local role authenticated;
+
 -- KG-T94 Persoonlijk volgt het account, en de seintjes verraden niets: geen seintje over een persoonlijke rij; gedeelde
 -- seintjes alleen {t, id, v, op}; een gearchiveerd lid ziet niets; ontkoppelen, de bewaartermijn en een verwijderd
 -- account wissen de persoonlijke spullen en documenten.
@@ -3499,6 +3550,6 @@ do $$ declare r record; begin
 end $$;
 set local role authenticated;
 
-select 'KG-RLS-tests geslaagd: ' || current_setting('test.aantal') || ' van 101' as resultaat;
+select 'KG-RLS-tests geslaagd: ' || current_setting('test.aantal') || ' van 102' as resultaat;
 
 rollback;

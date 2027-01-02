@@ -188,7 +188,7 @@ KG-T98|create or replace function private.delete_plan_section(p_household uuid, 
 KG-T98|drop trigger plans_ping on public.plans;
 KG-T99|drop policy account_preferences_select on public.account_preferences; create policy account_preferences_select on public.account_preferences for select to authenticated using ((select private.uid()) is not null);
 KG-T99|alter table public.account_preferences drop constraint account_preferences_prefs_check;
-KG-T99|grant update (prefs) on public.account_preferences to authenticated; grant execute on function private.voorkeur_geldig(text, jsonb), private.voorkeuren_geldig(jsonb) to authenticated; create policy account_preferences_update on public.account_preferences for update to authenticated using (user_id = (select private.uid()));
+KG-T99|grant update (prefs) on public.account_preferences to authenticated; grant execute on function private.voorkeur_geldig(text, jsonb), private.voorkeuren_geldig(jsonb), private.overzicht_geldig(jsonb) to authenticated; create policy account_preferences_update on public.account_preferences for update to authenticated using (user_id = (select private.uid()));
 KG-T100|revoke update (trip_visibility) on public.tasks from authenticated;
 KG-T100|revoke update (task_visibility) on public.trips from authenticated;
 KG-T100|alter table public.tasks drop constraint tasks_trip_visibility_check;
@@ -200,3 +200,6 @@ KG-T101|grant execute on function public.schema_versie() to public;
 KG-T21|grant usage on schema private to anon;
 KG-T21|alter function public.schema_versie() reset search_path;
 KG-T21|create function public.schema_versie(p_x integer) returns text language sql security definer set search_path = '' as $$ select 'x' $$;
+KG-T102|alter table public.account_preferences drop constraint account_preferences_overzicht_check; create or replace function private.overzicht_geldig(p_layout jsonb) returns boolean language sql immutable set search_path = '' as $$ select true $$;
+KG-T102|create or replace function private.set_overview_layout(p_layout jsonb) returns void language plpgsql security definer set search_path = '' as $$ declare uid uuid := private.require_uid(); begin if p_layout is null or not private.overzicht_geldig(p_layout) then raise exception 'Onbekende weergave' using errcode = '22023'; end if; insert into public.account_preferences (user_id) values (uid) on conflict (user_id) do nothing; update public.account_preferences set overzicht = p_layout; end $$;
+KG-T102|grant update (overzicht) on public.account_preferences to authenticated; grant execute on function private.overzicht_geldig(jsonb), private.voorkeur_geldig(text, jsonb), private.voorkeuren_geldig(jsonb) to authenticated; create policy account_preferences_update on public.account_preferences for update to authenticated using (user_id = (select private.uid()));

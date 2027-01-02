@@ -38,6 +38,7 @@ import { geheugenApi, serverApi } from './lib/meldingen/api';
 import { browserToestel } from './lib/meldingen/toestel';
 import { geheugenOpslag, useMeldingen, type MeldingenToegang } from './lib/meldingen/opslag';
 import { useUiterlijk, type UiterlijkToegang } from './lib/uiterlijk';
+import { useOverzichtOpslag } from './lib/overzicht-opslag';
 import { MislukteInvoer } from './lib/mislukte-invoer';
 
 const SCHERMEN: Scherm[] = ['vandaag', 'agenda', 'boodschappen', 'meer', 'vakanties', 'spullen', 'plannen', 'instellingen'];
@@ -202,7 +203,9 @@ function IngelogdeApp({ sessie, snap, uitnodigingen }: { sessie: Sessie; snap: M
   const online = t.status === 'verbonden' || t.status === 'synchroniseren';
   const voorkeuren = useServerVoorkeuren(sessie.client, snap.account!.id, online, data.meld, !!sessie.config.voorkeuren);
   // Uiterlijk (licht/donker en palet): alleen met VITE_UITERLIJK=aan; te vinden onder Persoonlijke instellingen.
-  const uiterlijk = useUiterlijk(snap.account!.id, import.meta.env.VITE_UITERLIJK === 'aan');
+  // De indeling van Vandaag gaat mee met het account; zonder migratie 20261218120000 blijft ze op dit toestel.
+  const uiterlijk = useOverzichtOpslag(sessie.client, snap.account!.id, online,
+    useUiterlijk(snap.account!.id, import.meta.env.VITE_UITERLIJK === 'aan'));
   // Pushmeldingen (fase 1, contract §7): alleen met VITE_MELDINGEN=aan, en alleen samen met de voorkeuren.
   const meldingAfh = useMemo(() => ({ api: serverApi(sessie.client), toestel: browserToestel() }), [sessie.client]);
   const meldingen = useMeldingen({ ...meldingAfh, account: snap.account!.id, voorkeuren, aan: !!sessie.config.meldingen && !!voorkeuren });

@@ -2,16 +2,21 @@ import type { ComponentType } from 'react';
 import { WeergaveKnop } from '../components/Weergave';
 import { langeDatum } from '../lib/datum';
 import { geldendeIndeling, type IndelingSoort } from '../lib/uiterlijk';
+import { Compact } from './overzicht/Compact';
 import { Dagritme } from './overzicht/Dagritme';
 import { Begin, type IndelingProps } from './overzicht/delen';
 import { useOverzicht } from './overzicht/gegevens';
+import { Gezinsfocus } from './overzicht/Gezinsfocus';
 import { Gezinshub } from './overzicht/Gezinshub';
 import { Lijst } from './overzicht/Lijst';
+import { MijnVandaag } from './overzicht/MijnVandaag';
 import { Tegels } from './overzicht/Tegels';
+import { Tijdlijn } from './overzicht/Tijdlijn';
 import { Volgende } from './overzicht/Volgende';
 import { Weekplanner } from './overzicht/Weekplanner';
 
 const INDELING: Record<IndelingSoort, ComponentType<IndelingProps>> = {
+  tijdlijn: Tijdlijn, gezinsfocus: Gezinsfocus, compact: Compact, mijn: MijnVandaag,
   lijst: Lijst, gezinshub: Gezinshub, dagritme: Dagritme, weekplanner: Weekplanner, volgende: Volgende, tegels: Tegels,
 };
 
