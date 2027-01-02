@@ -123,6 +123,8 @@ const VOORVOEGSEL = 'thuisplanner-uiterlijk:';
 const LAATST = VOORVOEGSEL + 'laatst';
 /** De indeling van dit account moet nog naar de server (lib/overzicht-opslag.ts); verdwijnt ook bij uitloggen. */
 export const NOG_BEWAREN = VOORVOEGSEL + 'nog:';
+/** De laatste keuze op dit toestel, met een eigen kenmerk: zo ziet elk tabblad dat er intussen gekozen is. */
+export const LAATSTE_KEUZE = VOORVOEGSEL + 'keuze:';
 
 function lees(sleutel: string): Uiterlijk {
   try { return leesUiterlijk(JSON.parse(globalThis.localStorage?.getItem(sleutel) ?? 'null')); } catch { return UITERLIJK_STANDAARD; }

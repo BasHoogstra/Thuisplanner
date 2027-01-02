@@ -74,6 +74,8 @@ test('de referenties per stand: staging (16 migraties) ongewijzigd; Vakanties pr
   const [p11, u11] = SCHEMA_PER_STAND['20261202120000'];
   assert.deepEqual([p11.relaties - p10.relaties, p11.functies - p10.functies, p11.policies - p10.policies], [2, 4, 0]);
   assert.deepEqual([u11.relaties - u10.relaties, u11.functies - u10.functies, u11.policies - u10.policies], [0, 3, 0]);
+  // De daggrens voor de uitlegmail: één kolom en een vervangen functie, dus niets erbij.
+  assert.deepEqual(SCHEMA_PER_STAND['20261214120000'], SCHEMA_PER_STAND['20261202120000']);
   // De weergave van Vandaag per account: een controle en een schrijffunctie in private, een wrapper in public.
   const [p12, u12] = SCHEMA_PER_STAND['20261218120000'];
   assert.deepEqual([p12.relaties - p11.relaties, p12.functies - p11.functies, p12.policies - p11.policies], [0, 2, 0]);

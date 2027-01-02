@@ -35,11 +35,13 @@ before(async () => {
   // De stand van de besloten bèta: registratie open (voor partners), huishouden_open uit (alleen de testerslijst).
   await db.query('update private.instellingen set wachtwoordsessies_toegestaan = false, codes_aan = true, registratie_open = true, huishouden_open = false');
   await db.query('update private.uitnodigingsmail_grenzen set per_account = 5, per_adres = 3');
+  // Dit bestand vraagt zelf meer uitlegmails dan de daggrens toelaat; de test "daggrens" zet hem laag.
+  await db.query('update private.k1_grenzen set uitleg_per_dag = 100000');
 });
 after(async () => {
   await db.query('update private.instellingen set wachtwoordsessies_toegestaan = $1, codes_aan = $2, registratie_open = $3, huishouden_open = $4',
     [vorigeInst.wachtwoordsessies_toegestaan, vorigeInst.codes_aan, vorigeInst.registratie_open, vorigeInst.huishouden_open]);
-  await db.query('update private.k1_grenzen set aanvragen_kwartier = $1, aanvragen_dag = $2', [vorigeGrenzen.aanvragen_kwartier, vorigeGrenzen.aanvragen_dag]);
+  await db.query('update private.k1_grenzen set aanvragen_kwartier = $1, aanvragen_dag = $2, uitleg_per_dag = $3', [vorigeGrenzen.aanvragen_kwartier, vorigeGrenzen.aanvragen_dag, vorigeGrenzen.uitleg_per_dag]);
   await db.query('update private.uitnodigingsmail_grenzen set per_account = $1, per_adres = $2', [vorigeMail.per_account, vorigeMail.per_adres]);
   for (const h of huishoudens) await db.query('delete from public.households where id = $1', [h]);
   await db.query('delete from private.testers where email like $1', [`%-${run}@test.invalid`]);
@@ -200,6 +202,28 @@ test('L1: hoogstens één uitlegmail per adres per dag, en dezelfde grens voor o
     const later = await vraag(vreemd);
     assert.equal((await laatsteMail(vreemd, later.sinds)).onderwerp, 'Thuisplanner is nog in een besloten test');
   } finally { await db.query('update private.k1_grenzen set aanvragen_kwartier = $1', [vorigeGrenzen.aanvragen_kwartier]); }
+});
+
+test('daggrens uitlegmail: over alle adressen samen; genodigden en bestaande accounts merken niets', { timeout: 60000 }, async () => {
+  assert.equal(vorigeGrenzen.uitleg_per_dag, 10, 'de standaard uit de migratie');
+  const vragen = async (email, soort = 'signup') => (await db.query(
+    'select uitkomst from private.k1_nieuwe_code($1, $2, $3::uuid, $4, $5, $6)',
+    [adresHmac(email), soort === 'signup' ? email : null, randomUUID(), soort, 'a'.repeat(64), 'versleuteld'])).rows[0].uitkomst;
+  const lijst = adres('daggrens-lijst');
+  await db.query('begin');
+  try {
+    await db.query('insert into private.testers (email) values ($1)', [lijst]);
+    await db.query('update private.k1_accounts set uitleg_op = null');
+    await db.query('update private.k1_grenzen set uitleg_per_dag = 2');
+    assert.equal(await vragen(adres('daggrens-1')), 'registratie-dicht');
+    assert.equal(await vragen(adres('daggrens-2')), 'registratie-dicht');
+    assert.equal(await vragen(adres('daggrens-3')), 'registratie-stil', 'een derde adres kreeg toch een uitlegmail');
+    assert.equal(await vragen(lijst), 'ok', 'een genodigde loopt vast op de grens voor vreemden');
+    assert.equal(await vragen(adres('daggrens-bestaand'), 'email'), 'ok', 'inloggen loopt vast op de grens voor vreemden');
+    // Een dag later is er weer plek.
+    await db.query(`update private.k1_accounts set uitleg_op = now() - interval '25 hours' where uitleg_op is not null`);
+    assert.equal(await vragen(adres('daggrens-4')), 'registratie-dicht');
+  } finally { await db.query('rollback'); }
 });
 
 test('R4 per account: hoogstens 5 uitnodigingsmails per uitnodiger per 24 uur, over al zijn huishoudens', { timeout: 90000 }, async () => {

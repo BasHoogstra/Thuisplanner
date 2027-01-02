@@ -8,7 +8,7 @@
 // Wie zijn indeling na deze wijziging nog niet aanraakte, heeft op de server niets: dan verandert er op geen toestel iets.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { leesUiterlijk, NOG_BEWAREN, type Uiterlijk, type UiterlijkToegang } from './uiterlijk';
+import { LAATSTE_KEUZE, leesUiterlijk, NOG_BEWAREN, type Uiterlijk, type UiterlijkToegang } from './uiterlijk';
 
 /** Zo lang wachten na de laatste wijziging: slepen en klikken achter elkaar is één keer bewaren. */
 export const WACHT_MS = 600;
@@ -20,7 +20,7 @@ const deel = (u: Uiterlijk): Weergave => ({ indeling: u.indeling, mijn: u.mijn }
 // oudere weergave in beeld hebben en stuurt dan toch de laatste keuze.
 const opslag = {
   lees: (k: string) => { try { return globalThis.localStorage?.getItem(k) ?? null; } catch { return null; } },
-  zet: (k: string, w: Weergave) => { try { globalThis.localStorage?.setItem(k, JSON.stringify(w)); } catch { /* geldt tot het sluiten */ } },
+  zet: (k: string, w: Weergave & { kenmerk?: string }) => { try { globalThis.localStorage?.setItem(k, JSON.stringify(w)); } catch { /* geldt tot het sluiten */ } },
   weg: (k: string) => { try { globalThis.localStorage?.removeItem(k); } catch { /* niets te wissen */ } },
 };
 function klaargezet(ruw: string | null, u: Uiterlijk): Weergave {
@@ -37,27 +37,35 @@ export function useOverzichtOpslag(client: SupabaseClient, account: string, onli
   const ronde = useRef(0);
   const actief = useRef(true);
   const klok = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const sleutel = NOG_BEWAREN + account;
+  const sleutel = NOG_BEWAREN + account, keuze = LAATSTE_KEUZE + account;
 
   const neemOver = (w: Weergave) => {
     const t = nu.current;
     if (t && JSON.stringify(w) !== JSON.stringify(deel(t.uiterlijk))) t.zet(w);
   };
 
+  // Eén schrijfactie tegelijk: anders kan een trage oudere keuze op de server over de nieuwste heen vallen.
+  const lopend = useRef(false), nogEens = useRef(false);
   const schrijf = useCallback(async () => {
     const mijn = ++ronde.current, u = nu.current?.uiterlijk;
     if (!u) return;
-    const ruw = opslag.lees(sleutel), w = klaargezet(ruw, u);
+    const ruw = opslag.lees(sleutel), w = klaargezet(ruw, u), toen = opslag.lees(keuze);
     const r = await client.rpc('set_overview_layout', { p_layout: w });
-    if (!actief.current || mijn !== ronde.current || r.error) return;
+    if (!actief.current) return;
+    const laatst = opslag.lees(keuze);
+    if (laatst !== null && laatst !== toen && opslag.lees(sleutel) === null) {
+      // Een ander tabblad bewaarde intussen een nieuwere keuze; deze oudere kan daar op de server overheen gevallen zijn.
+      opslag.zet(sleutel, klaargezet(laatst, u));
+      nogEens.current = true;
+      return;
+    }
+    if (mijn !== ronde.current || r.error) return;
     zetOpAccount(true);
     if (opslag.lees(sleutel) !== ruw) return;   // intussen koos een ander tabblad iets nieuws: dat gaat nog mee
     opslag.weg(sleutel);
     neemOver(w);
-  }, [client, sleutel]);
+  }, [client, sleutel, keuze]);
 
-  // Eén schrijfactie tegelijk: anders kan een trage oudere keuze op de server over de nieuwste heen vallen.
-  const lopend = useRef(false), nogEens = useRef(false);
   const stuur = useCallback(async () => {
     clearTimeout(klok.current);
     if (lopend.current) { nogEens.current = true; return; }
@@ -67,17 +75,19 @@ export function useOverzichtOpslag(client: SupabaseClient, account: string, onli
     } finally { lopend.current = false; }
   }, [schrijf, sleutel]);
 
-  const haal = useCallback(async () => {
+  const haal = useCallback(async (): Promise<void> => {
     if (opslag.lees(sleutel) !== null) return stuur();   // eerst wat hier nog klaarstaat
-    const mijn = ++ronde.current;
+    const mijn = ++ronde.current, toen = opslag.lees(keuze);
     // Zonder filter: RLS geeft alleen de eigen rij. Een eigen vraag, zodat de andere voorkeuren er nooit onder lijden.
     const r = await client.from('account_preferences').select('overzicht').maybeSingle<{ overzicht: unknown }>();
     if (!actief.current || mijn !== ronde.current || r.error || !nu.current) return;
     if (opslag.lees(sleutel) !== null) return stuur();   // intussen gekozen in een ander tabblad: die keuze is nieuwer
+    // Of daar gekozen én al bewaard: dan kan dit antwoord van vóór die keuze zijn. Opnieuw vragen, niet terugzetten.
+    if (opslag.lees(keuze) !== toen) return haal();
     zetOpAccount(true);
     const van = r.data?.overzicht;
     if (van && typeof van === 'object') neemOver(deel(leesUiterlijk({ ...nu.current.uiterlijk, ...van })));
-  }, [client, sleutel, stuur]);
+  }, [client, sleutel, keuze, stuur]);
 
   useEffect(() => {
     actief.current = true;
@@ -98,9 +108,10 @@ export function useOverzichtOpslag(client: SupabaseClient, account: string, onli
   const gewijzigd = useCallback((w: Weergave) => {
     ++ronde.current;
     opslag.zet(sleutel, w);
+    opslag.zet(keuze, { ...w, kenmerk: `${Date.now()}-${Math.random()}` });
     clearTimeout(klok.current);
     klok.current = setTimeout(() => { void stuur(); }, WACHT_MS);
-  }, [sleutel, stuur]);
+  }, [sleutel, keuze, stuur]);
 
   return useMemo(() => toegang && {
     ...toegang, opAccount,
