@@ -633,3 +633,62 @@
 .mijn-keuze.uit:not(:has(select)):not(.vast) { padding-bottom: 2px; background: none; }
 .mijn-keuze.uit:not(:has(select)) label { color: var(--inkt-2); }
 .mijn-keuze label .mt-bij { margin-left: auto; font-size: 12.5px; font-weight: 500; color: var(--inkt-2); }
+
+/* ---------- Boodschappen: Winkelroute, Nu & later, Overzicht en Mijn boodschappen (Boodschappen Designlab, 30 december 2026) ---------- */
+.bv .boodschap-snel { margin: 10px 0 12px; }
+.bv-stand { margin-top: 0; }
+.bv-tabs { margin: 12px 0; }
+.bv-tabs .segment-knop { padding: 4px 3px; font-size: 14px; line-height: 1.25; }
+.bv-voorlater { display: flex; align-items: center; gap: 9px; min-height: 44px; margin: -10px 0 6px; padding: 0 6px; border: 0; background: none; color: var(--inkt-2); font: inherit; font-size: 14px; font-weight: 600; }
+.bv-voorlater .vinkje { margin: 0; animation: none; }
+.bv-icoon { flex: 0 0 auto; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: var(--tegel-a); color: var(--tegel-a-inkt); }
+.bv-icoon.tint-b { background: var(--tegel-b); color: var(--tegel-b-inkt); }
+.bv-icoon.tint-c { background: var(--tegel-c); color: var(--tegel-c-inkt); }
+.bv-icoon.tint-d { background: var(--tegel-d); color: var(--tegel-d-inkt); }
+.bv-kaart { margin-top: 10px; border: 1px solid var(--lijn); border-radius: 18px; overflow: hidden; background: var(--vlak); box-shadow: var(--kaart-schaduw); }
+.bv-kaart h3 { display: flex; align-items: center; gap: 10px; min-height: 48px; margin: 0; padding: 8px 14px 6px 12px; font-family: var(--font); font-size: 15px; font-weight: 700; line-height: 1.25; }
+.bv-kaart h3 > span:nth-child(2) { flex: 1; min-width: 0; overflow-wrap: break-word; }
+.bv-kaart h3 small { flex: 0 0 auto; color: var(--inkt-2); font-size: 13px; font-weight: 600; }
+.bv-kaart .lijst { border-width: 1px 0 0; border-radius: 0; background: none; box-shadow: none; }
+.bv:not(.winkelmodus) :is(.rij, .rij-open) { min-height: 52px; }
+.bv .bv-mijn.vorm-compact :is(.rij, .rij-open) { min-height: 44px; }
+.bv .bv-mijn.vorm-compact .rij-open { padding-block: 4px; }
+.bv-winkel { display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid var(--lijn); border-radius: 18px; background: var(--accent-zacht); }
+.bv-winkel .knop { flex: 0 0 auto; }
+.bv-winkel .dag-tekst small { color: var(--inkt); }
+.bv-tas { flex: 0 0 auto; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 13px; background: var(--vlak); color: var(--accent); }
+.bv-balk { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; margin-top: 10px; padding: 6px 14px; border: 0; border-radius: 14px; background: var(--accent); color: var(--accent-inkt); font: inherit; font-size: 14.5px; font-weight: 650; text-align: left; }
+.bv-balk > span { flex: 1; min-width: 0; }
+.bv-balk svg { flex: 0 0 auto; }
+.bv-later { outline: none; scroll-margin-top: calc(70px + env(safe-area-inset-top)); }
+.bv .dag-sectie.later { margin-top: 18px; }
+.bv :is(.later-uitleg, .rij-sub .plek, .boodschap.klaar .rij-titel) { color: var(--inkt-2); }
+.bv .kop-samenvatting { font-size: 14px; }
+.bv.winkelmodus .bv-stand { margin-bottom: 16px; }
+/* Een tik zet de producten direct onder de eigen rij tegels; de volgende tegel schuift ernaast (dense). */
+.bv-tegels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: dense; gap: 9px; }
+.bv-tegels > .lijst { grid-column: 1 / -1; }
+.bv-tegel { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; min-height: 104px; padding: 12px; border: 1px solid var(--lijn); border-radius: 17px; background: var(--vlak); color: var(--inkt); font: inherit; text-align: left; box-shadow: var(--kaart-schaduw); }
+.bv-tegel b { max-width: 100%; margin-top: 9px; font-size: 14.5px; font-weight: 700; line-height: 1.25; overflow-wrap: break-word; hyphens: auto; }
+.bv-tegel small { margin-top: 2px; color: var(--inkt-2); font-size: 12.5px; }
+.bv-tegel[aria-expanded="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.bv-instel h3 { margin: 16px 2px 7px; font-family: var(--font); font-size: 14.5px; font-weight: 700; }
+.bv-instel .segment.twee { margin: 0; }
+.bv-vormen { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.bv-vormen button { min-width: 0; padding: 9px 4px; border: 1px solid var(--lijn-sterk); border-radius: 14px; background: var(--vlak); color: var(--inkt); font: inherit; font-size: 13.5px; font-weight: 650; }
+.bv-vormen button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-zacht); box-shadow: inset 0 0 0 1px var(--accent); }
+.bv-mini { display: grid; gap: 3px; width: 46px; height: 34px; margin: 0 auto 7px; }
+.bv-mini i { border-radius: 3px; background: color-mix(in srgb, var(--accent) 45%, var(--vlak)); }
+.bv-mini.vorm-kaarten { gap: 5px; }
+.bv-mini.vorm-kaarten i { border-radius: 5px; }
+.bv-mini.vorm-kaarten i:nth-child(n + 3) { display: none; }
+.bv-mini.vorm-tegels { grid-template-columns: 1fr 1fr; }
+.bv-delen, .bv-volgorde { margin: 0; padding: 0; list-style: none; overflow: hidden; border: 1px solid var(--lijn); border-radius: 14px; background: var(--vlak); }
+.bv-delen label { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 13px; font-size: 14.5px; font-weight: 600; }
+.bv-delen label > span { flex: 1; min-width: 0; }
+.bv-delen input { flex: 0 0 auto; width: 22px; height: 22px; margin: 0; accent-color: var(--accent); }
+.bv-volgorde li { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 2px 4px 2px 11px; font-size: 14.5px; font-weight: 600; line-height: 1.25; }
+.bv-volgorde li > span:nth-child(2) { flex: 1; min-width: 0; overflow-wrap: break-word; }
+:is(.bv-delen label, .bv-volgorde li) + :is(label, li) { border-top: 1px solid var(--lijn); }
+@media (hover: hover) { .bv-tegel:hover { border-color: var(--lijn-sterk); } }
+@media (min-width: 720px) { .bv-tegels { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

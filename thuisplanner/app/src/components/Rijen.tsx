@@ -247,9 +247,9 @@ export function NuKopenKnop({ b }: { b: Boodschap }) {
 
 /**
  * vakanties: voor welke (niet voorbije) vakanties deze boodschap nu nodig is (F8). Bij "Later nodig": de knop Nu kopen.
- * meer: opent het snelmenu bij de knop met de drie punten; zonder is er geen knop (winkelmodus).
+ * meer: opent het snelmenu bij de knop met de drie punten; zonder is er geen knop (winkelmodus). sub: een regel eronder.
  */
-export function BoodschapRij({ b, vakanties = [], meer }: { b: Boodschap; vakanties?: Vakantie[]; meer?: (bij: HTMLElement) => void }) {
+export function BoodschapRij({ b, vakanties = [], meer, sub }: { b: Boodschap; sub?: string; vakanties?: Vakantie[]; meer?: (bij: HTMLElement) => void }) {
   const { wissel, openItem } = useApp();
   const later = !!b.later && !b.afgevinkt;
   return (
@@ -261,7 +261,7 @@ export function BoodschapRij({ b, vakanties = [], meer }: { b: Boodschap; vakant
       <button type="button" className="rij-open" onClick={() => openItem(b.id)} aria-label={`${b.naam} aanpassen`}>
         <span className="rij-inhoud">
           <span className="rij-titel">{b.naam}</span>
-          {(b.sync || vakanties.length > 0) && <span className="rij-sub"><VakantieLabel vakanties={vakanties} /><SyncLabel sync={b.sync} /></span>}
+          {(b.sync || sub || vakanties.length > 0) && <span className="rij-sub">{sub && <span className="plek">{sub}</span>}<VakantieLabel vakanties={vakanties} /><SyncLabel sync={b.sync} /></span>}
         </span>
       </button>
       {(later || (meer && !b.sync)) && (
