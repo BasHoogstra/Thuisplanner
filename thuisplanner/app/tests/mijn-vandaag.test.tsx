@@ -239,7 +239,10 @@ describe('bij het account', () => {
     expect(b.result.current!.uiterlijk.indeling).toBe('compact');
   });
   it('twee tabbladen: een trage oudere schrijfactie wint niet van de nieuwere keuze uit het andere tabblad', async () => {
-    const n = server(), a = toestel(n.client), b = toestel(n.client);
+    const n = server(), a = toestel(n.client);
+    vi.resetModules();                                          // een echt tweede tabblad: eigen modules, dezelfde localStorage
+    const { useOverzichtOpslag: inTabB } = await import('../src/lib/overzicht-opslag');
+    const b = renderHook(() => inTabB(n.client, 'acc', true, useUiterlijk('acc', true)));
     await waitFor(() => { expect(a.result.current!.opAccount).toBe(true); expect(b.result.current!.opAccount).toBe(true); });
     let los!: () => void;
     n.rpc.mockImplementationOnce((_n, x) => new Promise(r => { los = () => { n.s.overzicht = x.p_layout; r({ error: null }); }; }));
@@ -251,6 +254,23 @@ describe('bij het account', () => {
     await waitFor(() => expect(n.s.overzicht).toMatchObject({ indeling: 'compact' }));
     await waitFor(() => expect(localStorage.getItem(NOG_BEWAREN + 'acc')).toBeNull());
     expect(n.rpc).toHaveBeenCalledTimes(3);
+  });
+  it('een trage schrijfactie van vóór een uitnodiging wint niet van de keuze erna (het scherm is opnieuw opgebouwd)', async () => {
+    const n = server(), a = toestel(n.client);
+    await waitFor(() => expect(a.result.current!.opAccount).toBe(true));
+    let los!: () => void;
+    n.rpc.mockImplementationOnce((_n, x) => new Promise(r => { los = () => { n.s.overzicht = x.p_layout; r({ error: null }); }; }));
+    act(() => { a.result.current!.zet({ indeling: 'tijdlijn' }); });
+    await waitFor(() => expect(n.rpc).toHaveBeenCalledTimes(1), { timeout: WACHT_MS * 4 });
+    a.unmount();                                                // de uitnodiging komt in beeld
+    const b = toestel(n.client);                                // en is weer gesloten
+    act(() => { b.result.current!.zet({ indeling: 'compact' }); });
+    await act(() => new Promise(r => setTimeout(r, WACHT_MS * 2)));
+    await act(async () => { los(); });
+    await waitFor(() => expect(localStorage.getItem(NOG_BEWAREN + 'acc')).toBeNull());
+    expect(n.s.overzicht).toMatchObject({ indeling: 'compact' });
+    await waitFor(() => expect(b.result.current!.opAccount).toBe(true));
+    expect(b.result.current!.uiterlijk.indeling).toBe('compact');
   });
   it('een keuze in een ander tabblad komt meteen in dit tabblad; een ander account niet', () => {
     const h = renderHook(() => useUiterlijk('acc', true));
