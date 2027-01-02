@@ -52,7 +52,7 @@ const VELDEN_DOCKOPPELING = 'id,household_id,document_id,possession_id,version,c
 const VELDEN_PLAN = 'id,household_id,title,description,due_date,member_ids,closed_on,version,created_at,updated_at';
 const VELDEN_ONDERDEEL = 'id,household_id,plan_id,name,position,version,created_at,updated_at';
 const VELDEN_TAAK_PLAN = ',plan_id,plan_section_id,started_on';
-// Notities (besluit 22, migratie 20261213120000). Alleen met de optie notities: true. Gedeeld of privé: privérijen van
+// Notities (besluit 22, migratie 20261223120000). Alleen met de optie notities: true. Gedeeld of privé: privérijen van
 // anderen geeft RLS niet terug. Niets van de inhoud gaat naar de toestelopslag.
 const VELDEN_NOTITIE = 'id,household_id,title,body,visibility,owner_member_id,version,created_at,updated_at,deleted_at';
 const VELDEN_REGEL = 'id,household_id,note_id,name,position,checked_at,checked_by_member_id,version,created_at,updated_at';
@@ -298,7 +298,7 @@ const OPDRACHTEN = {
  *   zoekopdrachten precies die van vóór deze functie, ook op een database zonder de spullentabellen.
  * @param {boolean} [o.plannen]  ook Plannen ophalen (besluit 18, migratie 20261111120000): plannen, onderdelen en de
  *   planvelden van taken. Standaard uit: dan precies de zoekopdrachten van daarvoor, ook zonder die migratie.
- * @param {boolean} [o.notities]  ook Notities ophalen (besluit 22, migratie 20261213120000). Standaard uit.
+ * @param {boolean} [o.notities]  ook Notities ophalen (besluit 22, migratie 20261223120000). Standaard uit.
  */
 export function maakSync({ supabase, huishoudenId, opWijziging = () => {}, vangnetMs = 30000, debounceMs = 150,
   paginaGrootte = 1000, opslag = null, bewaarInhoud = false, geheugen = PAGINAGEHEUGEN, spoor = () => {},
@@ -1497,7 +1497,7 @@ export function maakSync({ supabase, huishoudenId, opWijziging = () => {}, vangn
         terugdraaien: t => ({ planOnderdelen: terugZetten(t.planOnderdelen, o, 'planOnderdelen') }),
       });
     },
-    // ---- Notities (alleen met de optie notities; besluit 22, migratie 20261213120000) ----
+    // ---- Notities (alleen met de optie notities; besluit 22, migratie 20261223120000) ----
     // Toevoegen met een vaste UUID van de app (23505 = er al = gelukt): opnieuw proberen maakt niets dubbel. Er wordt niets
     // op het toestel bewaard; bij een mislukte toevoeging houdt het scherm de invoer vast.
     notitieToevoegen(id, velden) {

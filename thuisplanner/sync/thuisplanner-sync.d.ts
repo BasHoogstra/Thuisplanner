@@ -41,7 +41,7 @@ export interface TaakRij extends VoorlopigeVelden {
   plan_section_id?: string | null;
   started_on?: string | null;
 }
-/** Notities (besluit 22, migratie 20261213120000): gedeeld of privé; alleen met de optie notities. */
+/** Notities (besluit 22, migratie 20261223120000): gedeeld of privé; alleen met de optie notities. */
 export interface NotitieRij {
   id: string; household_id?: string; title: string; body: string | null; visibility: 'household' | 'private';
   owner_member_id: string; version: number; created_at?: string; updated_at?: string; deleted_at?: string | null;
@@ -319,7 +319,7 @@ export declare function maakSync(o: {
   spullen?: boolean;
   /** Ook Plannen (migratie 20261111120000). Standaard uit: dan precies de zoekopdrachten van daarvoor. */
   plannen?: boolean;
-  /** Ook Notities (migratie 20261213120000). Standaard uit. */
+  /** Ook Notities (migratie 20261223120000). Standaard uit. */
   notities?: boolean;
 }): Sync;
 

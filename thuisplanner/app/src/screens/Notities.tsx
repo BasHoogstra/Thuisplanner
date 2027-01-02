@@ -2,6 +2,7 @@
 // schermen. Een notitie is overal dezelfde: koppelen maakt nooit een kopie, en een regel wordt nooit een taak of boodschap.
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useApp } from '../lib/context';
+import { useEenKeer, useNogOpen } from '../lib/een-keer';
 import { IcLinks, IcNotitie, IcPijl, IcPin, IcPlus, IcPunten, IcSlot, IcSluit } from '../components/Iconen';
 import { Vinkje } from '../components/Rijen';
 import { MeerTegel } from '../components/MeerTegel';
@@ -133,20 +134,18 @@ export function NieuweNotitieVenster({ sluit, doel }: { sluit: () => void; doel?
   const app = useApp();
   const [titel, zetTitel] = useState('');
   const [zicht, zetZicht] = useState<Notitie['zichtbaarheid']>('huishouden');
-  const [bezig, zetBezig] = useState(false);
-  async function maak(e: { preventDefault(): void }) {
-    e.preventDefault();
+  // Een antwoord na het sluiten van het venster sluit of opent niets meer (zoals Plannen).
+  const nogOpen = useNogOpen();
+  const { bezig, bewaar: maak } = useEenKeer(async () => {
     const t = titel.trim().replace(/\s+/g, ' ');
-    if (!t || bezig) return;
-    zetBezig(true);
+    if (!t) return;
     const id = await app.notitieToevoegen({ titel: t, zichtbaarheid: zicht, doel });
-    zetBezig(false);
-    if (!id) return; // niet opgeslagen: de invoer blijft staan
+    if (!id || !nogOpen()) return; // niet opgeslagen: de invoer blijft staan
     sluit();
     app.openNotitie(id);
-  }
+  });
   return (
-    <Venster titel="Nieuwe notitie" sluit={sluit}>
+    <Venster titel="Nieuwe notitie" sluit={sluit} vast={bezig}>
       <form onSubmit={maak}>
         <label className="veld">
           <span className="veld-label">Titel</span>

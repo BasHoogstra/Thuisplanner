@@ -1,7 +1,9 @@
 // Notities (besluit 22, docs/thuisplanner-notities-voorstel.md). Vaste demo-klok: woensdag 21 oktober 2026.
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App } from '../src/App';
+import { Ctx, type AppContext } from '../src/lib/context';
+import { NieuweNotitieVenster } from '../src/screens/Notities';
 import { begrijpNotitie, gekoppeldAan, notitiesAan, samenvatting, sorteerNotities, splitRegels, overnemen, geheugenVoor } from '../src/lib/notitie';
 import { naarNotities } from '../src/lib/lokaal/omzetten';
 import type { Notitie } from '../src/lib/types';
@@ -146,5 +148,23 @@ describe('geheugen voor niet-opgeslagen invoer', () => {
     expect(ander).not.toBe(a);
     expect(ander.concepten.size).toBe(0);
     expect(ander.regels.size).toBe(0);
+  });
+});
+
+describe('nieuwe notitie op een trage verbinding', () => {
+  it('dubbel tikken bewaart één keer, en een antwoord na het sluiten opent of sluit niets meer', async () => {
+    let antwoord!: (id: string) => void;
+    const notitieToevoegen = vi.fn(() => new Promise<string>(r => { antwoord = r; }));
+    const sluit = vi.fn(), openNotitie = vi.fn();
+    const ctx = { notitieToevoegen, openNotitie, meld: vi.fn(), staat: { melding: null } } as unknown as AppContext;
+    const { unmount } = render(<Ctx.Provider value={ctx}><NieuweNotitieVenster sluit={sluit} /></Ctx.Provider>);
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText('Titel'), 'Klusjes');
+    await user.dblClick(screen.getByRole('button', { name: 'Notitie maken' }));
+    expect(notitieToevoegen).toHaveBeenCalledTimes(1);
+    unmount();
+    await act(async () => { antwoord('n9'); });
+    expect(sluit).not.toHaveBeenCalled();
+    expect(openNotitie).not.toHaveBeenCalled();
   });
 });

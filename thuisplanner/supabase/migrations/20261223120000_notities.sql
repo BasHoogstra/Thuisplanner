@@ -1,6 +1,6 @@
 -- Thuisplanner · Notities (besluit 22; docs/thuisplanner-notities-voorstel.md), stap A en B samen.
--- ALLEEN LOKAAL, op een eigen stack. Niet naar staging of de bèta zonder een afzonderlijk akkoord. Het versienummer is
--- tijdelijk: het definitieve nummer valt pas bij de merge (na de laatste migratie die dan in de repository staat).
+-- ALLEEN LOKAAL, op een eigen stack. Niet naar staging of de bèta zonder een afzonderlijk akkoord. Nummer van de
+-- regie; hernummerd op 2 januari 2027 (was 20261213120000), want het moet na de hoogste online migratie komen.
 --
 -- Productbeslissingen (13 december 2026):
 --  1. Eén notitie = een titel, vrije tekst en een afvinklijst. Gedeeld (standaard) of privé. Privé betekent: helemaal

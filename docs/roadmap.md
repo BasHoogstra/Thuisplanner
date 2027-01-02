@@ -300,11 +300,11 @@ hersteloefening en het opruimen van de testaccounts samen nog enkele dagen.
 Centrale notities (titel, tekst en afvinklijst; gedeeld of privé) met een rij onder Meer, hoogstens twee regels op
 Boodschappen, koppelingen met vakanties en plannen, en de + op een uitdrukkelijk signaal. Stap A en B samen.
 
-- **Status:** gebouwd en lokaal getest, achter `VITE_NOTITIES`; niet gecommit, niet op staging of de bèta. Het
+- **Status:** gebouwd en lokaal getest, achter `VITE_NOTITIES`; niet op staging of de bèta. Het
   oorspronkelijke moment (januari 2027, na taakstatus T2) is voor het bouwen vervroegd; **de uitrol is nog niet
   besloten** en schuift geen lopend pakket van de besloten bèta op.
-- **⛔ Gate:** "notities" (besluit 22). Migratie `20261213120000` (tijdelijk nummer; na de laatste migratie die bij de
-  merge bestaat).
+- **⛔ Gate:** "notities" (besluit 22). Migratie `20261223120000` (hernummerd op 2 januari 2027; moet na de hoogste online
+  migratie komen).
 - **Productkompas-toets:** `docs/thuisplanner-notities-voorstel.md` §5.1 (bewijs: nog een hypothese, één vraag van één
   gebruiker).
 

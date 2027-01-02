@@ -7,7 +7,7 @@ export const MAX_REGEL = 200;
 export const MAX_REGELS = 200;
 export const HINT = 'Zet hier geen wachtwoorden, pincodes of BSN in.';
 
-/** Notities staan aan: altijd in de demo; in lokaal en online alleen met VITE_NOTITIES=aan (en migratie 20261213120000). */
+/** Notities staan aan: altijd in de demo; in lokaal en online alleen met VITE_NOTITIES=aan (en migratie 20261223120000). */
 export const notitiesAan = (app: { lokaal?: { notities?: boolean } }): boolean => !app.lokaal || !!app.lokaal.notities;
 
 /** Meerdere regels tegelijk: op nieuwe regels en komma's (niet op "en"); een komma in een getal blijft staan. */

@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { expect, test } from '@playwright/test';
 import { nav, SYNC, telefoon } from './hulp';
 
-// Notities online (besluit 22, migratie 20261213120000), alleen met VITE_NOTITIES=aan in de build: Eva maakt een gedeelde
+// Notities online (besluit 22, migratie 20261223120000), alleen met VITE_NOTITIES=aan in de build: Eva maakt een gedeelde
 // en een privénotitie; Thomas ziet alleen de gedeelde, vinkt een regel af en Eva ziet dat vanzelf. Fictief gezin.
 test.skip(process.env.VITE_NOTITIES !== 'aan', 'Notities staan uit (VITE_NOTITIES)');
 test.setTimeout(120_000);   // twee telefoons en een trage laptop: ruim genoeg

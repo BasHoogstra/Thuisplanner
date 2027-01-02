@@ -97,7 +97,7 @@ export interface LokaalContext {
   omgeving: 'lokaal' | OnlineOmgeving;
   /** Plannen aan (VITE_PLANNEN=aan, met migratie 20261111120000). Anders is Plannen online niet zichtbaar. */
   plannen?: boolean;
-  /** Notities aan (VITE_NOTITIES=aan, met migratie 20261213120000). */
+  /** Notities aan (VITE_NOTITIES=aan, met migratie 20261223120000). */
   notities?: boolean;
   /** Sessiediagnose (VITE_SESSIEDIAGNOSE=aan; P1): Meer → Over deze app → Diagnose. */
   sessiediagnose?: boolean;

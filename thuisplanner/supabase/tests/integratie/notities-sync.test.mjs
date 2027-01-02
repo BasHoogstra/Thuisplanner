@@ -1,4 +1,4 @@
-// Notities (besluit 22, migratie 20261213120000): de sync-module met de optie notities tegen een echte, LOKALE
+// Notities (besluit 22, migratie 20261223120000): de sync-module met de optie notities tegen een echte, LOKALE
 // Supabase-stack, met twee telefoons in één huishouden (Sara en Tim) en een buitenstaander (Bo).
 // Gate 9 voor het domein notities: rls_tests.sql (KG-T110).
 //   thuisplanner/supabase/tests/integratie/run.sh

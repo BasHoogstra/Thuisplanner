@@ -50,7 +50,7 @@ export interface LokaleConfig {
    * schakelaar vraagt de app precies wat ze daarvoor vroeg, en is Plannen online niet zichtbaar.
    */
   plannen?: boolean;
-  /** Notities aan (VITE_NOTITIES=aan in de build; besluit 22). Alleen met migratie 20261213120000 in de database. */
+  /** Notities aan (VITE_NOTITIES=aan in de build; besluit 22). Alleen met migratie 20261223120000 in de database. */
   notities?: boolean;
   /**
    * Persoonlijke instellingen aan (VITE_VOORKEUREN=aan in de build; besluit 20). Alleen met migratie 20261124120000 in de
