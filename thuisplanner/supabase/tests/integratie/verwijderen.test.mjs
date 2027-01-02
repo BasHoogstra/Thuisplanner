@@ -101,6 +101,14 @@ async function inhoud(h, m, naam) {
   await db.query(`insert into public.trip_packing_lists (household_id, trip_id, name) values ($1, $2, $3)`, [h, trip, 'Extra']);
   await db.query(`insert into public.plans (id, household_id, title, member_ids) values ($1, $2, $3, $4)`, [plan, h, 'Plan ' + naam, [m]]);
   await db.query(`insert into public.plan_sections (household_id, plan_id, name) values ($1, $2, 'Onderdeel')`, [h, plan]);
+  // Notities (besluit 22): een gedeelde met een regel en een pin, en een privénotitie met een regel.
+  for (const zicht of ['household', 'private']) {
+    const note = randomUUID();
+    await db.query(`insert into public.notes (id, household_id, owner_member_id, owner_user_id, visibility, title)
+      select $1, $2, $3, m.user_id, $4, $5 from public.household_members m where m.id = $3`, [note, h, m, zicht, `Notitie ${zicht} ${naam}`]);
+    await db.query(`insert into public.note_items (household_id, note_id, name) values ($1, $2, 'Regel')`, [h, note]);
+    await db.query(`insert into public.note_pins (household_id, note_id, member_id) values ($1, $2, $3)`, [h, note, m]);
+  }
   return { prive, gedeeld, trip, plan };
 }
 
@@ -184,7 +192,7 @@ test('(a) heel huishouden op verzoek van de eigenaar: alles weg, partner zonder 
   // Weg: het huishouden met alle inhoud, het account, de testerslijst, de codes, de tellers, de bestanden.
   assert.equal(await tel('select count(*) as n from public.households where id = $1', [h]), 0);
   assert.equal(await tel('select count(*) as n from auth.users where id = $1', [anna.id]), 0);
-  for (const t of ['events', 'event_details', 'tasks', 'shopping_items', 'trips', 'trip_packing_items', 'trip_packing_lists', 'plans', 'plan_sections',
+  for (const t of ['events', 'event_details', 'tasks', 'shopping_items', 'trips', 'trip_packing_items', 'trip_packing_lists', 'plans', 'plan_sections', 'notes', 'note_items', 'note_pins',
     'possessions', 'documents', 'document_links', 'household_members', 'household_invites']) {
     assert.equal(await tel(`select count(*) as n from public.${t} where household_id = $1`, [h]), 0, `nog rijen in ${t}`);
   }

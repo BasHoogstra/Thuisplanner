@@ -15,10 +15,11 @@ import { isBoodschap, isTaak } from '../lib/vandaag';
 import { kiesbareVakanties, periode, vakantiesVoorBoodschap } from '../lib/vakantie';
 import type { Afspraak, Datum, Frequentie, LidId, Taak } from '../lib/types';
 import { begrijp, sleutelVan, type Onderdeel } from '../lib/zin';
+import { begrijpNotitie, HINT, notitiesAan } from '../lib/notitie';
 import { markeer } from '../lib/markering';
 import { useZichtbaarScherm } from '../lib/scherm';
 import { bewaarSnelacties, leerNaam, leerSoort, leesGeheugen, leesSnelacties, SNELACTIES, wisGeheugen, type SnelactieId } from '../lib/plus';
-import { IcAgenda, IcBijlage, IcBoodschappen, IcFormulier, IcPijl, IcSlot, IcSluit, IcTerug, IcVink, IcVonk } from './Iconen';
+import { IcAgenda, IcBijlage, IcBoodschappen, IcFormulier, IcNotitie, IcPijl, IcSlot, IcSluit, IcTerug, IcVink, IcVonk } from './Iconen';
 import { SnelactiesKiezen, SnelactieTegels } from './Snelacties';
 import { useSpullen } from '../lib/spullen/opslag';
 import { herkenIntentie } from '../lib/intentie';
@@ -92,6 +93,9 @@ export function SnelInvoer({ standaard: vanScherm, sluit, allesInvullen, eigenVe
   const [aanpassen, zetAanpassen] = useState(false);
   const [afgewezen, zetAfgewezen] = useState<Set<string>>(new Set());
   const [toonAlleVakanties, zetToonAlleVakanties] = useState(false);
+  // Notities (besluit 22): nooit vanzelf. Op het scherm Notities begint de + als notitie; een andere soort kiezen kan.
+  const [alsNotitie, zetAlsNotitie] = useState(() => notitiesAan(app) && window.location.hash.startsWith('#/notities'));
+  const [notitiePrive, zetNotitiePrive] = useState(false);
   // Vragen (docs/thuisplanner-spullen-documenten.md §13): alleen als Spullen & documenten er is (nu: de demo). Zonder
   // spullen-opslag werkt de + precies zoals voorheen. "Toch toevoegen" zet de vraag terug naar de gewone kaart.
   const sp = useSpullen();
@@ -135,6 +139,8 @@ export function SnelInvoer({ standaard: vanScherm, sluit, allesInvullen, eigenVe
 
   // Wat er bewaard wordt: de zin, met daarboven wat de gebruiker koos.
   const soort = v.soort;
+  // "notitie …: …" of de gekozen soort Notitie; een andere gekozen soort of een snelactie wint weer.
+  const notitie = notitiesAan(app) && keuze.soort === undefined && !actie ? begrijpNotitie(tekst, alsNotitie) : null;
   const datum = keuze.datum !== undefined ? keuze.datum : v.datum;
   const start = keuze.start !== undefined ? keuze.start ?? undefined : v.start;
   const eind = keuze.start !== undefined ? undefined : v.eind;
@@ -179,7 +185,7 @@ export function SnelInvoer({ standaard: vanScherm, sluit, allesInvullen, eigenVe
   const antwoord = useMemo(() => (sp && !alsActie ? beantwoordSpullen(intentie, sp.gegevens, vandaag, { gekozen: gekozenSpul, taken: staat.items.filter(isTaak) }) : null),
     [sp, alsActie, intentie, vandaag, gekozenSpul, staat.items]);
   const onduidelijk = !!sp && !alsActie && intentie.soort === 'onduidelijk';
-  const alsVraagKaart = !leeg && (!!antwoord || onduidelijk);
+  const alsVraagKaart = !leeg && !notitie && (!!antwoord || onduidelijk);
   // Een andere zin: een eerder gekozen spul geldt niet meer.
   useEffect(() => { zetGekozenSpul(undefined); }, [tekst]);
   useEffect(() => { if (leeg) zetAlsActie(false); }, [leeg]);
@@ -212,6 +218,13 @@ export function SnelInvoer({ standaard: vanScherm, sluit, allesInvullen, eigenVe
   // Wacht op het antwoord, één keer tegelijk; pas als alles veilig is, sluit het vel.
   const { bezig, bewaar: toevoegen } = useEenKeer(opslaan);
   async function opslaan() {
+    if (notitie) {
+      if (!notitie.titel) { veld.current?.focus(); return; }
+      const id = await app.notitieToevoegen({ titel: notitie.titel, regels: notitie.regels, zichtbaarheid: notitiePrive ? 'prive' : 'huishouden' });
+      if (!id) { zetMislukt(true); return; }   // niet (helemaal) opgeslagen: de invoer blijft staan
+      sluit();
+      return;
+    }
     // Een vraag voegt niets toe: het antwoord staat op de kaart (een actie erbij kies je daar zelf).
     if (!kanToevoegen) { veld.current?.focus(); return; }
     if (soort === 'boodschap') {
@@ -319,6 +332,31 @@ export function SnelInvoer({ standaard: vanScherm, sluit, allesInvullen, eigenVe
   const vakantieKeuzes = meerVakanties ? kiesbaar : kiesbaar.slice(0, 4);
   const Icoon = soort === 'afspraak' ? IcAgenda : soort === 'taak' ? IcVink : IcBoodschappen;
 
+  // Terug van Notitie naar een van de gewone soorten.
+  const kiesSoort = (x: Soort) => { zetAlsNotitie(false); kies({ soort: x }); };
+  const notitieKaart = !leeg && notitie && (
+    <div className="snel-kaart" aria-live="polite">
+      <div className="kaart-hoofd">
+        <span className="kaart-icoon taak" aria-hidden="true"><IcNotitie width={20} height={20} /></span>
+        <div className="kaart-tekst">
+          {notitie.titel ? (
+            <>
+              <p className="kaart-titel">{notitie.titel}</p>
+              <p className="kaart-regel">{notitie.regels.length ? `Notitie · ${notitie.regels.length} ${notitie.regels.length === 1 ? 'regel' : 'regels'}: ${notitie.regels.join(', ')}` : 'Notitie'}</p>
+            </>
+          ) : <p className="kaart-regel">Hoe heet de notitie?</p>}
+          <button type="button" className={'kaart-delen' + (notitiePrive ? ' prive' : '')} aria-pressed={notitiePrive} onClick={() => zetNotitiePrive(x => !x)}>
+            {notitiePrive ? <><IcSlot /> Alleen voor jou (privé)</> : 'Gedeeld met het huishouden'}
+          </button>
+        </div>
+      </div>
+      <p className="kaart-extra">{HINT}</p>
+      <div className="keuzes" role="group" aria-label="Toch iets anders">
+        {(['afspraak', 'taak', 'boodschap'] as Soort[]).map(x => <button key={x} type="button" className="keuze" onClick={() => kiesSoort(x)}>{NAAM[x]}</button>)}
+      </div>
+    </div>
+  );
+
   const kaart = !leeg && (
     <div className="snel-kaart" aria-live="polite">
       <div className="kaart-hoofd">
@@ -369,6 +407,10 @@ export function SnelInvoer({ standaard: vanScherm, sluit, allesInvullen, eigenVe
               {(['afspraak', 'taak', 'boodschap'] as Soort[]).map(x => (
                 <button key={x} type="button" className={'keuze' + (x === soort ? ' aan' : '')} aria-pressed={x === soort} onClick={() => kies({ soort: x })}>{NAAM[x]}</button>
               ))}
+              {notitiesAan(app) && (
+                <button type="button" className="keuze" aria-pressed={false}
+                  onClick={() => { zetAlsNotitie(true); zetBeeld('begin'); zetKeuze(x => ({ ...x, soort: undefined })); zetPaneel(null); zetAanpassen(false); }}>Notitie</button>
+              )}
             </div>
           ))}
           {soort !== 'boodschap' && rij('datum', 'Wanneer', datum ? dagLabel(datum, vandaag) : 'Geen datum', (
@@ -421,7 +463,7 @@ export function SnelInvoer({ standaard: vanScherm, sluit, allesInvullen, eigenVe
 
   // Enter ("Gereed" op de telefoon) voegt toe; een nieuwe regel is niet nodig.
   const opToets = (e: KeyboardEvent<HTMLTextAreaElement>) => { if (e.key === 'Enter' && !e.shiftKey) toevoegen(e); };
-  const kanToevoegen = !leeg && !geenTitel && !twijfel && !metDag && !mistDag && !alsVraagKaart;
+  const kanToevoegen = notitie ? !!notitie.titel : !leeg && !geenTitel && !twijfel && !metDag && !mistDag && !alsVraagKaart;
   const plekStijl = zichtbaar ? { top: zichtbaar.top, height: zichtbaar.hoogte, bottom: 'auto' } : undefined;
   const mogelijk = SNELACTIES.map(a => a.id).filter(id => sp || (id !== 'spullen' && id !== 'documenten'));
   const kiesActie = (id: SnelactieId) => {
@@ -458,20 +500,20 @@ export function SnelInvoer({ standaard: vanScherm, sluit, allesInvullen, eigenVe
               <IcVonk className="plus-vonk" width={22} height={22} />
               <label className="sr-only" htmlFor="snel-zin">Wat wil je toevoegen?</label>
               <div className="snel-zin">
-                {/* Alleen beeld: schermlezers horen de kaart. Een vraag ("waar is het paspoort?") licht niets op. */}
+                {/* Alleen beeld: schermlezers horen de kaart. Een vraag ("waar is het paspoort?") of een notitie licht niets op. */}
                 <div className="snel-spiegel" aria-hidden="true" ref={spiegel}>
-                  {stukken.map((x, i) => x.onderdeel && !alsVraagKaart && !gekozen.has(x.onderdeel)
+                  {stukken.map((x, i) => x.onderdeel && !notitie && !alsVraagKaart && !gekozen.has(x.onderdeel)
                     ? <mark key={i}>{x.tekst}</mark> : x.tekst)}{'\u200b'}
                 </div>
                 <textarea ref={veld} id="snel-zin" rows={1} value={tekst} readOnly={bezig} onChange={e => { zetTekst(e.target.value); zetMislukt(false); }} onKeyDown={opToets}
                   onFocus={() => { zetAanpassen(false); zetPaneel(null); }}
                   onScroll={e => { if (spiegel.current) spiegel.current.scrollTop = e.currentTarget.scrollTop; }}
                   autoComplete="off" maxLength={200} enterKeyHint="done"
-                  placeholder={actie ? actie.plaats : vanScherm?.soort === 'boodschap' ? 'Wat moet er gekocht worden?' : 'Vertel wat er nodig is…'} />
+                  placeholder={actie ? actie.plaats : alsNotitie ? 'Notitie… (titel: regel, regel)' : vanScherm?.soort === 'boodschap' ? 'Wat moet er gekocht worden?' : 'Vertel wat er nodig is…'} />
               </div>
               <div className="plus-hulp">
-                {sp && <button type="button" className="plus-hulpknop" aria-label="Bijlage: foto of PDF" title="Foto of PDF" disabled={bezig} onClick={() => zetBeeld('documenten')}><IcBijlage /></button>}
-                <button type="button" className="plus-hulpknop" aria-label="Formulier" title="Formulier" disabled={bezig} onClick={() => allesInvullen(voorinvulling())}><IcFormulier /></button>
+                {sp && !notitie && <button type="button" className="plus-hulpknop" aria-label="Bijlage: foto of PDF" title="Foto of PDF" disabled={bezig} onClick={() => zetBeeld('documenten')}><IcBijlage /></button>}
+                {!(notitie && !leeg) && <button type="button" className="plus-hulpknop" aria-label="Formulier" title="Formulier" disabled={bezig} onClick={() => allesInvullen(voorinvulling())}><IcFormulier /></button>}
               </div>
             </form>
             {mislukt && <p className="veld-fout snel-fout" role="alert">{OPSLAAN_MISLUKT}</p>}
@@ -479,7 +521,7 @@ export function SnelInvoer({ standaard: vanScherm, sluit, allesInvullen, eigenVe
             {!leeg && (
               <div className="plus-uitkomst"><fieldset className="invoer-vast" disabled={bezig} inert={bezig} aria-busy={bezig || undefined}>
                 {alsVraagKaart ? <AntwoordKaart antwoord={antwoord} vervolgvraag={intentie.soort === 'onduidelijk' ? intentie.vervolgvraag : undefined}
-                  kiesSpul={zetGekozenSpul} tochToevoegen={() => { zetAlsActie(true); veld.current?.focus(); }} sluit={sluit} /> : kaart}
+                  kiesSpul={zetGekozenSpul} tochToevoegen={() => { zetAlsActie(true); veld.current?.focus(); }} sluit={sluit} /> : notitie ? notitieKaart : kaart}
               </fieldset></div>
             )}
             <button type="button" className="plus-verstuur" disabled={!kanToevoegen || bezig} onClick={toevoegen}>Toevoegen</button>

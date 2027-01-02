@@ -3,6 +3,7 @@ import { useApp } from '../lib/context';
 import { splitsBoodschappen } from '../lib/boodschappen';
 import { isBoodschap } from '../lib/vandaag';
 import { BoodschapRij } from '../components/Rijen';
+import { BoodschappenNotities } from './Notities';
 import { MenuRij } from '../components/Bovenbalk';
 import { IcKlok, IcPijl, IcPlus, IcPotlood, IcPrullenbak, IcBoodschappen, IcVink } from '../components/Iconen';
 import { Leeg } from '../components/Leeg';
@@ -95,6 +96,7 @@ export function Boodschappen() {
           <button className="knop" type="submit" onClick={voegToe} aria-label="Toevoegen"><IcPlus width={20} height={20} /></button>
         </form>
       )}
+      <BoodschappenNotities />
       <NietOpgeslagen invoer={invoer} />
       <NietOpgeslagen invoer={invoerLater} />
 

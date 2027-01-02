@@ -23,7 +23,7 @@ export function Navigatie({ actief }: { actief: Scherm }) {
   // Op de telefoon opent Meer eerst het snelmenu; op het scherm Meer zelf en op een groot scherm gaat de knop er gewoon heen.
   const metMenu = (id: Scherm) => id === 'meer' && actief !== 'meer' && !!window.matchMedia?.('(max-width: 959px)').matches;
   const link = ({ id, label, Icoon }: (typeof ITEMS)[number]) => (
-    <a key={id} href={`#/${id}`} className="nav-item" aria-current={actief === id || (id === 'meer' && (actief === 'vakanties' || actief === 'spullen' || actief === 'plannen' || actief === 'instellingen')) ? 'page' : undefined}
+    <a key={id} href={`#/${id}`} className="nav-item" aria-current={actief === id || (id === 'meer' && (actief === 'vakanties' || actief === 'spullen' || actief === 'plannen' || actief === 'notities' || actief === 'instellingen')) ? 'page' : undefined}
       aria-haspopup={id === 'meer' ? 'dialog' : undefined} aria-expanded={id === 'meer' ? !!menu : undefined}
       onClick={e => { e.preventDefault(); if (metMenu(id)) zetMenu(e.currentTarget); else gaNaar(id); }}>
       <i className="nav-icoon"><Icoon /></i>

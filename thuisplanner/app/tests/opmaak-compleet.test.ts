@@ -8,6 +8,7 @@ const SRC = path.resolve(__dirname, '../src');
 const ZONDER_OPMAAK = new Set([
   'captcha', 'captcha-blok', 'herinvoer-uitleg', 'kolom-hoofd', 'later-lijst', 'nieuwe-versie', 'overzicht-blok', 'plan', 'plan-kaarten', 'plannen',
   'pushproef', 'pushproef-abonnement', 'pushproef-balk', 'pushproef-fout', 'pushproef-knoppen', 'pushproef-melding', 'pushproef-noot',
+  'notitie-koppelingen', 'notities',
   'pushproef-stand', 'pushproef-terug', 'pushproef-uitleg', 'sp-docs', 'spullen', 'taken-onder',
   'vak-notitieblok', 'vak-paneel', 'vakanties', 'verder-blok', 'week-held-nu',
 ]);

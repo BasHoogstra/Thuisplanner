@@ -12,7 +12,7 @@
 //   verschijnt dan niet. Zie tests/acties-contract.test.tsx.
 import type { Scenario } from '../data/demo';
 import type { Gegevens, Groep, Melding } from './store';
-import type { Afspraak, Boodschap, Datum, Item, PakDoel, Pakitem, Paklijst, Plan, PlanOnderdeel, Taak, TaakMoment, Vakantie, VakantieKoppeling } from './types';
+import type { Afspraak, Boodschap, Datum, Item, NieuweNotitie, Notitie, NotitieDoel, NotitieKoppeling, NotitieRegel, PakDoel, Pakitem, Paklijst, Plan, PlanOnderdeel, Taak, TaakMoment, Vakantie, VakantieKoppeling } from './types';
 
 /**
  * De uitkomst van bewaren vanuit een venster (P1, review PR #54): ok, een versieconflict (iemand anders heeft het intussen
@@ -21,6 +21,9 @@ import type { Afspraak, Boodschap, Datum, Item, PakDoel, Pakitem, Paklijst, Plan
 export type Opgeslagen = 'ok' | 'conflict' | 'fout';
 /** De melding in een venster na een versieconflict. Opnieuw opslaan zet dan bewust jouw waarden door. */
 export const CONFLICT_IN_VENSTER = 'Iemand anders heeft dit net aangepast. Je wijzigingen staan er nog: kijk ze na en sla opnieuw op, dan gaan jouw waarden voor.';
+
+/** Na het bewaren van een notitie: de nieuwe versie, waarop de volgende wijziging voortbouwt. */
+export interface Bewaard { uitkomst: Opgeslagen; versie?: number }
 
 /** Wat de schermen lezen: de gedeelde gegevens plus wat alleen dit toestel weet (weggeklikt, de melding). */
 export interface Staat extends Gegevens {
@@ -100,6 +103,23 @@ export interface Acties {
   onderdeelHernoemen: (o: PlanOnderdeel, naam: string) => Promise<Opgeslagen>;
   onderdeelVerplaatsen: (o: PlanOnderdeel, richting: -1 | 1) => void;
   onderdeelVerwijderen: (o: PlanOnderdeel) => void;
+
+  // ---- Notities (besluit 22). Een regel is geen taak en geen boodschap. ----
+  /** Geeft het id van de nieuwe notitie (om haar meteen te openen), of null: dan is niets opgeslagen. */
+  notitieToevoegen: (n: NieuweNotitie) => Promise<string | null>;
+  /** Titel, tekst en zichtbaarheid; n.versie is de versie waarop de wijziging is gebaseerd (conflict: niets overschreven). */
+  notitieBijwerken: (n: Notitie) => Promise<Bewaard>;
+  notitieVerwijderen: (n: Notitie) => void;
+  notitieTerugzetten: (n: Notitie) => void;
+  /** false: niet opgeslagen (de invoer blijft staan). */
+  notitieRegelsToevoegen: (notitieId: string, namen: string[]) => Promise<boolean>;
+  notitieRegelWissel: (r: NotitieRegel) => void;
+  notitieRegelHernoemen: (r: NotitieRegel, naam: string) => void;
+  notitieRegelVerwijderen: (r: NotitieRegel) => void;
+  notitieKoppelen: (notitieId: string, doel: NotitieDoel) => void;
+  notitieOntkoppelen: (k: NotitieKoppeling) => void;
+  /** Persoonlijk: verandert niets voor anderen. */
+  notitiePinnen: (n: Notitie, vast: boolean) => void;
 }
 
 /** Alleen in de demo: voorbeelddagen kiezen en alles vervangen. Nooit online. */
