@@ -4,7 +4,7 @@ import { useApp, type Soort } from '../lib/context';
 import { CONFLICT_IN_VENSTER, type Opgeslagen } from '../lib/acties';
 import { OPSLAAN_MISLUKT, useEenKeer } from '../lib/een-keer';
 import { dagLabel, isGeldigeDatum, langeDatum, langeDatumHoofdletter, plusDagen, verschilInDagen } from '../lib/datum';
-import { FREQUENTIES, herhalingTekst, vindAfspraak, wordtDubbel } from '../lib/herhaling';
+import { FREQUENTIES, herhalingTekst, losseKerenNogGedeeld, vindAfspraak, wordtDubbel } from '../lib/herhaling';
 import { splitsBoodschappen } from '../lib/boodschappen';
 import { regelTekst } from '../lib/herhaalregel';
 import { GEEN_HERHALING, herhaalFout, herhaalTakenAan, keuzeVan, nieuwRitme, regelUitKeuze, staatErAl, vindReeks, vindTaak, type HerhaalKeuze } from '../lib/taakreeks';
@@ -377,12 +377,14 @@ function Formulier({ bestaand, soortBegin, datumBegin, herinvoerId, herinvoerPri
     </div>
   );
 
+  const nogGedeeld = bestaand?.soort === 'afspraak' ? losseKerenNogGedeeld(staat.items, reeks?.id ?? bestaand.id) : null;
   const priveSchakel = (
     <label className="schakel">
       <input type="checkbox" id="item-prive" checked={prive} disabled={!!herinvoerId} onChange={e => zetPrive(e.target.checked)} />
       <span>
         Privé
         <small>Anderen zien alleen dat je bezet bent.</small>
+        {prive && nogGedeeld && <small role="status">{nogGedeeld}</small>}
       </span>
     </label>
   );

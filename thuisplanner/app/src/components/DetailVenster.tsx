@@ -16,7 +16,7 @@ import { useState, type ReactNode } from 'react';
 import { useApp } from '../lib/context';
 import { dagLabel, isGeldigeDatum, langeDatum, langeDatumHoofdletter, plusDagen, verschilInDagen } from '../lib/datum';
 import { regelTekst } from '../lib/herhaalregel';
-import { herhalingTekst, wordtDubbel } from '../lib/herhaling';
+import { herhalingTekst, losseKerenNogGedeeld, wordtDubbel } from '../lib/herhaling';
 import { herhaalFout, staatErAl, verplaatsReeks } from '../lib/taakreeks';
 import { magZichtbaarheidKiezen } from '../lib/rechten';
 import { nieuwId } from '../lib/store';
@@ -111,6 +111,7 @@ export function DetailVenster({ item, reeks, taakReeks, sluit, allesBewerken, te
   const losgemaakt = !!item.reeksId;
   const kanPrive = !!afspraak && magZichtbaarheidKiezen(afspraak, huishouden.ik);
   const herhaling = reeks?.herhaling ?? afspraak?.herhaling;
+  const nogGedeeld = afspraak && herhaling ? losseKerenNogGedeeld(staat.items, reeks?.id ?? afspraak.id) : null;
   const gewijzigd = titel.trim().replace(/\s+/g, ' ') !== begin.titel || dag !== begin.dag || start !== begin.start || eind !== begin.eind
     || wie.join() !== begin.wie.join() || plek.trim() !== begin.plek || prive !== begin.prive || vakantie !== begin.vakantie || plan !== begin.plan || onderdeel !== begin.onderdeel || status !== begin.status
     || inAgendaNu !== begin.inAgenda;
@@ -272,6 +273,7 @@ export function DetailVenster({ item, reeks, taakReeks, sluit, allesBewerken, te
               <span className="detail-waarde">{prive ? <><IcSlot /> Alleen voor jou</> : 'Voor het hele huishouden'}</span>
             </button>
           )}
+          {kanPrive && prive && nogGedeeld && <p className="detail-noot" role="status">{nogGedeeld}</p>}
           {taak && !plan && vakanties.length > 0 && rij('vakantie', 'Vakantie', vakanties.find(v => v.id === vakantie)?.naam ?? 'Geen')}
           {taak && !plan && paneel === 'vakantie' && (
             <div className="paneel">

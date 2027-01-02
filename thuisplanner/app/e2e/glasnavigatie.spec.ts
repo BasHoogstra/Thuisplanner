@@ -96,3 +96,33 @@ test('de plusknop staat precies in het midden, bij elke breedte, stijl, modus, l
     expect(await naast(), `${tekst} ${width}`).toBeLessThanOrEqual(.1);
   }
 });
+
+// Een pagina die breder is dan het scherm rekt op een telefoon ook de vaste balk op: de plus stond dan bij grote tekst tot
+// 89 px naast het midden. De oorzaak was tekst die niet mocht afbreken; daarom telt hier ook de breedte van de pagina.
+test('ook met tekst op 200% blijft elke pagina binnen het scherm en de plus precies in het midden', async ({ page }) => {
+  test.skip(!smal(page), 'op een groot scherm is het een zijbalk');
+  test.slow();
+  for (const breed of [320, 375, 440]) {
+    await page.setViewportSize({ width: breed, height: 850 });
+    for (const s of SCHERMEN) {
+      await page.goto('about:blank');
+      await page.goto('./?nu=2026-10-10T11:20#/' + s);
+      await expect(page.locator('main')).toBeVisible();
+      await page.waitForTimeout(150);
+      for (const stijl of ['', 'samen', 'helder', 'flow', 'focus', 'blokken']) {
+        const uit = await page.evaluate(stijl => {
+          const html = document.documentElement, alles = [...document.querySelectorAll<HTMLElement>('body *')].filter(e => e.style);
+          for (const e of alles) e.style.removeProperty('font-size');
+          if (stijl) html.dataset.stijl = stijl; else delete html.dataset.stijl;
+          const maten = alles.map(e => parseFloat(getComputedStyle(e).fontSize));
+          alles.forEach((e, i) => e.style.setProperty('font-size', maten[i] * 2 + 'px', 'important'));
+          const midden = (k: string) => { const r = document.querySelector(k)!.getBoundingClientRect(); return r.left + r.width / 2; };
+          return { breder: html.scrollWidth - screen.width, knop: Math.abs(midden('.nav-plus') - screen.width / 2), teken: Math.abs(midden('.nav-plus svg') - screen.width / 2) };
+        }, stijl);
+        const waar = `${breed} px, ${s}, ${stijl || 'standaard'}`;
+        expect(uit.breder, `${waar}: pagina breder dan het scherm`).toBeLessThanOrEqual(0);
+        expect(Math.max(uit.knop, uit.teken), `${waar}: plus naast het midden`).toBeLessThanOrEqual(0.5);
+      }
+    }
+  }
+});

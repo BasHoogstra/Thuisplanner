@@ -676,7 +676,7 @@ test('R2 claimronde: na het verlopen van de claim pakt een andere ronde de rij; 
 });
 
 // ============================== Herhalende taken (besluit 15) ==============================
-// Zonder migratie 20261216120000 bestaat dit niet: dan overslaan, zoals bij de claimronde.
+// Zonder migratie 20261220120000 bestaat dit niet: dan overslaan, zoals bij de claimronde.
 const metTaakreeksen = async () => (await db.query(`select to_regprocedure('public.set_task_occurrence(uuid,date,text,integer,date)') is not null as ok`)).rows[0].ok;
 async function taakreeks(prefix) {
   const { sam, noa, h } = await huishoudenMetLeden(prefix);

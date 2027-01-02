@@ -120,6 +120,9 @@ a { color: var(--accent); }
 .nav-plus-tekst { display: none; }
 
 /* ---------- Koppen en tekst ---------- */
+/* Grote tekst (tot 200%): alleen een kop of uitleg die anders niet past, breekt midden in een woord af. Een pagina breder dan
+   het scherm rekt op een telefoon ook de navigatiebalk op, en dan staat de plus niet meer in het midden. */
+.hoofd :is(h1:not(.sr-only), .sectie-kop, .uitleg li) { overflow-wrap: break-word; }
 .kop { padding: 20px 2px 8px; }
 .kop h1, .instellingen > h1 {
   margin: 0; font-family: var(--font-kop); font-weight: var(--kop-dikte);
@@ -206,7 +209,7 @@ a.rij-knop { text-decoration: none; }   /* Meer → Feedback of hulp: een link d
 .meedenker-knoppen { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 
 /* ---------- Zijkolom: boodschappen en binnenkort ---------- */
-.blok-kop { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.blok-kop { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px; }
 .blok-kop .sectie-kop { margin-bottom: 10px; }
 .link {
   display: inline-flex; align-items: center; gap: 2px; background: none; border: 0; padding: 4px 2px;
@@ -415,7 +418,7 @@ a.rij-knop { text-decoration: none; }   /* Meer → Feedback of hulp: een link d
 .week { display: flex; flex-direction: column; margin-top: 10px; }
 .week-dag { padding: 10px 0 4px; border-top: 1px solid var(--lijn); }
 .week-dag:first-child { border-top: 0; }
-.week-dag-kop { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 2px; min-height: 36px; }
+.week-dag-kop { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 0 2px; min-height: 36px; }
 .week-dag-kop h2 { margin: 0; display: flex; align-items: baseline; gap: 8px; font-size: 14px; }
 .week-dag-naam { text-transform: capitalize; color: var(--inkt-2); font-weight: 600; width: 1.6em; }
 .week-dag-nr { font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -506,7 +509,7 @@ a.rij-knop { text-decoration: none; }   /* Meer → Feedback of hulp: een link d
 .filter-rij { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 2px 0; }
 .filter-rij .keuze.klein { min-height: 40px; }
 .keuze.klein { flex: 0 0 auto; min-height: 34px; padding: 0 12px; font-size: 14px; }
-.dag-knop { display: flex; align-items: baseline; gap: 8px; padding: 4px 6px; margin: -4px -6px; border: 0; background: none; border-radius: 10px; color: inherit; font: inherit; }
+.dag-knop { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; padding: 4px 6px; margin: -4px -6px; border: 0; background: none; border-radius: 10px; color: inherit; font: inherit; }
 @media (hover: hover) { .dag-knop:hover { background: var(--vlak-2); } }
 .dag-weergave .sectie-kop:first-child { margin-top: 16px; }
 /* Agenda (stap 2, A4/A7): één dagblok. Afspraken en taken staan in één kaart, gescheiden door een stippellijn; afgerond
@@ -1158,7 +1161,7 @@ body:has(.melding) .vandaag-zwevend { visibility: hidden; }
   /* Week: de kop met de strip blijft staan. In een laag scherm (telefoon dwars) scrolt hij mee. */
   .agenda .agenda-kop.met-strip { margin: 0 -16px; padding: 4px 16px 0; background: var(--bg); border-bottom: 1px solid var(--lijn); }
   .agenda-titelrij .week-titel span, .agenda-titelrij .week-titel small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .agenda-balk { flex-direction: row; gap: 8px; margin-top: 6px; }
+  .agenda-balk { flex-direction: row; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
   .agenda-titelrij .week-titel span { font-size: 26px; }
   /* Eén rij, opzij te schuiven bij een groot gezin. Het knopje is 34 px, het tikvlak 44. */
   .filter-rij { flex-wrap: nowrap; gap: 6px; margin: 0 -16px; padding: 5px 16px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
@@ -1381,7 +1384,7 @@ body:has(.melding) .vandaag-zwevend { visibility: hidden; }
 .sp-kop { display: flex; align-items: center; gap: 14px; }
 .sp-kop h1 { min-width: 0; }
 .sp-leeg-icoon { display: grid; place-items: center; color: var(--accent); background: var(--accent-zacht); }
-.vak-tabs.twee .vak-tab { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; }
+.vak-tabs.twee .vak-tab { display: inline-flex; flex-wrap: wrap; overflow-wrap: anywhere; align-items: center; justify-content: center; gap: 8px; min-width: 0; }
 
 /* ---------- Meer: tegels, ook in het snelmenu ---------- */
 .meer-tegels { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(136px, 1fr)); gap: 10px; }

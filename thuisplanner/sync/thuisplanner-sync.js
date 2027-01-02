@@ -52,7 +52,7 @@ const VELDEN_DOCKOPPELING = 'id,household_id,document_id,possession_id,version,c
 const VELDEN_PLAN = 'id,household_id,title,description,due_date,member_ids,closed_on,version,created_at,updated_at';
 const VELDEN_ONDERDEEL = 'id,household_id,plan_id,name,position,version,created_at,updated_at';
 const VELDEN_TAAK_PLAN = ',plan_id,plan_section_id,started_on';
-// Herhalende taken (besluit 15, migratie 20261216120000). Alleen met de optie herhaaltaken: true. De keren worden in de app
+// Herhalende taken (besluit 15, migratie 20261220120000). Alleen met de optie herhaaltaken: true. De keren worden in de app
 // berekend (lib/taakreeks.ts); de server bewaart alleen wat er met een keer is gebeurd.
 const VELDEN_TAAK_HERHAAL = ',recurrence_freq,recurrence_interval,recurrence_byday,recurrence_until,series_task_id,original_date';
 const VELDEN_KEER = 'id,household_id,task_id,occurrence_date,state,done_on,done_by_member_id,version,created_at,updated_at';
@@ -294,7 +294,7 @@ const OPDRACHTEN = {
  *   zoekopdrachten precies die van vóór deze functie, ook op een database zonder de spullentabellen.
  * @param {boolean} [o.plannen]  ook Plannen ophalen (besluit 18, migratie 20261111120000): plannen, onderdelen en de
  *   planvelden van taken. Standaard uit: dan precies de zoekopdrachten van daarvoor, ook zonder die migratie.
- * @param {boolean} [o.herhaaltaken]  ook herhalende taken ophalen (besluit 15, migratie 20261216120000): de herhaalvelden van
+ * @param {boolean} [o.herhaaltaken]  ook herhalende taken ophalen (besluit 15, migratie 20261220120000): de herhaalvelden van
  *   taken en de vastgelegde keren. Standaard uit: dan precies de zoekopdrachten van daarvoor, ook zonder die migratie.
  */
 export function maakSync({ supabase, huishoudenId, opWijziging = () => {}, vangnetMs = 30000, debounceMs = 150,
@@ -1100,7 +1100,7 @@ export function maakSync({ supabase, huishoudenId, opWijziging = () => {}, vangn
         terugdraaien: t => ({ taken: terugZetten(t.taken, taak, 'taken') }),
       });
     },
-    // ---- Herhalende taken (alleen met de optie herhaaltaken; besluit 15, migratie 20261216120000) ----
+    // ---- Herhalende taken (alleen met de optie herhaaltaken; besluit 15, migratie 20261220120000) ----
     // Eén keer van een reeks: 'done' (afvinken), 'open' (weer openzetten) of 'skipped' (alleen deze verwijderen). De versie
     // is die van de keer zoals hij nu op het scherm staat; staat de keer op de server al zo, dan is dat geen conflict.
     taakKeerZetten(taakId, datum, staat, vandaag) {

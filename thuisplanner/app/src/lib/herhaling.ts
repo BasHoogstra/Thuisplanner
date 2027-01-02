@@ -152,3 +152,13 @@ export function herhalingTekst(start: Datum, h: Herhaling): string {
   return `${basis}${let_op} · tot en met ${t.getDate()} ${MAANDEN[t.getMonth()]} ${t.getFullYear()}`;
 }
 
+/**
+ * Een reeks op privé zetten verandert eerder losgemaakte keren niet mee (docs/thuisplanner-inhoud.md §8). Staan die nog
+ * open voor het huishouden, dan hoort de eigenaar dat bij de keuze te zien. null = niets te melden.
+ */
+export function losseKerenNogGedeeld(items: Item[], reeksId: string): string | null {
+  const n = items.filter(i => i.soort === 'afspraak' && i.reeksId === reeksId && i.zichtbaarheid !== 'prive').length;
+  if (!n) return null;
+  return n === 1 ? 'Eén los aangepaste keer blijft zichtbaar voor het huishouden. Zet die apart op privé.'
+    : `${n} los aangepaste keren blijven zichtbaar voor het huishouden. Zet die apart op privé.`;
+}

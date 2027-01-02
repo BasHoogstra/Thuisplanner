@@ -1,5 +1,6 @@
 -- Thuisplanner · Herhalende taken (besluit 15). ALLEEN LOKAAL: bouwen met akkoord van Bas (16 december 2026); online alleen na
--- een afzonderlijk akkoord. Nummer gereserveerd door de regie.
+-- een afzonderlijk akkoord. Nummer van de regie; hernummerd op 2 januari 2027
+-- (was 20261216120000), want het moet na de hoogste online migratie komen.
 --
 -- AFHANKELIJK VAN PR #50: onderdeel 1 is het gedeelde herhalingscontract uit die PR (review/a1-herhaalcontract). Niet mergen
 -- zonder afzonderlijk besluit van de eigenaar.

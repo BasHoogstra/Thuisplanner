@@ -75,7 +75,7 @@ export function Wachten({ sessie, snap }: { sessie: Sessie; snap: Momentopname }
               {verbinding ? 'Je bent nog ingelogd. Zodra er weer verbinding is, gaat Thuisplanner vanzelf verder.' : snap.fout}
             </p>
           </header>
-          {verbinding && <button type="button" className="knop breed" onClick={() => void sessie.opnieuwVerbinden()}>Opnieuw proberen</button>}
+          <button type="button" className="knop breed" onClick={() => void sessie.opnieuwVerbinden()}>Opnieuw proberen</button>
         </div>
       </main>
     </div>

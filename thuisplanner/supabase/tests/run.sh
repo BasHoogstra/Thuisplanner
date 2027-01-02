@@ -102,7 +102,7 @@ uit="$(psqlq -t -A -f "$HERE/herstel_bezorgmeldingen.sql" 2>&1 | grep -E "herste
 echo "$uit"
 echo "$uit" | grep -qF "$BEZORG_VERWACHT" || { echo "BEZORGMELDINGEN MISLUKT"; exit 1; }
 
-# De herhaalregel in SQL (migratie 20261216120000) tegen dezelfde vectoren als de app (tests/herhaalregel/vectoren.json).
+# De herhaalregel in SQL (migratie 20261220120000) tegen dezelfde vectoren als de app (tests/herhaalregel/vectoren.json).
 # Vraagt node; zonder node kan VECTOREN_SQL naar een vooraf gemaakt bestand wijzen. Eén transactie met rollback.
 if [ -n "${VECTOREN_SQL:-}" ]; then vectoren="$(cat "$VECTOREN_SQL")"; else vectoren="$(node "$HERE/herhaalregel/maak-sql-tests.mjs")"; fi
 uit="$(printf '%s\n' "$vectoren" | psqlq -t -A -f - 2>&1 || true)"

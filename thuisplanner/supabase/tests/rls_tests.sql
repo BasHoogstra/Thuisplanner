@@ -3426,7 +3426,7 @@ set local role authenticated;
 -- "bewijs dat de poort gebruikt wordt". Een nieuwe functie, policy of view die dat niet aantoonbaar doet, laat de matrix
 -- falen totdat iemand bewust kiest (een regel in de uitzonderingslijst, met een reden).
 --
--- KG-T102 (herhalende taken, besluit 15; gate 9 voor deze uitbreiding van het takendomein) task_occurrences en de herhaalvelden:
+-- KG-T104 (herhalende taken, besluit 15; gate 9 voor deze uitbreiding van het takendomein) task_occurrences en de herhaalvelden:
 -- ieder actief lid leest en werkt per keer; een buitenstaander, een gearchiveerd lid en anon lezen en schrijven niets, en de
 -- functies geven voor een taak van een ander huishouden dezelfde fout als voor een onbekende taak; niemand schrijft
 -- rechtstreeks in de tabel of in series_task_id en original_date; seintjes alleen {t, id, v, op}.
@@ -3434,37 +3434,37 @@ do $$ declare h uuid := current_setting('test.hv')::uuid; rk uuid := gen_random_
   perform pg_temp.als('vera');
   insert into public.tasks (id, household_id, title, due_date, recurrence_freq) values (rk, h, 'Stofzuigen', '2026-12-04', 'weekly');
   perform pg_temp.als('wout');
-  if public.set_task_occurrence(rk, '2026-12-04', 'done', null, '2026-12-05') <> 1 then raise exception 'KG-T102: lid kan een keer niet afvinken'; end if;
+  if public.set_task_occurrence(rk, '2026-12-04', 'done', null, '2026-12-05') <> 1 then raise exception 'KG-T104: lid kan een keer niet afvinken'; end if;
   perform pg_temp.als('vera');
   o := (select id from public.task_occurrences where task_id = rk and occurrence_date = '2026-12-04' and state = 'done' and done_on = '2026-12-05' and done_by_member_id is not null);
-  if o is null then raise exception 'KG-T102: ander lid leest het vinkje niet'; end if;
+  if o is null then raise exception 'KG-T104: ander lid leest het vinkje niet'; end if;
   -- Rechtstreeks schrijven kan niemand, ook een lid niet.
   if not pg_temp.faalt(format($q$ insert into public.task_occurrences (household_id, task_id, occurrence_date, state) values (%L, %L, '2026-12-11', 'skipped') $q$, h, rk))
      or not pg_temp.faalt(format($q$ update public.task_occurrences set state = 'open', done_on = null, done_by_member_id = null where id = %L $q$, o))
-     or not pg_temp.faalt(format('delete from public.task_occurrences where id = %L', o)) then raise exception 'KG-T102: lid schrijft rechtstreeks in task_occurrences'; end if;
-  if not pg_temp.faalt(format($q$ insert into public.tasks (household_id, title, series_task_id, original_date) values (%L, 'X', %L, '2026-12-11') $q$, h, rk)) then raise exception 'KG-T102: lid zet zelf een losgemaakte keer'; end if;
+     or not pg_temp.faalt(format('delete from public.task_occurrences where id = %L', o)) then raise exception 'KG-T104: lid schrijft rechtstreeks in task_occurrences'; end if;
+  if not pg_temp.faalt(format($q$ insert into public.tasks (household_id, title, series_task_id, original_date) values (%L, 'X', %L, '2026-12-11') $q$, h, rk)) then raise exception 'KG-T104: lid zet zelf een losgemaakte keer'; end if;
   -- Otto (ander huishouden) en Xan (gearchiveerd).
   foreach wie in array array['otto', 'xan'] loop
     perform pg_temp.als(wie);
-    if pg_temp.aantal(format('select 1 from public.task_occurrences where task_id = %L', rk)) <> 0 then raise exception 'KG-T102: % leest de keren', wie; end if;
+    if pg_temp.aantal(format('select 1 from public.task_occurrences where task_id = %L', rk)) <> 0 then raise exception 'KG-T104: % leest de keren', wie; end if;
     f1 := null; f2 := null;
     begin perform public.set_task_occurrence(rk, '2026-12-11', 'done'); exception when others then f1 := sqlstate || sqlerrm; end;
     begin perform public.set_task_occurrence(gen_random_uuid(), '2026-12-11', 'done'); exception when others then f2 := sqlstate || sqlerrm; end;
-    if f1 is null or f1 is distinct from f2 then raise exception 'KG-T102: % krijgt voor andermans taak % in plaats van %', wie, f1, f2; end if;
-    if not pg_temp.faalt(format($q$ select public.edit_task_occurrence(%L, '2026-12-11', gen_random_uuid(), null, 'Inbraak', null, null) $q$, rk)) then raise exception 'KG-T102: % wijzigt een keer', wie; end if;
+    if f1 is null or f1 is distinct from f2 then raise exception 'KG-T104: % krijgt voor andermans taak % in plaats van %', wie, f1, f2; end if;
+    if not pg_temp.faalt(format($q$ select public.edit_task_occurrence(%L, '2026-12-11', gen_random_uuid(), null, 'Inbraak', null, null) $q$, rk)) then raise exception 'KG-T104: % wijzigt een keer', wie; end if;
   end loop;
   reset role;
   set local role anon;
-  if not pg_temp.faalt('select 1 from public.task_occurrences') then raise exception 'KG-T102: anon leest de keren'; end if;
-  if not pg_temp.faalt(format($q$ select public.set_task_occurrence(%L, '2026-12-11', 'done') $q$, rk)) then raise exception 'KG-T102: anon vinkt af'; end if;
+  if not pg_temp.faalt('select 1 from public.task_occurrences') then raise exception 'KG-T104: anon leest de keren'; end if;
+  if not pg_temp.faalt(format($q$ select public.set_task_occurrence(%L, '2026-12-11', 'done') $q$, rk)) then raise exception 'KG-T104: anon vinkt af'; end if;
   reset role;
-  if (select count(*) from public.task_occurrences where task_id = rk) <> 1 then raise exception 'KG-T102: er is toch iets geschreven'; end if;
-  if not exists (select 1 from realtime.messages where payload->>'t' = 'task_occurrences' and payload->>'id' = o::text) then raise exception 'KG-T102: geen seintje over het vinkje'; end if;
+  if (select count(*) from public.task_occurrences where task_id = rk) <> 1 then raise exception 'KG-T104: er is toch iets geschreven'; end if;
+  if not exists (select 1 from realtime.messages where payload->>'t' = 'task_occurrences' and payload->>'id' = o::text) then raise exception 'KG-T104: geen seintje over het vinkje'; end if;
   for m in select payload from realtime.messages where payload->>'t' = 'task_occurrences' loop
-    if exists (select 1 from jsonb_object_keys(m.payload) k where k not in ('t', 'id', 'v', 'op')) then raise exception 'KG-T102: seintje bevat meer dan t/id/v/op'; end if;
+    if exists (select 1 from jsonb_object_keys(m.payload) k where k not in ('t', 'id', 'v', 'op')) then raise exception 'KG-T104: seintje bevat meer dan t/id/v/op'; end if;
   end loop;
   set local role authenticated;
-  perform pg_temp.ok('KG-T102');
+  perform pg_temp.ok('KG-T104');
 end $$;
 
 -- KG-T103 (herhalende taken, besluit 15) De regels van een reeks en de handelingen per keer: een ongeldige regel, een eigen vinkje op de

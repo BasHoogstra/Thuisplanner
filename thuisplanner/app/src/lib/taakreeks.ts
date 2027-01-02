@@ -6,7 +6,7 @@ import { controleerRegel, datumsTussen, komtVoorOp, type Herhaalregel, type Week
 import { leesVoorkomenId, voorkomenId } from './herhaling';
 import type { Datum, HerhaalTaak, Item, KeerAfwijking, Taak } from './types';
 
-/** De schakelaar, standaard uit: alleen met VITE_HERHAALTAKEN=aan in de build (online ook met migratie 20261216120000). */
+/** De schakelaar, standaard uit: alleen met VITE_HERHAALTAKEN=aan in de build (online ook met migratie 20261220120000). */
 export const herhaalTakenAan = (): boolean => import.meta.env.VITE_HERHAALTAKEN === 'aan';
 
 /** Zo lang blijft een gemiste keer hoogstens staan (keuze van Bas, 16 december); de volgende keer vervangt hem eerder. */
