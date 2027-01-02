@@ -1552,6 +1552,28 @@ do $$ begin   -- Een dagbundel die door de pauze pas de volgende dag aan de beur
 end $$;
 rollback to savepoint sc;
 
+-- KG-M63 Een wachtende toewijzing volgt ook andere stille uren en een andere tijdzone van het toestel (vaste klok).
+savepoint sc;
+do $$ declare
+  fa timestamptz;
+begin
+  insert into private.notification_outbox (household_id, task_id, assignee_member_id, actor_user_id, aangemaakt)
+    values (pg_temp.u('b001'), pg_temp.u('f001'), pg_temp.u('c002'), pg_temp.u('a001'), pg_temp.t('2027-03-10 23:00'));
+  perform private.meldingen_claimen(pg_temp.t('2027-03-10 23:02'));
+  select fire_at into fa from private.notification_log where user_id = pg_temp.u('a002') and soort = 's3';
+  perform pg_temp.moet(fa = pg_temp.t('2027-03-11 07:00'), 'KG-M63: toewijzing wacht niet op de stille uren');
+  perform pg_temp.zet(pg_temp.u('a002'), '{"meldingen.stil.tot": "06:00"}');
+  select fire_at into fa from private.notification_log where user_id = pg_temp.u('a002') and soort = 's3';
+  perform pg_temp.moet(fa = pg_temp.t('2027-03-11 06:00'), 'KG-M63: toewijzing volgt de kortere stille uren niet');
+  update private.push_devices set timezone = 'Europe/Helsinki' where user_id = pg_temp.u('a002');
+  select fire_at into fa from private.notification_log where user_id = pg_temp.u('a002') and soort = 's3';
+  perform pg_temp.moet(fa = pg_temp.t('2027-03-11 05:00'), 'KG-M63: toewijzing volgt de tijdzone van het toestel niet');
+  perform pg_temp.zet(pg_temp.u('a002'), '{"meldingen.stil": false}');
+  perform pg_temp.moet((select fire_at = pg_temp.t('2027-03-10 23:02') and geldig_tot = fire_at + interval '28 minutes'
+    from private.notification_log where user_id = pg_temp.u('a002') and soort = 's3'), 'KG-M63: toewijzing blijft wachten zonder stille uren');
+end $$;
+rollback to savepoint sc;
+
 -- KG-M63 set_meldingen_pauze: alleen 0, 1, 4, 8 of 24 uur, met de klok van de server en alleen voor jezelf; tijdens de pauze
 -- wel een proefmelding; verkorten zet een wachtende toewijzing op het nieuwe einde, stoppen zet haar meteen aan de beurt.
 savepoint sc;
@@ -1570,7 +1592,7 @@ do $$ declare r record; u integer; begin
 end $$;
 reset role;
 insert into private.notification_outbox (household_id, task_id, assignee_member_id, actor_user_id, aangemaakt)
-  values (pg_temp.u('b001'), pg_temp.u('f001'), pg_temp.u('c002'), pg_temp.u('a001'), now() + interval '1 minute');
+  values (pg_temp.u('b001'), pg_temp.u('f001'), pg_temp.u('c002'), pg_temp.u('a001'), now() - interval '2 minutes');
 do $$ begin
   perform private.meldingen_claimen(now() + interval '3 minutes');
   perform pg_temp.moet((select fire_at from private.notification_log where user_id = pg_temp.u('a002') and soort = 's3') > now() + interval '3 hours',

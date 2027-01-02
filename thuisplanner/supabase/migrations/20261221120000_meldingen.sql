@@ -1235,6 +1235,30 @@ revoke all on function private.meldingen_toewijzing() from public, anon, authent
 create trigger tasks_meldingen_toewijzing after insert or update of assignee_member_id on public.tasks
   for each row execute function private.meldingen_toewijzing();
 
+-- Een wachtende toewijzing (S3) volgt de instellingen (Codex-review #181). Haar outboxrij is bij het claimen al verwerkt, dus
+-- de planner herplant haar niet, en pak kijkt pas op het oude moment. Verandert iemand de pauze, de stille uren of de
+-- tijdzone van het toestel, dan krijgt een rij die nog nooit is uitgegeven daarom hier meteen haar nieuwe moment.
+create function private.meldingen_s3_herplannen()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  update private.notification_log l
+    set fire_at = n.moment, geldig_tot = n.moment + interval '28 minutes'
+    from (select w.id, private.meldingen_moment(greatest(x.aangemaakt + interval '2 minutes', now()), null, d.timezone,
+                                                private.meldingen_prefs(w.user_id)) as moment
+          from private.notification_log w
+          join private.push_devices d on d.id = w.device_id
+          join private.notification_outbox x on x.id::text = substr(w.variant, 3) and x.household_id = w.household_id
+          where w.user_id = new.user_id and w.soort = 's3') n
+    where l.id = n.id and l.status = 'geclaimd' and l.claim_token is null and l.pogingen = 0
+      and l.fire_at > now() and l.fire_at <> n.moment;
+  return null;
+end $$;
+revoke all on function private.meldingen_s3_herplannen() from public, anon, authenticated;
+create trigger account_preferences_meldingen after insert or update of prefs on public.account_preferences
+  for each row execute function private.meldingen_s3_herplannen();
+create trigger push_devices_meldingen after update of timezone on private.push_devices
+  for each row when (old.timezone is distinct from new.timezone) execute function private.meldingen_s3_herplannen();
+
 -- =============================================================================================
 -- 11. RPC's voor de app (contract §3; via de poort private.require_uid)
 -- =============================================================================================
@@ -1356,29 +1380,20 @@ begin
 end $$;
 
 -- Pauze voor dit account, met de klok van de server: 1, 4, 8 of 24 uur vanaf nu, of 0 om te stoppen. Nog eens kiezen tijdens
--- een pauze verlengt of verkort haar. Wat al klaarstond (aan jou gegeven) krijgt meteen het moment dat bij de nieuwe pauze
--- en de stille uren hoort: bij stoppen dus nu, bij verkorten het nieuwe einde (Codex-review #181). De outbox is dan al
--- verwerkt, dus de planner vindt die rijen niet zelf terug; de rest wel. Geeft de nieuwe voorkeuren, zoals set_preference.
+-- een pauze verlengt of verkort haar. Wat al klaarstond (aan jou gegeven) krijgt via meldingen_s3_herplannen
+-- meteen het nieuwe moment: bij stoppen nu, bij verkorten het nieuwe einde; de rest vindt de planner zelf terug. Geeft de nieuwe voorkeuren, zoals set_preference.
 create function private.set_meldingen_pauze(p_uren integer)
 returns table (prefs jsonb, version integer) language plpgsql security definer set search_path = '' as $$
 declare
   uid uuid := private.require_uid();
   nu bigint := floor(extract(epoch from now()))::bigint;
   oud jsonb := private.meldingen_prefs(uid);
-  nieuw jsonb;
   van bigint;
 begin
   if p_uren is null or p_uren not in (0, 1, 4, 8, 24) then raise exception 'Onbekende keuze' using errcode = '22023'; end if;
   van := case when private.meldingen_gepauzeerd(oud, now()) or p_uren = 0 then (oud->>'meldingen.pauze.van')::numeric::bigint else nu end;
   return query select * from private.set_preferences(jsonb_build_object('meldingen.pauze.van', van,
     'meldingen.pauze.tot', case when p_uren = 0 then least(nu, (oud->>'meldingen.pauze.tot')::numeric::bigint) else nu + p_uren * 3600 end));
-  nieuw := private.meldingen_prefs(uid);
-  update private.notification_log l
-    set fire_at = private.meldingen_moment(now(), null, d.timezone, nieuw),
-        geldig_tot = private.meldingen_moment(now(), null, d.timezone, nieuw) + interval '28 minutes'
-    from private.push_devices d
-    where d.id = l.device_id
-      and l.user_id = uid and l.soort = 's3' and l.status = 'geclaimd' and l.claim_token is null and l.pogingen = 0 and l.fire_at > now();
 end $$;
 
 -- Afwijken per item: alleen voor jezelf, alleen een item dat je nu mag zien. Een item dat je niet mag zien, geeft

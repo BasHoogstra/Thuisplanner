@@ -76,9 +76,9 @@ test('de referenties per stand: staging (16 migraties) ongewijzigd; Vakanties pr
   assert.deepEqual([u11.relaties - u10.relaties, u11.functies - u10.functies, u11.policies - u10.policies], [0, 3, 0]);
   // De daggrens voor de uitlegmail: één kolom en een vervangen functie, dus niets erbij.
   assert.deepEqual(SCHEMA_PER_STAND['20261214120000'], SCHEMA_PER_STAND['20261202120000']);
-  // Pushmeldingen fase 1 (spoor 1a): +5 relaties en +47 functies in private, +1 relatie, +15 functies en +1 policy in public.
+  // Pushmeldingen fase 1 (spoor 1a): +5 relaties en +48 functies in private, +1 relatie, +15 functies en +1 policy in public.
   const [p12, u12] = SCHEMA_PER_STAND['20261221120000'];
-  assert.deepEqual([p12.relaties - p11.relaties, p12.functies - p11.functies, p12.policies - p11.policies], [5, 47, 0]);
+  assert.deepEqual([p12.relaties - p11.relaties, p12.functies - p11.functies, p12.policies - p11.policies], [5, 48, 0]);
   assert.deepEqual([u12.relaties - u11.relaties, u12.functies - u11.functies, u12.policies - u11.policies], [1, 15, 1]);
   // Elke referentie hoort bij een migratie die in de repository staat, en een onbekende stand is een fout.
   for (const v of Object.keys(SCHEMA_PER_STAND)) assert.ok(repoVersies().includes(v), `referentie voor onbekende migratie ${v}`);

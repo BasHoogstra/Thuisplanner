@@ -273,12 +273,12 @@ export const SCHEMA_PER_STAND = Object.freeze({
   ]),
   // Plus pushmeldingen fase 1 (spoor 1a, 20261221120000, nummer van de regie; nog niet online):
   // +5 relaties in private (push_devices, notification_outbox, notification_log, meldingen_tellingen, meldingen_config),
-  // +1 in public (item_reminders, met 1 policy: alleen lezen van de eigen rijen), +47 functies in private (planner, ronde,
+  // +1 in public (item_reminders, met 1 policy: alleen lezen van de eigen rijen), +48 functies in private (planner, ronde,
   // pak/klaar/los, de RPC's, opruimen, stand) en +15 in public (de wrappers van contract §3 en §4); voorkeur_geldig en
   // reset_preferences zijn vervangen (zelfde aantal). Gemeten op een lege geïsoleerde database met de Supabase-nabootsing
-  // en alle 30 migraties, (release M1, 31 december 2026).
+  // en alle 31 migraties (release M1, 2 januari 2027).
   '20261221120000': Object.freeze([
-    Object.freeze({ schema: 'private', relaties: 19, functies: 194, policies: 0 }),
+    Object.freeze({ schema: 'private', relaties: 19, functies: 195, policies: 0 }),
     Object.freeze({ schema: 'public', relaties: 22, functies: 70, policies: 47 }),
   ]),
 });
