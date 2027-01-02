@@ -305,7 +305,7 @@ function Schil({ klok, data, demo, huishouden: hh, voorkeuren, uiterlijk = null,
     };
   });
   const zetAgenda = useCallback((s: Partial<AgendaStand>) => zetAgendaStand(a => ({ ...a, ...s })), []);
-  // Agenda 2.0: de keuze tussen A en B. Online alleen met VITE_AGENDA_A=aan, en dat pas met migratie 20261215120000.
+  // Agenda 2.0: de keuze tussen A en B. Online alleen met VITE_AGENDA_A=aan, en dat pas met migratie 20261219120000.
   const agendaStijl = demo || import.meta.env.VITE_AGENDA_A === 'aan' ? voorkeuren?.voorkeuren.agendaStijl : undefined;
   const hoofd = useRef<HTMLElement>(null);
 
