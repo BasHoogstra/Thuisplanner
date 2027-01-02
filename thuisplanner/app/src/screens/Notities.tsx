@@ -249,7 +249,7 @@ function Regels({ n }: { n: Notitie }) {
     if (await app.notitieRegelsToevoegen(n.id, namen)) return;
     // Mislukt: de invoer komt terug, vóór wat je intussen typte (dat blijft staan). Je bent al weg? Dan bewaart het geheugen haar.
     if (aan.current) zetTekst(nu => (nu.trim() ? `${stond}, ${nu}` : stond));
-    else app.notitieGeheugen.regels.set(n.id, stond);
+    else { const eerder = app.notitieGeheugen.regels.get(n.id); app.notitieGeheugen.regels.set(n.id, eerder ? `${eerder}, ${stond}` : stond); }
   }
   function indienen(e: FormEvent | { preventDefault(): void }) {
     e.preventDefault();

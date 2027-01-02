@@ -456,7 +456,7 @@ function Schil({ klok, data, demo, huishouden: hh, voorkeuren, uiterlijk = null,
     <Ctx.Provider value={ctx}>
       <div className="schil">
         {balk}
-        <NieuweVersie openstaand={() => !!mislukt.current?.invoer.heeftIets() || !!lokaal?.openstaand.some(o => !o.zonderInhoud)} />
+        <NieuweVersie openstaand={() => !!mislukt.current?.invoer.heeftIets() || !!geheugen.current?.concepten.size || !!geheugen.current?.regels.size || !!lokaal?.openstaand.some(o => !o.zonderInhoud)} />
         <Navigatie actief={scherm} />
         <main ref={hoofd} tabIndex={-1} className="hoofd" aria-label={TITELS[scherm]}>
           {/* N2: loopt een scherm vast, dan een rustige melding; de navigatie blijft werken en een ander scherm begint opnieuw. */}

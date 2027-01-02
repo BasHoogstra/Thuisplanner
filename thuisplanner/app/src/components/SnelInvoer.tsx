@@ -409,7 +409,7 @@ export function SnelInvoer({ standaard: vanScherm, sluit, allesInvullen, eigenVe
               ))}
               {notitiesAan(app) && (
                 <button type="button" className="keuze" aria-pressed={false}
-                  onClick={() => { zetAlsNotitie(true); zetKeuze(x => ({ ...x, soort: undefined })); zetPaneel(null); zetAanpassen(false); }}>Notitie</button>
+                  onClick={() => { zetAlsNotitie(true); zetBeeld('begin'); zetKeuze(x => ({ ...x, soort: undefined })); zetPaneel(null); zetAanpassen(false); }}>Notitie</button>
               )}
             </div>
           ))}
