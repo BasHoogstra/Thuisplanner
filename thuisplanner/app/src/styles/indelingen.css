@@ -10,8 +10,8 @@
 }
 
 /* ---------- De balk met de datum en de knop Weergave ---------- */
-.overzicht-balk { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 2px 0; }
-.overzicht-balk .kop-datum { margin: 0; }
+.overzicht-balk { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 2px 0; }
+.overzicht-balk .kop-datum { flex: 1 1 min-content; margin: 0; }
 .overzicht .kop { padding-top: 4px; }
 .overzicht-weergave {
   flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 10px 0 8px; margin-right: -4px;
@@ -34,7 +34,8 @@
 
 /* Aftellen naar een verjaardag of vakantie: een teller, wat het is, en hoe ver je bent. */
 .aankomend { margin-top: 14px; }
-.aankomend-sub .heel { display: inline-block; white-space: pre; }
+/* Een lang stuk mag afbreken (grote tekst); het puntje aan het eind mag net buiten de regel vallen en krijgt geen eigen regel. */
+.aankomend-sub .heel { display: inline-block; width: max-content; max-width: calc(100% + min(.9em, 14px)); white-space: pre-wrap; overflow-wrap: break-word; }
 .aankomend-knop { display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px 14px 12px 12px; border: 1px solid var(--lijn);
   border-radius: var(--radius); background: var(--vlak); box-shadow: var(--kaart-schaduw); color: inherit; font: inherit; text-align: left; }
 @media (hover: hover) { .aankomend-knop:hover { border-color: var(--lijn-sterk); } }
@@ -58,7 +59,8 @@
 
 /* ---------- Kiezen: schetsen van stijlen en indelingen ---------- */
 .schets { display: block; width: 100%; height: auto; }
-.schetsen { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+/* Drie naast elkaar; bij grote tekst minder, zodat een naam heel blijft en binnen het scherm past. */
+.schetsen { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, max(100% / 3 - 6px, 14em - 136px)), 1fr)); gap: 8px; }
 .schets-keuze {
   position: relative; display: flex; flex-direction: column; padding: 6px 6px 9px; cursor: pointer;
   background: var(--vlak); border: 1.5px solid var(--lijn); border-radius: 12px;
@@ -505,6 +507,10 @@
 .mijn-kaart.half { grid-column: auto; }
 .mijn-kaart-kop { display: flex; align-items: center; gap: 4px; min-height: 44px; }
 .mijn-kaart-kop h3 { flex: 1; min-width: 0; font-size: 14px; overflow-wrap: anywhere; hyphens: auto; }
+/* Halve kaart op een smalle telefoon: de titel gebruikt de lege ruimte naast het pijltje, zodat een woord heel blijft. */
+.mijn-kaart.half .mijn-kaart-kop { gap: 0; }
+.mijn-kaart.half .mijn-kaart-kop h3 { margin-right: -13px; }
+@media (max-width: 340px) { .mijn-kaart.half .mijn-kaart-kop h3 { font-size: 13px; } }
 .mijn-kaart-kop button { flex: 0 0 auto; display: grid; place-items: center; width: 44px; height: 44px; margin-right: -10px; padding: 0; border: 0; background: none; color: var(--inkt-2); }
 .mijn-kaart-kop button svg { width: 18px; height: 18px; transition: transform .15s; }
 .mijn-kaart-kop button[aria-expanded="true"] svg { transform: rotate(90deg); }

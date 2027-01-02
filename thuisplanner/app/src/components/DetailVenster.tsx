@@ -15,7 +15,7 @@ import { onderdelenVan, plannenAan, statusVelden, TAAK_STATUSSEN, taakStatus, ty
 import { useState, type ReactNode } from 'react';
 import { useApp } from '../lib/context';
 import { dagLabel, isGeldigeDatum, langeDatum, langeDatumHoofdletter, plusDagen, verschilInDagen } from '../lib/datum';
-import { herhalingTekst, wordtDubbel } from '../lib/herhaling';
+import { herhalingTekst, losseKerenNogGedeeld, wordtDubbel } from '../lib/herhaling';
 import { magZichtbaarheidKiezen } from '../lib/rechten';
 import { nieuwId } from '../lib/store';
 import { fase, kiesbareVakanties, MOMENT_NAAM, momentVanVakantie, wanneerInAgenda } from '../lib/vakantie';
@@ -105,6 +105,7 @@ export function DetailVenster({ item, reeks, sluit, allesBewerken, terugNaar }: 
   const losgemaakt = !!afspraak?.reeksId;
   const kanPrive = !!afspraak && magZichtbaarheidKiezen(afspraak, huishouden.ik);
   const herhaling = reeks?.herhaling ?? afspraak?.herhaling;
+  const nogGedeeld = afspraak && herhaling ? losseKerenNogGedeeld(staat.items, reeks?.id ?? afspraak.id) : null;
   const gewijzigd = titel.trim().replace(/\s+/g, ' ') !== begin.titel || dag !== begin.dag || start !== begin.start || eind !== begin.eind
     || wie.join() !== begin.wie.join() || plek.trim() !== begin.plek || prive !== begin.prive || vakantie !== begin.vakantie || plan !== begin.plan || onderdeel !== begin.onderdeel || status !== begin.status
     || inAgendaNu !== begin.inAgenda;
@@ -249,6 +250,7 @@ export function DetailVenster({ item, reeks, sluit, allesBewerken, terugNaar }: 
               <span className="detail-waarde">{prive ? <><IcSlot /> Alleen voor jou</> : 'Voor het hele huishouden'}</span>
             </button>
           )}
+          {kanPrive && prive && nogGedeeld && <p className="detail-noot" role="status">{nogGedeeld}</p>}
           {taak && !plan && vakanties.length > 0 && rij('vakantie', 'Vakantie', vakanties.find(v => v.id === vakantie)?.naam ?? 'Geen')}
           {taak && !plan && paneel === 'vakantie' && (
             <div className="paneel">

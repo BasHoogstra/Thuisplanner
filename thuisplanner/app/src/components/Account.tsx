@@ -12,8 +12,17 @@ export function Account() {
   const { lokaal } = useApp();
   const [overal, zetOveral] = useState(false);
   const [wijzigen, zetWijzigen] = useState(false);
+  const [bezig, zetBezig] = useState(false);
+  const [fout, zetFout] = useState<string | null>(null);
   if (!lokaal) return null;
   const { accountBeheer: a } = lokaal;
+  const allesUit = async (wissen: boolean) => {
+    if (bezig) return;
+    zetBezig(true); zetFout(null);
+    const r = await a.uitloggenOveral({ wissen });
+    zetBezig(false);
+    if (!r.ok) zetFout(r.fout);
+  };
   return (
     <section aria-labelledby="h-account" className="blok">
       <h2 id="h-account" className="sectie-kop">Account</h2>
@@ -24,10 +33,12 @@ export function Account() {
         {!overal
           ? <button type="button" className="knop stil" onClick={() => zetOveral(true)}>Uitloggen op alle toestellen</button>
           : <UitlogKnop label="Ja, overal uitloggen" className="knop gevaar" overal aantal={lokaal.onbevestigdOpToestel} nakijken={lokaal.nakijken}
-            uitloggen={wissen => void a.uitloggenOveral({ wissen })} />}
+            uitloggen={wissen => void allesUit(wissen)} />}
       </div>
+      {bezig && <p className="stil-tekst" role="status">Bezig met uitloggen op alle toestellen…</p>}
+      {fout && <p className="veld-fout" role="alert">{fout}</p>}
       <p className="stil-tekst">
-        Uitloggen op alle toestellen werkt direct, ook op een telefoon die je kwijt bent. Je logt daarna overal opnieuw in met een code.
+        Uitloggen op alle toestellen werkt ook op een telefoon die je kwijt bent. Je hebt er verbinding voor nodig. Je logt daarna overal opnieuw in met een code.
         Staat er op dit toestel nog iets dat de server niet heeft bevestigd, dan vraagt uitloggen eerst wat je ermee wilt.
       </p>
       {a.wijziging ? <AdresBevestigen /> : !wijzigen
