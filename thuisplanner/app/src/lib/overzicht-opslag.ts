@@ -28,6 +28,10 @@ function klaargezet(ruw: string | null, u: Uiterlijk): Weergave {
   return deel(u);
 }
 
+// Eén schrijfactie tegelijk per account: anders kan een trage oudere keuze op de server over de nieuwste heen vallen. Bewust
+// buiten de hook: bij een uitnodiging verdwijnt het scherm even, en dan loopt een verzoek gewoon door.
+const rij = new Map<string, Promise<void>>();
+
 export function useOverzichtOpslag(client: SupabaseClient, account: string, online: boolean, toegang: UiterlijkToegang | null): UiterlijkToegang | null {
   const nu = useRef(toegang);
   nu.current = toegang;
@@ -44,35 +48,33 @@ export function useOverzichtOpslag(client: SupabaseClient, account: string, onli
     if (t && JSON.stringify(w) !== JSON.stringify(deel(t.uiterlijk))) t.zet(w);
   };
 
-  // Eén schrijfactie tegelijk: anders kan een trage oudere keuze op de server over de nieuwste heen vallen.
-  const lopend = useRef(false), nogEens = useRef(false);
-  const schrijf = useCallback(async () => {
+  const schrijf = useCallback(async (): Promise<void> => {
     const mijn = ++ronde.current, u = nu.current?.uiterlijk;
     if (!u) return;
     const ruw = opslag.lees(sleutel), w = klaargezet(ruw, u), toen = opslag.lees(keuze);
     const r = await client.rpc('set_overview_layout', { p_layout: w });
-    if (!actief.current) return;
     const laatst = opslag.lees(keuze);
     if (laatst !== null && laatst !== toen && opslag.lees(sleutel) === null) {
       // Een ander tabblad bewaarde intussen een nieuwere keuze; deze oudere kan daar op de server overheen gevallen zijn.
       opslag.zet(sleutel, klaargezet(laatst, u));
-      nogEens.current = true;
-      return;
+      return schrijf();   // ook als dit scherm al weg is
     }
-    if (mijn !== ronde.current || r.error) return;
+    if (!actief.current || mijn !== ronde.current || r.error) return;
     zetOpAccount(true);
     if (opslag.lees(sleutel) !== ruw) return;   // intussen koos een ander tabblad iets nieuws: dat gaat nog mee
     opslag.weg(sleutel);
     neemOver(w);
   }, [client, sleutel, keuze]);
 
-  const stuur = useCallback(async () => {
+  const stuur = useCallback((): Promise<void> => {
     clearTimeout(klok.current);
-    if (lopend.current) { nogEens.current = true; return; }
-    lopend.current = true;
-    try {
-      do { nogEens.current = false; await schrijf(); } while (nogEens.current && actief.current && opslag.lees(sleutel) !== null);
-    } finally { lopend.current = false; }
+    const beurt = (rij.get(sleutel) ?? Promise.resolve()).then(async () => {
+      if (!actief.current) return;                                     // wat klaarstaat, blijft staan voor het volgende scherm
+      if (opslag.lees(sleutel) === null) return zetOpAccount(true);    // een eerdere beurt bewaarde het al
+      await schrijf();
+    }).catch(() => { /* blijft klaarstaan voor de volgende gelegenheid */ });
+    rij.set(sleutel, beurt);
+    return beurt;
   }, [schrijf, sleutel]);
 
   const haal = useCallback(async (): Promise<void> => {
