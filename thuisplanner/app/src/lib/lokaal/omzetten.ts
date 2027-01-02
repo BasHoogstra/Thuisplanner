@@ -5,10 +5,10 @@
 // komt als `is_busy` zonder titel, plek, notities en voorbereiding binnen (RLS, gate 9); de app maakt
 // daar een afspraak zonder die velden van, die elk scherm als "Bezet" toont.
 import type {
-  AfspraakRij, BoodschapRij, LidRij, NieuweAfspraak, PakitemRij, PaklijstRij, PlanOnderdeelRij, PlanRij, TaakRij, TaakZichtbaarheid, Toestand, Uitzondering,
+  AfspraakRij, BoodschapRij, LidRij, NieuweAfspraak, PakitemRij, PaklijstRij, PlanOnderdeelRij, PlanRij, TaakKeerRij, TaakRij, TaakZichtbaarheid, Toestand, Uitzondering,
   VakantieKoppelingRij, VakantieRij,
 } from '../../../../sync/thuisplanner-sync.js';
-import type { Afspraak, Boodschap, Frequentie, Huishouden, Item, Lid, Pakitem, Paklijst, Plan, PlanOnderdeel, SyncVelden, Taak, TaakMoment, Vakantie, VakantieKoppeling } from '../types';
+import type { Afspraak, Boodschap, Frequentie, HerhaalTaak, Huishouden, Item, KeerAfwijking, Lid, Pakitem, Paklijst, Plan, PlanOnderdeel, SyncVelden, Taak, TaakMoment, Vakantie, VakantieKoppeling } from '../types';
 
 const NAAR_FREQ: Record<string, Frequentie> = { daily: 'dagelijks', weekly: 'wekelijks', monthly: 'maandelijks', yearly: 'jaarlijks' };
 const VAN_FREQ: Record<Frequentie, string> = { dagelijks: 'daily', wekelijks: 'weekly', maandelijks: 'monthly', jaarlijks: 'yearly' };
@@ -87,8 +87,31 @@ export function naarTaak(r: TaakRij): Taak {
     ...(r.plan_id !== undefined ? { planId: r.plan_id, onderdeelId: r.plan_section_id ?? null, bezig: !!r.started_on && !r.done_on } : {}),
     // P7c: de afwijking per taak (null = volg de vakantie). Ontbreekt de kolom in de rij, dan ontbreekt ook het veld.
     ...(r.trip_visibility !== undefined ? { inAgenda: naarMoment(r.trip_visibility) } : {}),
+    // Een losgemaakte keer van een herhalende taak (alleen met de optie herhaaltaken).
+    ...(r.series_task_id ? { reeksId: r.series_task_id } : {}),
   };
 }
+
+// ---- Herhalende taken (besluit 15; alleen met de optie herhaaltaken) ----
+const NAAR_STAAT: Record<TaakKeerRij['state'], KeerAfwijking['staat']> = { open: 'open', done: 'gedaan', skipped: 'overgeslagen', detached: 'losgemaakt' };
+export function naarHerhaalTaak(r: TaakRij, keren: readonly TaakKeerRij[]): HerhaalTaak {
+  return {
+    id: r.id, soort: 'taakreeks', titel: r.title ?? ZONDER_INHOUD.taak, datum: r.due_date!, voor: r.assignee_member_id ?? null,
+    regel: { freq: r.recurrence_freq!, interval: r.recurrence_interval ?? 1, until: r.recurrence_until ?? null,
+      ...(r.recurrence_byday?.length ? { byday: r.recurrence_byday } : {}) },
+    afwijkingen: keren.filter(k => k.task_id === r.id).map(k => ({ datum: k.occurrence_date, staat: NAAR_STAAT[k.state], klaarOp: k.done_on,
+      ...(k.wachtend ? { wachtend: true } : {}) })),
+    versie: r.version, sync: syncStaat(r), ...(r.possession_id !== undefined ? { spulId: r.possession_id } : {}),
+  };
+}
+/** De velden van een reeks voor de server: de taakvelden, de regel, en geen eigen vinkje. */
+export const naarReeksVelden = (t: HerhaalTaak) => ({
+  title: t.titel, due_date: t.datum, assignee_member_id: t.voor, ...(t.spulId !== undefined ? { possession_id: t.spulId } : {}),
+  recurrence_freq: t.regel.freq, recurrence_interval: t.regel.interval ?? 1, recurrence_byday: t.regel.byday?.length ? t.regel.byday : null,
+  recurrence_until: t.regel.until ?? null,
+});
+/** Herhaalt niet meer: de vier velden samen leeg. */
+export const ZONDER_HERHALING = { recurrence_freq: null, recurrence_interval: null, recurrence_byday: null, recurrence_until: null } as const;
 
 export function naarBoodschap(r: BoodschapRij): Boodschap {
   return { id: r.id, soort: 'boodschap', naam: r.name ?? ZONDER_INHOUD.boodschap, afgevinkt: !!r.checked_at,
@@ -102,11 +125,11 @@ export function uitzonderingenPerReeks(rijen: Uitzondering[]): Map<string, strin
 }
 
 /** Alle items van de app uit de toestand van de sync-module. */
-export function naarItems(t: Pick<Toestand, 'afspraken' | 'taken' | 'boodschappen' | 'uitzonderingen'>): Item[] {
+export function naarItems(t: Pick<Toestand, 'afspraken' | 'taken' | 'boodschappen' | 'uitzonderingen'> & Partial<Pick<Toestand, 'taakKeren'>>): Item[] {
   const u = uitzonderingenPerReeks(t.uitzonderingen ?? []);
   return [
     ...t.afspraken.filter(a => a.start_date || a.inhoudNietBewaard).map(a => naarAfspraak(a, u)),
-    ...t.taken.map(naarTaak),
+    ...t.taken.map(r => (r.recurrence_freq && r.due_date ? naarHerhaalTaak(r, t.taakKeren ?? []) : naarTaak(r))),
     ...t.boodschappen.map(naarBoodschap),
   ];
 }

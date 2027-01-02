@@ -208,7 +208,7 @@ Alles wat niet herkend wordt, blijft in de titel staan. De titel krijgt een hoof
   boodschappenzin meer dan één item op.
 - **Iets bestaands wijzigen met een zin** ("zwemles gaat niet door"). Bewerken blijft het formulier.
 - **AI, spraak en foto's.**
-- **Herhalende taken.** Die bestaan nog niet in het model (zie besluit V3).
+- **Herhalende taken.** Die bestonden nog niet in het model (zie besluit V3); zie §16.
 
 ### 4.4 Privé: de enige plek waar een fout duur is
 
@@ -396,3 +396,13 @@ Vervangt het uiterlijk van §10; de regels van §4 blijven gelden.
   privé is. Wat er nu in de zin staat, wint altijd. Alleen op dit toestel, te wissen met "Eerdere keuzes vergeten", en weg bij uitloggen.
 - **Ongedaan maken** werkt nu ook online na toevoegen, zolang niemand het item intussen aanpaste.
 - **Eén item:** elke toevoeging is één rij. Weergaven tonen dezelfde rij, dus afvinken werkt overal door.
+
+## 16. Aanvulling: herhalende taken (31 december 2026, lokaal; achter `VITE_HERHAALTAKEN`)
+Alleen met de schakelaar aan (besluit 15, PR #143). Zonder de schakelaar blijft alles zoals in §4 en §13.
+
+- Een zin met een herhaling, zonder tijd of plek, wordt een **herhalende taak**: "elke vrijdag stofzuigen". Met een tijd of plek blijft
+  het een afspraak, met de regels van §13.
+- Ook meer dagen ("elke dinsdag en donderdag", "elke maandag t/m vrijdag", "elke werkdag") en om de twee weken ("om de week").
+  De eerste keer is de eerste dag die past; "tot <datum>" is de laatste keer.
+- Wat een reeks niet kan ("om de dag", "elk weekend", "elke eerste maandag"), komt er één keer in, met de melding van §13.
+- De snelactie Taken maakt ook een reeks. Bij een vakantie hoort in v1 geen reeks.

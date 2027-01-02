@@ -78,4 +78,5 @@ export function takenBuiten(items: Item[], vandaag: Datum, getoond: readonly Dat
  */
 export const ietsGepland = (items: Item[], vandaag: Datum): boolean => items.some(i => i.soort === 'afspraak'
   ? !!i.herhaling || (i.eindDatum ?? i.datum) >= plusDagen(vandaag, -7)
-  : i.soort === 'taak' ? !i.klaar || i.klaarOp === vandaag : !i.afgevinkt);
+  : i.soort === 'taak' ? !i.klaar || i.klaarOp === vandaag
+  : i.soort === 'boodschap' && !i.afgevinkt);   // van een herhalende taak tellen haar keren (metKeren), niet de reeks zelf

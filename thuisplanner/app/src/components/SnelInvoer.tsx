@@ -9,11 +9,13 @@ import { dagLabel } from '../lib/datum';
 import { OPSLAAN_MISLUKT, useEenKeer } from '../lib/een-keer';
 import { DatumKeuze, TijdKeuze, WieKeuze } from './Keuzepanelen';
 import { betekenis } from '../lib/betekenis';
+import { regelTekst } from '../lib/herhaalregel';
 import { FREQUENTIES, herhalingTekst } from '../lib/herhaling';
+import { herhaalFout, herhaalTakenAan, regelUitKeuze, type HerhaalKeuze } from '../lib/taakreeks';
 import { nieuwId } from '../lib/store';
 import { isBoodschap, isTaak } from '../lib/vandaag';
 import { kiesbareVakanties, periode, vakantiesVoorBoodschap } from '../lib/vakantie';
-import type { Afspraak, Datum, Frequentie, LidId, Taak } from '../lib/types';
+import type { Afspraak, Datum, Frequentie, HerhaalTaak, LidId, Taak } from '../lib/types';
 import { begrijp, sleutelVan, type Onderdeel } from '../lib/zin';
 import { markeer } from '../lib/markering';
 import { useZichtbaarScherm } from '../lib/scherm';
@@ -50,6 +52,8 @@ export interface Voorinvulling {
   plek?: string;
   prive: boolean;
   herhaling?: { freq: Frequentie; tot: Datum | null };
+  /** Bij een taak: hoe hij herhaalt (besluit 15). */
+  taakHerhaling?: HerhaalKeuze;
   /** F8: de gekozen vakantie (taak of boodschap) en, bij een boodschap, Later nodig of Nu te kopen. */
   vakantieId?: string;
   later?: boolean;
@@ -120,7 +124,7 @@ export function SnelInvoer({ standaard: vanScherm, sluit, allesInvullen, eigenVe
   // F8: alleen lopende en komende vakanties zijn te kiezen (en te herkennen).
   const kiesbaar = useMemo(() => kiesbareVakanties(staat.vakanties ?? [], vandaag), [staat.vakanties, vandaag]);
   const vakanties = useMemo(() => kiesbaar.map(x => ({ id: x.id, naam: x.naam })), [kiesbaar]);
-  const zinCtx = useMemo(() => ({ vandaag, leden: huishouden.leden, bekendeBoodschappen: bekend, standaard: vanScherm, vakanties, geleerd: geheugen }),
+  const zinCtx = useMemo(() => ({ vandaag, leden: huishouden.leden, bekendeBoodschappen: bekend, standaard: vanScherm, vakanties, geleerd: geheugen, herhaalTaken: herhaalTakenAan() }),
     [vandaag, huishouden.leden, bekend, vanScherm, vakanties, geheugen]);
   // Een snelactie is een eigen keuze voor de soort en gaat dus vóór wat de zin doet vermoeden; op de kaart is ze te wijzigen.
   // Bij Verjaardagen hoef je het woord niet te typen ("Oma 12 maart"); de naam van een gezinslid blijft in de titel staan.
@@ -135,7 +139,9 @@ export function SnelInvoer({ standaard: vanScherm, sluit, allesInvullen, eigenVe
 
   // Wat er bewaard wordt: de zin, met daarboven wat de gebruiker koos.
   const soort = v.soort;
-  const datum = keuze.datum !== undefined ? keuze.datum : v.datum;
+  // Een herhalende taak (alleen met VITE_HERHAALTAKEN, lib/zin.ts): de regel, en de eerste keer vanaf de gekozen dag.
+  const herhaalTaak = v.taakHerhaling ? regelUitKeuze(v.taakHerhaling, keuze.datum ?? v.datum ?? vandaag) : null;
+  const datum = herhaalTaak ? herhaalTaak.datum : keuze.datum !== undefined ? keuze.datum : v.datum;
   const start = keuze.start !== undefined ? keuze.start ?? undefined : v.start;
   const eind = keuze.start !== undefined ? undefined : v.eind;
   const wie = keuze.wie ?? v.wie;
@@ -146,7 +152,7 @@ export function SnelInvoer({ standaard: vanScherm, sluit, allesInvullen, eigenVe
   const prive = soort === 'afspraak' && (keuze.prive ?? v.prive);
   // Vakantie: alleen bij een taak of boodschap; een eigen keuze wint van de zin. Bij twijfel (twee vakanties met
   // dezelfde naam) wordt niets vanzelf gekoppeld: eerst kiezen, of terugzetten in de titel.
-  const kanVakantie = soort !== 'afspraak';
+  const kanVakantie = soort !== 'afspraak' && !herhaalTaak;
   const vakantieId = kanVakantie ? (keuze.vakantie !== undefined ? keuze.vakantie : v.vakantie) : null;
   const vakantie = vakantieId ? kiesbaar.find(x => x.id === vakantieId) : undefined;
   const twijfel = kanVakantie && keuze.vakantie === undefined && v.vakantieKeuze.length > 0;
@@ -204,7 +210,10 @@ export function SnelInvoer({ standaard: vanScherm, sluit, allesInvullen, eigenVe
     // Leeg veld: het formulier zoals het was (een afspraak, of wat de knop in de Agenda meegaf); je kiest daar zelf de soort.
     if (leeg) return { soort: actie?.soort ?? vanScherm?.soort ?? 'afspraak', titel: '', datum: vanScherm?.datum ?? null, wie: [], prive: false,
       ...(beeld === 'verjaardagen' ? { herhaling: { freq: 'jaarlijks' as const, tot: null } } : {}) };
-    return { soort, titel: soort === 'boodschap' ? nogTeDoen.join(', ') : v.titel, datum, start, eind, wie, plek: v.plek, prive, herhaling: v.herhaling,
+    return { soort, titel: soort === 'boodschap' ? nogTeDoen.join(', ') : v.titel, datum, start, eind, wie, plek: v.plek, prive,
+      // Om de twee weken of op meer dagen kan alleen een taak: kiest iemand in het formulier een afspraak, dan staat daar niets stil anders.
+      herhaling: v.taakHerhaling && (v.taakHerhaling.soort === 'twee-weken' || v.taakHerhaling.dagen.length > 1) ? undefined : v.herhaling,
+      ...(v.taakHerhaling ? { taakHerhaling: v.taakHerhaling } : {}),
       // Alleen als er iets te bewaren is: een gewone boodschap of taak opent het formulier zoals altijd.
       ...(vakantieId ? { vakantieId } : {}), ...(soort === 'boodschap' && (vakantieId || later) ? { later } : {}) };
   }
@@ -220,6 +229,12 @@ export function SnelInvoer({ standaard: vanScherm, sluit, allesInvullen, eigenVe
       const niet = vakantieId || later ? await app.voegBoodschappenToe(namen, vakantieId ?? undefined, later)
         : await app.voegBoodschappenToe(namen);   // een gewone boodschap: precies zoals altijd
       if (niet.length) { zetRest({ tekst, namen: niet }); zetMislukt(true); return; }
+    } else if (herhaalTaak) {
+      const fout = herhaalFout(herhaalTaak.datum, herhaalTaak.regel);
+      if (fout) { app.meld(fout); return; }
+      const r: HerhaalTaak = { id: nieuwId('t'), soort: 'taakreeks', titel: v.titel, ...herhaalTaak, ...metMensen(undefined, wie), afwijkingen: [] };
+      const niet = await app.toevoegen([r], `${v.titel} staat op de takenlijst (${regelTekst(r.datum, r.regel).toLowerCase()})`);
+      if (niet.length) { zetMislukt(true); return; }
     } else if (soort === 'taak') {
       const t: Taak = { id: nieuwId('t'), soort: 'taak', titel: v.titel, datum, ...metMensen(undefined, wie), klaar: false, klaarOp: null,
         ...(vakantie ? { vakantieId: vakantie.id } : {}) };
@@ -250,10 +265,11 @@ export function SnelInvoer({ standaard: vanScherm, sluit, allesInvullen, eigenVe
   const b = betekenis({
     soort, titel: v.titel, boodschappen: v.boodschappen, datum, datumAangenomen: aanname('datum'), start, eind,
     wie: wie.map(id => lid(id)?.naam ?? '?'), plek: v.plek, herhaling: v.herhaling, vakantie: vakantie?.naam, later, vandaag,
+    ...(herhaalTaak ? { ritme: regelTekst(herhaalTaak.datum, herhaalTaak.regel) } : {}),
   });
   const wieLabel = wie.length ? wie.map(id => lid(id)?.naam ?? '?').join(', ') : soort === 'afspraak' ? 'Iedereen' : 'Niemand gekozen';
   const tijdLabel = start ? (eind ? `${start}–${eind}` : start) : 'Hele dag';
-  const herhaalLabel = v.herhaling ? FREQUENTIES.find(f => f.id === v.herhaling!.freq)?.label ?? 'Herhaalt' : '';
+  const herhaalLabel = v.taakHerhaling?.soort === 'twee-weken' ? 'Om de 2 weken' : v.herhaling ? FREQUENTIES.find(f => f.id === v.herhaling!.freq)?.label ?? 'Herhaalt' : '';
 
   // Eén vraag tegelijk, alleen bij twijfel; de standaard blijft wat de zin zegt (behalve bij twee gelijke vakanties).
   const middag = v.meldingen.find(m => m.soort === 'middag');
@@ -372,7 +388,7 @@ export function SnelInvoer({ standaard: vanScherm, sluit, allesInvullen, eigenVe
             </div>
           ))}
           {soort !== 'boodschap' && rij('datum', 'Wanneer', datum ? dagLabel(datum, vandaag) : 'Geen datum', (
-            <><DatumKeuze vandaag={vandaag} datum={datum} geenDatum={soort === 'taak'} kies={d => kies({ datum: d })} />{nietHerkennen('datum')}</>
+            <><DatumKeuze vandaag={vandaag} datum={datum} geenDatum={soort === 'taak' && !herhaalTaak} kies={d => kies({ datum: d })} />{nietHerkennen('datum')}</>
           ))}
           {soort === 'afspraak' && rij('tijd', 'Hoe laat', tijdLabel, (
             <><TijdKeuze start={start ?? ''} kies={(st, _e, viaVeld) => viaVeld ? zetKeuze(x => ({ ...x, start: st || null })) : kies({ start: st || null })} />{nietHerkennen('tijd')}</>
@@ -382,8 +398,8 @@ export function SnelInvoer({ standaard: vanScherm, sluit, allesInvullen, eigenVe
               kies={w => soort === 'taak' || !w.length ? kies({ wie: w }) : zetKeuze(x => ({ ...x, wie: w }))} />{nietHerkennen('wie')}</>
           ))}
           {soort === 'afspraak' && v.plek && rij('plek', 'Waar', v.plek, nietHerkennen('plek'))}
-          {soort === 'afspraak' && v.herhaling && rij('herhaling', 'Herhalen', herhaalLabel, (
-            <><p className="stil-tekst">{herhalingTekst(datum ?? vandaag, { freq: v.herhaling.freq, tot: v.herhaling.tot })}</p>{nietHerkennen('herhaling')}</>
+          {(soort === 'afspraak' || herhaalTaak) && v.herhaling && rij('herhaling', 'Herhalen', herhaalLabel, (
+            <><p className="stil-tekst">{herhaalTaak ? regelTekst(herhaalTaak.datum, herhaalTaak.regel) : herhalingTekst(datum ?? vandaag, { freq: v.herhaling.freq, tot: v.herhaling.tot })}</p>{nietHerkennen('herhaling')}</>
           ))}
           {/* Een ritme dat nog niet kan ("om de week"): de melding staat erboven; hier zijn de woorden terug te zetten in de titel. */}
           {v.ritmeKanNiet && rij('herhaling', 'Herhalen', 'Kan zo nog niet', (

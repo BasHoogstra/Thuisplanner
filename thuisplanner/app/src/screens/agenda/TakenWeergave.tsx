@@ -11,6 +11,7 @@ import { takenBeeld } from '../../lib/agenda';
 import { useApp } from '../../lib/context';
 import { dagLabel, langeDatum, maandagVan, plusDagen } from '../../lib/datum';
 import { nieuwId } from '../../lib/store';
+import { staatErAl, vindReeks } from '../../lib/taakreeks';
 import type { Taak } from '../../lib/types';
 
 const taken = (n: number) => `${n} ${n === 1 ? 'taak' : 'taken'}`;
@@ -97,14 +98,17 @@ function TaakVoorVandaag() {
 
 /** Verzetten met één tik. Lukt het niet, dan zegt de app dat zelf en blijft de taak op haar dag staan. */
 function TaakMenu({ t, bij, sluit }: { t: Taak; bij: HTMLElement; sluit: () => void }) {
-  const { bijwerken, openItem, vandaag } = useApp();
+  const { bijwerken, openItem, staat, vandaag, wijzigTaakKeer } = useApp();
+  // Een keer van een herhalende taak: alleen deze keer verhuist, en niet naar een dag waarop de reeks al staat.
+  const reeks = vindReeks(staat.items, t.voorkomenVan);
   const maandag = plusDagen(maandagVan(vandaag), 7), morgen = plusDagen(vandaag, 1);
   const dagen = [
     { naam: 'Vandaag', datum: vandaag }, { naam: 'Morgen', datum: morgen }, ...(maandag === morgen ? [] : [{ naam: 'Volgende week', datum: maandag }]),
-  ].filter(d => d.datum !== t.datum);
-  const zet = (datum: Taak['datum'], melding: string) => () => { sluit(); void bijwerken({ ...t, datum }, melding); };
+  ].filter(d => d.datum !== t.datum && !(reeks && staatErAl(staat.items, reeks, t.datum!, d.datum)));
+  const zet = (datum: Taak['datum'], melding: string) => () => { sluit(); void (reeks ? wijzigTaakKeer(reeks.id, t.datum!, { ...t, datum }, melding) : bijwerken({ ...t, datum }, melding)); };
   return (
     <Venster titel={t.titel} sluit={sluit} bij={bij}>
+      {reeks && <p className="stil-tekst">Verzetten geldt alleen voor deze keer.</p>}
       <ul className="menu-lijst">
         {dagen.map(d => <MenuRij key={d.naam} icoon={<IcAgenda />} titel={d.naam} sub={langeDatum(d.datum)} doe={zet(d.datum, `${t.titel} staat op ${langeDatum(d.datum)}`)} />)}
         {/* Een vakantievoorbereiding zonder datum wacht op haar moment en zou hier uit beeld verdwijnen: dat kiest men in het venster. */}

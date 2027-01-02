@@ -7,6 +7,7 @@
 import { splitsBoodschappen } from './boodschappen';
 import { isProduct } from './categorie';
 import { maandagVan, plusDagen, vanDatum, isGeldigeDatum, naarDatum } from './datum';
+import { regelUitKeuze, WEEKDAGEN as WEEKDAG_CODES, type HerhaalKeuze } from './taakreeks';
 import type { Datum, Frequentie, Lid, LidId, Tijd } from './types';
 
 export type Soort = 'afspraak' | 'taak' | 'boodschap';
@@ -22,6 +23,8 @@ export interface Context {
   standaard?: { soort?: Soort; datum?: Datum };
   /** Vakanties die je kunt kiezen (lopend en komend; zie kiesbareVakanties). Alleen "voor <volledige naam>" telt. */
   vakanties?: { id: string; naam: string }[];
+  /** Herhalende taken aan (VITE_HERHAALTAKEN): een herhaling zonder tijd of plek is dan een taak ("elke vrijdag stofzuigen"). */
+  herhaalTaken?: boolean;
   /** Wat iemand eerder koos (lib/plus.ts): de soort bij een omschrijving, en een lid (of niemand) bij een bijna-naam. */
   geleerd?: { soort: Record<string, Soort>; naam: Record<string, LidId | null> };
 }
@@ -53,6 +56,8 @@ export interface Voorstel {
   wie: LidId[];
   plek?: string;
   herhaling?: { freq: Frequentie; tot: Datum | null };
+  /** Alleen bij een herhalende taak (Context.herhaalTaken): het hele ritme, ook om de twee weken en op meer dagen. */
+  taakHerhaling?: HerhaalKeuze;
   prive: boolean;
   /** Alleen bij een boodschap: de losse boodschappen. */
   boodschappen: string[];
@@ -99,6 +104,10 @@ const TELWOORD = new Set(['twee', 'drie', 'vier', 'vijf', 'zes', 'zeven', 'acht'
 const RANG = new Set(['andere', 'eerste', 'tweede', 'derde', 'vierde', 'vijfde', 'laatste']);
 const EENHEID = new Set(['dag', 'dagen', 'week', 'weken', 'maand', 'maanden', 'jaar', 'jaren']);
 const RITME_WOORD = new Set(['werkdag', 'weekend', 'weekeinde', 'kwartaal', 'halfjaar']);
+/** Ritmes die een taak wel kan (besluit 15) en een afspraak nog niet. "Elke tweede vrijdag" niet: dat kan ook per maand zijn. */
+const OM_DE_WEEK = /^(om de (week|(2|twee) weken)|(elke|iedere) ((2|twee) weken|(andere|tweede) week)|(2|twee)-?wekelijks)$/;
+const ELKE_WERKDAG = /^(elke|iedere) werkdag$/;
+const TAAK_SOORT = { dagelijks: 'dagelijks', wekelijks: 'wekelijks', maandelijks: 'maandelijks', jaarlijks: 'jaarlijks' } as const;
 const VANDAAG_WOORDEN = new Set(['vandaag', 'vanochtend', 'vanmorgen', 'vanmiddag', 'vanavond', 'vannacht']);
 const MORGEN_WOORDEN = new Set(['morgen', 'morgenochtend', 'morgenvroeg', 'morgenmiddag', 'morgenavond']);
 const BOODSCHAP_WOORDEN = new Set(['boodschap', 'boodschappen', 'kopen', 'halen']);
@@ -246,10 +255,10 @@ export function begrijp(tekst: string, ctx: Context, opties: Opties = {}): Voors
 
   // Meer weekdagen vanaf positie i: "dinsdag en donderdag", "ma, wo en vr", "di/do", "maandag t/m vrijdag". Alleen dagen die
   // aan elkaar vastzitten met een komma, "en" of "t/m"; een dag met een datum erachter hoort er niet bij. Null bij één dag.
-  function weekdagenOp(i: number): { dag: number; neem: number[]; tot: number } | null {
+  function weekdagenOp(i: number): { dag: number; dagen: number[]; neem: number[]; tot: number } | null {
     const DAG: Record<string, number> = { ...WEEKDAGEN, ma: 1, zo: 0 };
     const delen = w(i).split('/');
-    if (vrij(i) && delen.length > 1 && delen.every(d => d in DAG)) return { dag: DAG[delen[0]], neem: [i], tot: i + 1 };
+    if (vrij(i) && delen.length > 1 && delen.every(d => d in DAG)) return { dag: DAG[delen[0]], dagen: delen.map(d => DAG[d]), neem: [i], tot: i + 1 };
     // "ma" en "zo" zijn ook gewone woorden: alleen als de dag ernaast ook is afgekort ("ma, wo en vr") en het woord niet
     // aan een volgend woord vastzit: in "op di, zo vroeg mogelijk" is "zo" geen zondag. Na "en" sluit het de reeks af ("ma, wo en zo").
     const kort = w(i).length === 2;
@@ -259,19 +268,24 @@ export function begrijp(tekst: string, ctx: Context, opties: Opties = {}): Voors
       && (w(k) in WEEKDAGEN || (kort && (w(k) === 'ma' || w(k) === 'zo') && losseDag(k)));
     if (!isDag(i)) return null;
     let eind = i;
+    const dagen = [DAG[w(i)]];
     for (;;) {
       let k = eind + 1;
+      const reeksDagen = w(k) === 't/m' || w(k) === 'tot';
       const komma = tokens[eind].ruw.endsWith(',');
       if (w(k) === 'en' || w(k) === '&' || w(k) === 't/m') k += 1;
       else if (w(k) === 'tot' && w(k + 1) === 'en' && w(k + 2) === 'met') k += 3;
       else if (!komma) break;
       if (ELKE.has(w(k)) || w(k) === 'op') k += 1;
       if (!isDag(k)) break;
+      // "maandag t/m vrijdag": ook de dagen ertussen.
+      if (reeksDagen) for (let d = (dagen[dagen.length - 1] + 1) % 7; d !== DAG[w(k)]; d = (d + 1) % 7) dagen.push(d);
+      dagen.push(DAG[w(k)]);
       eind = k;
     }
     if (eind === i) return null;
     const idx = Array.from({ length: eind - i + 1 }, (_, k) => i + k);
-    return idx.every(vrij) ? { dag: DAG[w(i)], neem: idx, tot: eind + 1 } : null;
+    return idx.every(vrij) ? { dag: DAG[w(i)], dagen, neem: idx, tot: eind + 1 } : null;
   }
   // Staat er ook een gewone datum in de zin ("vanaf 10 november"), dan begint de reeks daar en niet op de eerste weekdag.
   // "tot <datum>" is de laatste keer, geen begin: alle woorden van die einddatum tellen niet mee, ook een weekdag
@@ -364,21 +378,29 @@ export function begrijp(tekst: string, ctx: Context, opties: Opties = {}): Voors
   let meerDagen: string | undefined;
   // Van meer weekdagen gebruikt de kaart alleen de eerste, en geen enkele als er een eigen begindatum staat: de rest licht
   // dus niet op in het veld.
-  const alleenEersteDag = (dagen: number[], eigen: boolean) => dagen.forEach((k, n) => { if (eigen || n > 0) tokens[k].van = undefined; });
+  const alleenEersteDag = (dagen: number[], eigen: boolean) => dagen.forEach((k, n) => { if (eigen || n > 0) doof(k); });
+  // Een herhalende taak gebruikt die dagen wel allemaal: dan lichten ze weer op.
+  const gedoofd = new Map<number, Onderdeel | undefined>();
+  const doof = (k: number) => { gedoofd.set(k, tokens[k].van); tokens[k].van = undefined; };
+  // Voor een taak: de gekozen dagen, het ritme dat alleen een taak kan, en de laatste keer.
+  let ritmeDagen: number[] = [], taakRitme: HerhaalKeuze['soort'] | undefined, laatste: Datum | null = null, dagUitRitme = false;
   if (!negeer.has('herhaling')) {
     for (let i = 0; i < tokens.length && !ritmeKanNiet; i++) {
       const r = ritmeOp(i);
       if (!r) continue;
       ritmeKanNiet = zoalsGetypt(i, r.tot); neem(...r.neem); herkend.add('herhaling');
+      const ritme = r.neem.map(w).join(' ');
+      if (ctx.herhaalTaken && OM_DE_WEEK.test(ritme)) taakRitme = 'twee-weken';
+      else if (ctx.herhaalTaken && ELKE_WERKDAG.test(ritme)) { taakRitme = 'wekelijks'; ritmeDagen = [1, 2, 3, 4, 5]; }
     }
     for (let i = 0; i < tokens.length && !ritmeKanNiet && !herhaling && !negeer.has('datum'); i++) {
       const d = vrij(i) && ELKE.has(w(i)) ? weekdagenOp(i + 1) : null;
       if (!d) continue;
-      meerDagen = zoalsGetypt(i, d.tot); neem(i, ...d.neem);
+      meerDagen = zoalsGetypt(i, d.tot); neem(i, ...d.neem); ritmeDagen = d.dagen;
       herhaling = { freq: 'wekelijks', tot: null }; herkend.add('herhaling');
       const eigen = eigenDatum([i, ...d.neem]);
       alleenEersteDag(d.neem, eigen);
-      if (!eigen) { datum = volgende(ctx.vandaag, d.dag); herkend.add('datum'); }
+      if (!eigen) { datum = volgende(ctx.vandaag, d.dag); dagUitRitme = true; herkend.add('datum'); }
     }
     for (let i = 0; i < tokens.length && !herhaling && !ritmeKanNiet; i++) {
       if (!vrij(i)) continue;
@@ -400,12 +422,13 @@ export function begrijp(tekst: string, ctx: Context, opties: Opties = {}): Voors
         const d = weekdagenOp(i);
         if (!d) continue;
         if (!ritmeKanNiet) meerDagen = zoalsGetypt(i, d.tot);
+        ritmeDagen = d.dagen;
         const op = vrij(i - 1) && w(i - 1) === 'op';
         neem(...d.neem); if (op) neem(i - 1);
         const eigen = eigenDatum(d.neem);
         alleenEersteDag(d.neem, eigen);
-        if (op && eigen) tokens[i - 1].van = undefined;
-        if (!eigen) { datum = volgende(ctx.vandaag, d.dag); herkend.add('datum'); }
+        if (op && eigen) doof(i - 1);
+        if (!eigen) { datum = volgende(ctx.vandaag, d.dag); dagUitRitme = true; herkend.add('datum'); }
         break;
       }
     }
@@ -465,6 +488,7 @@ export function begrijp(tekst: string, ctx: Context, opties: Opties = {}): Voors
       if (!vrij(i) || w(i) !== 'tot') continue;
       const d = datumOp(i + 1);
       if (!d) continue;
+      laatste = d.d;
       if (herhaling) herhaling.tot = d.d;
       neem(i); for (let k = 0; k < d.n; k++) neem(i + 1 + k);
       if (d.botsing) meld({ soort: 'datum-weekdag', tekst: d.botsing });
@@ -590,19 +614,34 @@ export function begrijp(tekst: string, ctx: Context, opties: Opties = {}): Voors
   const sleutel = sleutelVan(titelVan(new Set()));
   // Wat iemand eerder zelf koos, gaat voor onze eigen inschatting, maar niet voor wat er nu staat (een tijd, plek of
   // herhaling) of voor waar de + vandaan komt.
-  const eerder = start || plek || herhaling || jarigWoord || ctx.standaard?.soort ? undefined : ctx.geleerd?.soort[sleutel];
+  const eerder = start || plek || herhaling || taakRitme || jarigWoord || ctx.standaard?.soort ? undefined : ctx.geleerd?.soort[sleutel];
   let soort: Soort;
   if (opties.soort) soort = opties.soort;
   else if (eerder) soort = eerder;
   else if (soortwoord) soort = 'boodschap';
-  else if (boodschappenklus && !start && !herhaling) soort = 'taak';
-  else if (start || plek || herhaling || jarigWoord) soort = 'afspraak';
+  else if (boodschappenklus && !start && (!herhaling || ctx.herhaalTaken)) soort = 'taak';
+  else if (start || plek || jarigWoord || (herhaling && !ctx.herhaalTaken)) soort = 'afspraak';
   else if (ctx.standaard?.soort) { soort = ctx.standaard.soort; aangenomen.push('soort'); }
   else if (titelVan(new Set()) && bekend.has(norm(titelVan(new Set())))) soort = 'boodschap';
   // Elk deel is een herkend product ("melk, bananen, luiers en brood"), zonder lid erbij: boodschappen.
   else if (!heeftLid && !datum && splitsBoodschappen(titelVan(new Set())).length > 0 && splitsBoodschappen(titelVan(new Set())).every(isProduct)) soort = 'boodschap';
   else soort = 'taak';
+  // Een boodschap herhaalt niet: dan is het een taak, behalve als je zelf boodschap koos of schreef.
+  if ((herhaling || taakRitme) && ctx.herhaalTaken && !opties.soort && !soortwoord && soort === 'boodschap') { soort = 'taak'; aangenomen.splice(0); }
   if (soortwoord && soort === 'boodschap') herkend.add('soortwoord');
+
+  // Een herhalende taak: het hele ritme, met als dag de eerste keer. Alles wat een afspraak nog niet kan, kan hier wel.
+  let taakHerhaling: HerhaalKeuze | undefined;
+  if (ctx.herhaalTaken && soort === 'taak' && (herhaling || taakRitme)) {
+    taakHerhaling = { soort: taakRitme ?? TAAK_SOORT[herhaling!.freq], dagen: WEEKDAG_CODES.filter((_, i) => ritmeDagen.includes((i + 1) % 7)).map(d => d.id), tot: laatste ?? '' };
+    herhaling ??= { freq: 'wekelijks', tot: laatste };
+    ritmeKanNiet = undefined; meerDagen = undefined;
+    for (const [k, van] of gedoofd) tokens[k].van = van;
+    // Kwam de dag uit de genoemde weekdagen, dan de eerste daarvan; anders vanaf de genoemde dag, of vanaf vandaag.
+    const begin = dagUitRitme ? ritmeDagen.map(d => volgende(ctx.vandaag, d)).sort()[0] : datum ?? ctx.standaard?.datum ?? ctx.vandaag;
+    if (!datum) aangenomen.push('datum');
+    datum = regelUitKeuze(taakHerhaling, begin)!.datum;
+  }
 
   // Gevolgen per soort, altijd zichtbaar.
   const uit = new Set<number>(soort === 'boodschap' && soortwoord ? soortwoordIdx : []);
@@ -616,19 +655,19 @@ export function begrijp(tekst: string, ctx: Context, opties: Opties = {}): Voors
     meldingen.unshift({ soort: 'herhaling-kan-niet', tekst: `Herhalen op meer dagen kan nog niet. Dit wordt ${heleDag ? 'een afspraak voor de hele dag, ' : ''}één dag per week; voeg de andere dagen apart toe.` });
   } else if (ritmeKanNiet || meerDagen) {
     meldingen.unshift({ soort: 'herhaling-kan-niet', tekst: `Herhalen kan zo nog niet ("${ritmeKanNiet ?? meerDagen}"): dit komt er één keer in.` });
-  } else if (heleDag) {
+  } else if (heleDag && !ctx.herhaalTaken) {
     meld({ soort: 'herhalende-taak', tekst: 'Herhalende taken kunnen nog niet; dit wordt een afspraak voor de hele dag.' });
   }
-  if (opties.viaActie && soort !== 'afspraak' && (herhaling || ritmeKanNiet)) {
+  if (opties.viaActie && soort !== 'afspraak' && !taakHerhaling && (herhaling || ritmeKanNiet)) {
     // Een snelactie koos de soort vooraf en herhalen kan daar nog niet: dat wordt gezegd, en de woorden blijven in de titel,
     // zodat een terugkerende klus niet ongemerkt eenmalig wordt.
     const over = meldingen.filter(m => m.soort !== 'herhaling-kan-niet');
     meldingen.splice(0, meldingen.length, { soort: 'herhaling-kan-niet',
-      tekst: `Een ${soort} herhalen kan nog niet: dit komt er één keer in. De woorden blijven in de titel.` }, ...over);
+      tekst: `${ctx.herhaalTaken && soort === 'taak' ? `Herhalen kan zo nog niet ("${ritmeKanNiet}")` : `Een ${soort} herhalen kan nog niet`}: dit komt er één keer in. De woorden blijven in de titel.` }, ...over);
     tokens.forEach((t, i) => { if (ritmeWoorden.has(i) || t.van === 'herhaling') t.gebruikt = false; });
     herhaling = undefined; ritmeKanNiet = undefined; meerDagen = undefined; herkend.delete('herhaling');
   }
-  if (herhaling && soort !== 'afspraak') {
+  if (herhaling && soort !== 'afspraak' && !taakHerhaling) {
     herhaling = undefined;
     // Bij meer dagen blijft het onderdeel terug te zetten: de melding noemt het.
     if (meerDagen) ritmeKanNiet = meerDagen; else herkend.delete('herhaling');
@@ -649,18 +688,19 @@ export function begrijp(tekst: string, ctx: Context, opties: Opties = {}): Voors
     meld({ soort: 'taak-meer-personen', tekst: 'De namen blijven in de titel. Wie het oppakt, kies je bij de taak.' });
     tokens.forEach((t, i) => {
       if (vakIdx.includes(i)) return;   // "voor <vakantie>" blijft herkend
+      if (taakHerhaling && t.gebruikt && t.van !== 'wie') return;   // de "en" tussen de weekdagen
       if (geleerdIdx.has(i) || leden.some(x => x.k === t.w) || ((t.w === 'met' || t.w === 'voor' || t.w === 'en') && t.gebruikt)) t.gebruikt = false;
     });
     wieUit = []; herkend.delete('wie');
   }
   if (soort === 'boodschap') { wieUit = []; herkend.delete('wie'); }
-  if (soort === 'afspraak' && vakIdx.length) {
-    // Een afspraak koppelen aan een vakantie kan nog niet (V2, privacy): de woorden blijven in de titel.
+  if ((soort === 'afspraak' || taakHerhaling) && vakIdx.length) {
+    // Een afspraak koppelen aan een vakantie kan nog niet (V2, privacy), een herhalende taak ook niet: de woorden blijven in de titel.
     for (const i of vakIdx) tokens[i].gebruikt = false;
     vakantie = null; vakantieKeuze = []; herkend.delete('vakantie');
     const zonderTwijfel = meldingen.filter(m => m.soort !== 'vakantie-twijfel');
     meldingen.splice(0, meldingen.length, ...zonderTwijfel);
-    meld({ soort: 'vakantie-afspraak', tekst: 'Een afspraak koppelen aan een vakantie kan nog niet: de vakantie blijft in de titel.' });
+    meld({ soort: 'vakantie-afspraak', tekst: soort === 'taak' ? 'Een herhalende taak hoort niet bij een vakantie: de vakantie blijft in de titel.' : 'Een afspraak koppelen aan een vakantie kan nog niet: de vakantie blijft in de titel.' });
   }
   if (soort === 'afspraak' && !datum) { datum = ctx.standaard?.datum ?? ctx.vandaag; aangenomen.push('datum'); }
   if (soort === 'taak' && !datum && ctx.standaard?.datum) { datum = ctx.standaard.datum; aangenomen.push('datum'); }
@@ -677,7 +717,7 @@ export function begrijp(tekst: string, ctx: Context, opties: Opties = {}): Voors
   if (soort === 'boodschap' ? !boodschappen.length : !titel) meld({ soort: 'geen-titel', tekst: 'Wat wil je regelen?' });
 
   return {
-    soort, titel, datum, start, eind, wie: wieUit, plek, herhaling, prive, boodschappen,
+    soort, titel, datum, start, eind, wie: wieUit, plek, herhaling, taakHerhaling, prive, boodschappen,
     herkend: [...herkend], aangenomen, meldingen, suggesties, vakantie, vakantieKeuze, vakantieSuggestie, boodschappenklus, ritmeKanNiet, sleutel, geleerd: !opties.soort && !!eerder,
     onderdeelPerWoord,
   };

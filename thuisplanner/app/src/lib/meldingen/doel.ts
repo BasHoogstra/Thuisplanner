@@ -1,5 +1,6 @@
 // Een adres uit een melding (contract pushmeldingen §7): welke afspraak of taak het is, en of het al te beoordelen is.
 import { vindAfspraak, voorkomenId } from '../herhaling';
+import { isTaak } from '../vandaag';
 import { isBezetVanAnder } from '../rechten';
 import type { Datum, Item } from '../types';
 
@@ -19,7 +20,8 @@ export function beslisDoel(doel: ItemDoel, items: Item[], ik: string, opgehaald:
     if (!a && !opgehaald) return null;
     return { gevonden: a && !isBezetVanAnder(a, ik) ? a.id : null, datum: doel.datum ?? (a?.soort === 'afspraak' ? a.datum : null) };
   }
-  const t = items.find(i => i.id === doel.id && i.soort === 'taak');
+  // Een herhalende taak: de keer die nu open staat.
+  const t = items.find(i => i.id === doel.id && i.soort === 'taak') ?? items.filter(isTaak).find(i => i.voorkomenVan === doel.id && !i.klaar);
   if (!t && !opgehaald) return null;
   return { gevonden: t ? t.id : null, datum: null };
 }

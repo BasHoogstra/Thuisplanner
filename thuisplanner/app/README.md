@@ -252,7 +252,7 @@ runtime-afhankelijkheden (React en React DOM). Alle versies staan vast in `packa
   slim systeem.
 - "Ongedaan maken" geldt voor één stap: de laatste wijziging met een melding. Een boodschap afvinken
   heeft bewust geen melding (dat doe je vaak achter elkaar) en is gewoon terug te vinken.
-- Herhaling: alleen voor afspraken, niet voor taken. Er is geen "deze en alle volgende"; wel "alleen deze" en
+- Herhaling: voor afspraken; voor taken alleen met `VITE_HERHAALTAKEN=aan` (standaard uit, zie `lib/taakreeks.ts`). Er is geen "deze en alle volgende"; wel "alleen deze" en
   "hele reeks". Maandelijks op de 29e–31e slaat maanden zonder die dag over; jaarlijks op 29 februari komt
   alleen in schrikkeljaren voor.
 - Een losgemaakt voorkomen (alleen deze gewijzigd) volgt latere wijzigingen van de hele reeks niet meer.

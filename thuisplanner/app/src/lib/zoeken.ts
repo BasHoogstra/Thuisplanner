@@ -11,7 +11,8 @@ import { isBezetVanAnder } from './rechten';
 import { garantieStand, garantieTekst, normaal, SOORT_NAAM, spullenVan, woordPast } from './spullen/logica';
 import type { SpullenGegevens } from './spullen/types';
 import type { Gegevens } from './store';
-import type { Afspraak, Datum, Huishouden } from './types';
+import { kerenOp } from './taakreeks';
+import type { Afspraak, Datum, HerhaalTaak, Huishouden, Item, Taak } from './types';
 import { periode } from './vakantie';
 
 export type ZoekCategorie = 'agenda' | 'taken' | 'spullen' | 'documenten' | 'boodschappen';
@@ -85,13 +86,22 @@ function dagVanReeks(a: Afspraak, vandaag: Datum): Datum | null {
   return null;
 }
 
+/** De laatst afgevinkte keer van een herhalende taak die is afgelopen. */
+function laatsteKeer(r: HerhaalTaak, vandaag: Datum): Taak[] {
+  const laatst = r.afwijkingen.filter(a => a.staat === 'gedaan').map(a => a.datum).sort().at(-1);
+  return laatst ? kerenOp(r, laatst, vandaag) : [];
+}
+
 /** Alles waarin je kunt zoeken. Eén keer per wijziging van de gegevens; zoeken zelf is daarna per toets snel. */
 export function maakZoekindex({ gegevens, spullen, huishouden, vandaag, plannen }: ZoekBron): Ingang[] {
   const uit: Ingang[] = [];
   const naam = (id: string) => huishouden.leden.find(l => l.id === id)?.naam;
+  // Een herhalende taak is één uitkomst: haar keren in `items` (de open keer eerst). Staat er geen meer, dan de laatste die is afgevinkt.
+  const metKeer = new Set(gegevens.items.flatMap(i => (i.soort === 'taak' && i.voorkomenVan ? [i.voorkomenVan] : [])));
+  const items = gegevens.items.flatMap((i): Exclude<Item, HerhaalTaak>[] => (i.soort !== 'taakreeks' ? [i] : metKeer.has(i.id) ? [] : laatsteKeer(i, vandaag)));
   const punt = (...delen: (string | undefined | null | false)[]) => delen.filter(Boolean).join(' · ');
 
-  for (const i of gegevens.items) {
+  for (const i of items) {
     if (i.soort === 'afspraak') {
       if (isBezetVanAnder(i, huishouden.ik) || !i.titel?.trim()) continue;
       const datum = i.herhaling ? dagVanReeks(i, vandaag) : i.datum;
@@ -108,7 +118,8 @@ export function maakZoekindex({ gegevens, spullen, huishouden, vandaag, plannen 
     } else if (i.soort === 'taak') {
       if (!i.titel?.trim()) continue;
       uit.push({
-        sleutel: `taak:${i.id}`, categorie: 'taken', soort: 'taak', id: i.id, titel: i.titel,
+        // Een los aangepaste keer hoort bij de reeks, zolang hij hetzelfde heet (zoals bij afspraken).
+        sleutel: `taak:${i.voorkomenVan ?? i.reeksId ? `${i.voorkomenVan ?? i.reeksId}:${normaal(i.titel)}` : i.id}`, categorie: 'taken', soort: 'taak', id: i.id, titel: i.titel,
         sub: punt(i.klaar ? 'Afgerond' : i.datum ? zoekDatum(i.datum, vandaag) : 'Geen datum', taakMensen(i).map(naam).filter(Boolean).join(', ')),
         titelWoorden: woorden(i.titel), meer: woorden(...taakMensen(i).map(naam)),
         rang: i.klaar ? VOORBIJ : i.datum ? Math.max(0, verschilInDagen(vandaag, i.datum)) : VOORBIJ / 2, voorbij: i.klaar,

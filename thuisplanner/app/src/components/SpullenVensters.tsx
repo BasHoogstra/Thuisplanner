@@ -205,7 +205,7 @@ export function SpulVenster({ bestaand, sluit, opBewaard, terugNaar }: { bestaan
   const wordtPersoonlijk = bestaand?.zichtbaarheid === 'gedeeld' && zicht === 'persoonlijk';
   const blijftZichtbaar = wordtPersoonlijk ? gedeeldeDocumentenMetNaam(sp.gegevens, bestaand) : [];
   // Taken zijn voor iedereen zichtbaar: bij opslaan verliezen ze hun koppeling met dit spul (ook de database doet dat).
-  const losTaken = wordtPersoonlijk ? app.staat.items.filter(t => t.soort === 'taak' && t.spulId === bestaand.id) : [];
+  const losTaken = wordtPersoonlijk ? app.staat.items.filter(t => (t.soort === 'taakreeks' || (t.soort === 'taak' && !t.voorkomenVan)) && t.spulId === bestaand.id) : [];
   return (
     <Venster titel={bestaand ? 'Spul aanpassen' : 'Nieuw spul'} sluit={sluit} vast={bezig} terugNaar={terugNaar}>
       <form onSubmit={bewaar} noValidate>
@@ -217,7 +217,7 @@ export function SpulVenster({ bestaand, sluit, opBewaard, terugNaar }: { bestaan
         <Zichtbaarheidskeuze waarde={zicht} zet={zetZicht} mag={!bestaand || bestaand.eigenaar === sp.ik} />
         {losTaken.length > 0 && (
           <p className="sp-noot" role="alert">
-            {losTaken.length === 1 ? 'Er hoort 1 taak' : `Er horen ${losTaken.length} taken`} bij dit spul. Taken zijn zichtbaar voor het hele huishouden, dus bij opslaan verdwijnt die koppeling. De {losTaken.length === 1 ? 'taak blijft' : 'taken blijven'} bestaan, maar {losTaken.length === 1 ? 'hoort' : 'horen'} niet meer bij dit spul. Kijk of de titel iets over dit spul zegt: {losTaken.map(t => t.soort === 'taak' ? t.titel : '').join(', ')}.
+            {losTaken.length === 1 ? 'Er hoort 1 taak' : `Er horen ${losTaken.length} taken`} bij dit spul. Taken zijn zichtbaar voor het hele huishouden, dus bij opslaan verdwijnt die koppeling. De {losTaken.length === 1 ? 'taak blijft' : 'taken blijven'} bestaan, maar {losTaken.length === 1 ? 'hoort' : 'horen'} niet meer bij dit spul. Kijk of de titel iets over dit spul zegt: {losTaken.map(t => t.soort === 'taak' || t.soort === 'taakreeks' ? t.titel : '').join(', ')}.
           </p>
         )}
         {blijftZichtbaar.length > 0 && (

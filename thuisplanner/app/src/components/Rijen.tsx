@@ -183,7 +183,7 @@ export function WeekTaakRij({ t }: { t: Taak }) {
       </button>
       <button type="button" className="week-rij-knop" onClick={() => openItem(t.id)} aria-label={`${t.titel} openen`}>
         <span className="week-inhoud">
-          <span className="week-rij-titel">{t.titel}</span>
+          <span className="week-rij-titel">{t.titel}{t.voorkomenVan && <IcHerhaal className="rij-herhaal" />}</span>
           {(mensen.length > 0 || t.sync || vak.length > 0 || t.planId) && <span className="week-sub">{mensen.length > 0 && <WeekWie ids={mensen} />}<BezigLabel t={t} /><VakantieLabel vakanties={vak} /><PlanLabel t={t} /><SyncLabel sync={t.sync} /></span>}
         </span>
       </button>
@@ -212,7 +212,7 @@ export function TaakRij({ t, extra, teLaat, zonderVakantie, zonderPlan, metLidKl
       </button>
       <button type="button" className="rij-open" onClick={() => openItem(t.id)} aria-label={`${t.titel} openen`}>
         <span className="rij-inhoud">
-          <span className="rij-titel">{t.titel}</span>
+          <span className="rij-titel">{t.titel}{t.voorkomenVan && <IcHerhaal className="rij-herhaal" />}</span>
           {(mensen.length > 0 || extra || t.sync || t.bezig || vak.length > 0 || (t.planId && !zonderPlan)) && (
             <span className="rij-sub">
               {mensen.length > 0 && <Wie ids={mensen} klein />}

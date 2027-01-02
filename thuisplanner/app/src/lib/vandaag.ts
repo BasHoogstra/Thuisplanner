@@ -2,6 +2,7 @@
 import { plusDagen, verschilInDagen } from './datum';
 import { afsprakenTussen } from './herhaling';
 import { isBezetVanAnder } from './rechten';
+import { kerenOp } from './taakreeks';
 import { TAAKWEERGAVE_STANDAARD, taakSoort, toonInLijst, type TaakWeergave } from './vakantie';
 import type { Afspraak, Boodschap, Datum, Item, LidId, Taak, Tijd, Vakantie } from './types';
 
@@ -55,9 +56,14 @@ export function afgerondVandaag(items: Item[], vandaag: Datum): Taak[] {
   return items.filter(isTaak).filter(t => t.klaar && t.klaarOp === vandaag && t.datum !== null && t.datum <= vandaag);
 }
 
-/** Alle taken van één dag (open én afgerond), voor de weekweergave. */
+/**
+ * Alle taken van één dag (open én afgerond), voor de weekweergave. Van een herhalende taak de keer van die dag, ook ver vooruit
+ * of terug; de keren die voor de lijsten in `items` staan (voorkomenVan), tellen hier dus niet nog eens.
+ */
 export function takenOp(items: Item[], datum: Datum): Taak[] {
-  return items.filter(isTaak).filter(t => t.datum === datum).sort((a, b) => Number(a.klaar) - Number(b.klaar));
+  return items.flatMap((i): Taak[] => (i.soort === 'taakreeks' ? kerenOp(i, datum, i.vandaag ?? datum)
+    : i.soort === 'taak' && !i.voorkomenVan && i.datum === datum ? [i] : []))
+    .sort((a, b) => Number(a.klaar) - Number(b.klaar));
 }
 
 /**

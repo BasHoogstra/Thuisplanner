@@ -11,13 +11,15 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import type { BoodschapRij, PakitemRij, PaklijstRij, PlanOnderdeelRij, PlanRij, Resultaat, TaakRij, VakantieKoppelingRij, VakantieRij } from '../../../../sync/thuisplanner-sync.js';
 import { boodschappenMelding } from '../boodschappen';
+import { leesVoorkomenId } from '../herhaling';
+import { metKeren, vindTaak } from '../taakreeks';
 import type { Acties, Opgeslagen, Staat } from '../acties';
 import type { Groep, Melding } from '../store';
 import type { Afspraak, Boodschap, Datum, Huishouden, Item, PakDoel, Pakitem, Paklijst, Plan, PlanOnderdeel, Taak, TaakMoment, Vakantie, VakantieKoppeling } from '../types';
 import { doelVan, doelVelden, groepNaam, paklijstNaamFout, zelfdeDoel } from '../vakantie';
 import { maakVasteIds } from '../vaste-id';
 import { zelfdeVelden } from './gelijk';
-import { naarItems, naarNieuweAfspraak, naarOnderdeel, naarPaklijst, naarPlan, naarPlanVelden, naarTaakVelden, naarVakantieGegevens, VAN_MOMENT } from './omzetten';
+import { naarItems, naarNieuweAfspraak, naarOnderdeel, naarPaklijst, naarPlan, naarPlanVelden, naarReeksVelden, naarTaakVelden, naarVakantieGegevens, VAN_MOMENT, ZONDER_HERHALING } from './omzetten';
 import type { Momentopname, Sessie } from './sessie';
 
 /** Een keuze die de gebruiker moet maken (mogelijk dubbele toevoeging, zie de sync-module). */
@@ -47,7 +49,7 @@ const veilig = (r: Resultaat | undefined) => !!r && (r.ok || !!r.vervallen || !!
 
 export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datum, huishouden?: Huishouden) {
   const toestand = snap.toestand;
-  const items = useMemo<Item[]>(() => (toestand ? naarItems(toestand) : []), [toestand]);
+  const items = useMemo<Item[]>(() => (toestand ? metKeren(naarItems(toestand), vandaag) : []), [toestand, vandaag]);
   const vak = useMemo(() => (toestand ? naarVakantieGegevens(toestand) : { vakanties: [], pakitems: [], paklijsten: [], koppelingen: [] }), [toestand]);
   // Wat "Ongedaan maken" bij de huidige melding terugdraait (null: dat kan niet veilig).
   const terug = useRef<(() => void) | null>(null);
@@ -55,6 +57,8 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
   // Een plan of onderdeel waarvan niet zeker is of het is opgeslagen, houdt bij opnieuw proberen zijn UUID (lib/vaste-id.ts).
   const [vasteIds] = useState(maakVasteIds);
   hhRef.current = huishouden;
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
   const [weggeklikt, zetWeggeklikt] = useState<Set<string>>(new Set());
   const [melding, zetMelding] = useState<Melding | null>(null);
   const [keuze, zetKeuze] = useState<Keuze | null>(null);
@@ -99,7 +103,9 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
       const rijen = ids.map(id => ({ taak: rij(t()?.taken, id), boodschap: rij(t()?.boodschappen, id), afspraak: rij(t()?.afspraken, id) }));
       // Een koppeling verhoogt de versie van de boodschap niet; alleen de vakantie waarvoor ze net gemaakt is, telt niet mee.
       const gekoppeld = (t()?.vakantieKoppelingen ?? []).some(k => ids.includes(k.shopping_item_id) && k.trip_id !== vakantieId);
-      if (gekoppeld || rijen.some(r => Object.values(r).some(x => x && x.version !== 1))) { meld('Dit is intussen aangepast en blijft daarom staan'); return; }
+      // Ook een keer van een nieuwe reeks die al is afgevinkt of los aangepast, verhoogt de versie van de reeks niet.
+      const keerGezet = (t()?.taakKeren ?? []).some(k => ids.includes(k.task_id));
+      if (gekoppeld || keerGezet || rijen.some(r => Object.values(r).some(x => x && x.version !== 1))) { meld('Dit is intussen aangepast en blijft daarom staan'); return; }
       let alles = true;
       for (const r of rijen) {
         const u = r.taak ? await a()?.taakVerwijderen(r.taak) : r.boodschap ? await a()?.boodschapVerwijderen(r.boodschap)
@@ -114,6 +120,9 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
       if (item.soort === 'afspraak') p = a()?.afspraakBewaren(naarNieuweAfspraak(item, null), { bewustNieuw });
       else if (item.soort === 'taak') {
         const { title, ...velden } = naarTaakVelden(item);
+        p = a()?.taakToevoegen(title, velden, { bewustNieuw });
+      } else if (item.soort === 'taakreeks') {
+        const { title, ...velden } = naarReeksVelden(item);
         p = a()?.taakToevoegen(title, velden, { bewustNieuw });
       } else p = a()?.boodschapToevoegen(item.naam, { bewustNieuw });
       const r = await p;
@@ -161,6 +170,13 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
           const n = naarNieuweAfspraak(item, versie ?? 0);
           return alOpServer(await na(a()?.afspraakBewaren(n), melding), () => rij(t()?.afspraken, item.id), zonder(n, 'id', 'version'), melding, versie);
         }
+        if (item.soort === 'taakreeks') {
+          const r = rij<TaakRij>(t()?.taken, item.id);
+          if (!r) return 'fout';
+          // Een gewone taak die gaat herhalen, is niet meer "Bezig": een reeks heeft geen eigen stand (tasks_recurrence_check).
+          const velden = { ...naarReeksVelden(item), ...(r.started_on ? { started_on: null } : {}) };
+          return alOpServer(await na(a()?.taakBijwerken(r, velden, versie), melding), () => rij(t()?.taken, item.id), velden, melding, versie);
+        }
         if (item.soort === 'taak') {
           const r = rij<TaakRij>(t()?.taken, item.id);
           if (!r) return 'fout';
@@ -173,7 +189,7 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
           // P7c: de afwijking (trip_visibility) alleen als die echt anders is dan op de server: een patch stuurt alleen wat wijzigt.
           const { trip_visibility, ...velden } = naarTaakVelden(item);
           const zicht = trip_visibility !== undefined && trip_visibility !== (r.trip_visibility ?? null) ? { trip_visibility } : {};
-          const alles = { ...velden, ...zicht, ...status };
+          const alles = { ...velden, ...zicht, ...status, ...(r.recurrence_freq ? ZONDER_HERHALING : {}) };
           const uit = await alOpServer(await na(a()?.taakBijwerken(r, alles, versie), melding), () => rij(t()?.taken, item.id), alles, melding, versie);
           // Een taak van een afgerond plan weer openzetten: dan is het plan niet meer af (zoals bij afvinken).
           const plan = uit === 'ok' && afgerondNu && !afgerond && r.plan_id ? rij<PlanRij>(t()?.plannen, r.plan_id) : undefined;
@@ -184,6 +200,9 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
         return r ? alOpServer(await na(a()?.boodschapHernoemen(r, item.naam, versie), melding), () => rij(t()?.boodschappen, item.id), { name: item.naam }, melding, versie) : 'fout';
       },
       wissel: (id: string, melding?: string) => {
+        // Een keer van een herhalende taak: het vinkje hoort bij die keer, niet bij de reeks.
+        const keer = leesVoorkomenId(id), nu = keer ? vindTaak(itemsRef.current, id, vandaagRef.current) : undefined;
+        if (keer && nu) { void na(a()?.taakKeerZetten(keer.reeksId, keer.datum, nu.klaar ? 'open' : 'done', vandaagRef.current), melding); return; }
         const taak = rij<TaakRij>(t()?.taken, id);
         if (taak) {
           void na(a()?.taakAfvinken(taak, vandaagRef.current), melding);
@@ -255,6 +274,15 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
         const r = rij(t()?.afspraken, reeksId);
         if (r) void na(a()?.afspraakVerwijderen(r), melding);
       },
+      // Valt het antwoord weg, dan houdt dezelfde wijziging haar UUID: de server maakt er geen tweede losse taak van.
+      wijzigTaakKeer: async (reeksId: string, datum: Datum, taak: Taak, melding?: string): Promise<Opgeslagen> => {
+        const velden = { title: taak.titel, due_date: taak.datum, assignee_member_id: taak.voor };
+        const { r } = await vasteIds.met([hh().ik, 'taakkeer', reeksId, datum], vast => a()?.taakKeerWijzigen(reeksId, datum, vast, velden));
+        return na(r ? Promise.resolve(r) : undefined, melding);
+      },
+      verwijderTaakKeer: (reeksId: string, datum: Datum, melding?: string) => {
+        void na(a()?.taakKeerZetten(reeksId, datum, 'skipped', vandaagRef.current), melding);
+      },
       ongedaan: () => { const f = terug.current; terug.current = null; zetMelding(null); f?.(); },
       wegklikken: (id: string) => zetWeggeklikt(w => new Set([...w, id])),
       meld,
@@ -266,8 +294,8 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
       herinvoeren: async (id: string, item: Item, melding?: string): Promise<boolean> => {
         let p: Promise<Resultaat> | undefined;
         if (item.soort === 'afspraak') p = a()?.opnieuwInvoeren(id, { soort: 'afspraak', afspraak: { ...naarNieuweAfspraak(item, null), id } });
-        else if (item.soort === 'taak') {
-          const { title, ...velden } = naarTaakVelden(item);
+        else if (item.soort === 'taak' || item.soort === 'taakreeks') {
+          const { title, ...velden } = item.soort === 'taak' ? naarTaakVelden(item) : naarReeksVelden(item);
           p = a()?.opnieuwInvoeren(id, { soort: 'taak', titel: title, velden });
         } else p = a()?.opnieuwInvoeren(id, { soort: 'boodschap', naam: item.naam });
         const r = await p;
