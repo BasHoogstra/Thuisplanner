@@ -108,12 +108,15 @@ test('Mijn Vandaag: verslepen, formaat, verbergen en herstellen', async ({ page 
 test('Mijn Vandaag: de titels van de halve kaarten breken niet middenin een woord af', async ({ page }) => {
   await page.goto(DRUK);
   await kies(page, 'Mijn Vandaag');
-  for (const breedte of [320, 360, 390]) {
+  // Ook met Arial (op Linux Liberation Sans): dat is breder dan het systeemlettertype van Windows.
+  await page.addStyleTag({ content: '.arial .mijn-kaart h3 { font-family: Arial, sans-serif !important; }' });
+  for (const arial of [false, true]) for (const breedte of [320, 340, 341, 360, 390]) {
+    await page.evaluate(a => { document.documentElement.classList.toggle('arial', a); }, arial);
     await page.setViewportSize({ width: breedte, height: 800 });
     for (const naam of ['Gezinsleden', 'Boodschappen']) {
       const kop = page.getByRole('region', { name: naam, exact: true }).getByRole('heading', { level: 3 });
       const regels = await kop.evaluate(h => { const r = document.createRange(); r.selectNodeContents(h); return new Set([...r.getClientRects()].map(x => Math.round(x.top))).size; });
-      expect(regels, `${naam} op ${breedte} px`).toBe(1);
+      expect(regels, `${naam} op ${breedte} px, Arial: ${arial}`).toBe(1);
       // De titel loopt niet onder het pijltje door.
       const pijl = (await page.getByRole('button', { name: `Klap in: ${naam}` }).locator('svg').boundingBox())!;
       const rechts = await kop.evaluate(h => { const r = document.createRange(); r.selectNodeContents(h); return r.getBoundingClientRect().right; });

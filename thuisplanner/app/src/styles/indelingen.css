@@ -510,7 +510,7 @@
 /* Halve kaart op een smalle telefoon: de titel gebruikt de lege ruimte naast het pijltje, zodat een woord heel blijft. */
 .mijn-kaart.half .mijn-kaart-kop { gap: 0; }
 .mijn-kaart.half .mijn-kaart-kop h3 { margin-right: -13px; }
-@media (max-width: 340px) { .mijn-kaart.half .mijn-kaart-kop h3 { font-size: 13px; } }
+@media (max-width: 340px) { .mijn-kaart.half .mijn-kaart-kop h3 { font-size: 12.5px; letter-spacing: -.02em; } }
 .mijn-kaart-kop button { flex: 0 0 auto; display: grid; place-items: center; width: 44px; height: 44px; margin-right: -10px; padding: 0; border: 0; background: none; color: var(--inkt-2); }
 .mijn-kaart-kop button svg { width: 18px; height: 18px; transition: transform .15s; }
 .mijn-kaart-kop button[aria-expanded="true"] svg { transform: rotate(90deg); }
