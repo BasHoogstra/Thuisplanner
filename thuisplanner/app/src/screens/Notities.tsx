@@ -233,10 +233,13 @@ function Regels({ n }: { n: Notitie }) {
   // Regels die niet zijn toegevoegd terwijl je wegging, komen terug in het invoerveld.
   const [tekst, zetTekst] = useState(() => app.notitieGeheugen.regels.get(n.id) ?? '');
   const aan = useRef(true);
+  // Herstelde (mislukte) invoer blijft in het geheugen tot ze is toegevoegd of bewust gewist: ook na nogmaals weggaan.
+  const [herstelbaar, zetHerstelbaar] = useState(() => app.notitieGeheugen.regels.has(n.id));
   useEffect(() => {
-    app.notitieGeheugen.regels.delete(n.id);
-    return () => { aan.current = false; };
-  }, [app.notitieGeheugen, n.id]);
+    if (!herstelbaar) return;
+    if (tekst.trim()) app.notitieGeheugen.regels.set(n.id, tekst); else app.notitieGeheugen.regels.delete(n.id);
+  }, [app.notitieGeheugen, n.id, herstelbaar, tekst]);
+  useEffect(() => () => { aan.current = false; }, []);
   const [dubbel, zetDubbel] = useState<string[] | null>(null);
   const [toonKlaar, zetToonKlaar] = useState(false);
   const veld = useRef<HTMLInputElement>(null);
@@ -248,7 +251,7 @@ function Regels({ n }: { n: Notitie }) {
     veld.current?.focus();
     if (await app.notitieRegelsToevoegen(n.id, namen)) return;
     // Mislukt: de invoer komt terug, vóór wat je intussen typte (dat blijft staan). Je bent al weg? Dan bewaart het geheugen haar.
-    if (aan.current) zetTekst(nu => (nu.trim() ? `${stond}, ${nu}` : stond));
+    if (aan.current) { zetHerstelbaar(true); zetTekst(nu => (nu.trim() ? `${stond}, ${nu}` : stond)); }
     else { const eerder = app.notitieGeheugen.regels.get(n.id); app.notitieGeheugen.regels.set(n.id, eerder ? `${eerder}, ${stond}` : stond); }
   }
   function indienen(e: FormEvent | { preventDefault(): void }) {

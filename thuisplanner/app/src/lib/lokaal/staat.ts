@@ -56,7 +56,7 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
   const hhRef = useRef(huishouden);
   // Een nieuwe notitie die niet helemaal is opgeslagen: dezelfde invoer opnieuw gebruikt dezelfde UUID's (niets dubbel).
   // Losse regels die niet zeker zijn opgeslagen: dezelfde invoer opnieuw gebruikt dezelfde UUID's, tot de uitkomst bevestigd is.
-  const onafRegels = useRef(new Map<string, string[]>());
+  const onafRegels = useRef(new Map<string, string>());
   const onafNotitie = useRef(new Map<string, { id: string; regels: string[]; koppeling: string }>());
   // Een plan of onderdeel waarvan niet zeker is of het is opgeslagen, houdt bij opnieuw proberen zijn UUID (lib/vaste-id.ts).
   const [vasteIds] = useState(maakVasteIds);
@@ -133,18 +133,20 @@ export function useLokaleStaat(sessie: Sessie, snap: Momentopname, vandaag: Datu
     const notitieDoelVelden = (doel: NotitieDoel) => (doel.soort === 'vakantie' ? { target: 'trip' as const, trip_id: doel.id }
       : doel.soort === 'plan' ? { target: 'plan' as const, plan_id: doel.id } : { target: 'shopping' as const });
     const regelsErbij = async (notitieId: string, namen: string[], ids?: string[]): Promise<boolean> => {
-      const poging = `${notitieId}\n${namen.join('\n')}`;
-      const vast = ids ?? onafRegels.current.get(poging) ?? namen.map(() => uuidV4());
-      if (!ids) onafRegels.current.set(poging, vast);
+      // Per regel, niet per invoer: wordt een mislukte invoer later met andere tekst samengevoegd, dan houdt elke regel haar UUID.
+      const sleutels = namen.map(x => `${notitieId}\n${x.trim().toLowerCase()}`);
+      const vast = ids ?? sleutels.map(k => onafRegels.current.get(k) ?? uuidV4());
+      if (!ids) sleutels.forEach((k, i) => onafRegels.current.set(k, vast[i]));
       ids = vast;
+      const klaarmelden = () => sleutels.forEach(k => onafRegels.current.delete(k));
       const eigen = (t()?.notitieRegels ?? []).filter(r => r.note_id === notitieId);
       const basis = Math.max(0, ...eigen.map(r => r.position));
       const nieuw = namen.map((name, i) => ({ id: ids?.[i] ?? uuidV4(), name, position: basis + i + 1 }))
         .filter(x => !eigen.some(r => r.id === x.id));
-      if (!nieuw.length) { onafRegels.current.delete(poging); return true; }
+      if (!nieuw.length) { klaarmelden(); return true; }
       if (nieuw.length > MAX_REGELS - eigen.length) { meld(`Een notitie heeft hoogstens ${MAX_REGELS} regels.`); return false; }
       const r = await a()?.regelsToevoegen(notitieId, nieuw);
-      if (r?.ok) onafRegels.current.delete(poging);
+      if (r?.ok) klaarmelden();
       return !!r?.ok;
     };
     /**
