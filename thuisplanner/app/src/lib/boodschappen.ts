@@ -3,8 +3,8 @@ import type { Boodschap, Item } from './types';
 
 /** Splitst "eieren, kaas en appels" in losse boodschappen, met een hoofdletter. */
 export function splitsBoodschappen(tekst: string): string[] {
-  // Een komma tussen twee cijfers hoort bij het getal: "1,5 liter melk" is één boodschap.
-  return tekst.replace(/(\d),(?=\d)/g, '$1\u0001').split(/,|;|\n|\sen\s/i).map(s => s.replace(/\u0001/g, ',').trim().replace(/\s+/g, ' ')).filter(Boolean)
+  // Een komma in een los getal hoort bij dat getal: "1,5 liter melk" is één boodschap, "vitamine B12,2 broden" zijn er twee.
+  return tekst.replace(/(^|[^\p{L}\d])(\d+),(?=\d)/gu, '$1$2\u0001').split(/,|;|\n|\sen\s/i).map(s => s.replace(/\u0001/g, ',').trim().replace(/\s+/g, ' ')).filter(Boolean)
     .map(s => s.charAt(0).toUpperCase() + s.slice(1));
 }
 

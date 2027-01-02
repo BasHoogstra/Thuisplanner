@@ -229,9 +229,10 @@ function bepaal(naam: string): CategorieSleutel {
   const geheel = zoek(woorden, TABEL);
   const k = (geheel && geheel.n > 1 && knip >= geheel.i && knip < geheel.i + geheel.n ? geheel.k : null)
     ?? (knip > 0 ? proef(woorden.slice(0, knip)) : null) ?? proef(woorden) ?? proef(woorden.filter(w => !OMSCHRIJVING.has(w)));
-  if (k) return diepvries && k !== 'huishouden' ? 'diepvries' : k;
+  const metVries = (c: CategorieSleutel): CategorieSleutel => diepvries && c !== 'huishouden' ? 'diepvries' : c;
+  if (k) return metVries(k);
   const rest = woorden.filter(w => !isMaat(w) && !OMSCHRIJVING.has(w));
-  if (rest.length && rest.length <= 2) for (let i = rest.length - 1; i >= 0; i--) { const f = typefout(rest[i]); if (f) return f; }
+  if (rest.length && rest.length <= 2) for (let i = rest.length - 1; i >= 0; i--) { const f = typefout(rest[i]); if (f) return metVries(f); }
   return diepvries ? 'diepvries' : 'overig';
 }
 
@@ -260,6 +261,8 @@ const OOK_IETS_ANDERS = new Set(('kapper kappers port lam eend eenden konijn kon
 export function isProduct(naam: string): boolean {
   const woorden = schoon(naam).split(' ').filter(Boolean);
   if (zoek(woorden, BASISTABEL)) return true;
+  // "Brownies bakken" is een taak; "brownies 2 bakken" een hoeveelheid.
+  if (woorden.length > 1 && /^(?:bakken|pakken|plakken|rollen)$/.test(woorden.at(-1)!) && !isMaat(woorden.at(-2)!)) return false;
   const rest = woorden.filter(w => !isMaat(w) && !OMSCHRIJVING.has(w));
   const kern = rest.join(' ');
   return rest.length > 0 && TABEL.has(kern) && !OOK_IETS_ANDERS.has(kern);

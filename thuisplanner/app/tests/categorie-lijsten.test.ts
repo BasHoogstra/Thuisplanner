@@ -40,6 +40,13 @@ describe('verschillende omschrijvingen van hetzelfde product', () => {
     for (const n of ['Kapper', 'hummus maken', 'verjaardagskaart']) expect(isProduct(n), n).toBe(false);
     expect(isProduct('2 pakken hummus')).toBe(true);
   });
+  it('een typefout verandert niets aan diepvries', () => {
+    for (const n of ['diepvries broccoli', 'diepvries brocolli', 'bevroren brocolli']) expect(categorie(n), n).toBe('diepvries');
+  });
+  it('bakken na een product is een taak, met een aantal ervoor een hoeveelheid', () => {
+    for (const n of ['appeltaart bakken', 'brownies bakken', 'pannenkoeken bakken']) expect(isProduct(n), n).toBe(false);
+    for (const n of ['brownies 2 bakken', '2 bakken hummus']) expect(isProduct(n), n).toBe(true);
+  });
   it('driehonderd onbekende namen kosten geen merkbare tijd', () => {
     const t = performance.now();
     for (let i = 0; i < 300; i++) categorie(`onbekendwoord${i} anderswoord`);
@@ -52,5 +59,6 @@ describe('een hoeveelheid met een komma', () => {
     expect(splitsBoodschappen('1,5 liter melk')).toEqual(['1,5 liter melk']);
     expect(splitsBoodschappen('melk, 2,5 kg aardappels en kaas')).toEqual(['Melk', '2,5 kg aardappels', 'Kaas']);
     expect(splitsBoodschappen('melk,2 broden')).toEqual(['Melk', '2 broden']);
+    expect(splitsBoodschappen('vitamine B12,2 broden')).toEqual(['Vitamine B12', '2 broden']);
   });
 });
