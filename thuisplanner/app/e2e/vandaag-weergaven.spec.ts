@@ -105,6 +105,23 @@ test('Mijn Vandaag: verslepen, formaat, verbergen en herstellen', async ({ page 
   expect(await volgorde(page)).toEqual(begin);
 });
 
+test('Mijn Vandaag: de titels van de halve kaarten breken niet middenin een woord af', async ({ page }) => {
+  await page.goto(DRUK);
+  await kies(page, 'Mijn Vandaag');
+  for (const breedte of [320, 360, 390]) {
+    await page.setViewportSize({ width: breedte, height: 800 });
+    for (const naam of ['Gezinsleden', 'Boodschappen']) {
+      const kop = page.getByRole('region', { name: naam, exact: true }).getByRole('heading', { level: 3 });
+      const regels = await kop.evaluate(h => { const r = document.createRange(); r.selectNodeContents(h); return new Set([...r.getClientRects()].map(x => Math.round(x.top))).size; });
+      expect(regels, `${naam} op ${breedte} px`).toBe(1);
+      // De titel loopt niet onder het pijltje door.
+      const pijl = (await page.getByRole('button', { name: `Klap in: ${naam}` }).locator('svg').boundingBox())!;
+      const rechts = await kop.evaluate(h => { const r = document.createRange(); r.selectNodeContents(h); return r.getBoundingClientRect().right; });
+      expect(rechts, `${naam} op ${breedte} px`).toBeLessThanOrEqual(pijl.x + 1);
+    }
+  }
+});
+
 test('Mijn Vandaag: slepen met een vinger, de lijst scrolt mee aan de rand', async ({ page }, info) => {
   test.skip(info.project.name === 'desktop', 'alleen op een telefoon');
   await page.goto(DRUK);

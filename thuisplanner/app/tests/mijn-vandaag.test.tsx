@@ -220,6 +220,38 @@ describe('bij het account', () => {
     expect(n.s.overzicht).toMatchObject({ indeling: 'compact' });
     expect(h.result.current!.uiterlijk.indeling).toBe('compact');
   });
+  it('twee tabbladen: een traag ophaalantwoord zet een al bewaarde keuze uit het andere tabblad niet terug (review PR #171)', async () => {
+    const oud = { indeling: 'tijdlijn', mijn: MIJN_STANDAARD };
+    const n = server(oud), b = toestel(n.client);
+    await waitFor(() => expect(b.result.current!.opAccount).toBe(true));
+    let los!: () => void;
+    n.haal.mockImplementationOnce(() => new Promise(r => { los = () => r({ data: { overzicht: oud }, error: null }); }));
+    const a = toestel(n.client);                                // tabblad A vraagt; het antwoord blijft hangen
+    expect(n.haal).toHaveBeenCalledTimes(2);
+    act(() => { b.result.current!.zet({ indeling: 'compact' }); });
+    await waitFor(() => expect(localStorage.getItem(NOG_BEWAREN + 'acc')).toBeNull(), { timeout: WACHT_MS * 4 });
+    expect(n.s.overzicht).toMatchObject({ indeling: 'compact' });
+    const bewaard = () => JSON.parse(localStorage.getItem(NOG_BEWAREN.replace('nog:', '') + 'acc')!).indeling;
+    await act(async () => { los(); });
+    await waitFor(() => expect(a.result.current!.opAccount).toBe(true));
+    expect(bewaard()).toBe('compact');
+    expect(a.result.current!.uiterlijk.indeling).toBe('compact');
+    expect(b.result.current!.uiterlijk.indeling).toBe('compact');
+  });
+  it('twee tabbladen: een trage oudere schrijfactie wint niet van de nieuwere keuze uit het andere tabblad', async () => {
+    const n = server(), a = toestel(n.client), b = toestel(n.client);
+    await waitFor(() => { expect(a.result.current!.opAccount).toBe(true); expect(b.result.current!.opAccount).toBe(true); });
+    let los!: () => void;
+    n.rpc.mockImplementationOnce((_n, x) => new Promise(r => { los = () => { n.s.overzicht = x.p_layout; r({ error: null }); }; }));
+    act(() => { a.result.current!.zet({ indeling: 'tijdlijn' }); });
+    await waitFor(() => expect(n.rpc).toHaveBeenCalledTimes(1), { timeout: WACHT_MS * 4 });
+    act(() => { b.result.current!.zet({ indeling: 'compact' }); });
+    await waitFor(() => expect(localStorage.getItem(NOG_BEWAREN + 'acc')).toBeNull(), { timeout: WACHT_MS * 4 });
+    await act(async () => { los(); });                          // nu pas verwerkt de server de oude keuze van A
+    await waitFor(() => expect(n.s.overzicht).toMatchObject({ indeling: 'compact' }));
+    await waitFor(() => expect(localStorage.getItem(NOG_BEWAREN + 'acc')).toBeNull());
+    expect(n.rpc).toHaveBeenCalledTimes(3);
+  });
   it('een keuze in een ander tabblad komt meteen in dit tabblad; een ander account niet', () => {
     const h = renderHook(() => useUiterlijk('acc', true));
     const sleutel = NOG_BEWAREN.replace('nog:', '');
